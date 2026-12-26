@@ -37,12 +37,15 @@ function constantTimeEquals(a: string, b: string): boolean {
 }
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  const containerResult = createIdentityContainer();
+  const containerResult = createIdentityContainer(process.env, {
+    requestOrigin: request.nextUrl.origin,
+  });
   if (!containerResult.ok) {
     return NextResponse.redirect(new URL("/pt/entrar?erro=google_falha", request.nextUrl.origin));
   }
 
-  const { googleOAuth, identityService, cipher, env, isProductionHttps } = containerResult.data;
+  const { googleOAuth, identityService, cipher, effectiveAppUrl, isProductionHttps } =
+    containerResult.data;
   const cookieStore = await cookies();
   const encryptedState = cookieStore.get(getOAuthStateCookieName(isProductionHttps))?.value;
 
@@ -76,7 +79,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return failRedirect(parsedPayload.locale, "google_estado_invalido");
   }
 
-  const redirectUri = `${env.APP_URL.replace(/\/+$/u, "")}/api/auth/google/callback`;
+  const redirectUri = `${effectiveAppUrl}/api/auth/google/callback`;
   const profileResult = await googleOAuth.exchangeCodeForProfile({
     code,
     codeVerifier: parsedPayload.codeVerifier,

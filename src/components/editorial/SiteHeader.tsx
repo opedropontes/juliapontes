@@ -41,6 +41,12 @@ export async function SiteHeader({
             {tNav("about")}
           </Link>
           <Link
+            href="/cursos"
+            className="font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+          >
+            {tNav("catalog")}
+          </Link>
+          <Link
             href="/gratis"
             className="font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
           >
@@ -94,6 +100,9 @@ export async function SiteHeader({
       >
         <Link href="/sobre" className="font-medium text-[var(--color-primary)]">
           {tNav("about")}
+        </Link>
+        <Link href="/cursos" className="font-medium text-[var(--color-primary)]">
+          {tNav("catalog")}
         </Link>
         <Link href="/gratis" className="font-medium text-[var(--color-primary)]">
           {tNav("freeArea")}

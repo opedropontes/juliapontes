@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { EditorialBlock } from "@/domain/content/types";
 import { closeDb, getDb } from "@/infrastructure/db/client";
+import { seedInitialCatalog } from "@/infrastructure/db/seed-catalog";
 import {
   blogPosts,
   blogPostTranslations,
@@ -443,8 +444,9 @@ if (isDirectExecution) {
     process.env.DATABASE_URL ??
     "postgresql://juliapontes:juliapontes_dev_only@127.0.0.1:5432/juliapontes";
   seedInitialContent(databaseUrl)
+    .then(() => seedInitialCatalog(databaseUrl))
     .then(async () => {
-      console.info("[seed] Conteúdo editorial inicial aplicado com sucesso.");
+      console.info("[seed] Conteúdo editorial e catálogo inicial aplicados com sucesso.");
       await closeDb();
     })
     .catch(async (error: unknown) => {

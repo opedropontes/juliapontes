@@ -4,6 +4,11 @@ import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { FieldError } from "@/components/ui/FieldError";
+import {
+  STRICT_EMAIL_HTML_PATTERN,
+  validateFormOnSubmit,
+} from "@/components/ui/form-validation";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TurnstileField } from "@/components/ui/TurnstileField";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -12,12 +17,14 @@ export interface RegisterFormProps {
   readonly locale: "pt" | "it";
   readonly googleOAuthEnabled: boolean;
   readonly turnstileSiteKey: string | null;
+  readonly nextPath?: string;
 }
 
 export function RegisterForm({
   locale,
   googleOAuthEnabled,
   turnstileSiteKey,
+  nextPath,
 }: RegisterFormProps) {
   const t = useTranslations();
   const router = useRouter();
@@ -41,6 +48,9 @@ export function RegisterForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateFormOnSubmit(event.currentTarget)) {
+      return;
+    }
     setSubmitting(true);
     setErrorKey(null);
 
@@ -68,7 +78,7 @@ export function RegisterForm({
         return;
       }
 
-      router.push("/conta");
+      router.push(nextPath ?? "/conta");
       router.refresh();
     } catch {
       setErrorKey("errors.generic");
@@ -105,7 +115,7 @@ export function RegisterForm({
         </>
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
+      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="register-name" className="text-sm font-medium text-[var(--color-primary)]">
             {t("auth.register.nameLabel")}
@@ -127,6 +137,7 @@ export function RegisterForm({
             onChange={(e) => setName(e.target.value)}
             className="jp-input"
           />
+          <FieldError id="register-name-error" message={t("forms.validation.nameInvalid")} />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -143,6 +154,7 @@ export function RegisterForm({
             id="register-email"
             name="email"
             type="email"
+            pattern={STRICT_EMAIL_HTML_PATTERN}
             autoComplete="username"
             spellCheck={false}
             enterKeyHint="next"
@@ -152,6 +164,7 @@ export function RegisterForm({
             onChange={(e) => setEmail(e.target.value)}
             className="jp-input"
           />
+          <FieldError id="register-email-error" message={t("forms.validation.emailInvalid")} />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -176,6 +189,7 @@ export function RegisterForm({
             enterKeyHint="done"
             minLength={12}
             maxLength={128}
+            pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{12,}"
             required
             aria-describedby="register-password-rules"
             value={password}
@@ -185,22 +199,26 @@ export function RegisterForm({
             showAriaLabel={t("auth.common.showPasswordAria")}
             hideAriaLabel={t("auth.common.hidePasswordAria")}
           />
+          <FieldError id="register-password-error" message={t("forms.validation.passwordPolicy")} />
         </div>
 
-        <div className="flex flex-col gap-3 pt-1">
-          <label className="flex items-start gap-2.5 text-sm text-[var(--color-primary)]">
-            <input
-              type="checkbox"
-              name="acceptedTerms"
-              required
-              checked={acceptedTerms}
-              onChange={(e) => setAcceptedTerms(e.target.checked)}
-              className="mt-1 h-4 w-4 shrink-0"
-            />
-            <span>{t("auth.register.termsLabel")}</span>
-          </label>
+        <div className="flex flex-col gap-2 pt-1">
+          <div className="jp-checkbox-field flex flex-col gap-2">
+            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-[var(--color-primary)]">
+              <input
+                type="checkbox"
+                name="acceptedTerms"
+                required
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0"
+              />
+              <span>{t("auth.register.termsLabel")}</span>
+            </label>
+            <FieldError id="register-terms-error" message={t("forms.validation.termsRequired")} />
+          </div>
 
-          <label className="flex items-start gap-2.5 text-sm text-[var(--color-secondary)]">
+          <label className="flex cursor-pointer items-start gap-2.5 px-0.5 text-sm text-[var(--color-secondary)]">
             <input
               type="checkbox"
               name="marketingOptIn"
@@ -228,7 +246,7 @@ export function RegisterForm({
       <p className="border-t border-[var(--color-hairline)] pt-4 text-center text-sm text-[var(--color-secondary)]">
         {t("auth.register.hasAccount")}{" "}
         <Link
-          href="/entrar"
+          href={nextPath ? `/entrar?next=${encodeURIComponent(nextPath)}` : "/entrar"}
           className="font-medium text-[var(--color-brand-primary)] underline underline-offset-4"
         >
           {t("auth.register.signInLink")}

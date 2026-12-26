@@ -5,15 +5,24 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import type { PublicUserProfile } from "@/domain/identity/types";
+import { formatBrlCents } from "@/domain/billing/pricing";
+import type { OrderStatus, UserBillingSummary } from "@/domain/catalog/types";
+import type { PublicUserProfile, SupportedLocale } from "@/domain/identity/types";
 import { Link, useRouter } from "@/i18n/navigation";
 
 export interface AccountPanelClientProps {
+  readonly locale: SupportedLocale;
   readonly user: PublicUserProfile;
   readonly twoFactorVerified: boolean;
+  readonly billingSummary: UserBillingSummary;
 }
 
-export function AccountPanelClient({ user, twoFactorVerified }: AccountPanelClientProps) {
+export function AccountPanelClient({
+  locale,
+  user,
+  twoFactorVerified,
+  billingSummary,
+}: AccountPanelClientProps) {
   const t = useTranslations();
   const router = useRouter();
 
@@ -118,6 +127,23 @@ export function AccountPanelClient({ user, twoFactorVerified }: AccountPanelClie
     }
   }
 
+  const orderStatusLabel = (status: OrderStatus): string => {
+    switch (status) {
+      case "PAID":
+        return t("billing.statusPaid");
+      case "PENDING":
+        return t("billing.statusPending");
+      case "REFUNDED":
+        return t("billing.statusRefunded");
+      case "CHARGEBACK":
+        return t("billing.statusChargeback");
+      case "CANCELED":
+        return t("billing.statusCanceled");
+      case "FAILED":
+        return t("billing.statusFailed");
+    }
+  };
+
   return (
     <div className="flex flex-col gap-8">
       {errorKey ? (
@@ -125,6 +151,95 @@ export function AccountPanelClient({ user, twoFactorVerified }: AccountPanelClie
           {translateKey(errorKey)}
         </EditorialCallout>
       ) : null}
+
+      {/* Acessos, cursos adquiridos e créditos de aulas particulares */}
+      <section className="flex flex-col gap-5 border-b border-[var(--color-hairline)] pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-[var(--color-primary)]">
+            {t("billing.accountSectionTitle")}
+          </h2>
+          <div className="rounded-full bg-[var(--color-subtle)] px-3 py-1 text-xs font-medium text-[var(--color-primary)] tabular-nums">
+            {t("billing.creditsBalanceLabel")}:{" "}
+            <strong className="text-[var(--color-brand-primary)]">
+              {t("billing.creditsCount", { count: billingSummary.availableLessonCredits })}
+            </strong>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+            {t("billing.activeAccessesTitle")}
+          </h3>
+          {billingSummary.entitlements.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+              <p className="text-sm text-[var(--color-secondary)]">
+                {t("billing.noAccessesYet")}
+              </p>
+              <Link
+                href="/cursos"
+                className="text-sm font-medium text-[var(--color-brand-primary)] underline underline-offset-4"
+              >
+                {t("billing.exploreCatalogCta")} →
+              </Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)]">
+              {billingSummary.entitlements.map((ent) => (
+                <li
+                  key={ent.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                >
+                  <div>
+                    <Link
+                      href={`/cursos/${ent.productSlug}`}
+                      className="text-sm font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+                    >
+                      {ent.productTitle}
+                    </Link>
+                    {ent.cohortName ? (
+                      <p className="text-xs text-[var(--color-secondary)]">{ent.cohortName}</p>
+                    ) : null}
+                  </div>
+                  <span className="rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-success-text)]">
+                    {t("billing.statusPaid")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {billingSummary.recentOrders.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+              {t("billing.recentOrdersTitle")}
+            </h3>
+            <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)]">
+              {billingSummary.recentOrders.map((ord) => (
+                <li
+                  key={ord.id}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-[var(--color-primary)]">{ord.productTitle}</p>
+                    <p className="text-xs text-[var(--color-secondary)] tabular-nums">
+                      {formatBrlCents(ord.totalCents, locale)} ·{" "}
+                      {ord.paymentMethod === "PIX"
+                        ? t("billing.methodPix")
+                        : ord.paymentMethod === "CREDIT_CARD"
+                          ? t("billing.methodCard")
+                          : t("billing.methodBoleto")}
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-[var(--color-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary)]">
+                    {orderStatusLabel(ord.status)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </section>
 
       <section className="flex flex-col gap-4 border-b border-[var(--color-hairline)] pb-6">
         <h2 className="text-base font-semibold text-[var(--color-primary)]">

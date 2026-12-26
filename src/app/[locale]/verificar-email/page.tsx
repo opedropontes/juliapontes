@@ -24,7 +24,6 @@ export default async function VerifyEmailPage({
       currentPath="/verificar-email"
       eyebrow={t("eyebrow")}
       title={t("title")}
-      subtitle={t("verifying")}
     >
       <VerifyEmailClient token={query.token ?? null} />
     </AuthPageShell>

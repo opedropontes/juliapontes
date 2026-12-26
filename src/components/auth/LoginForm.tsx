@@ -4,6 +4,11 @@ import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { FieldError } from "@/components/ui/FieldError";
+import {
+  STRICT_EMAIL_HTML_PATTERN,
+  validateFormOnSubmit,
+} from "@/components/ui/form-validation";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TurnstileField } from "@/components/ui/TurnstileField";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -13,6 +18,7 @@ export interface LoginFormProps {
   readonly googleOAuthEnabled: boolean;
   readonly turnstileSiteKey: string | null;
   readonly initialErrorCode?: string;
+  readonly nextPath?: string;
 }
 
 function mapQueryErrorKey(code: string | undefined): string | null {
@@ -32,6 +38,7 @@ export function LoginForm({
   googleOAuthEnabled,
   turnstileSiteKey,
   initialErrorCode,
+  nextPath,
 }: LoginFormProps) {
   const t = useTranslations();
   const router = useRouter();
@@ -51,6 +58,9 @@ export function LoginForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateFormOnSubmit(event.currentTarget)) {
+      return;
+    }
     setSubmitting(true);
     setErrorKey(null);
 
@@ -78,7 +88,7 @@ export function LoginForm({
       if (data.requiresTwoFactor) {
         router.push("/2fa");
       } else {
-        router.push("/conta");
+        router.push(nextPath ?? "/conta");
       }
       router.refresh();
     } catch {
@@ -120,7 +130,7 @@ export function LoginForm({
         </>
       ) : null}
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
+      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="login-email" className="text-sm font-medium text-[var(--color-primary)]">
             {t("auth.login.emailLabel")}
@@ -132,6 +142,7 @@ export function LoginForm({
             id="login-email"
             name="email"
             type="email"
+            pattern={STRICT_EMAIL_HTML_PATTERN}
             autoComplete="username"
             spellCheck={false}
             enterKeyHint="next"
@@ -141,6 +152,7 @@ export function LoginForm({
             onChange={(e) => setEmail(e.target.value)}
             className="jp-input"
           />
+          <FieldError id="login-email-error" message={t("forms.validation.emailInvalid")} />
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -171,6 +183,7 @@ export function LoginForm({
             showAriaLabel={t("auth.common.showPasswordAria")}
             hideAriaLabel={t("auth.common.hidePasswordAria")}
           />
+          <FieldError id="login-password-error" message={t("forms.validation.passwordRequired")} />
         </div>
 
         <TurnstileField siteKey={turnstileSiteKey} onTokenChange={setTurnstileToken} />
@@ -189,7 +202,7 @@ export function LoginForm({
       <p className="border-t border-[var(--color-hairline)] pt-4 text-center text-sm text-[var(--color-secondary)]">
         {t("auth.login.noAccount")}{" "}
         <Link
-          href="/cadastro"
+          href={nextPath ? `/cadastro?next=${encodeURIComponent(nextPath)}` : "/cadastro"}
           className="font-medium text-[var(--color-brand-primary)] underline underline-offset-4"
         >
           {t("auth.login.createAccountLink")}

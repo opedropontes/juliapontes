@@ -28,11 +28,18 @@ test.describe("Fluxos E2E de Identidade, Sessão HttpOnly, RBAC e LGPD (Fase 3)"
       registerAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
     ).toEqual([]);
 
-    // 2. Cria conta pelo formulário real
+    // 2. Cria conta pelo formulário real (valida feedback integrado ao tentar enviar sem aceitar termos)
     await page.getByLabel("Nome completo").fill("Helena Machado");
     await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
     await page.getByLabel("Criar senha").fill(password);
+    await page.getByRole("button", { name: "Criar conta" }).click();
+    await expect(
+      page.getByText(/marque a opção acima confirmando que concorda com os Termos de Uso/),
+    ).toBeVisible();
     await page.getByRole("checkbox", { name: /Termos de Uso/ }).check();
+    await expect(
+      page.getByText(/marque a opção acima confirmando que concorda com os Termos de Uso/),
+    ).toBeHidden();
     await page.getByRole("button", { name: "Criar conta" }).click();
 
     await expect(page).toHaveURL(/\/pt\/conta$/);
@@ -71,8 +78,19 @@ test.describe("Fluxos E2E de Identidade, Sessão HttpOnly, RBAC e LGPD (Fase 3)"
     await page.goto("/pt/conta");
     await expect(page).toHaveURL(/\/pt\/entrar$/);
 
-    // 7. Valida erro inline com senha incorreta e entra novamente com senha correta
-    await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
+    // 7. Valida mensagem inline de formato de e-mail rigoroso (WCAG 1.4.1), erro de senha e login válido
+    const loginEmailInput = page.getByLabel("Endereço de e-mail");
+    await loginEmailInput.fill("fasdf@asd");
+    await loginEmailInput.blur();
+    await expect(
+      page.getByText("Informe um endereço de e-mail válido, como nome@exemplo.com."),
+    ).toBeVisible();
+
+    await loginEmailInput.fill(uniqueEmail);
+    await expect(
+      page.getByText("Informe um endereço de e-mail válido, como nome@exemplo.com."),
+    ).toBeHidden();
+
     await page.getByLabel("Senha", { exact: true }).fill("SenhaErrada2026!");
     await page.getByRole("button", { name: "Entrar" }).click();
     await expect(page.locator("main").getByRole("alert")).toContainText(

@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { createCatalogBillingContainer } from "@/application/billing/container";
 import { createContentContainer } from "@/application/content/container";
 import { parseEnv } from "@/application/env";
 
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 const STATIC_PATHS = [
   "",
   "/sobre",
+  "/cursos",
   "/blog",
   "/gratis",
   "/contato",
@@ -81,6 +83,44 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       }
     } catch {
       // Durante builds sem banco disponível, retorna apenas as rotas institucionais
+    }
+  }
+
+  const billingResult = createCatalogBillingContainer();
+  if (billingResult.ok) {
+    try {
+      const [ptProducts, itProducts] = await Promise.all([
+        billingResult.data.catalogBillingService.listCatalogProducts({ locale: "pt" }),
+        billingResult.data.catalogBillingService.listCatalogProducts({ locale: "it" }),
+      ]);
+      const itById = new Map(itProducts.map((p) => [p.id, p]));
+
+      for (const ptProd of ptProducts) {
+        const itProd = itById.get(ptProd.id);
+        const ptUrl = `${baseUrl}/pt/cursos/${ptProd.slug}`;
+        const itUrl = itProd ? `${baseUrl}/it/cursos/${itProd.slug}` : undefined;
+        const languages: Record<string, string> = { "pt-BR": ptUrl };
+        if (itUrl) languages.it = itUrl;
+
+        entries.push({
+          url: ptUrl,
+          lastModified: now,
+          changeFrequency: "weekly",
+          priority: 0.85,
+          alternates: { languages },
+        });
+        if (itUrl) {
+          entries.push({
+            url: itUrl,
+            lastModified: now,
+            changeFrequency: "weekly",
+            priority: 0.8,
+            alternates: { languages },
+          });
+        }
+      }
+    } catch {
+      // Mantém sitemap funcional durante builds sem banco disponível
     }
   }
 

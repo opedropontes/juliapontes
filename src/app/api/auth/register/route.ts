@@ -17,7 +17,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return errorToJsonResponse(originCheck.error);
   }
 
-  const containerResult = createIdentityContainer();
+  const containerResult = createIdentityContainer(process.env, {
+    requestOrigin: request.nextUrl.origin,
+  });
   if (!containerResult.ok) {
     return errorToJsonResponse(containerResult.error);
   }

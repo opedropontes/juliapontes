@@ -24,6 +24,12 @@ export const envSchema = z.object({
     .optional(),
   WORKER_HEARTBEAT_INTERVAL_MS: z.coerce.number().int().min(1000).max(300_000).default(15_000),
   WORKER_HEARTBEAT_MAX_AGE_MS: z.coerce.number().int().min(5000).max(600_000).default(60_000),
+  WORKER_RECONCILIATION_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(60_000)
+    .max(86_400_000)
+    .default(21_600_000),
   SESSION_SECRET: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().min(32).optional(),
@@ -44,6 +50,9 @@ export const envSchema = z.object({
   R2_ACCESS_KEY_ID: optionalNonEmptyString,
   R2_SECRET_ACCESS_KEY: optionalNonEmptyString,
   R2_ASSETS_BUCKET: optionalNonEmptyString,
+  ASAAS_API_KEY: optionalNonEmptyString,
+  ASAAS_API_BASE_URL: z.string().url().default("https://api-sandbox.asaas.com/v3"),
+  ASAAS_WEBHOOK_TOKEN: optionalNonEmptyString,
 });
 
 /**
@@ -85,6 +94,27 @@ function isLocalLoopbackHttp(appUrl: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Resolve a URL base efetiva para links transacionais (verificação de e-mail, redefinição de senha,
+ * OAuth e sandbox):
+ * - Em produção (qualquer `APP_URL` fora de loopback HTTP), retorna SEMPRE `configuredAppUrl`
+ *   (imune a Host Header Injection / Reset Link Poisoning);
+ * - Em ambiente local (`http://localhost:*` ou `http://127.0.0.1:*`), acompanha automaticamente
+ *   a porta real onde o servidor Next.js subiu (ex.: `:3001`, `:3100`) se `requestOrigin` também
+ *   for um loopback HTTP local válido.
+ */
+export function resolveEffectiveAppUrl(
+  configuredAppUrl: string,
+  requestOrigin?: string | null,
+): string {
+  const canonical = configuredAppUrl.replace(/\/+$/u, "");
+  if (!requestOrigin || !isLocalLoopbackHttp(canonical) || !isLocalLoopbackHttp(requestOrigin)) {
+    return canonical;
+  }
+
+  return new URL(requestOrigin).origin;
 }
 
 /**

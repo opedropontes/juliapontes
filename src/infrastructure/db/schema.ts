@@ -1,5 +1,6 @@
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -10,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /**
  * Papéis RBAC canônicos da plataforma (ADR-0001 / STRIDE §1.1).
@@ -363,4 +365,341 @@ export const contactMessages = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("contact_messages_created_idx").on(table.createdAt)],
+);
+
+// ============================================================================
+// Módulos catalog & billing (Fase 5): 5 Formatos, Cupons, Turmas, Asaas SAQ-A, Entitlements
+// ============================================================================
+
+export const productTypeEnum = pgEnum("product_type", [
+  "RECORDED_COURSE",
+  "DIGITAL_MATERIAL",
+  "LIVE_COHORT",
+  "SUBSCRIPTION_PLAN",
+  "PRIVATE_LESSON_PACK",
+]);
+
+export const productDisciplineEnum = pgEnum("product_discipline", [
+  "ITALIAN",
+  "PORTUGUESE",
+  "BOTH",
+]);
+
+export const languageLevelEnum = pgEnum("language_level", [
+  "A1",
+  "A2",
+  "B1",
+  "B2",
+  "C1",
+  "ALL",
+]);
+
+export const billingIntervalEnum = pgEnum("billing_interval", ["ONE_TIME", "MONTHLY", "ANNUAL"]);
+
+export const meetingProviderEnum = pgEnum("meeting_provider", ["ZOOM", "GOOGLE_MEET"]);
+
+export const couponDiscountTypeEnum = pgEnum("coupon_discount_type", [
+  "PERCENTAGE",
+  "FIXED_CENTS",
+]);
+
+export const orderStatusEnum = pgEnum("order_status", [
+  "PENDING",
+  "PAID",
+  "FAILED",
+  "REFUNDED",
+  "CHARGEBACK",
+  "CANCELED",
+]);
+
+export const paymentMethodEnum = pgEnum("payment_method", ["PIX", "CREDIT_CARD", "BOLETO"]);
+
+export const subscriptionStatusEnum = pgEnum("subscription_status", [
+  "TRIALING",
+  "ACTIVE",
+  "PAST_DUE",
+  "CANCELED",
+  "EXPIRED",
+]);
+
+export const entitlementSourceEnum = pgEnum("entitlement_source", [
+  "ORDER",
+  "SUBSCRIPTION",
+  "MANUAL_GRANT",
+]);
+
+export const entitlementStatusEnum = pgEnum("entitlement_status", [
+  "ACTIVE",
+  "REVOKED",
+  "EXPIRED",
+]);
+
+/**
+ * Catálogo unificado de produtos comercializados nos 5 formatos (preços sempre em centavos BRL).
+ */
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey(),
+    productType: productTypeEnum("product_type").notNull(),
+    discipline: productDisciplineEnum("discipline").notNull().default("ITALIAN"),
+    level: languageLevelEnum("level").notNull().default("ALL"),
+    priceCents: integer("price_cents").notNull(),
+    currency: text("currency").notNull().default("BRL"),
+    billingInterval: billingIntervalEnum("billing_interval").notNull().default("ONE_TIME"),
+    maxInstallments: integer("max_installments").notNull().default(1),
+    creditsGranted: integer("credits_granted").notNull().default(0),
+    includesAiTutor: boolean("includes_ai_tutor").notNull().default(false),
+    aiDailyQuotaOverride: integer("ai_daily_quota_override"),
+    coverImagePath: text("cover_image_path"),
+    status: contentStatusEnum("status").notNull().default("PUBLISHED"),
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("products_price_cents_non_negative", sql`${table.priceCents} >= 0`),
+    check("products_max_installments_range", sql`${table.maxInstallments} >= 1 AND ${table.maxInstallments} <= 12`),
+    index("products_status_position_idx").on(table.status, table.position),
+  ],
+);
+
+/**
+ * Traduções bilíngues dos produtos (`PT-BR` e/ou `IT`) com destaque curricular estruturado.
+ */
+export const productTranslations = pgTable(
+  "product_translations",
+  {
+    id: uuid("id").primaryKey(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    locale: localeEnum("locale").notNull(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    subtitle: text("subtitle").notNull(),
+    description: text("description").notNull(),
+    highlightsJson: jsonb("highlights_json").$type<readonly string[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("product_translations_product_locale_unique").on(table.productId, table.locale),
+    uniqueIndex("product_translations_locale_slug_unique").on(table.locale, table.slug),
+  ],
+);
+
+/**
+ * Turmas ao vivo com trava física `CHECK (enrolled_count <= max_seats)` contra overbooking.
+ */
+export const cohorts = pgTable(
+  "cohorts",
+  {
+    id: uuid("id").primaryKey(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    maxSeats: integer("max_seats").notNull(),
+    enrolledCount: integer("enrolled_count").notNull().default(0),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    meetingProvider: meetingProviderEnum("meeting_provider").notNull().default("ZOOM"),
+    meetingUrl: text("meeting_url"),
+    scheduleDescriptionPt: text("schedule_description_pt").notNull(),
+    scheduleDescriptionIt: text("schedule_description_it").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("cohorts_enrolled_lte_max_seats", sql`${table.enrolledCount} >= 0 AND ${table.enrolledCount} <= ${table.maxSeats}`),
+    index("cohorts_product_id_idx").on(table.productId),
+  ],
+);
+
+/**
+ * Cupons promocionais validados exclusivamente no servidor.
+ */
+export const coupons = pgTable(
+  "coupons",
+  {
+    id: uuid("id").primaryKey(),
+    code: text("code").notNull(),
+    discountType: couponDiscountTypeEnum("discount_type").notNull(),
+    discountValue: integer("discount_value").notNull(),
+    maxUses: integer("max_uses"),
+    currentUses: integer("current_uses").notNull().default(0),
+    validFrom: timestamp("valid_from", { withTimezone: true }),
+    validUntil: timestamp("valid_until", { withTimezone: true }),
+    applicableProductIds: jsonb("applicable_product_ids").$type<readonly string[] | null>(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("coupons_code_unique_idx").on(table.code)],
+);
+
+/**
+ * Pedidos financeiros (SAQ-A: nunca armazena PAN/CVV de cartão).
+ */
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    couponId: uuid("coupon_id").references(() => coupons.id, { onDelete: "set null" }),
+    status: orderStatusEnum("status").notNull().default("PENDING"),
+    subtotalCents: integer("subtotal_cents").notNull(),
+    discountCents: integer("discount_cents").notNull().default(0),
+    totalCents: integer("total_cents").notNull(),
+    currency: text("currency").notNull().default("BRL"),
+    paymentMethod: paymentMethodEnum("payment_method").notNull(),
+    installments: integer("installments").notNull().default(1),
+    provider: text("provider").notNull().default("ASAAS"),
+    providerPaymentId: text("provider_payment_id"),
+    providerCheckoutUrl: text("provider_checkout_url"),
+    pixCopyPaste: text("pix_copy_paste"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("orders_idempotency_key_unique_idx").on(table.idempotencyKey),
+    uniqueIndex("orders_provider_payment_id_unique_idx").on(table.providerPaymentId),
+    index("orders_user_id_idx").on(table.userId),
+    index("orders_status_created_idx").on(table.status, table.createdAt),
+  ],
+);
+
+/**
+ * Itens de um pedido (vincula produto e turma ao vivo quando aplicável).
+ */
+export const orderItems = pgTable(
+  "order_items",
+  {
+    id: uuid("id").primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    cohortId: uuid("cohort_id").references(() => cohorts.id, { onDelete: "set null" }),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+  },
+  (table) => [index("order_items_order_id_idx").on(table.orderId)],
+);
+
+/**
+ * Assinaturas recorrentes (Clube de Estudos mensal/anual).
+ */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    provider: text("provider").notNull().default("ASAAS"),
+    providerSubscriptionId: text("provider_subscription_id").notNull(),
+    status: subscriptionStatusEnum("status").notNull().default("TRIALING"),
+    currentPeriodStart: timestamp("current_period_start", { withTimezone: true }),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("subscriptions_provider_sub_id_unique_idx").on(table.providerSubscriptionId),
+    index("subscriptions_user_id_idx").on(table.userId),
+  ],
+);
+
+/**
+ * Fonte única de verdade para autorização de acesso a cursos, materiais, turmas, clube e Tutor IA.
+ */
+export const entitlements = pgTable(
+  "entitlements",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "restrict" }),
+    cohortId: uuid("cohort_id").references(() => cohorts.id, { onDelete: "set null" }),
+    sourceType: entitlementSourceEnum("source_type").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    status: entitlementStatusEnum("status").notNull().default("ACTIVE"),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    grantedByAdminId: uuid("granted_by_admin_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+  },
+  (table) => [
+    uniqueIndex("entitlements_source_unique_idx").on(
+      table.userId,
+      table.productId,
+      table.sourceType,
+      table.sourceId,
+    ),
+    index("entitlements_user_status_idx").on(table.userId, table.status),
+  ],
+);
+
+/**
+ * Eventos de webhook recebidos de provedores de pagamento com chave única de idempotência.
+ */
+export const paymentWebhookEvents = pgTable(
+  "payment_webhook_events",
+  {
+    id: uuid("id").primaryKey(),
+    provider: text("provider").notNull(),
+    providerEventId: text("provider_event_id").notNull(),
+    eventType: text("event_type").notNull(),
+    payloadJson: jsonb("payload_json").$type<Readonly<Record<string, unknown>>>().notNull(),
+    processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
+    processingError: text("processing_error"),
+  },
+  (table) => [
+    uniqueIndex("payment_webhook_provider_event_unique_idx").on(
+      table.provider,
+      table.providerEventId,
+    ),
+  ],
+);
+
+/**
+ * Ledger imutável de créditos de aulas particulares 1-a-1 (creditado por pacotes pagos
+ * na Fase 5 e debitado/estornado no agendamento na Fase 8).
+ */
+export const lessonCreditLedger = pgTable(
+  "lesson_credit_ledger",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    delta: integer("delta").notNull(),
+    reason: text("reason").notNull(),
+    referenceId: uuid("reference_id").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("lesson_credit_ledger_ref_reason_unique_idx").on(
+      table.userId,
+      table.reason,
+      table.referenceId,
+    ),
+    index("lesson_credit_ledger_user_id_idx").on(table.userId),
+  ],
 );

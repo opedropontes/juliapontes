@@ -88,7 +88,7 @@ export default async function HomePage({
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
-                href="/gratis"
+                href="/cursos"
                 className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-5 py-3 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
               >
                 {tHome("primaryCta")}

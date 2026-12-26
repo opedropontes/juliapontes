@@ -58,6 +58,11 @@ export async function SiteFooter({ locale, settings }: SiteFooterProps) {
               </Link>
             </li>
             <li>
+              <Link href="/cursos" className="text-[var(--color-primary)] hover:underline">
+                {tNav("catalog")}
+              </Link>
+            </li>
+            <li>
               <Link href="/gratis" className="text-[var(--color-primary)] hover:underline">
                 {tNav("freeArea")}
               </Link>

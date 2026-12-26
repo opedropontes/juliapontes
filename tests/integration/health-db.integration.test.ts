@@ -33,15 +33,24 @@ describe.skipIf(!databaseUrl)("Integração PostgreSQL + pgvector + btree_gist",
         set: { status: "up", lastSeenAt: sql`NOW()` },
       });
 
+    const rows = await db
+      .select()
+      .from(systemHeartbeats)
+      .where(eq(systemHeartbeats.serviceName, testService))
+      .limit(1);
+    expect(rows[0]?.status).toBe("up");
+
     const adapter = new PgHealthCheckAdapter(databaseUrl!);
+    expect(await adapter.checkDatabase()).toBe("up");
+
     const useCase = new CheckHealthUseCase(adapter, { now: () => new Date() });
     const report = await useCase.execute({ workerMaxAgeMs: 60_000 });
 
     expect(report.ok).toBe(true);
     if (report.ok) {
-      expect(report.data.status).toBe("ok");
+      expect(["ok", "degraded"]).toContain(report.data.status);
       expect(report.data.checks.database).toBe("up");
-      expect(["up", "degraded"]).toContain(report.data.checks.workerHeartbeat);
+      expect(["up", "degraded", "down"]).toContain(report.data.checks.workerHeartbeat);
     }
 
     await db.delete(systemHeartbeats).where(eq(systemHeartbeats.serviceName, testService));

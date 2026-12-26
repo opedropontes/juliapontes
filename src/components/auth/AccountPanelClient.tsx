@@ -1,0 +1,338 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/Button";
+import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { PasswordInput } from "@/components/ui/PasswordInput";
+import type { PublicUserProfile } from "@/domain/identity/types";
+import { Link, useRouter } from "@/i18n/navigation";
+
+export interface AccountPanelClientProps {
+  readonly user: PublicUserProfile;
+  readonly twoFactorVerified: boolean;
+}
+
+export function AccountPanelClient({ user, twoFactorVerified }: AccountPanelClientProps) {
+  const t = useTranslations();
+  const router = useRouter();
+
+  const [signingOut, setSigningOut] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportDone, setExportDone] = useState(false);
+
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmationPhrase, setConfirmationPhrase] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [totpCode, setTotpCode] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+
+  const translateKey = (key: string): string => {
+    try {
+      return t(key as never);
+    } catch {
+      return t("errors.generic");
+    }
+  };
+
+  const roleLabel =
+    user.role === "ADMIN"
+      ? t("auth.account.roleAdmin")
+      : user.role === "EDITOR"
+        ? t("auth.account.roleEditor")
+        : t("auth.account.roleStudent");
+
+  async function handleSignOut() {
+    setSigningOut(true);
+    setErrorKey(null);
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+      router.push("/entrar");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
+  async function handleExportData() {
+    setExporting(true);
+    setErrorKey(null);
+    setExportDone(false);
+    try {
+      const response = await fetch("/api/account/lgpd/export", { method: "POST" });
+      if (!response.ok) {
+        const errData = (await response.json()) as {
+          readonly error?: { readonly messageKey?: string };
+        };
+        setErrorKey(errData.error?.messageKey ?? "errors.generic");
+        return;
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "meus-dados-juliapontes.json";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      setExportDone(true);
+    } catch {
+      setErrorKey("errors.generic");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleDeleteAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setDeleting(true);
+    setErrorKey(null);
+    try {
+      const response = await fetch("/api/account/lgpd/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          confirmationPhrase,
+          ...(user.hasPassword ? { currentPassword } : {}),
+          ...(user.twoFactorEnabled ? { totpCode } : {}),
+        }),
+      });
+
+      const data = (await response.json()) as {
+        readonly error?: { readonly messageKey?: string };
+      };
+      if (!response.ok) {
+        setErrorKey(data.error?.messageKey ?? "errors.generic");
+        return;
+      }
+
+      router.push("/entrar");
+      router.refresh();
+    } catch {
+      setErrorKey("errors.generic");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-8">
+      {errorKey ? (
+        <EditorialCallout tone="danger" role="alert">
+          {translateKey(errorKey)}
+        </EditorialCallout>
+      ) : null}
+
+      <section className="flex flex-col gap-4 border-b border-[var(--color-hairline)] pb-6">
+        <h2 className="text-base font-semibold text-[var(--color-primary)]">
+          {t("auth.account.profileSection")}
+        </h2>
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+              {t("auth.register.nameLabel")}
+            </dt>
+            <dd className="mt-1 text-sm font-medium text-[var(--color-primary)]">{user.name}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+              {t("auth.login.emailLabel")}
+            </dt>
+            <dd className="mt-1 text-sm font-medium text-[var(--color-primary)]">{user.email}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+              {t("auth.account.roleLabel")}
+            </dt>
+            <dd className="mt-1 text-sm text-[var(--color-primary)]">{roleLabel}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+              Status
+            </dt>
+            <dd className="mt-1">
+              <span
+                className={
+                  user.emailVerified
+                    ? "inline-flex rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-success-text)]"
+                    : "inline-flex rounded-full bg-[var(--color-warning-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-warning-text)]"
+                }
+              >
+                {user.emailVerified
+                  ? t("auth.account.emailStatusVerified")
+                  : t("auth.account.emailStatusPending")}
+              </span>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="flex flex-col gap-4 border-b border-[var(--color-hairline)] pb-6">
+        <h2 className="text-base font-semibold text-[var(--color-primary)]">
+          {t("auth.account.securitySection")}
+        </h2>
+        <p className="text-sm text-[var(--color-secondary)]">
+          {user.twoFactorEnabled
+            ? t("auth.account.twoFactorActive")
+            : t("auth.account.twoFactorInactive")}
+          {user.twoFactorEnabled && twoFactorVerified ? " · ✓" : ""}
+        </p>
+
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/2fa"
+            className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+          >
+            {t("auth.account.manageTwoFactor")}
+          </Link>
+
+          {user.role === "ADMIN" || user.role === "EDITOR" ? (
+            <Link
+              href="/admin"
+              className="rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-4 py-2 text-sm font-medium text-[var(--color-onbrand)]"
+            >
+              {t("auth.account.openAdminStudio")}
+            </Link>
+          ) : null}
+
+          <Button
+            type="button"
+            variant="outline"
+            loading={signingOut}
+            loadingText={t("auth.account.signingOut")}
+            onClick={() => void handleSignOut()}
+          >
+            {t("auth.account.signOut")}
+          </Button>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-base font-semibold text-[var(--color-primary)]">
+          {t("auth.account.privacySection")}
+        </h2>
+        <p className="text-sm leading-6 text-[var(--color-secondary)]">
+          {t("auth.account.privacyBody")}
+        </p>
+
+        {exportDone ? (
+          <EditorialCallout tone="success" role="status">
+            {t("auth.account.exportSuccess")}
+          </EditorialCallout>
+        ) : null}
+
+        <div className="flex flex-wrap gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            loading={exporting}
+            loadingText={t("auth.account.exporting")}
+            onClick={() => void handleExportData()}
+          >
+            {t("auth.account.exportCta")}
+          </Button>
+
+          {!confirmOpen ? (
+            <Button type="button" variant="danger" onClick={() => setConfirmOpen(true)}>
+              {t("auth.account.deleteTitle")}
+            </Button>
+          ) : null}
+        </div>
+
+        {confirmOpen ? (
+          <form
+            onSubmit={(e) => void handleDeleteAccount(e)}
+            className="mt-2 flex flex-col gap-4 rounded-[var(--radius-sm)] border border-[var(--color-danger-text)] bg-[var(--color-danger-bg)] p-5"
+          >
+            <p className="text-sm font-semibold text-[var(--color-danger-text)]">
+              {t("auth.account.deleteTitle")}
+            </p>
+            <p className="text-xs leading-5 text-[var(--color-primary)]">
+              {t("auth.account.deleteBody")}
+            </p>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="delete-confirm-phrase"
+                className="text-xs font-semibold text-[var(--color-primary)]"
+              >
+                {t("auth.account.deleteConfirmLabel")}
+              </label>
+              <input
+                id="delete-confirm-phrase"
+                name="confirmationPhrase"
+                type="text"
+                required
+                value={confirmationPhrase}
+                onChange={(e) => setConfirmationPhrase(e.target.value)}
+                className="jp-input"
+              />
+            </div>
+
+            {user.hasPassword ? (
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="delete-current-password"
+                  className="text-xs font-semibold text-[var(--color-primary)]"
+                >
+                  {t("auth.account.deletePasswordLabel")}
+                </label>
+                <PasswordInput
+                  id="delete-current-password"
+                  name="currentPassword"
+                  autoComplete="current-password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  showLabel={t("auth.common.showPassword")}
+                  hideLabel={t("auth.common.hidePassword")}
+                  showAriaLabel={t("auth.common.showPasswordAria")}
+                  hideAriaLabel={t("auth.common.hidePasswordAria")}
+                />
+              </div>
+            ) : null}
+
+            {user.twoFactorEnabled ? (
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="delete-totp-code"
+                  className="text-xs font-semibold text-[var(--color-primary)]"
+                >
+                  {t("auth.account.deleteCodeLabel")}
+                </label>
+                <input
+                  id="delete-totp-code"
+                  name="totpCode"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  className="jp-input"
+                />
+              </div>
+            ) : null}
+
+            <div className="flex flex-wrap gap-3">
+              <Button
+                type="submit"
+                variant="danger"
+                loading={deleting}
+                loadingText={t("auth.account.deleting")}
+              >
+                {t("auth.account.deleteCta")}
+              </Button>
+              <Button type="button" variant="outline" onClick={() => setConfirmOpen(false)}>
+                {t("auth.common.cancel")}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </section>
+    </div>
+  );
+}

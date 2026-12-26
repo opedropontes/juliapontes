@@ -1,0 +1,42 @@
+import { redirect } from "next/navigation";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AccountPanelClient } from "@/components/auth/AccountPanelClient";
+import { AuthPageShell } from "@/components/auth/AuthPageShell";
+import { toPublicUserProfile } from "@/domain/identity/types";
+import { getServerSessionActor } from "@/infrastructure/http/auth-http";
+
+export const dynamic = "force-dynamic";
+
+export default async function AccountPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  const resolvedLocale = locale === "it" ? "it" : "pt";
+  setRequestLocale(resolvedLocale);
+
+  const { actor } = await getServerSessionActor();
+  if (!actor) {
+    redirect(`/${resolvedLocale}/entrar`);
+  }
+
+  const t = await getTranslations("auth.account");
+  const profile = toPublicUserProfile(actor.user, actor.twoFactorEnabled);
+
+  return (
+    <AuthPageShell
+      locale={resolvedLocale}
+      currentPath="/conta"
+      eyebrow={t("eyebrow")}
+      title={t("title")}
+      subtitle={t("subtitle")}
+      maxWidthClass="max-w-[720px]"
+    >
+      <AccountPanelClient
+        user={profile}
+        twoFactorVerified={actor.twoFactorVerifiedAt !== null}
+      />
+    </AuthPageShell>
+  );
+}

@@ -73,6 +73,8 @@ erDiagram
 - **`totp_credentials`**: `user_id` (unique), `secret_encrypted` (AES-256-GCM), `backup_codes_hashed` (jsonb), `enabled_at`. **Regra:** usuários `ADMIN` sem `two_factor_verified_at` na sessão ficam bloqueados de acessar `/admin` e APIs administrativas (exceto tela de setup/verificação 2FA).
 - **`audit_logs`**: `id`, `actor_user_id`, `action`, `resource_type`, `resource_id`, `metadata_safe` (sem PII), `ip_hash`, `created_at` (append-only).
 - **`consent_records`**: `id`, `user_id` (nullable para visitante anônimo com `consent_token_hash`), `policy_version`, `locale`, `external_media_accepted`, `analytics_accepted`, `marketing_accepted`, `decided_at` (append-only para comprovação de consentimento/revogação perante ANPD/Garante).
+- **`email_verification_tokens`** & **`password_reset_tokens`**: `id`, `user_id`, `token_hash` (unique SHA-256), `expires_at`, `used_at`, `created_at` (tokens descartáveis de uso único).
+- **`auth_rate_limits`**: `key_hash` (PK HMAC-SHA256 — zero IP/e-mail bruto), `attempts`, `window_started_at`, `locked_until` (proteção anti-força-bruta persistida no PostgreSQL sem exigir Redis na OCI).
 
 ### 3.2 Conteúdo Bilíngue & Área Gratuita (`content`)
 - **`blog_posts`** + **`blog_post_translations`**: `slug` (unique por `locale`), `discipline` (`'ITALIAN' | 'PORTUGUESE' | 'CULTURE'`), `status` (`'DRAFT' | 'PUBLISHED' | 'ARCHIVED'`), `title`, `excerpt`, `content_json` (Tiptap JSON), `seo_title`, `seo_description`, `cover_r2_key`, `published_at`.

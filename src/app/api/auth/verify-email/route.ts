@@ -1,0 +1,41 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { verifyEmailSchema } from "@/application/contracts/identity.contracts";
+import { createIdentityContainer } from "@/application/identity/container";
+import {
+  enforceSameOriginMutation,
+  errorToJsonResponse,
+  extractRequestContext,
+  parseJsonBody,
+} from "@/infrastructure/http/auth-http";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const originCheck = enforceSameOriginMutation(request);
+  if (!originCheck.ok) {
+    return errorToJsonResponse(originCheck.error);
+  }
+
+  const containerResult = createIdentityContainer();
+  if (!containerResult.ok) {
+    return errorToJsonResponse(containerResult.error);
+  }
+
+  const bodyResult = await parseJsonBody(request, verifyEmailSchema);
+  if (!bodyResult.ok) {
+    return errorToJsonResponse(bodyResult.error);
+  }
+
+  const result = await containerResult.data.identityService.verifyEmail(
+    bodyResult.data.token,
+    extractRequestContext(request),
+  );
+  if (!result.ok) {
+    return errorToJsonResponse(result.error);
+  }
+
+  return NextResponse.json(result.data, {
+    status: 200,
+    headers: { "Cache-Control": "no-store" },
+  });
+}

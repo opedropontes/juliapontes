@@ -34,18 +34,27 @@ const securityHeaders = [
     value: "camera=(), geolocation=(), microphone=(self)",
   },
   {
+    key: "Cross-Origin-Opener-Policy",
+    value: "same-origin-allow-popups",
+  },
+  {
+    key: "Cross-Origin-Resource-Policy",
+    value: "same-origin",
+  },
+  {
     key: "Content-Security-Policy",
     value: [
       "default-src 'self'",
+      "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'none'",
       "form-action 'self'",
       "img-src 'self' data: blob:",
       "font-src 'self'",
       "style-src 'self' 'unsafe-inline'",
-      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+      `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
       "frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com",
-      `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+      `connect-src 'self' https://challenges.cloudflare.com${isDev ? " ws: wss:" : ""}`,
     ].join("; "),
   },
 ];

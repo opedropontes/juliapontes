@@ -1,0 +1,53 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { loginWithPasswordSchema } from "@/application/contracts/identity.contracts";
+import { createIdentityContainer } from "@/application/identity/container";
+import {
+  attachSessionCookie,
+  enforceSameOriginMutation,
+  errorToJsonResponse,
+  extractRequestContext,
+  parseJsonBody,
+} from "@/infrastructure/http/auth-http";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const originCheck = enforceSameOriginMutation(request);
+  if (!originCheck.ok) {
+    return errorToJsonResponse(originCheck.error);
+  }
+
+  const containerResult = createIdentityContainer();
+  if (!containerResult.ok) {
+    return errorToJsonResponse(containerResult.error);
+  }
+
+  const bodyResult = await parseJsonBody(request, loginWithPasswordSchema);
+  if (!bodyResult.ok) {
+    return errorToJsonResponse(bodyResult.error);
+  }
+
+  const { identityService, isProductionHttps } = containerResult.data;
+  const result = await identityService.loginWithPassword(
+    bodyResult.data,
+    extractRequestContext(request),
+  );
+  if (!result.ok) {
+    return errorToJsonResponse(result.error);
+  }
+
+  const response = NextResponse.json(
+    {
+      user: result.data.user,
+      requiresTwoFactor: result.data.requiresTwoFactor,
+    },
+    { status: 200, headers: { "Cache-Control": "no-store" } },
+  );
+  attachSessionCookie(
+    response,
+    result.data.rawSessionToken,
+    result.data.sessionExpiresAt,
+    isProductionHttps,
+  );
+  return response;
+}

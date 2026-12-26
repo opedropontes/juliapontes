@@ -12,7 +12,7 @@ Este é o índice central da documentação do projeto **Júlia Pontes** (Tier 3
 | [`design/`](./design/) | Design System editorial, tokens, a11y e arquivo FigCraft | [Especificação do Design System](./design/design-system.md) · [Tokens CSS/Tailwind (`tokens.css`)](./design/tokens.css) · [FigCraft (`juliapontes.figcraft`)](./design/juliapontes.figcraft) |
 | [`planning/`](./planning/) | Roadmap incremental interno e registro vivo de dívidas técnicas | [Roadmap de Fases](./planning/roadmap-fases.md) · [Dívidas Técnicas](./planning/dividas-tecnicas.md) |
 | [`operations/`](./operations/) | Operação Dia 2, Coolify, backups R2, rollback, alertas e hardening | [Runbook de Operação Dia 2](./operations/dia-2-runbook.md) |
-| [`handoffs/`](./handoffs/) | Passagem formal de bastão obrigatória ao fim de cada fase | [Fase 00 — Desenho e Arquitetura](./handoffs/fase-00-desenho-arquitetura.md) · [Fase 01 — Design System & FigCraft](./handoffs/fase-01-design-system-figcraft.md) · [Fase 02 — Scaffold Técnico](./handoffs/fase-02-scaffold-tecnico.md) |
+| [`handoffs/`](./handoffs/) | Passagem formal de bastão obrigatória ao fim de cada fase | [Fase 00 — Desenho e Arquitetura](./handoffs/fase-00-desenho-arquitetura.md) · [Fase 01 — Design System & FigCraft](./handoffs/fase-01-design-system-figcraft.md) · [Fase 02 — Scaffold Técnico](./handoffs/fase-02-scaffold-tecnico.md) · [Fase 03 — Identidade, Auth, 2FA e LGPD](./handoffs/fase-03-identidade-auth-2fa-lgpd.md) |
 
 ## Regras de Manutenção Documental
 

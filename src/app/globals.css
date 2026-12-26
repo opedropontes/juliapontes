@@ -132,6 +132,47 @@ body {
   outline-offset: 2px;
 }
 
+/* Acessibilidade: oculta visualmente mantendo no leitor de tela */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* Validação após interação (:user-invalid — Modern Web Guidance) */
+.jp-input {
+  width: 100%;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-surface);
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  color: var(--color-primary);
+  transition:
+    border-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1),
+    background-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.jp-input:focus {
+  border-color: var(--color-brand-primary);
+}
+
+.jp-input:is(:user-invalid, [aria-invalid="true"]) {
+  border-color: var(--color-danger-text);
+  background-color: var(--color-danger-bg);
+}
+
+.jp-input:user-valid {
+  border-color: var(--color-success-text);
+}
+
 /* Skeleton shimmer habilitado apenas quando o usuário não prefere movimento reduzido */
 .jp-skeleton {
   background-color: var(--color-subtle);

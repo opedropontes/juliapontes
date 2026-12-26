@@ -1,0 +1,40 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createIdentityContainer } from "@/application/identity/container";
+import {
+  clearSessionCookie,
+  enforceSameOriginMutation,
+  errorToJsonResponse,
+  extractRequestContext,
+  resolveAuthenticatedActorFromCookies,
+} from "@/infrastructure/http/auth-http";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const originCheck = enforceSameOriginMutation(request);
+  if (!originCheck.ok) {
+    return errorToJsonResponse(originCheck.error);
+  }
+
+  const containerResult = createIdentityContainer();
+  if (!containerResult.ok) {
+    return errorToJsonResponse(containerResult.error);
+  }
+
+  const container = containerResult.data;
+  const { rawToken } = await resolveAuthenticatedActorFromCookies(container);
+  await container.identityService.logout(rawToken, extractRequestContext(request));
+
+  const response = NextResponse.json(
+    { loggedOut: true },
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "no-store",
+        "Clear-Site-Data": '"cache"',
+      },
+    },
+  );
+  clearSessionCookie(response, container.isProductionHttps);
+  return response;
+}

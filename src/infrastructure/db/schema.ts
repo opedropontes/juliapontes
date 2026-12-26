@@ -1,4 +1,5 @@
 import {
+  type AnyPgColumn,
   boolean,
   check,
   index,
@@ -701,5 +702,322 @@ export const lessonCreditLedger = pgTable(
       table.referenceId,
     ),
     index("lesson_credit_ledger_user_id_idx").on(table.userId),
+  ],
+);
+
+// ============================================================================
+// Módulo `lms` — Área do Aluno (EAD), Progresso, PDFs, Certificados, Quizzes & Tarefas (Fase 6)
+// ============================================================================
+
+export const commentStatusEnum = pgEnum("comment_status", ["VISIBLE", "HIDDEN", "FLAGGED"]);
+
+export const quizQuestionTypeEnum = pgEnum("quiz_question_type", [
+  "MULTIPLE_CHOICE",
+  "FILL_BLANK",
+]);
+
+export const assignmentSubmissionStatusEnum = pgEnum("assignment_submission_status", [
+  "SUBMITTED",
+  "IN_REVIEW",
+  "GRADED",
+  "RESUBMISSION_REQUESTED",
+]);
+
+/**
+ * Curso EAD vinculado 1:1 a um `product` do catálogo (`RECORDED_COURSE`, `LIVE_COHORT`,
+ * `DIGITAL_MATERIAL` ou `SUBSCRIPTION_PLAN`).
+ */
+export const courses = pgTable(
+  "courses",
+  {
+    id: uuid("id").primaryKey(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    workloadHours: integer("workload_hours").notNull().default(10),
+    certificateEnabled: boolean("certificate_enabled").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("courses_product_id_unique_idx").on(table.productId),
+    check("courses_workload_non_negative", sql`${table.workloadHours} >= 0`),
+  ],
+);
+
+/**
+ * Módulos ordenados dentro de um curso EAD.
+ */
+export const modules = pgTable(
+  "modules",
+  {
+    id: uuid("id").primaryKey(),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+    titlePt: text("title_pt").notNull(),
+    titleIt: text("title_it").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("modules_course_pos_idx").on(table.courseId, table.position)],
+);
+
+/**
+ * Aulas individuais de um módulo, com suporte plugável de vídeo (`VideoProviderPort` / `DT-01`).
+ */
+export const lessons = pgTable(
+  "lessons",
+  {
+    id: uuid("id").primaryKey(),
+    moduleId: uuid("module_id")
+      .notNull()
+      .references(() => modules.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+    videoProvider: videoProviderEnum("video_provider"),
+    videoExternalId: text("video_external_id"),
+    durationSeconds: integer("duration_seconds").notNull().default(0),
+    isFreePreview: boolean("is_free_preview").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("lessons_module_pos_idx").on(table.moduleId, table.position)],
+);
+
+/**
+ * Conteúdo editorial traduzido de cada aula (`PT-BR` e `IT`).
+ */
+export const lessonTranslations = pgTable(
+  "lesson_translations",
+  {
+    id: uuid("id").primaryKey(),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    locale: localeEnum("locale").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    contentNotes: text("content_notes").notNull(),
+  },
+  (table) => [
+    uniqueIndex("lesson_translations_lesson_locale_unique_idx").on(table.lessonId, table.locale),
+  ],
+);
+
+/**
+ * Anexos protegidos no Cloudflare R2 (PDFs com marca d'água dinâmica via `pdf-lib` <= 25 MB, áudios).
+ */
+export const lessonAttachments = pgTable(
+  "lesson_attachments",
+  {
+    id: uuid("id").primaryKey(),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    titlePt: text("title_pt").notNull(),
+    titleIt: text("title_it").notNull(),
+    r2ObjectKey: text("r2_object_key").notNull(),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    fileSizeBytes: integer("file_size_bytes").notNull().default(0),
+    applyWatermark: boolean("apply_watermark").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("lesson_attachments_lesson_id_idx").on(table.lessonId)],
+);
+
+/**
+ * Progresso individual por aula e aluno.
+ */
+export const lessonProgress = pgTable(
+  "lesson_progress",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    lastPositionSeconds: integer("last_position_seconds").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("lesson_progress_user_lesson_unique_idx").on(table.userId, table.lessonId),
+    index("lesson_progress_user_id_idx").on(table.userId),
+  ],
+);
+
+/**
+ * Certificados de conclusão emitidos com código verificável público (`JP-YYYY-XXXXXX`).
+ */
+export const certificates = pgTable(
+  "certificates",
+  {
+    id: uuid("id").primaryKey(),
+    verificationCode: text("verification_code").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    studentNameSnapshot: text("student_name_snapshot").notNull(),
+    courseTitleSnapshot: text("course_title_snapshot").notNull(),
+    workloadHours: integer("workload_hours").notNull(),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("certificates_verification_code_unique_idx").on(table.verificationCode),
+    uniqueIndex("certificates_user_course_unique_idx").on(table.userId, table.courseId),
+  ],
+);
+
+/**
+ * Dúvidas e respostas em aulas (texto plano seguro contra XSS, profundidade máxima de 1 nível).
+ */
+export const lessonComments = pgTable(
+  "lesson_comments",
+  {
+    id: uuid("id").primaryKey(),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    parentCommentId: uuid("parent_comment_id").references(
+      (): AnyPgColumn => lessonComments.id,
+      { onDelete: "cascade" },
+    ),
+    body: text("body").notNull(),
+    status: commentStatusEnum("status").notNull().default("VISIBLE"),
+    answeredByTeacherAt: timestamp("answered_by_teacher_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("lesson_comments_lesson_id_idx").on(table.lessonId, table.createdAt)],
+);
+
+/**
+ * Quizzes interativos vinculados a uma aula.
+ */
+export const quizzes = pgTable(
+  "quizzes",
+  {
+    id: uuid("id").primaryKey(),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    titlePt: text("title_pt").notNull(),
+    titleIt: text("title_it").notNull(),
+    passingScorePct: integer("passing_score_pct").notNull().default(70),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("quizzes_lesson_id_unique_idx").on(table.lessonId),
+    check(
+      "quizzes_passing_score_range",
+      sql`${table.passingScorePct} >= 0 AND ${table.passingScorePct} <= 100`,
+    ),
+  ],
+);
+
+/**
+ * Questões de múltipla escolha ou preencher lacunas de um quiz.
+ */
+export const quizQuestions = pgTable(
+  "quiz_questions",
+  {
+    id: uuid("id").primaryKey(),
+    quizId: uuid("quiz_id")
+      .notNull()
+      .references(() => quizzes.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+    questionType: quizQuestionTypeEnum("question_type").notNull(),
+    promptPt: text("prompt_pt").notNull(),
+    promptIt: text("prompt_it").notNull(),
+    optionsJson: jsonb("options_json")
+      .$type<readonly { readonly key: string; readonly labelPt: string; readonly labelIt: string }[]>()
+      .notNull()
+      .default([]),
+    correctAnswer: text("correct_answer").notNull(),
+    explanationPt: text("explanation_pt").notNull(),
+    explanationIt: text("explanation_it").notNull(),
+  },
+  (table) => [index("quiz_questions_quiz_pos_idx").on(table.quizId, table.position)],
+);
+
+/**
+ * Tentativas submetidas e corrigidas no servidor.
+ */
+export const quizAttempts = pgTable(
+  "quiz_attempts",
+  {
+    id: uuid("id").primaryKey(),
+    quizId: uuid("quiz_id")
+      .notNull()
+      .references(() => quizzes.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    answersJson: jsonb("answers_json")
+      .$type<Readonly<Record<string, string>>>()
+      .notNull(),
+    scorePct: integer("score_pct").notNull(),
+    passed: boolean("passed").notNull(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("quiz_attempts_user_quiz_idx").on(table.userId, table.quizId)],
+);
+
+/**
+ * Tarefas práticas (redação em texto, envio de PDF ou gravação de áudio para pronúncia).
+ */
+export const assignments = pgTable(
+  "assignments",
+  {
+    id: uuid("id").primaryKey(),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    titlePt: text("title_pt").notNull(),
+    titleIt: text("title_it").notNull(),
+    instructionsPt: text("instructions_pt").notNull(),
+    instructionsIt: text("instructions_it").notNull(),
+    allowPdfUpload: boolean("allow_pdf_upload").notNull().default(true),
+    allowAudioUpload: boolean("allow_audio_upload").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("assignments_lesson_id_unique_idx").on(table.lessonId)],
+);
+
+/**
+ * Entregas de tarefas pelos alunos e fila de correção da professora.
+ */
+export const assignmentSubmissions = pgTable(
+  "assignment_submissions",
+  {
+    id: uuid("id").primaryKey(),
+    assignmentId: uuid("assignment_id")
+      .notNull()
+      .references(() => assignments.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    submissionText: text("submission_text"),
+    attachmentR2Key: text("attachment_r2_key"),
+    attachmentFileName: text("attachment_file_name"),
+    attachmentMimeType: text("attachment_mime_type"),
+    attachmentSizeBytes: integer("attachment_size_bytes"),
+    status: assignmentSubmissionStatusEnum("status").notNull().default("SUBMITTED"),
+    teacherFeedbackText: text("teacher_feedback_text"),
+    grade: text("grade"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    gradedAt: timestamp("graded_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("assignment_submissions_user_assignment_idx").on(table.userId, table.assignmentId),
+    index("assignment_submissions_status_idx").on(table.status),
   ],
 );

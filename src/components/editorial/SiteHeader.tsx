@@ -85,7 +85,7 @@ export async function SiteHeader({
             {locale === "pt" ? "PT / IT" : "IT / PT"}
           </Link>
           <Link
-            href="/entrar"
+            href="/aluno"
             className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
           >
             {tNav("studentArea")}

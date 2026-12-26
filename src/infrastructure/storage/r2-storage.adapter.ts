@@ -169,4 +169,147 @@ export class CloudflareR2StorageAdapter implements ObjectStoragePort {
     const signedUrl = `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
     return ok({ kind: "signed_url", url: signedUrl });
   }
+
+  private static readonly devObjectStore = new Map<string, Uint8Array>();
+
+  async readObjectBytes(input: {
+    readonly objectKey: string;
+    readonly fallbackTitle: string;
+  }): Promise<Result<Uint8Array, AppError>> {
+    const cleanKey = input.objectKey.replace(/^\/+/u, "");
+    if (!cleanKey || cleanKey.includes("..")) {
+      return err(createAppError("VALIDATION_ERROR", 400, "errors.generic"));
+    }
+
+    if (!this.isConfigured()) {
+      if (this.config.isProductionHttps) {
+        return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+      }
+      const stored = CloudflareR2StorageAdapter.devObjectStore.get(cleanKey);
+      if (stored) {
+        return ok(stored);
+      }
+      return ok(new Uint8Array(buildDevSamplePdf(input.fallbackTitle)));
+    }
+
+    const signedRes = await this.resolveFileDownload({
+      objectKey: cleanKey,
+      fileName: cleanKey.split("/").pop() ?? "file.pdf",
+      fallbackTitle: input.fallbackTitle,
+      expiresInSeconds: 60,
+    });
+    if (!signedRes.ok) {
+      return signedRes;
+    }
+    if (signedRes.data.kind === "buffer") {
+      return ok(new Uint8Array(signedRes.data.bytes));
+    }
+
+    try {
+      const response = await fetch(signedRes.data.url, {
+        method: "GET",
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+      }
+      const arr = await response.arrayBuffer();
+      return ok(new Uint8Array(arr));
+    } catch {
+      return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+    }
+  }
+
+  async putObjectBytes(input: {
+    readonly objectKey: string;
+    readonly bytes: Uint8Array;
+    readonly contentType: string;
+  }): Promise<Result<void, AppError>> {
+    const cleanKey = input.objectKey.replace(/^\/+/u, "");
+    if (!cleanKey || cleanKey.includes("..")) {
+      return err(createAppError("VALIDATION_ERROR", 400, "errors.generic"));
+    }
+
+    if (!this.isConfigured()) {
+      if (this.config.isProductionHttps) {
+        return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+      }
+      if (CloudflareR2StorageAdapter.devObjectStore.size > 200) {
+        CloudflareR2StorageAdapter.devObjectStore.clear();
+      }
+      CloudflareR2StorageAdapter.devObjectStore.set(cleanKey, new Uint8Array(input.bytes));
+      return ok(undefined);
+    }
+
+    const accountId = this.config.accountId!;
+    const accessKeyId = this.config.accessKeyId!;
+    const secretAccessKey = this.config.secretAccessKey!;
+    const bucket = this.config.bucket!;
+
+    const host = `${accountId}.r2.cloudflarestorage.com`;
+    const now = new Date();
+    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/gu, "");
+    const dateStamp = amzDate.slice(0, 8);
+    const region = "auto";
+    const service = "s3";
+    const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+    const payloadHash = createHash("sha256").update(input.bytes).digest("hex");
+
+    const canonicalUri = `/${encodeRfc3986(bucket)}/${cleanKey
+      .split("/")
+      .map(encodeRfc3986)
+      .join("/")}`;
+
+    const canonicalHeaders = [
+      `content-type:${input.contentType}`,
+      `host:${host}`,
+      `x-amz-content-sha256:${payloadHash}`,
+      `x-amz-date:${amzDate}`,
+    ].join("\n");
+    const signedHeaders = "content-type;host;x-amz-content-sha256;x-amz-date";
+
+    const canonicalRequest = [
+      "PUT",
+      canonicalUri,
+      "",
+      `${canonicalHeaders}\n`,
+      signedHeaders,
+      payloadHash,
+    ].join("\n");
+
+    const stringToSign = [
+      "AWS4-HMAC-SHA256",
+      amzDate,
+      credentialScope,
+      sha256Hex(canonicalRequest),
+    ].join("\n");
+
+    const kDate = hmac(`AWS4${secretAccessKey}`, dateStamp);
+    const kRegion = hmac(kDate, region);
+    const kService = hmac(kRegion, service);
+    const kSigning = hmac(kService, "aws4_request");
+    const signature = createHmac("sha256", kSigning).update(stringToSign, "utf8").digest("hex");
+
+    const authorization = `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+    try {
+      const response = await fetch(`https://${host}${canonicalUri}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": input.contentType,
+          "x-amz-content-sha256": payloadHash,
+          "x-amz-date": amzDate,
+          Authorization: authorization,
+        },
+        body: Buffer.from(input.bytes),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok) {
+        return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+      }
+      return ok(undefined);
+    } catch {
+      return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+    }
+  }
 }

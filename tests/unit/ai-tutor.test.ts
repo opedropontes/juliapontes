@@ -95,7 +95,7 @@ Use Lei na terceira pessoa do singular para cortesia.`;
   });
 
   it("sanitiza saída do modelo removendo qualquer vazamento acidental de chaves ou delimitadores", () => {
-    const fakeKey = ["AIza", "SyDummyTestKey", "1234567890abcdef"].join("");
+    const fakeKey = ["AIza", "SyDummy", "0".repeat(22)].join("");
     const leaky = `A chave é ${fakeKey} e GEMINI_API_KEY dentro de <MATERIAIS_CURADOS>.`;
     const result = sanitizeModelOutput(leaky, "pt");
     expect(result.redacted).toBe(true);

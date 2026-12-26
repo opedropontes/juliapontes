@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "title": "Júlia Pontes — Italiano e Português",
+    "description": "Cursos, materiais de apoio, aulas abertas e aulas particulares online de Italiano e Português com a professora Júlia Pontes (USP e Circolo Italiano San Paolo)."
+  },
+  "nav": {
+    "brandName": "Júlia Pontes",
+    "brandSubtitle": "Italiano & Português · USP",
+    "about": "Sobre",
+    "catalog": "Cursos & Materiais",
+    "privateLessons": "Aulas 1-a-1",
+    "freeArea": "Área Gratuita",
+    "blog": "Blog",
+    "studentArea": "Área do Aluno",
+    "mainNavLabel": "Navegação principal",
+    "switchLanguageLabel": "Alternar para Italiano"
+  },
+  "theme": {
+    "label": "Leitura",
+    "light": "Claro",
+    "sepia": "Sépia",
+    "dark": "Escuro",
+    "system": "Sistema"
+  },
+  "home": {
+    "eyebrow": "Língua, Literatura e Conversação · São Paulo e Online",
+    "headline": "Italiano e Português ensinados com precisão literária e naturalidade na fala",
+    "lead": "Aulas abertas, artigos bilíngues, cursos gravados, turmas ao vivo, clube de estudos e aulas particulares online ministradas por Júlia Pontes.",
+    "primaryCta": "Explorar cursos e materiais",
+    "secondaryCta": "Agendar aula particular",
+    "credentialsEyebrow": "Formação e Docência",
+    "credential1Period": "2018–2020 · USP",
+    "credential1Title": "Mestrado em Letras — Língua e Literatura Italiana",
+    "credential2Period": "2007–2014 · USP",
+    "credential2Title": "Bacharelado e Licenciatura em Letras — Português/Italiano",
+    "credential3Period": "Atualmente · São Paulo e Online",
+    "credential3Title": "Professora no Circolo Italiano San Paolo e docente particular"
+  },
+  "footer": {
+    "bio": "Bacharelado, Licenciatura e Mestrado em Letras (Português/Italiano) pela USP. Professora no Circolo Italiano San Paolo e docente particular online.",
+    "privacy": "Política de Privacidade",
+    "cookies": "Preferências de Cookies",
+    "terms": "Termos de Uso",
+    "copyright": "© 2026 Júlia Pontes · São Paulo, Brasil"
+  },
+  "errors": {
+    "generic": "Não foi possível concluir sua solicitação agora. Tente novamente em instantes.",
+    "invalidEnv": "Configuração do sistema incompleta.",
+    "unavailable": "Serviço temporariamente indisponível."
+  }
+}

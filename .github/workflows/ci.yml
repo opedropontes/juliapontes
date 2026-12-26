@@ -19,7 +19,7 @@ jobs:
     name: Lint, Typecheck, Unit & Contract Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -41,7 +41,7 @@ jobs:
     name: Secret Scan (Gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2
@@ -54,7 +54,7 @@ jobs:
     container:
       image: semgrep/semgrep:1.102.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run Semgrep security rules
         run: semgrep scan --config p/typescript --config p/nextjs --config p/owasp-top-ten --error --metrics=off src/
 
@@ -62,7 +62,7 @@ jobs:
     name: SCA (Trivy) & Docker ARM64 Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Trivy Filesystem Scan (SCA + Misconfig)
         uses: aquasecurity/trivy-action@0.30.0
         with:

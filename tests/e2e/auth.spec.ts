@@ -2,6 +2,12 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test.describe("Fluxos E2E de Identidade, Sessão HttpOnly, RBAC e LGPD (Fase 3)", () => {
+  test.use({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.51.102.${(Date.now() % 200) + 10}`,
+    },
+  });
+
   test("cadastro → conta → bloqueio /admin → exportação LGPD → logout → login → exclusão LGPD sem erros", async ({
     page,
     context,

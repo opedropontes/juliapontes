@@ -126,6 +126,8 @@ describe("Domínio de conteúdo, fallback bilíngue e consentimento ANPD/Garante
     const storage: ObjectStoragePort = {
       resolveFileDownload: async ({ fileName }) =>
         ok({ kind: "buffer", bytes: Buffer.from("%PDF-1.4"), contentType: "application/pdf", fileName }),
+      readObjectBytes: async () => ok(new Uint8Array(Buffer.from("%PDF-1.4"))),
+      putObjectBytes: async () => ok(undefined),
     };
 
     let contactCount = 0;

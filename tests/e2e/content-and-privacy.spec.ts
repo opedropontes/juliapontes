@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { cleanupE2eContactMessage } from "./db-cleanup";
 
 const TRACKER_OR_YOUTUBE_HOSTS = [
   "youtube.com",
@@ -24,6 +25,12 @@ function isBlockedThirdPartyUrl(url: string): boolean {
 }
 
 test.describe("Site Público, Blog, Área Gratuita e Privacidade ANPD/Garante (Fase 4)", () => {
+  test.use({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.51.103.${(Date.now() % 200) + 10}`,
+    },
+  });
+
   test("bloqueia 100% cookies não essenciais e requisições ao YouTube/rastreadores antes do aceite e após recusa", async ({
     page,
     context,
@@ -147,6 +154,7 @@ test.describe("Site Público, Blog, Área Gratuita e Privacidade ANPD/Garante (F
       .fill("Gostaria de saber mais sobre aulas particulares online de italiano.");
     await page.getByRole("button", { name: "Enviar mensagem" }).click();
     await expect(page.getByText("Mensagem enviada com sucesso")).toBeVisible();
+    await cleanupE2eContactMessage("visitante-e2e@juliapontes.test");
 
     // 4. Sitemap multilíngue e robots.txt
     const sitemapRes = await request.get("/sitemap.xml");

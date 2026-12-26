@@ -99,4 +99,15 @@ export interface ObjectStoragePort {
     readonly fallbackTitle: string;
     readonly expiresInSeconds?: number;
   }): Promise<Result<StorageDownloadResolution, AppError>>;
+
+  readObjectBytes(input: {
+    readonly objectKey: string;
+    readonly fallbackTitle: string;
+  }): Promise<Result<Uint8Array, AppError>>;
+
+  putObjectBytes(input: {
+    readonly objectKey: string;
+    readonly bytes: Uint8Array;
+    readonly contentType: string;
+  }): Promise<Result<void, AppError>>;
 }

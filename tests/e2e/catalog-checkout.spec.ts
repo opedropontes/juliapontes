@@ -1,7 +1,14 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { cleanupE2eTestUser } from "./db-cleanup";
 
 test.describe("Catálogo (5 Formatos), Checkout SAQ-A, Cupom e Acessos (Fase 5)", () => {
+  test.use({
+    extraHTTPHeaders: {
+      "x-forwarded-for": `198.51.101.${(Date.now() % 200) + 10}`,
+    },
+  });
+
   test("percorre catálogo bilíngue, exige login no checkout, aplica ITALIA10, confirma Pix sandbox e libera créditos", async ({
     page,
     request,
@@ -51,62 +58,68 @@ test.describe("Catálogo (5 Formatos), Checkout SAQ-A, Cupom e Acessos (Fase 5)"
     await expect(page).toHaveURL(/\/pt\/cadastro\?next=/);
 
     const uniqueEmail = `checkout-e2e-${Date.now()}@juliapontes.test`;
-    await page.getByLabel("Nome completo").fill("Beatriz Rossi");
-    await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
-    await page.getByLabel("Criar senha").fill("CheckoutSeguro2026!");
-    await page.getByRole("checkbox", { name: /Termos de Uso/ }).check();
-    await page.getByRole("button", { name: "Criar conta" }).click();
+    try {
+      await page.getByLabel("Nome completo").fill("Beatriz Rossi");
+      await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
+      await page.getByLabel("Criar senha").fill("CheckoutSeguro2026!");
+      await page.getByRole("checkbox", { name: /Termos de Uso/ }).check();
+      await page.getByRole("button", { name: "Criar conta" }).click();
 
-    await expect(page).toHaveURL(/\/pt\/checkout\?produto=/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Finalizar inscrição");
+      await expect(page).toHaveURL(/\/pt\/checkout\?produto=/);
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Finalizar inscrição");
 
-    // 4. Valida acessibilidade do checkout SAQ-A (sem campos de PAN/CVV!)
-    expect(await page.locator('input[autocomplete="cc-number"]').count()).toBe(0);
-    const checkoutAudit = await new AxeBuilder({ page }).analyze();
-    expect(
-      checkoutAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
-    ).toEqual([]);
+      // 4. Valida acessibilidade do checkout SAQ-A (sem campos de PAN/CVV!)
+      expect(await page.locator('input[autocomplete="cc-number"]').count()).toBe(0);
+      const checkoutAudit = await new AxeBuilder({ page }).analyze();
+      expect(
+        checkoutAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      ).toEqual([]);
 
-    // 5. Aplica cupom ITALIA10 (10% de R$ 560,00 => R$ 504,00)
-    await page.getByLabel("Possui um cupom de desconto?").fill("italia10");
-    await page.getByRole("button", { name: "Aplicar cupom" }).click();
-    await expect(page.getByText("Cupom ITALIA10 aplicado com sucesso.")).toBeVisible();
-    await expect(page.getByRole("button", { name: /504,00/ })).toBeVisible();
+      // 5. Aplica cupom ITALIA10 (10% de R$ 560,00 => R$ 504,00)
+      await page.getByLabel("Possui um cupom de desconto?").fill("italia10");
+      await page.getByRole("button", { name: "Aplicar cupom" }).click();
+      await expect(page.getByText("Cupom ITALIA10 aplicado com sucesso.")).toBeVisible();
+      await expect(page.getByRole("button", { name: /504,00/ })).toBeVisible();
 
-    // 6. Preenche CPF válido + telefone e gera cobrança Pix
-    await page.getByLabel("CPF ou CNPJ").fill("529.982.247-25");
-    await page.getByLabel("Telefone com DDD").fill("(11) 98888-7777");
-    await page.getByRole("button", { name: /Gerar cobrança/ }).click();
+      // 6. Preenche CPF válido + telefone e gera cobrança Pix
+      await page.getByLabel("CPF ou CNPJ").fill("529.982.247-25");
+      await page.getByLabel("Telefone com DDD").fill("(11) 98888-7777");
+      await page.getByRole("button", { name: /Gerar cobrança/ }).click();
 
-    await expect(page.getByText("Cobrança gerada com sucesso")).toBeVisible();
-    await expect(page.getByLabel("Código Pix (Copia e Cola)")).toBeVisible();
+      await expect(page.getByText("Cobrança gerada com sucesso")).toBeVisible();
+      await expect(page.getByLabel("Código Pix (Copia e Cola)")).toBeVisible();
 
-    // 7. Confirma via sandbox local e valida liberação em /pt/conta (entitlement + 4 créditos)
-    await page.getByRole("button", { name: "Simular pagamento confirmado" }).click();
-    await expect(page.getByText("Pagamento confirmado!")).toBeVisible();
+      // 7. Confirma via sandbox local e valida liberação em /pt/conta (entitlement + 4 créditos)
+      await page.getByRole("button", { name: "Simular pagamento confirmado" }).click();
+      await expect(page.getByText("Pagamento confirmado!")).toBeVisible();
 
-    await page.getByRole("link", { name: /Ir para meus acessos/ }).click();
-    await expect(page).toHaveURL(/\/pt\/conta$/);
-    await expect(page.getByText("4 aula(s)")).toBeVisible();
-    await expect(page.getByText("Pacote 4 Aulas Particulares 1-a-1 (Online)").first()).toBeVisible();
+      await page.getByRole("link", { name: /Ir para meus acessos/ }).click();
+      await expect(page).toHaveURL(/\/pt\/conta$/);
+      await expect(page.getByText("4 aula(s)")).toBeVisible();
+      await expect(
+        page.getByText("Pacote 4 Aulas Particulares 1-a-1 (Online)").first(),
+      ).toBeVisible();
 
-    // 8. Webhook sem token válido retorna 401 e sitemap inclui catálogo bilíngue
-    const webhookRes = await request.post("/api/webhooks/asaas", {
-      data: {
-        id: "evt_e2e_invalid",
-        event: "PAYMENT_CONFIRMED",
-        payment: { id: "pay_e2e_fake" },
-      },
-    });
-    expect(webhookRes.status()).toBe(401);
+      // 8. Webhook sem token válido retorna 401 e sitemap inclui catálogo bilíngue
+      const webhookRes = await request.post("/api/webhooks/asaas", {
+        data: {
+          id: "evt_e2e_invalid",
+          event: "PAYMENT_CONFIRMED",
+          payment: { id: "pay_e2e_fake" },
+        },
+      });
+      expect(webhookRes.status()).toBe(401);
 
-    const sitemapRes = await request.get("/sitemap.xml");
-    const sitemapXml = await sitemapRes.text();
-    expect(sitemapXml).toContain("/pt/cursos");
-    expect(sitemapXml).toContain("/it/cursos");
-    expect(sitemapXml).toContain("/pt/cursos/italiano-essencial-a1-a2");
+      const sitemapRes = await request.get("/sitemap.xml");
+      const sitemapXml = await sitemapRes.text();
+      expect(sitemapXml).toContain("/pt/cursos");
+      expect(sitemapXml).toContain("/it/cursos");
+      expect(sitemapXml).toContain("/pt/cursos/italiano-essencial-a1-a2");
 
-    expect(consoleErrors).toEqual([]);
-    expect(pageErrors).toEqual([]);
+      expect(consoleErrors).toEqual([]);
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await cleanupE2eTestUser(uniqueEmail);
+    }
   });
 });

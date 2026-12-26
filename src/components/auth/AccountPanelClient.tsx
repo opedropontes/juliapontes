@@ -158,11 +158,19 @@ export function AccountPanelClient({
           <h2 className="text-base font-semibold text-[var(--color-primary)]">
             {t("billing.accountSectionTitle")}
           </h2>
-          <div className="rounded-full bg-[var(--color-subtle)] px-3 py-1 text-xs font-medium text-[var(--color-primary)] tabular-nums">
-            {t("billing.creditsBalanceLabel")}:{" "}
-            <strong className="text-[var(--color-brand-primary)]">
-              {t("billing.creditsCount", { count: billingSummary.availableLessonCredits })}
-            </strong>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="rounded-full bg-[var(--color-subtle)] px-3 py-1 text-xs font-medium text-[var(--color-primary)] tabular-nums">
+              {t("billing.creditsBalanceLabel")}:{" "}
+              <strong className="text-[var(--color-brand-primary)]">
+                {t("billing.creditsCount", { count: billingSummary.availableLessonCredits })}
+              </strong>
+            </div>
+            <Link
+              href="/aluno"
+              className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+            >
+              {t("lms.openWorkspaceCta")} →
+            </Link>
           </div>
         </div>
 

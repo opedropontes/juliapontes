@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import type { EditorialBlock } from "@/domain/content/types";
 import { closeDb, getDb } from "@/infrastructure/db/client";
 import { seedInitialCatalog } from "@/infrastructure/db/seed-catalog";
+import { seedInitialLms } from "@/infrastructure/db/seed-lms";
 import {
   blogPosts,
   blogPostTranslations,
@@ -445,8 +446,9 @@ if (isDirectExecution) {
     "postgresql://juliapontes:juliapontes_dev_only@127.0.0.1:5432/juliapontes";
   seedInitialContent(databaseUrl)
     .then(() => seedInitialCatalog(databaseUrl))
+    .then(() => seedInitialLms(databaseUrl))
     .then(async () => {
-      console.info("[seed] Conteúdo editorial e catálogo inicial aplicados com sucesso.");
+      console.info("[seed] Conteúdo editorial, catálogo e cursos EAD aplicados com sucesso.");
       await closeDb();
     })
     .catch(async (error: unknown) => {

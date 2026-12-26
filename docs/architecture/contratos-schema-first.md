@@ -1,0 +1,109 @@
+# Contratos Schema-First (Zod) e Padronização de Erros
+
+Todos os contratos de entrada e saída entre frontend, APIs HTTP, Server Actions, webhooks e workers são definidos como **esquemas Zod** em `src/application/contracts/` **antes** da implementação de cada módulo (Pilar 1 e Pilar 2).
+
+---
+
+## 1. Padrão `Result<T, AppError>` e Códigos de Erro Canônicos
+
+Nenhuma falha de negócio ou validação é silenciada em `try/catch` vazio. Casos de uso retornam:
+
+```ts
+export type Result<T, E extends AppError = AppError> =
+  | { readonly ok: true; readonly data: T }
+  | { readonly ok: false; readonly error: E };
+
+export interface AppError {
+  readonly code: ErrorCode;
+  readonly httpStatus: number;
+  readonly messageKey: string; // Chave i18n em messages/pt.json e messages/it.json
+  readonly details?: Readonly<Record<string, unknown>>; // Nunca incluir stack trace ou PII
+}
+```
+
+### Catálogo Canônico de `ErrorCode`
+
+| `ErrorCode` | HTTP | Quando Usar |
+| :--- | :---: | :--- |
+| `VALIDATION_ERROR` | `400` | Falha na validação Zod na fronteira (inclui mapa de campos sanitizado). |
+| `UNAUTHORIZED` | `401` | Sessão ausente, expirada ou revogada. |
+| `TWO_FACTOR_REQUIRED` | `403` | Usuário `ADMIN` autenticado por senha/OAuth sem verificação TOTP ativa na sessão. |
+| `FORBIDDEN` | `403` | Papel RBAC insuficiente ou ausência de `Entitlement` ativo para o recurso/curso. |
+| `BOT_CHECK_FAILED` | `403` | Token Cloudflare Turnstile inválido ou expirado. |
+| `NOT_FOUND` | `404` | Recurso inexistente (ou sem permissão de descoberta — evitar enumeração). |
+| `CONFLICT_SLOT_UNAVAILABLE` | `409` | Horário 1-a-1 já reservado ou ocupado no Google Calendar. |
+| `CONFLICT_COHORT_FULL` | `409` | Turma ao vivo atingiu `max_seats`. |
+| `INSUFFICIENT_CREDITS` | `422` | Aluno sem saldo suficiente no `lesson_credit_ledger`. |
+| `RESCHEDULE_WINDOW_CLOSED` | `422` | Tentativa de reagendar/cancelar abaixo do prazo mínimo configurado (ex.: < 24h). |
+| `COUPON_INVALID` | `422` | Cupom expirado, esgotado ou não aplicável ao produto. |
+| `AI_QUOTA_EXCEEDED` | `429` | Aluno atingiu a cota diária do Tutor IA ou teto global atingido. |
+| `RATE_LIMITED` | `429` | Limite de requisições atingido no endpoint. |
+| `EXTERNAL_PROVIDER_ERROR` | `502` | Falha transitória em Asaas, Gemini, Google Calendar, Zoom ou Resend. |
+| `INTERNAL_ERROR` | `500` | Erro inesperado (logado com `correlationId` estruturado; cliente recebe apenas código genérico). |
+
+---
+
+## 2. Contratos das Fronteiras Críticas
+
+### 2.1 Healthcheck Profundo (Coolify & UptimeRobot)
+- **Rota:** `GET /api/health`
+- **Acesso:** Público, sem dados sensíveis, com cache desabilitado (`Cache-Control: no-store`).
+- **Resposta `200 OK` (saudável) ou `503 Service Unavailable` (degradado):**
+```json
+{
+  "status": "ok",
+  "checks": {
+    "database": "up",
+    "workerHeartbeat": "up"
+  },
+  "timestamp": "2026-12-25T23:40:00.000Z"
+}
+```
+
+### 2.2 Autenticação, Verificação e 2FA Admin (`identity`)
+- `POST /api/auth/register`: `{ name, email, password (min 12 chars), preferredLocale: 'pt' | 'it', acceptedTerms: true, marketingOptIn: boolean, turnstileToken }`
+- `POST /api/auth/login`: `{ email, password, turnstileToken }` → define cookie `HttpOnly; Secure; SameSite=Lax; Path=/`
+- `POST /api/auth/2fa/verify`: `{ code: /^\d{6}$/ | backupCode }` → marca `two_factor_verified_at` na sessão atual
+- `POST /api/account/lgpd/export`: gera JSON com dados pessoais do titular autenticado
+- `POST /api/account/lgpd/delete`: exige reautenticação + executa anonimização PII preservando registros fiscais obrigatórios
+- **Gestão de Consentimento de Cookies (ANPD / GDPR):**
+  - Cookie técnico `jp_consent` (`SameSite=Lax; Secure; Max-Age=15552000` — 180 dias / 6 meses) validado via Zod:
+    `{ policyVersion: string, decidedAtUtc: ISO, categories: { necessary: true, externalMedia: boolean, analytics: boolean, marketing: boolean } }`
+  - `POST /api/privacy/consent`: valida o schema acima, grava o cookie técnico e, quando houver sessão autenticada (ou consentimento registrado), persiste entrada imutável em `consent_records` para trilha de auditoria.
+
+### 2.3 Checkout Seguro Asaas & Webhook Idempotente (`billing`)
+- **`POST /api/checkout/session` (autenticado):**
+  - Entrada: `{ productId: uuid, cohortId?: uuid, couponCode?: string, paymentMethod: 'PIX' | 'CREDIT_CARD' | 'BOLETO', installments?: number (1..12), billingCustomer: { cpfCnpj, postalCode?, phone }, idempotencyKey: uuid }`
+  - Regra de segurança: **nenhum campo de número/CVV de cartão existe neste contrato**. O backend calcula o preço exclusivamente a partir do banco (nunca confia em preço vindo do cliente!), cria cobrança/assinatura no Asaas via `PaymentGatewayPort` e devolve `{ orderId, checkoutUrl | pixQrCodePayload, status }`.
+- **`POST /api/webhooks/asaas` (público assinado):**
+  - Header obrigatório: `asaas-access-token` validado em tempo constante (`crypto.timingSafeEqual`) contra `ASAAS_WEBHOOK_TOKEN`.
+  - Validação estrita do payload Zod → inserção idempotente em `payment_webhook_events(provider, provider_event_id)` → transição atômica de `orders`/`subscriptions`/`entitlements` + enfileiramento de e-mail em `outbox_jobs`.
+
+### 2.4 Downloads Protegidos & Marca d'Água (`lms` / `content`)
+- **`GET /api/files/download/[attachmentId]`**:
+  - Verifica se o item é recurso gratuito (`PUBLIC` → permite direto; `FREE_ACCOUNT` → exige sessão) ou anexo pago (exige `Entitlement` `ACTIVE` para o curso/material).
+  - Se `apply_watermark === true` e `mime_type === 'application/pdf'` e `file_size_bytes <= 25 MB`: aplica rodapé com nome + e-mail + ID do download em memória controlada via `PdfProcessorPort` e transmite com `Content-Disposition: attachment; filename="..."` e `Cache-Control: private, no-store`.
+  - Caso contrário: gera URL assinada de curta duração (60s) no Cloudflare R2.
+
+### 2.5 Verificação Pública de Certificado (`lms`)
+- **`GET /api/certificates/verify/[verificationCode]`** (e página `/[locale]/certificados/[code]`):
+  - Retorna apenas dados públicos de autenticidade: `{ valid: true, studentName, courseTitle, workloadHours, issuedAt, issuer: "Júlia Pontes" }` (sem e-mail, sem CPF).
+
+### 2.6 Agenda 1-a-1 (`booking`)
+- **`GET /api/booking/slots?from=ISO&to=ISO&timezone=IANA`**: calcula grade da Júlia menos bloqueios manuais, menos reservas `HOLD`/`CONFIRMED` no Postgres, menos eventos ocupados do Google Calendar FreeBusy.
+- **`POST /api/booking/reserve` (autenticado com crédito disponível ou checkout avulso):**
+  - Entrada: `{ startAtUtc: ISO, durationMinutes, studentTimezone, notes?: string (max 500), idempotencyKey: uuid }`
+  - Revalida Google Calendar FreeBusy + debita 1 crédito no `lesson_credit_ledger` + insere `private_lesson_bookings` (protegido pela constraint `EXCLUDE USING gist`) na mesma transação + enfileira `CREATE_MEETING_LINK` (Zoom ou Meet) + evento no Google Calendar + e-mails de confirmação/lembrete.
+- **`POST /api/booking/[bookingId]/reschedule`** e **`/cancel`**: valida política `reschedule_min_hours` (padrão 24h) antes de estornar crédito e atualizar Google Calendar/Zoom.
+
+### 2.7 Tutor com IA RAG (`ai-tutor`)
+- **`POST /api/ai-tutor/chat` (autenticado + `Entitlement` com `includes_ai_tutor = true`):**
+  - Entrada: `{ conversationId?: uuid, productId?: uuid, message: string (1..1500 chars), locale: 'pt' | 'it' }`
+  - Fluxo obrigatório: valida `Entitlement` → reserva/incrementa cota diária atomicamente → gera embedding da pergunta → busca Top-K em `rag_chunks` filtrado no SQL por `entitlements` do usuário → chama `AiTutorPort` com system prompt estrito + citações obrigatórias → persiste resposta e fontes (`citations_json`) → retorna `{ conversationId, answer, citations: [{ documentTitle, sectionLabel, productId }], remainingQuotaToday }`.
+
+### 2.8 Painel Administrativo (`admin`)
+- Todas as rotas `/api/admin/**` exigem:
+  1. Sessão válida;
+  2. `role IN ('ADMIN', 'EDITOR')` com matriz de permissão por recurso (ex.: `EDITOR` gerencia blog, área gratuita e revisão de comentários; **somente `ADMIN`** acessa configurações financeiras, cupons, matrículas manuais, exclusão de usuários, base RAG financeira e `site_settings`);
+  3. Para `ADMIN`: **2FA verificado na sessão (`two_factor_verified_at IS NOT NULL`)**;
+  4. Registro obrigatório em `audit_logs` para ações mutáveis críticas.

@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import type { EditorialBlock } from "@/domain/content/types";
 import { closeDb, getDb } from "@/infrastructure/db/client";
 import { seedInitialAiTutorKnowledge } from "@/infrastructure/db/seed-ai-tutor";
+import { seedInitialBookingSchedule } from "@/infrastructure/db/seed-booking";
 import { seedInitialCatalog } from "@/infrastructure/db/seed-catalog";
 import { seedInitialLms } from "@/infrastructure/db/seed-lms";
 import {
@@ -449,9 +450,10 @@ if (isDirectExecution) {
     .then(() => seedInitialCatalog(databaseUrl))
     .then(() => seedInitialLms(databaseUrl))
     .then(() => seedInitialAiTutorKnowledge(databaseUrl))
+    .then(() => seedInitialBookingSchedule(databaseUrl))
     .then(async () => {
       console.info(
-        "[seed] Conteúdo editorial, catálogo, cursos EAD e base do Tutor aplicados com sucesso.",
+        "[seed] Conteúdo editorial, catálogo, cursos EAD, base do Tutor e agenda 1-a-1 aplicados com sucesso.",
       );
       await closeDb();
     })

@@ -89,12 +89,19 @@ export interface AppError {
 - **`GET /api/certificates/verify/[verificationCode]`** (e página `/[locale]/certificados/[code]`):
   - Retorna apenas dados públicos de autenticidade: `{ valid: true, studentName, courseTitle, workloadHours, issuedAt, issuer: "Júlia Pontes" }` (sem e-mail, sem CPF).
 
-### 2.6 Agenda 1-a-1 (`booking`)
-- **`GET /api/booking/slots?from=ISO&to=ISO&timezone=IANA`**: calcula grade da Júlia menos bloqueios manuais, menos reservas `HOLD`/`CONFIRMED` no Postgres, menos eventos ocupados do Google Calendar FreeBusy.
-- **`POST /api/booking/reserve` (autenticado com crédito disponível ou checkout avulso):**
-  - Entrada: `{ startAtUtc: ISO, durationMinutes, studentTimezone, notes?: string (max 500), idempotencyKey: uuid }`
-  - Revalida Google Calendar FreeBusy + debita 1 crédito no `lesson_credit_ledger` + insere `private_lesson_bookings` (protegido pela constraint `EXCLUDE USING gist`) na mesma transação + enfileira `CREATE_MEETING_LINK` (Zoom ou Meet) + evento no Google Calendar + e-mails de confirmação/lembrete.
-- **`POST /api/booking/[bookingId]/reschedule`** e **`/cancel`**: valida política `reschedule_min_hours` (padrão 24h) antes de estornar crédito e atualizar Google Calendar/Zoom.
+### 2.6 Agenda 1-a-1 & Notificações (`booking` / `notifications`)
+- **`GET /api/booking/slots?from=ISO&to=ISO&timezone=IANA` (autenticado):** calcula grade semanal da Júlia menos bloqueios manuais, menos reservas `HOLD`/`CONFIRMED` (com buffer), menos eventos ocupados do Google Calendar FreeBusy, devolvendo horários em UTC + representação formatada no fuso solicitado (janela máxima de 31 dias).
+- **`GET /api/booking/my-bookings` (autenticado):** retorna saldo de créditos (`lesson_credit_ledger`), reservas do aluno (anti-IDOR), política de reagendamento e disponibilidade de provedor.
+- **`POST /api/booking/reserve` (autenticado com crédito disponível):**
+  - Entrada (`.strict()`): `{ startAtUtc: ISO, durationMinutes: number (30..120), discipline: 'ITALIAN' | 'PORTUGUESE', studentTimezone: IANA, notes?: string (max 500), idempotencyKey: uuid, locale: 'pt' | 'it' }`
+  - Revalida Google Calendar FreeBusy + `pg_advisory_xact_lock` no ledger + debita 1 crédito + insere `private_lesson_bookings` (protegido pela constraint física `EXCLUDE USING gist`, `23P01` → `409 CONFLICT_SLOT_UNAVAILABLE`) na mesma transação + enfileira `CREATE_MEETING_LINK`, `SEND_EMAIL` e lembretes `SEND_LESSON_REMINDER` (`-24h` e `-1h`) em `outbox_jobs`.
+- **`POST /api/booking/[bookingId]/reschedule`** (`.strict()`: `{ newStartAtUtc: ISO, studentTimezone: IANA, locale }`): valida propriedade (anti-IDOR) + política `reschedule_min_hours` (padrão 24h → `422 RESCHEDULE_WINDOW_CLOSED`) + FreeBusy + troca atômica sem cobrar crédito extra.
+- **`POST /api/booking/[bookingId]/cancel`** (`.strict()`: `{ reason?: string (max 300), locale }`): valida propriedade + janela `24h`, estorna `+1` crédito (`BOOKING_CANCEL_REFUND`), cancela lembretes pendentes e enfileira `CANCEL_MEETING_EVENT` + `SEND_EMAIL`.
+- **Gestão Administrativa da Agenda (`ADMIN` + 2FA obrigatório via `booking:manage_schedule` + `audit_logs`):**
+  - `GET /api/admin/booking/schedule`: regras semanais, bloqueios manuais, política, reservas recentes e resumo da fila `outbox_jobs`;
+  - `POST /api/admin/booking/rules` e `DELETE /api/admin/booking/rules/[ruleId]`;
+  - `POST /api/admin/booking/blocks` e `DELETE /api/admin/booking/blocks/[blockId]`;
+  - `PUT /api/admin/booking/policy`: provedor padrão (`ZOOM` / `GOOGLE_MEET`), antecedência mínima, janela de reagendamento e link reserva opcional.
 
 ### 2.7 Tutor com IA RAG & Integrações Administrativas (`ai-tutor`)
 - **`GET /api/ai-tutor/conversations` (autenticado):** retorna elegibilidade do aluno (`eligible`, cursos/produtos elegíveis com `includes_ai_tutor = true`, saldo restante da cota diária e conversas recentes do próprio usuário).

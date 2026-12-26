@@ -27,6 +27,7 @@ export default async function StudentDashboardPage({
 
   const t = await getTranslations("lms");
   const tAi = await getTranslations("aiTutor");
+  const tBook = await getTranslations("booking");
   const tCat = await getTranslations("catalog");
   const tBilling = await getTranslations("billing");
 
@@ -75,6 +76,12 @@ export default async function StudentDashboardPage({
                 {tBilling("creditsCount", { count: dashboard.availableLessonCredits })}
               </strong>
             </span>
+            <Link
+              href="/aluno/agenda"
+              className="rounded-[var(--radius-sm)] border border-[var(--color-brand-primary)]/40 bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-subtle)]"
+            >
+              {tBook("openScheduleCta")} →
+            </Link>
             <Link
               href="/aluno/tutor"
               className="rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--color-onbrand)] hover:opacity-95"

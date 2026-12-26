@@ -24,7 +24,8 @@ export type PermissionAction =
   | "audit:read_logs"
   | "settings:manage_site"
   | "integrations:manage_secrets"
-  | "ai_tutor:manage_knowledge";
+  | "ai_tutor:manage_knowledge"
+  | "booking:manage_schedule";
 
 /**
  * Ações restritas à área administrativa que exigem 2FA ativo na sessão para `ADMIN`.
@@ -45,6 +46,7 @@ const ADMIN_2FA_ENFORCED_ACTIONS: ReadonlySet<PermissionAction> = new Set<Permis
   "settings:manage_site",
   "integrations:manage_secrets",
   "ai_tutor:manage_knowledge",
+  "booking:manage_schedule",
 ]);
 
 /**
@@ -90,6 +92,7 @@ const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<PermissionAction>>
     "settings:manage_site",
     "integrations:manage_secrets",
     "ai_tutor:manage_knowledge",
+    "booking:manage_schedule",
   ]),
 });
 

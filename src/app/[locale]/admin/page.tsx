@@ -62,6 +62,7 @@ export default async function AdminPage({
 
   const tAdmin = await getTranslations("auth.admin");
   const tInt = await getTranslations("integrations");
+  const tBook = await getTranslations("booking");
   const canReadAudit = container
     ? await container.identityService.listAuditLogsForAdmin(studioAuth.data, 15)
     : null;
@@ -79,20 +80,38 @@ export default async function AdminPage({
         {studioAuth.data.user.role === "EDITOR" ? (
           <EditorialCallout tone="info">{tAdmin("editorNotice")}</EditorialCallout>
         ) : (
-          <section className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
-            <div>
-              <h2 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
-                {tInt("title")}
-              </h2>
-              <p className="mt-1 text-sm text-[var(--color-secondary)]">{tInt("subtitle")}</p>
-            </div>
-            <Link
-              href="/admin/integracoes"
-              className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
-            >
-              {tInt("navIntegrations")} →
-            </Link>
-          </section>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <section className="flex flex-col justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
+              <div>
+                <h2 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+                  {tBook("adminTitle")}
+                </h2>
+                <p className="mt-1 text-sm text-[var(--color-secondary)]">
+                  {tBook("adminSubtitle")}
+                </p>
+              </div>
+              <Link
+                href="/admin/agenda"
+                className="w-fit rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)]"
+              >
+                {tBook("navSchedule")} →
+              </Link>
+            </section>
+            <section className="flex flex-col justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
+              <div>
+                <h2 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+                  {tInt("title")}
+                </h2>
+                <p className="mt-1 text-sm text-[var(--color-secondary)]">{tInt("subtitle")}</p>
+              </div>
+              <Link
+                href="/admin/integracoes"
+                className="w-fit rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+              >
+                {tInt("navIntegrations")} →
+              </Link>
+            </section>
+          </div>
         )}
 
         {canReadAudit?.ok ? (

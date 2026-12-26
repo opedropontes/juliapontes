@@ -36,6 +36,12 @@ export const envSchema = z.object({
     .min(5_000)
     .max(3_600_000)
     .default(30_000),
+  WORKER_OUTBOX_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(2_000)
+    .max(300_000)
+    .default(10_000),
   SESSION_SECRET: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().min(32).optional(),
@@ -48,6 +54,14 @@ export const envSchema = z.object({
   ADMIN_2FA_ISSUER: z.string().min(1).max(64).default("Julia Pontes"),
   GOOGLE_CLIENT_ID: optionalNonEmptyString,
   GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
+  GOOGLE_CALENDAR_ID: optionalNonEmptyString,
+  GOOGLE_CALENDAR_REFRESH_TOKEN: optionalNonEmptyString,
+  ZOOM_ACCOUNT_ID: optionalNonEmptyString,
+  ZOOM_CLIENT_ID: optionalNonEmptyString,
+  ZOOM_CLIENT_SECRET: optionalNonEmptyString,
+  BOOKING_DEFAULT_MEETING_PROVIDER: z.enum(["ZOOM", "GOOGLE_MEET"]).default("ZOOM"),
+  BOOKING_RESCHEDULE_MIN_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+  BOOKING_MIN_LEAD_HOURS: z.coerce.number().int().min(1).max(72).default(6),
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: optionalNonEmptyString,
   CLOUDFLARE_TURNSTILE_SECRET_KEY: optionalNonEmptyString,
   RESEND_API_KEY: optionalNonEmptyString,

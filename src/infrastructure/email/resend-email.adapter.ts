@@ -1,4 +1,11 @@
+import { formatBookingDateTime } from "@/domain/booking/timezone";
+import type {
+  BookingDiscipline,
+  BookingEmailKind,
+  MeetingProvider,
+} from "@/domain/booking/types";
 import type { SupportedLocale } from "@/domain/identity/types";
+import type { BookingNotificationEmailPort } from "@/domain/ports/booking.ports";
 import type { EmailProviderPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 
@@ -43,7 +50,7 @@ function buildEditorialEmailHtml(params: {
  * Em ambiente local sem `RESEND_API_KEY`, registra apenas um aviso de desenvolvimento
  * para inspeção do fluxo de verificação/redefinição sem depender de SMTP externo.
  */
-export class ResendEmailAdapter implements EmailProviderPort {
+export class ResendEmailAdapter implements EmailProviderPort, BookingNotificationEmailPort {
   constructor(
     private readonly config: {
       readonly apiKey: string | undefined;
@@ -58,7 +65,7 @@ export class ResendEmailAdapter implements EmailProviderPort {
     readonly html: string;
     readonly text: string;
     readonly devActionUrl: string;
-    readonly kind: "verification" | "password-reset";
+    readonly kind: "verification" | "password-reset" | "booking";
   }): Promise<Result<void, AppError>> {
     if (!this.config.apiKey) {
       if (this.config.isProductionHttps) {
@@ -167,6 +174,118 @@ export class ResendEmailAdapter implements EmailProviderPort {
       text: `${greeting}\n\n${body}\n\n${ctaLabel}: ${input.resetUrl}\n\n${footerNote}`,
       devActionUrl: input.resetUrl,
       kind: "password-reset",
+    });
+  }
+
+  async sendBookingEmail(input: {
+    readonly kind: BookingEmailKind;
+    readonly toEmail: string;
+    readonly recipientName: string;
+    readonly locale: SupportedLocale;
+    readonly discipline: BookingDiscipline;
+    readonly startsAt: Date;
+    readonly endsAt: Date;
+    readonly timezone: string;
+    readonly meetingJoinUrl: string | null;
+    readonly meetingProvider: MeetingProvider;
+    readonly manageUrl: string;
+    readonly reason?: string | null;
+  }): Promise<Result<void, AppError>> {
+    const isIt = input.locale === "it";
+    const disciplineLabel =
+      input.discipline === "PORTUGUESE"
+        ? isIt
+          ? "Portoghese"
+          : "Português"
+        : "Italiano";
+    const formatted = formatBookingDateTime(
+      input.startsAt,
+      input.endsAt,
+      input.timezone,
+      input.locale,
+    );
+    const providerLabel = input.meetingProvider === "GOOGLE_MEET" ? "Google Meet" : "Zoom";
+
+    const copyByKind: Readonly<
+      Record<BookingEmailKind, { readonly subject: string; readonly heading: string; readonly body: string }>
+    > = {
+      CONFIRMED: {
+        subject: isIt
+          ? `Lezione privata confermata (${disciplineLabel}) — Júlia Pontes`
+          : `Aula particular confirmada (${disciplineLabel}) — Júlia Pontes`,
+        heading: isIt ? "La tua lezione è confermata!" : "Sua aula está confirmada!",
+        body: isIt
+          ? `La tua lezione individuale di ${disciplineLabel} è fissata per ${formatted.fullLabel}. Piattaforma: ${providerLabel}.`
+          : `Sua aula particular de ${disciplineLabel} está confirmada para ${formatted.fullLabel}. Sala via ${providerLabel}.`,
+      },
+      RESCHEDULED: {
+        subject: isIt
+          ? `Lezione spostata (${disciplineLabel}) — Júlia Pontes`
+          : `Aula reagendada (${disciplineLabel}) — Júlia Pontes`,
+        heading: isIt ? "Nuovo orario confermato" : "Novo horário confirmado",
+        body: isIt
+          ? `La tua lezione individuale di ${disciplineLabel} è stata spostata a ${formatted.fullLabel}. Piattaforma: ${providerLabel}.`
+          : `Sua aula particular de ${disciplineLabel} foi reagendada para ${formatted.fullLabel}. Sala via ${providerLabel}.`,
+      },
+      CANCELED: {
+        subject: isIt
+          ? `Lezione annullata (${disciplineLabel}) — Júlia Pontes`
+          : `Aula cancelada (${disciplineLabel}) — Júlia Pontes`,
+        heading: isIt ? "Lezione annullata" : "Aula cancelada",
+        body: isIt
+          ? `La lezione di ${disciplineLabel} prevista per ${formatted.fullLabel} è stata annullata.${input.reason ? ` Motivo: ${input.reason}` : ""}`
+          : `A aula de ${disciplineLabel} prevista para ${formatted.fullLabel} foi cancelada.${input.reason ? ` Motivo: ${input.reason}` : ""}`,
+      },
+      REMINDER_24H: {
+        subject: isIt
+          ? `Promemoria: lezione domani (${disciplineLabel}) — Júlia Pontes`
+          : `Lembrete: sua aula é amanhã (${disciplineLabel}) — Júlia Pontes`,
+        heading: isIt ? "A domani per la lezione!" : "Até amanhã na aula!",
+        body: isIt
+          ? `Ti ricordiamo la lezione individuale di ${disciplineLabel} prevista per ${formatted.fullLabel} su ${providerLabel}.`
+          : `Lembramos sua aula particular de ${disciplineLabel} marcada para ${formatted.fullLabel} via ${providerLabel}.`,
+      },
+      REMINDER_1H: {
+        subject: isIt
+          ? `La tua lezione inizia tra 1 ora (${disciplineLabel}) — Júlia Pontes`
+          : `Sua aula começa em 1 hora (${disciplineLabel}) — Júlia Pontes`,
+        heading: isIt ? "Tra poco si comincia!" : "Começamos em breve!",
+        body: isIt
+          ? `La tua lezione individuale di ${disciplineLabel} inizia tra circa 1 ora (${formatted.fullLabel}) su ${providerLabel}.`
+          : `Sua aula particular de ${disciplineLabel} começa em cerca de 1 hora (${formatted.fullLabel}) via ${providerLabel}.`,
+      },
+    };
+
+    const chosen = copyByKind[input.kind];
+    const greeting = isIt ? `Ciao ${input.recipientName},` : `Olá, ${input.recipientName},`;
+    const ctaUrl =
+      input.kind !== "CANCELED" && input.meetingJoinUrl ? input.meetingJoinUrl : input.manageUrl;
+    const ctaLabel =
+      input.kind !== "CANCELED" && input.meetingJoinUrl
+        ? isIt
+          ? `Entra su ${providerLabel}`
+          : `Abrir sala no ${providerLabel}`
+        : isIt
+          ? "Gestisci le mie lezioni"
+          : "Gerenciar minhas aulas";
+    const footerNote = isIt
+      ? `Puoi gestire o riprogrammare le tue lezioni dalla tua Area Studenti: ${input.manageUrl}`
+      : `Você pode consultar ou reagendar suas aulas na sua Área do Aluno: ${input.manageUrl}`;
+
+    return this.dispatch({
+      toEmail: input.toEmail,
+      subject: chosen.subject,
+      html: buildEditorialEmailHtml({
+        heading: chosen.heading,
+        greeting,
+        body: chosen.body,
+        ctaLabel,
+        ctaUrl,
+        footerNote,
+      }),
+      text: `${greeting}\n\n${chosen.body}\n\n${ctaLabel}: ${ctaUrl}\n\n${footerNote}`,
+      devActionUrl: ctaUrl,
+      kind: "booking",
     });
   }
 }

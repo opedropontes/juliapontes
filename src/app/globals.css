@@ -223,10 +223,42 @@ dialog.jp-dialog:modal {
   box-shadow: 0 12px 36px rgba(28, 25, 23, 0.22);
 }
 
+dialog.jp-dialog.jp-dialog-wide:modal {
+  width: min(92vw, 760px);
+}
+
 dialog.jp-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background-color: rgba(22, 20, 18, 0.52);
+}
+
+/* Grade de calendário em colunas com subgrid (Modern Web Guidance: css-layout) */
+.jp-calendar-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  gap: 0.75rem;
+}
+
+.jp-calendar-columns-compact {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.625rem;
+}
+
+.jp-calendar-day-col {
+  grid-row: span 2;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+}
+
+.jp-calendar-scroll {
+  max-block-size: min(46dvh, 340px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 
 /* Ergonomia de leitura longa (Design System §2) */

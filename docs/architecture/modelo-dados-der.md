@@ -108,11 +108,11 @@ erDiagram
 - **`assignments`** & **`assignment_submissions`**: `user_id`, `assignment_id`, `submission_text`, `attachment_r2_key` (PDF/áudio), `status` (`'SUBMITTED' | 'IN_REVIEW' | 'GRADED' | 'RESUBMISSION_REQUESTED'`), `teacher_feedback_text`, `teacher_feedback_audio_r2_key`, `grade`, `graded_at`.
 
 ### 3.5 Agenda 1-a-1 & Créditos (`booking`)
-- **`availability_rules`**: `weekday` (`0..6`), `start_time_local`, `end_time_local`, `timezone` (`'America/Sao_Paulo'`), `slot_duration_minutes`, `buffer_minutes`, `is_active`.
-- **`availability_blocks`**: bloqueios manuais de férias/feriados da Júlia (`starts_at`, `ends_at`, `reason`).
-- **`lesson_credit_ledger`**: ledger imutável (`user_id`, `delta` positivo ou negativo, `reason`, `reference_id`, `expires_at`, `created_at`). Saldo do aluno = soma consistente em transação.
+- **`availability_rules`**: `id`, `weekday` (`0..6` com `CHECK`), `start_time_local`, `end_time_local`, `timezone` (`'America/Sao_Paulo'`), `slot_duration_minutes`, `buffer_minutes`, `is_active`, `created_at`, `updated_at`.
+- **`availability_blocks`**: bloqueios manuais de férias/feriados/compromissos da Júlia (`id`, `starts_at`, `ends_at`, `reason`, `created_by_user_id`, `created_at`, `CHECK (ends_at > starts_at)`).
+- **`lesson_credit_ledger`**: ledger imutável (`user_id`, `delta` positivo ou negativo, `reason`, `reference_id`, `expires_at`, `created_at`). Saldo do aluno = soma consistente em transação protegida por `pg_advisory_xact_lock`.
 - **`private_lesson_bookings`**:
-  - `id`, `student_user_id`, `slot_range` (`tstzrange` UTC), `status` (`'HOLD' | 'CONFIRMED' | 'RESCHEDULED' | 'CANCELED_BY_STUDENT' | 'CANCELED_BY_TEACHER' | 'COMPLETED' | 'NO_SHOW'`), `hold_expires_at`, `meeting_provider` (`'ZOOM' | 'GOOGLE_MEET'`), `meeting_join_url`, `meeting_external_id`, `google_calendar_event_id`, `student_notes`;
+  - `id`, `student_user_id`, `discipline` (`'ITALIAN' | 'PORTUGUESE'` — serviços independentes), `starts_at`, `ends_at`, `slot_range` (`tstzrange` UTC), `student_timezone`, `status` (`'HOLD' | 'CONFIRMED' | 'RESCHEDULED' | 'CANCELED_BY_STUDENT' | 'CANCELED_BY_TEACHER' | 'COMPLETED' | 'NO_SHOW'`), `hold_expires_at`, `meeting_provider` (`'ZOOM' | 'GOOGLE_MEET'`), `meeting_join_url`, `meeting_external_id`, `google_calendar_event_id`, `student_notes`, `idempotency_key` (unique), `rescheduled_from_booking_id` (self-FK nullable), `canceled_at`, `created_at`, `updated_at`;
   - **Constraint crítica de concorrência (extensão `btree_gist`):**
     ```sql
     EXCLUDE USING gist (slot_range WITH &&)
@@ -129,4 +129,4 @@ erDiagram
 - **`ai_usage_quotas`**: `(user_id, usage_date_utc)` PK composta, `messages_count`, `tokens_in`, `tokens_out` — atualizado atomicamente com `INSERT ... ON CONFLICT DO UPDATE` checando cota individual e teto global antes de chamar a API Gemini.
 
 ### 3.7 Infraestrutura Interna (`notifications`)
-- **`outbox_jobs`**: `id`, `job_type` (`'SEND_EMAIL' | 'INDEX_RAG_DOC' | 'CREATE_MEETING_LINK' | 'RECONCILE_ASAAS' | 'SEND_LESSON_REMINDER'`), `payload_json`, `status` (`'PENDING' | 'RUNNING' | 'COMPLETED' | 'DEAD_LETTER'`), `attempts`, `max_attempts`, `next_run_at`, `last_error`, `locked_at`.
+- **`outbox_jobs`**: `id`, `job_type` (`'SEND_EMAIL' | 'INDEX_RAG_DOC' | 'CREATE_MEETING_LINK' | 'CANCEL_MEETING_EVENT' | 'RECONCILE_ASAAS' | 'SEND_LESSON_REMINDER'`), `dedupe_key` (unique nullable para idempotência), `payload_json`, `status` (`'PENDING' | 'RUNNING' | 'COMPLETED' | 'DEAD_LETTER'`), `attempts`, `max_attempts`, `next_run_at`, `last_error`, `locked_at`, `completed_at`, `created_at`, `updated_at`. Índice em `(status, next_run_at)` drenado via `FOR UPDATE SKIP LOCKED`.

@@ -166,6 +166,12 @@ export function AccountPanelClient({
               </strong>
             </div>
             <Link
+              href="/aluno/agenda"
+              className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+            >
+              {t("booking.openScheduleCta")} →
+            </Link>
+            <Link
               href="/aluno"
               className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
             >

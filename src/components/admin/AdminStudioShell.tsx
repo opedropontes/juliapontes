@@ -6,7 +6,7 @@ import { Link } from "@/i18n/navigation";
 
 export interface AdminStudioShellProps {
   readonly locale: SupportedLocale;
-  readonly currentSection: "overview" | "integrations";
+  readonly currentSection: "overview" | "integrations" | "schedule";
   readonly actorRole: UserRole;
   readonly eyebrow: string;
   readonly title: string;
@@ -30,8 +30,14 @@ export async function AdminStudioShell({
   const tNav = await getTranslations("nav");
   const tTheme = await getTranslations("theme");
   const tInt = await getTranslations("integrations");
+  const tBook = await getTranslations("booking");
   const otherLocale = locale === "pt" ? "it" : "pt";
-  const currentPath = currentSection === "integrations" ? "/admin/integracoes" : "/admin";
+  const currentPath =
+    currentSection === "integrations"
+      ? "/admin/integracoes"
+      : currentSection === "schedule"
+        ? "/admin/agenda"
+        : "/admin";
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--color-canvas)]">
@@ -58,17 +64,30 @@ export async function AdminStudioShell({
                 {tInt("navOverview")}
               </Link>
               {actorRole === "ADMIN" ? (
-                <Link
-                  href="/admin/integracoes"
-                  aria-current={currentSection === "integrations" ? "page" : undefined}
-                  className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors ${
-                    currentSection === "integrations"
-                      ? "bg-[var(--color-subtle)] text-[var(--color-brand-primary)]"
-                      : "text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
-                  }`}
-                >
-                  {tInt("navIntegrations")}
-                </Link>
+                <>
+                  <Link
+                    href="/admin/agenda"
+                    aria-current={currentSection === "schedule" ? "page" : undefined}
+                    className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors ${
+                      currentSection === "schedule"
+                        ? "bg-[var(--color-subtle)] text-[var(--color-brand-primary)]"
+                        : "text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
+                    }`}
+                  >
+                    {tBook("navSchedule")}
+                  </Link>
+                  <Link
+                    href="/admin/integracoes"
+                    aria-current={currentSection === "integrations" ? "page" : undefined}
+                    className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors ${
+                      currentSection === "integrations"
+                        ? "bg-[var(--color-subtle)] text-[var(--color-brand-primary)]"
+                        : "text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
+                    }`}
+                  >
+                    {tInt("navIntegrations")}
+                  </Link>
+                </>
               ) : null}
             </nav>
           </div>

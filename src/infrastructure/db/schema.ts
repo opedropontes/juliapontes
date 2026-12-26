@@ -2,6 +2,7 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -1192,5 +1193,162 @@ export const aiUsageQuotas = pgTable(
     primaryKey({ columns: [table.userId, table.usageDateUtc] }),
     index("ai_usage_quotas_date_idx").on(table.usageDateUtc),
     check("ai_usage_quotas_messages_non_negative", sql`${table.messagesCount} >= 0`),
+  ],
+);
+
+// ============================================================================
+// Módulos `booking` & `notifications` — Agenda 1-a-1 (GiST) & Outbox (Fase 8)
+// ============================================================================
+
+const pgTstzRange = customType<{ data: string }>({
+  dataType() {
+    return "tstzrange";
+  },
+});
+
+export const bookingStatusEnum = pgEnum("booking_status", [
+  "HOLD",
+  "CONFIRMED",
+  "RESCHEDULED",
+  "CANCELED_BY_STUDENT",
+  "CANCELED_BY_TEACHER",
+  "COMPLETED",
+  "NO_SHOW",
+]);
+
+export const outboxJobTypeEnum = pgEnum("outbox_job_type", [
+  "SEND_EMAIL",
+  "INDEX_RAG_DOC",
+  "CREATE_MEETING_LINK",
+  "CANCEL_MEETING_EVENT",
+  "RECONCILE_ASAAS",
+  "SEND_LESSON_REMINDER",
+]);
+
+export const outboxJobStatusEnum = pgEnum("outbox_job_status", [
+  "PENDING",
+  "RUNNING",
+  "COMPLETED",
+  "DEAD_LETTER",
+]);
+
+/**
+ * Regras semanais recorrentes de disponibilidade da professora Júlia.
+ * `weekday`: 0 = domingo ... 6 = sábado.
+ */
+export const availabilityRules = pgTable(
+  "availability_rules",
+  {
+    id: uuid("id").primaryKey(),
+    weekday: integer("weekday").notNull(),
+    startTimeLocal: text("start_time_local").notNull(),
+    endTimeLocal: text("end_time_local").notNull(),
+    timezone: text("timezone").notNull().default("America/Sao_Paulo"),
+    slotDurationMinutes: integer("slot_duration_minutes").notNull().default(60),
+    bufferMinutes: integer("buffer_minutes").notNull().default(15),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("availability_rules_weekday_range", sql`${table.weekday} >= 0 AND ${table.weekday} <= 6`),
+    check(
+      "availability_rules_duration_range",
+      sql`${table.slotDurationMinutes} >= 30 AND ${table.slotDurationMinutes} <= 120`,
+    ),
+    check(
+      "availability_rules_buffer_range",
+      sql`${table.bufferMinutes} >= 0 AND ${table.bufferMinutes} <= 60`,
+    ),
+    index("availability_rules_weekday_active_idx").on(table.weekday, table.isActive),
+  ],
+);
+
+/**
+ * Bloqueios manuais de férias, feriados ou compromissos da professora.
+ */
+export const availabilityBlocks = pgTable(
+  "availability_blocks",
+  {
+    id: uuid("id").primaryKey(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    reason: text("reason").notNull(),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("availability_blocks_valid_range", sql`${table.endsAt} > ${table.startsAt}`),
+    index("availability_blocks_range_idx").on(table.startsAt, table.endsAt),
+  ],
+);
+
+/**
+ * Reservas de aulas particulares 1-a-1.
+ * A constraint física `EXCLUDE USING gist (slot_range WITH &&) WHERE (status IN ('HOLD', 'CONFIRMED'))`
+ * é adicionada explicitamente na migração SQL `0006_booking_and_notifications.sql`.
+ */
+export const privateLessonBookings = pgTable(
+  "private_lesson_bookings",
+  {
+    id: uuid("id").primaryKey(),
+    studentUserId: uuid("student_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    discipline: productDisciplineEnum("discipline").notNull().default("ITALIAN"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    slotRange: pgTstzRange("slot_range").notNull(),
+    studentTimezone: text("student_timezone").notNull().default("America/Sao_Paulo"),
+    status: bookingStatusEnum("status").notNull().default("CONFIRMED"),
+    holdExpiresAt: timestamp("hold_expires_at", { withTimezone: true }),
+    meetingProvider: meetingProviderEnum("meeting_provider").notNull().default("ZOOM"),
+    meetingJoinUrl: text("meeting_join_url"),
+    meetingExternalId: text("meeting_external_id"),
+    googleCalendarEventId: text("google_calendar_event_id"),
+    studentNotes: text("student_notes"),
+    idempotencyKey: text("idempotency_key").notNull(),
+    rescheduledFromBookingId: uuid("rescheduled_from_booking_id").references(
+      (): AnyPgColumn => privateLessonBookings.id,
+      { onDelete: "set null" },
+    ),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("private_lesson_bookings_idempotency_unique_idx").on(table.idempotencyKey),
+    check("private_lesson_bookings_valid_range", sql`${table.endsAt} > ${table.startsAt}`),
+    index("private_lesson_bookings_student_starts_idx").on(table.studentUserId, table.startsAt),
+    index("private_lesson_bookings_status_starts_idx").on(table.status, table.startsAt),
+  ],
+);
+
+/**
+ * Fila transacional assíncrona (`outbox_jobs`) para criação/remoção de reuniões,
+ * e-mails transacionais e lembretes (24h/1h antes da aula).
+ */
+export const outboxJobs = pgTable(
+  "outbox_jobs",
+  {
+    id: uuid("id").primaryKey(),
+    jobType: outboxJobTypeEnum("job_type").notNull(),
+    dedupeKey: text("dedupe_key"),
+    payloadJson: jsonb("payload_json").$type<Readonly<Record<string, unknown>>>().notNull(),
+    status: outboxJobStatusEnum("status").notNull().default("PENDING"),
+    attempts: integer("attempts").notNull().default(0),
+    maxAttempts: integer("max_attempts").notNull().default(5),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }).notNull().defaultNow(),
+    lastError: text("last_error"),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("outbox_jobs_dedupe_key_unique_idx").on(table.dedupeKey),
+    index("outbox_jobs_status_next_run_idx").on(table.status, table.nextRunAt),
   ],
 );

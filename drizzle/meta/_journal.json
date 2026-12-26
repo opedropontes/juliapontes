@@ -43,6 +43,13 @@
       "when": 1798285337506,
       "tag": "0005_ai_tutor_and_integrations",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798300571798,
+      "tag": "0006_booking_and_notifications",
+      "breakpoints": true
     }
   ]
 }

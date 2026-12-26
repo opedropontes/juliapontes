@@ -76,7 +76,7 @@ flowchart TB
 | Módulo | Responsabilidade Principal | Entidades-Chave |
 | :--- | :--- | :--- |
 | **`identity`** | Cadastro, login e-mail/senha (Argon2id), OAuth Google, sessões em DB, 2FA (TOTP) obrigatório para Admin, RBAC (`ADMIN`, `EDITOR`, `STUDENT`), LGPD (exportação/anonimização). | `users`, `sessions`, `oauth_accounts`, `totp_credentials`, `audit_logs` |
-| **`content`** | Páginas institucionais, blog editorial bilíngue (`PT`/`IT`), área gratuita com gate configurável (`public` vs `free_account`), mídia editorial, SEO/sitemap. | `blog_posts`, `blog_post_translations`, `free_resources`, `free_resource_translations`, `site_settings` |
+| **`content`** | Páginas institucionais, blog editorial bilíngue (`PT`/`IT`), área gratuita com gate configurável (`public` vs `free_account`), biblioteca de mídia com busca royalty-free (Unsplash/Pexels/Pixabay → R2), SEO/sitemap. | `blog_posts`, `blog_post_translations`, `free_resources`, `free_resource_translations`, `media_assets`, `site_settings` |
 | **`catalog`** | Catálogo unificado para os 5 formatos (curso gravado, material digital, turma ao vivo, assinatura/clube, pacote/aula 1-a-1), preços em BRL, cupons e ofertas. | `products`, `product_translations`, `coupons`, `cohorts` |
 | **`billing`** | Pedidos, assinaturas recorrentes, checkout Asaas (SAQ-A), webhooks idempotentes, reconciliação diária e concessão/revogação de acessos (`Entitlement`). | `orders`, `subscriptions`, `entitlements`, `payment_webhook_events` |
 | **`lms`** | Estrutura de cursos (módulos, aulas, anexos R2), progresso, certificados PDF verificáveis, dúvidas/comentários, marca d'água dinâmica em PDF, quizzes e fila de correção de tarefas/redações/áudios. | `courses`, `modules`, `lessons`, `lesson_progress`, `certificates`, `lesson_comments`, `quizzes`, `quiz_attempts`, `assignments`, `assignment_submissions` |
@@ -99,6 +99,7 @@ flowchart TB
 | `EmailProviderPort` | `ResendEmailAdapter` (templates bilíngues PT/IT) | `AmazonSesAdapter` / `BrevoAdapter` |
 | `PdfProcessorPort` | `PdfLibAdapter` (certificados verificáveis + marca d'água com limite de tamanho) | Worker dedicado |
 | `BotProtectionPort` | `CloudflareTurnstileAdapter` | HCaptcha / Mock em testes |
+| `StockMediaProviderPort` | `UnsplashAdapter` + `PexelsAdapter` + `PixabayAdapter` (busca unificada + ingestão para R2) | Wikimedia Commons / Europeana |
 
 ---
 

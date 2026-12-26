@@ -48,9 +48,12 @@ export default async function HomePage({
             >
               {locale === "pt" ? "PT / IT" : "IT / PT"}
             </Link>
-            <span className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--color-onbrand)]">
+            <Link
+              href="/entrar"
+              className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+            >
               {tNav("studentArea")}
-            </span>
+            </Link>
           </div>
         </div>
       </header>

@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 
+const optionalNonEmptyString = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  z.string().min(1).optional(),
+);
+
 /**
  * Contrato Schema-First das variáveis de ambiente da aplicação.
  * Valida fronteiras externas de configuração antes de iniciar conexões.
@@ -19,6 +24,22 @@ export const envSchema = z.object({
     .optional(),
   WORKER_HEARTBEAT_INTERVAL_MS: z.coerce.number().int().min(1000).max(300_000).default(15_000),
   WORKER_HEARTBEAT_MAX_AGE_MS: z.coerce.number().int().min(5000).max(600_000).default(60_000),
+  SESSION_SECRET: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().min(32).optional(),
+  ),
+  ENCRYPTION_KEY: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().min(32).optional(),
+  ),
+  SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(14),
+  ADMIN_2FA_ISSUER: z.string().min(1).max(64).default("Julia Pontes"),
+  GOOGLE_CLIENT_ID: optionalNonEmptyString,
+  GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: optionalNonEmptyString,
+  CLOUDFLARE_TURNSTILE_SECRET_KEY: optionalNonEmptyString,
+  RESEND_API_KEY: optionalNonEmptyString,
+  EMAIL_FROM: z.string().min(3).default("Júlia Pontes <noreply@juliapontes.com.br>"),
 });
 
 /**
@@ -45,4 +66,47 @@ export function parseEnv(
   }
 
   return ok(Object.freeze(parsed.data));
+}
+
+const DEV_FALLBACK_SESSION_SECRET = "dev_only_session_secret_never_use_in_production_000000";
+const DEV_FALLBACK_ENCRYPTION_KEY = "dev_only_encryption_key_never_use_in_production_000000";
+
+function isLocalLoopbackHttp(appUrl: string): boolean {
+  try {
+    const parsed = new URL(appUrl);
+    return (
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolve segredos criptográficos em tempo de execução falhando fechado (`err`) em produção
+ * real (qualquer ambiente `production` fora de loopback HTTP local) se estiverem ausentes
+ * ou usando valores padrão de desenvolvimento.
+ */
+export function resolveCryptoSecrets(
+  env: AppEnv,
+): Result<{ readonly sessionSecret: string; readonly encryptionKey: string }, AppError> {
+  const enforceStrictProd = env.NODE_ENV === "production" && !isLocalLoopbackHttp(env.APP_URL);
+  const sessionSecret =
+    env.SESSION_SECRET ?? (enforceStrictProd ? undefined : DEV_FALLBACK_SESSION_SECRET);
+  const encryptionKey =
+    env.ENCRYPTION_KEY ?? (enforceStrictProd ? undefined : DEV_FALLBACK_ENCRYPTION_KEY);
+
+  if (!sessionSecret || !encryptionKey) {
+    return err(createAppError("INTERNAL_ERROR", 500, "errors.invalidEnv"));
+  }
+
+  if (
+    enforceStrictProd &&
+    (sessionSecret.startsWith("dev_only_") || encryptionKey.startsWith("dev_only_"))
+  ) {
+    return err(createAppError("INTERNAL_ERROR", 500, "errors.invalidEnv"));
+  }
+
+  return ok(Object.freeze({ sessionSecret, encryptionKey }));
 }

@@ -1,0 +1,204 @@
+import type {
+  ContactFormDto,
+  CookieConsentInputDto,
+} from "@/application/contracts/content.contracts";
+import type { RequestContext } from "@/application/identity/identity.service";
+import { createConsentDecision, type CookieConsentDecision } from "@/domain/content/consent";
+import type {
+  BlogPostDetail,
+  BlogPostSummary,
+  ContentDiscipline,
+  FreeResourceItem,
+  FreeResourceType,
+  PublicSiteSettings,
+  SitemapPostEntry,
+} from "@/domain/content/types";
+import { normalizeEmail } from "@/domain/identity/password-policy";
+import type { AuthenticatedActor, SupportedLocale } from "@/domain/identity/types";
+import type {
+  ContentRepositoryPort,
+  ObjectStoragePort,
+  StorageDownloadResolution,
+} from "@/domain/ports/content.ports";
+import type { ClockPort } from "@/domain/ports/health-check.port";
+import type {
+  BotProtectionPort,
+  RateLimiterPort,
+  SecretCipherPort,
+} from "@/domain/ports/security.ports";
+import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { generateUuidV7, isValidUuid } from "@/domain/shared/uuid";
+
+const CONTACT_WINDOW_MS = 15 * 60 * 1000;
+const CONTACT_LOCKOUT_MS = 15 * 60 * 1000;
+const CONTACT_MAX_ATTEMPTS = 5;
+
+export interface ContentServiceDeps {
+  readonly repo: ContentRepositoryPort;
+  readonly storage: ObjectStoragePort;
+  readonly botProtection: BotProtectionPort;
+  readonly rateLimiter: RateLimiterPort;
+  readonly cipher: SecretCipherPort;
+  readonly clock: ClockPort;
+}
+
+/**
+ * Casos de uso do módulo `content` (Blog bilíngue com fallback, Área Gratuita com `access_gate`,
+ * Contato com Turnstile/rate limit, Configurações públicas e registro auditável de consentimento).
+ */
+export class ContentService {
+  constructor(private readonly deps: ContentServiceDeps) {}
+
+  async listBlogPosts(input: {
+    readonly locale: SupportedLocale;
+    readonly discipline?: ContentDiscipline;
+    readonly limit?: number;
+  }): Promise<readonly BlogPostSummary[]> {
+    return this.deps.repo.listPublishedBlogPosts(input);
+  }
+
+  async getBlogPostBySlug(
+    slug: string,
+    locale: SupportedLocale,
+  ): Promise<BlogPostDetail | null> {
+    const clean = slug.trim();
+    if (!clean || clean.length > 200) {
+      return null;
+    }
+    return this.deps.repo.findPublishedBlogPostBySlug(clean, locale);
+  }
+
+  async listSitemapPosts(): Promise<readonly SitemapPostEntry[]> {
+    return this.deps.repo.listPublishedBlogSitemapEntries();
+  }
+
+  async listFreeResources(input: {
+    readonly locale: SupportedLocale;
+    readonly discipline?: ContentDiscipline;
+    readonly resourceType?: FreeResourceType;
+  }): Promise<readonly FreeResourceItem[]> {
+    return this.deps.repo.listPublishedFreeResources(input);
+  }
+
+  /**
+   * Resolve download de recurso gratuito aplicando `access_gate` na camada de aplicação:
+   * - `PUBLIC`: liberado sem login;
+   * - `FREE_ACCOUNT`: exige sessão autenticada válida (`401 UNAUTHORIZED`).
+   */
+  async downloadFreeResource(
+    resourceId: string,
+    locale: SupportedLocale,
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<StorageDownloadResolution, AppError>> {
+    if (!isValidUuid(resourceId)) {
+      return err(createAppError("NOT_FOUND", 404, "errors.generic"));
+    }
+
+    const resource = await this.deps.repo.findFreeResourceForDownload(resourceId, locale);
+    if (!resource || !resource.r2ObjectKey) {
+      return err(createAppError("NOT_FOUND", 404, "errors.generic"));
+    }
+
+    if (resource.accessGate === "FREE_ACCOUNT" && (!actor || actor.user.anonymizedAt !== null)) {
+      return err(createAppError("UNAUTHORIZED", 401, "content.errors.freeAccountRequired"));
+    }
+
+    const resolved = await this.deps.storage.resolveFileDownload({
+      objectKey: resource.r2ObjectKey,
+      fileName: resource.downloadFileName,
+      fallbackTitle: resource.title,
+      expiresInSeconds: 60,
+    });
+    if (!resolved.ok) {
+      return resolved;
+    }
+
+    await this.deps.repo.incrementFreeResourceDownloadCount(resource.id);
+    return resolved;
+  }
+
+  async getPublicSettings(): Promise<PublicSiteSettings> {
+    return this.deps.repo.getPublicSiteSettings();
+  }
+
+  /**
+   * Processa envio do formulário de contato com proteção anti-bot e rate limiting.
+   */
+  async submitContactMessage(
+    input: ContactFormDto,
+    ctx: RequestContext,
+  ): Promise<Result<{ readonly received: true }, AppError>> {
+    const now = this.deps.clock.now();
+
+    const rate = await this.deps.rateLimiter.checkAndConsume({
+      key: `contact:ip:${ctx.clientIp}`,
+      maxAttempts: CONTACT_MAX_ATTEMPTS,
+      windowMs: CONTACT_WINDOW_MS,
+      lockoutMs: CONTACT_LOCKOUT_MS,
+      now,
+    });
+    if (!rate.allowed) {
+      return err(
+        createAppError("RATE_LIMITED", 429, "auth.errors.rateLimited", {
+          retryAfterSeconds: rate.retryAfterSeconds,
+        }),
+      );
+    }
+
+    const bot = await this.deps.botProtection.verifyToken({
+      token: input.turnstileToken,
+      remoteIp: ctx.clientIp,
+    });
+    if (!bot.ok) {
+      return bot;
+    }
+
+    await this.deps.repo.saveContactMessage({
+      id: generateUuidV7(now.getTime()),
+      name: input.name.trim(),
+      email: normalizeEmail(input.email),
+      locale: input.locale,
+      subject: input.subject.trim(),
+      message: input.message.trim(),
+      ipHash: this.deps.cipher.hmacHex(`ip:${ctx.clientIp || "unknown"}`),
+    });
+
+    return ok({ received: true });
+  }
+
+  /**
+   * Grava decisão de consentimento de cookies (ANPD / Garante) em trilha append-only.
+   */
+  async recordCookieConsent(
+    input: CookieConsentInputDto,
+    actor: AuthenticatedActor | null,
+    ctx: RequestContext,
+  ): Promise<Result<CookieConsentDecision, AppError>> {
+    const now = this.deps.clock.now();
+    const decision = createConsentDecision(
+      {
+        externalMedia: input.externalMedia,
+        analytics: input.analytics,
+        marketing: input.marketing,
+      },
+      now,
+    );
+
+    const consentTokenHash = actor
+      ? null
+      : this.deps.cipher.hmacHex(`consent:${ctx.clientIp}:${now.toISOString()}`);
+
+    await this.deps.repo.appendConsentRecord({
+      id: generateUuidV7(now.getTime()),
+      userId: actor ? actor.user.id : null,
+      consentTokenHash,
+      policyVersion: decision.policyVersion,
+      locale: input.locale,
+      externalMediaAccepted: decision.categories.externalMedia,
+      analyticsAccepted: decision.categories.analytics,
+      marketingAccepted: decision.categories.marketing,
+    });
+
+    return ok(decision);
+  }
+}

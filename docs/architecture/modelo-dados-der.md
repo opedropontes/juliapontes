@@ -81,6 +81,7 @@ erDiagram
 - **`free_resources`** + **`free_resource_translations`**: `resource_type` (`'VIDEO_LESSON' | 'PDF_GUIDE' | 'AUDIO' | 'EXERCISE_SHEET'`), `access_gate` (`'PUBLIC' | 'FREE_ACCOUNT'` — padrão `'PUBLIC'`), `video_provider`, `video_external_id`, `r2_object_key`, `download_count`.
 - **`media_assets`**: biblioteca central reutilizável de fotos, ilustrações, vídeos curtos e áudios editoriais — `id`, `r2_object_key`, `media_type` (`'IMAGE' | 'VIDEO_CLIP' | 'AUDIO' | 'PDF'`), `mime_type`, `width`, `height`, `file_size_bytes`, `alt_pt`, `alt_it`, `source_provider` (`'UPLOAD' | 'UNSPLASH' | 'PEXELS' | 'PIXABAY'`), `source_external_id`, `author_name`, `author_url`, `license_label`, `uploaded_by_user_id`, `created_at`.
 - **`site_settings`**: configurações gerenciáveis no Admin (ex.: `whatsapp_enabled`, `whatsapp_number`, `default_meeting_provider`, `ai_daily_quota_default`, `reschedule_min_hours`).
+- **`contact_messages`**: `id`, `name`, `email`, `locale`, `subject`, `message`, `ip_hash`, `created_at` (mensagens enviadas pelo formulário público com Turnstile e rate limit).
 
 ### 3.3 Catálogo Unificado, Checkout Asaas & Entitlements (`catalog` / `billing`)
 - **`products`** + **`product_translations`**:

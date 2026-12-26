@@ -1,0 +1,373 @@
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { selectTranslationWithFallback } from "@/domain/content/locale-fallback";
+import type {
+  BlogPostDetail,
+  BlogPostSummary,
+  ContentDiscipline,
+  EditorialBlock,
+  FreeResourceItem,
+  FreeResourceType,
+  PublicSiteSettings,
+  SitemapPostEntry,
+} from "@/domain/content/types";
+import type { SupportedLocale } from "@/domain/identity/types";
+import type {
+  ContentRepositoryPort,
+  StoredFreeResourceDownload,
+} from "@/domain/ports/content.ports";
+import { getDb } from "@/infrastructure/db/client";
+import {
+  blogPosts,
+  blogPostTranslations,
+  consentRecords,
+  contactMessages,
+  freeResources,
+  freeResourceTranslations,
+  siteSettings,
+} from "@/infrastructure/db/schema";
+
+const DEFAULT_SETTINGS: PublicSiteSettings = Object.freeze({
+  whatsappEnabled: true,
+  whatsappNumber: "5511999990000",
+  whatsappMessagePt: "Olá, professora Júlia! Gostaria de saber mais sobre as aulas de Italiano e Português.",
+  whatsappMessageIt: "Ciao professoressa Júlia! Vorrei informazioni sui corsi di Italiano e Portoghese.",
+  contactEmail: "contato@juliapontes.com.br",
+});
+
+function parseBlocks(raw: readonly Record<string, unknown>[]): readonly EditorialBlock[] {
+  return raw as unknown as readonly EditorialBlock[];
+}
+
+/**
+ * Adaptador Drizzle/PostgreSQL da porta `ContentRepositoryPort`.
+ */
+export class PgContentRepository implements ContentRepositoryPort {
+  constructor(private readonly databaseUrl: string) {}
+
+  private db() {
+    return getDb(this.databaseUrl).db;
+  }
+
+  async listPublishedBlogPosts(input: {
+    readonly locale: SupportedLocale;
+    readonly discipline?: ContentDiscipline;
+    readonly limit?: number;
+  }): Promise<readonly BlogPostSummary[]> {
+    const whereClause = input.discipline
+      ? and(eq(blogPosts.status, "PUBLISHED"), eq(blogPosts.discipline, input.discipline))
+      : eq(blogPosts.status, "PUBLISHED");
+
+    const posts = await this.db()
+      .select()
+      .from(blogPosts)
+      .where(whereClause)
+      .orderBy(desc(blogPosts.publishedAt), desc(blogPosts.createdAt))
+      .limit(input.limit ?? 30);
+
+    if (posts.length === 0) {
+      return [];
+    }
+
+    const postIds = posts.map((p) => p.id);
+    const translations = await this.db()
+      .select()
+      .from(blogPostTranslations)
+      .where(inArray(blogPostTranslations.postId, postIds));
+
+    const byPostId = new Map<string, (typeof translations)[number][]>();
+    for (const tr of translations) {
+      const list = byPostId.get(tr.postId) ?? [];
+      list.push(tr);
+      byPostId.set(tr.postId, list);
+    }
+
+    const summaries: BlogPostSummary[] = [];
+    for (const post of posts) {
+      const selected = selectTranslationWithFallback(byPostId.get(post.id) ?? [], input.locale);
+      if (!selected) continue;
+      summaries.push(
+        Object.freeze({
+          id: post.id,
+          discipline: post.discipline,
+          coverImagePath: post.coverImagePath,
+          readingMinutes: post.readingMinutes,
+          publishedAt: post.publishedAt,
+          slug: selected.translation.slug,
+          title: selected.translation.title,
+          excerpt: selected.translation.excerpt,
+          resolvedLocale: selected.resolvedLocale,
+          isFallback: selected.isFallback,
+        }),
+      );
+    }
+
+    return Object.freeze(summaries);
+  }
+
+  async findPublishedBlogPostBySlug(
+    slug: string,
+    requestedLocale: SupportedLocale,
+  ): Promise<BlogPostDetail | null> {
+    const matched = await this.db()
+      .select({
+        post: blogPosts,
+        translation: blogPostTranslations,
+      })
+      .from(blogPostTranslations)
+      .innerJoin(blogPosts, eq(blogPostTranslations.postId, blogPosts.id))
+      .where(and(eq(blogPostTranslations.slug, slug), eq(blogPosts.status, "PUBLISHED")))
+      .limit(2);
+
+    const firstMatch =
+      matched.find((row) => row.translation.locale === requestedLocale) ?? matched[0];
+    if (!firstMatch) {
+      return null;
+    }
+
+    const allTranslations = await this.db()
+      .select()
+      .from(blogPostTranslations)
+      .where(eq(blogPostTranslations.postId, firstMatch.post.id));
+
+    const selected = selectTranslationWithFallback(allTranslations, requestedLocale);
+    if (!selected) {
+      return null;
+    }
+
+    const alternateSlugs: Partial<Record<SupportedLocale, string>> = {};
+    for (const tr of allTranslations) {
+      alternateSlugs[tr.locale] = tr.slug;
+    }
+
+    return Object.freeze({
+      id: firstMatch.post.id,
+      discipline: firstMatch.post.discipline,
+      coverImagePath: firstMatch.post.coverImagePath,
+      readingMinutes: firstMatch.post.readingMinutes,
+      publishedAt: firstMatch.post.publishedAt,
+      slug: selected.translation.slug,
+      title: selected.translation.title,
+      excerpt: selected.translation.excerpt,
+      content: parseBlocks(selected.translation.contentJson),
+      seoTitle: selected.translation.seoTitle,
+      seoDescription: selected.translation.seoDescription,
+      resolvedLocale: selected.resolvedLocale,
+      isFallback: selected.isFallback,
+      alternateSlugs: Object.freeze(alternateSlugs),
+    });
+  }
+
+  async listPublishedBlogSitemapEntries(): Promise<readonly SitemapPostEntry[]> {
+    const rows = await this.db()
+      .select({
+        postId: blogPosts.id,
+        updatedAt: blogPosts.updatedAt,
+        locale: blogPostTranslations.locale,
+        slug: blogPostTranslations.slug,
+      })
+      .from(blogPosts)
+      .innerJoin(blogPostTranslations, eq(blogPostTranslations.postId, blogPosts.id))
+      .where(eq(blogPosts.status, "PUBLISHED"));
+
+    const grouped = new Map<
+      string,
+      { updatedAt: Date; slugsByLocale: Partial<Record<SupportedLocale, string>> }
+    >();
+
+    for (const row of rows) {
+      const entry = grouped.get(row.postId) ?? { updatedAt: row.updatedAt, slugsByLocale: {} };
+      entry.slugsByLocale[row.locale] = row.slug;
+      grouped.set(row.postId, entry);
+    }
+
+    return Object.freeze(
+      [...grouped.entries()].map(([postId, value]) =>
+        Object.freeze({
+          postId,
+          updatedAt: value.updatedAt,
+          slugsByLocale: Object.freeze(value.slugsByLocale),
+        }),
+      ),
+    );
+  }
+
+  async listPublishedFreeResources(input: {
+    readonly locale: SupportedLocale;
+    readonly discipline?: ContentDiscipline;
+    readonly resourceType?: FreeResourceType;
+  }): Promise<readonly FreeResourceItem[]> {
+    const conditions = [eq(freeResources.status, "PUBLISHED")];
+    if (input.discipline) {
+      conditions.push(eq(freeResources.discipline, input.discipline));
+    }
+    if (input.resourceType) {
+      conditions.push(eq(freeResources.resourceType, input.resourceType));
+    }
+
+    const resources = await this.db()
+      .select()
+      .from(freeResources)
+      .where(and(...conditions))
+      .orderBy(desc(freeResources.publishedAt), desc(freeResources.createdAt));
+
+    if (resources.length === 0) {
+      return [];
+    }
+
+    const resourceIds = resources.map((r) => r.id);
+    const translations = await this.db()
+      .select()
+      .from(freeResourceTranslations)
+      .where(inArray(freeResourceTranslations.resourceId, resourceIds));
+
+    const byResourceId = new Map<string, (typeof translations)[number][]>();
+    for (const tr of translations) {
+      const list = byResourceId.get(tr.resourceId) ?? [];
+      list.push(tr);
+      byResourceId.set(tr.resourceId, list);
+    }
+
+    const items: FreeResourceItem[] = [];
+    for (const res of resources) {
+      const selected = selectTranslationWithFallback(byResourceId.get(res.id) ?? [], input.locale);
+      if (!selected) continue;
+      items.push(
+        Object.freeze({
+          id: res.id,
+          discipline: res.discipline,
+          levelLabel: res.levelLabel,
+          resourceType: res.resourceType,
+          accessGate: res.accessGate,
+          coverImagePath: res.coverImagePath,
+          videoProvider: res.videoProvider,
+          videoExternalId: res.videoExternalId,
+          durationLabel: res.durationLabel,
+          hasDownloadableFile: Boolean(res.r2ObjectKey),
+          downloadFileName: res.downloadFileName,
+          downloadCount: res.downloadCount,
+          publishedAt: res.publishedAt,
+          slug: selected.translation.slug,
+          title: selected.translation.title,
+          summary: selected.translation.summary,
+          resolvedLocale: selected.resolvedLocale,
+          isFallback: selected.isFallback,
+        }),
+      );
+    }
+
+    return Object.freeze(items);
+  }
+
+  async findFreeResourceForDownload(
+    resourceId: string,
+    locale: SupportedLocale,
+  ): Promise<StoredFreeResourceDownload | null> {
+    const rows = await this.db()
+      .select()
+      .from(freeResources)
+      .where(and(eq(freeResources.id, resourceId), eq(freeResources.status, "PUBLISHED")))
+      .limit(1);
+
+    const resource = rows[0];
+    if (!resource) {
+      return null;
+    }
+
+    const translations = await this.db()
+      .select()
+      .from(freeResourceTranslations)
+      .where(eq(freeResourceTranslations.resourceId, resource.id));
+
+    const selected = selectTranslationWithFallback(translations, locale);
+    return Object.freeze({
+      id: resource.id,
+      accessGate: resource.accessGate,
+      r2ObjectKey: resource.r2ObjectKey,
+      downloadFileName: resource.downloadFileName ?? "material-juliapontes.pdf",
+      title: selected?.translation.title ?? "Material de estudo",
+    });
+  }
+
+  async incrementFreeResourceDownloadCount(resourceId: string): Promise<void> {
+    await this.db()
+      .update(freeResources)
+      .set({ downloadCount: sql`${freeResources.downloadCount} + 1` })
+      .where(eq(freeResources.id, resourceId));
+  }
+
+  async getPublicSiteSettings(): Promise<PublicSiteSettings> {
+    const rows = await this.db().select().from(siteSettings);
+    const map = new Map<string, unknown>(rows.map((r) => [r.key, r.valueJson]));
+
+    const whatsappEnabled =
+      typeof map.get("whatsapp_enabled") === "boolean"
+        ? (map.get("whatsapp_enabled") as boolean)
+        : DEFAULT_SETTINGS.whatsappEnabled;
+    const whatsappNumber =
+      typeof map.get("whatsapp_number") === "string"
+        ? (map.get("whatsapp_number") as string)
+        : DEFAULT_SETTINGS.whatsappNumber;
+    const whatsappMessagePt =
+      typeof map.get("whatsapp_message_pt") === "string"
+        ? (map.get("whatsapp_message_pt") as string)
+        : DEFAULT_SETTINGS.whatsappMessagePt;
+    const whatsappMessageIt =
+      typeof map.get("whatsapp_message_it") === "string"
+        ? (map.get("whatsapp_message_it") as string)
+        : DEFAULT_SETTINGS.whatsappMessageIt;
+    const contactEmail =
+      typeof map.get("contact_email") === "string"
+        ? (map.get("contact_email") as string)
+        : DEFAULT_SETTINGS.contactEmail;
+
+    return Object.freeze({
+      whatsappEnabled,
+      whatsappNumber,
+      whatsappMessagePt,
+      whatsappMessageIt,
+      contactEmail,
+    });
+  }
+
+  async saveContactMessage(input: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly locale: SupportedLocale;
+    readonly subject: string;
+    readonly message: string;
+    readonly ipHash: string;
+  }): Promise<void> {
+    await this.db().insert(contactMessages).values({
+      id: input.id,
+      name: input.name,
+      email: input.email,
+      locale: input.locale,
+      subject: input.subject,
+      message: input.message,
+      ipHash: input.ipHash,
+    });
+  }
+
+  async appendConsentRecord(input: {
+    readonly id: string;
+    readonly userId: string | null;
+    readonly consentTokenHash: string | null;
+    readonly policyVersion: string;
+    readonly locale: SupportedLocale;
+    readonly externalMediaAccepted: boolean;
+    readonly analyticsAccepted: boolean;
+    readonly marketingAccepted: boolean;
+  }): Promise<void> {
+    await this.db().insert(consentRecords).values({
+      id: input.id,
+      userId: input.userId,
+      consentTokenHash: input.consentTokenHash,
+      policyVersion: input.policyVersion,
+      locale: input.locale,
+      externalMediaAccepted: input.externalMediaAccepted,
+      analyticsAccepted: input.analyticsAccepted,
+      marketingAccepted: input.marketingAccepted,
+    });
+  }
+}

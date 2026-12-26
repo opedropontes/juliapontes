@@ -173,6 +173,45 @@ body {
   border-color: var(--color-success-text);
 }
 
+/* Modal nativo <dialog> com contenção de rolagem (Modern Web Guidance) */
+dialog.jp-dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  max-height: min(88dvh, 720px);
+  width: min(92vw, 560px);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-surface);
+  color: var(--color-primary);
+  padding: 0;
+  box-shadow: 0 12px 36px rgba(28, 25, 23, 0.22);
+}
+
+dialog.jp-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(22, 20, 18, 0.52);
+}
+
+/* Ergonomia de leitura longa (Design System §2) */
+.jp-reading-prose {
+  font-family: var(--font-serif);
+  font-size: var(--jp-reading-size, 1.125rem);
+  line-height: 1.72;
+}
+
+:root[data-reading-scale="sm"] {
+  --jp-reading-size: 1rem;
+}
+
+:root[data-reading-scale="md"] {
+  --jp-reading-size: 1.125rem;
+}
+
+:root[data-reading-scale="lg"] {
+  --jp-reading-size: 1.25rem;
+}
+
 /* Skeleton shimmer habilitado apenas quando o usuário não prefere movimento reduzido */
 .jp-skeleton {
   background-color: var(--color-subtle);

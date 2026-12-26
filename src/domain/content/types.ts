@@ -1,0 +1,112 @@
+import type { SupportedLocale } from "@/domain/identity/types";
+
+export type ContentDiscipline = "ITALIAN" | "PORTUGUESE" | "CULTURE";
+export type ContentStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export type FreeResourceType = "VIDEO_LESSON" | "PDF_GUIDE" | "AUDIO" | "EXERCISE_SHEET";
+export type AccessGate = "PUBLIC" | "FREE_ACCOUNT";
+export type VideoProvider = "YOUTUBE" | "BUNNY_STREAM" | "CLOUDFLARE_STREAM";
+
+/**
+ * Blocos estruturados seguros de conteúdo editorial (validados por Zod — nunca HTML cru).
+ */
+export type EditorialBlock =
+  | {
+      readonly type: "paragraph";
+      readonly text: string;
+      readonly marginalNote?: {
+        readonly label: string;
+        readonly text: string;
+      };
+    }
+  | {
+      readonly type: "heading";
+      readonly level: 2 | 3;
+      readonly text: string;
+    }
+  | {
+      readonly type: "quote";
+      readonly text: string;
+      readonly attribution?: string;
+    }
+  | {
+      readonly type: "callout";
+      readonly tone: "grammar" | "culture";
+      readonly title: string;
+      readonly text: string;
+    }
+  | {
+      readonly type: "comparisonTable";
+      readonly caption: string;
+      readonly leftHeader: string;
+      readonly rightHeader: string;
+      readonly rows: readonly {
+        readonly left: string;
+        readonly right: string;
+        readonly note?: string;
+      }[];
+    };
+
+export interface BlogPostTranslationRecord {
+  readonly locale: SupportedLocale;
+  readonly slug: string;
+  readonly title: string;
+  readonly excerpt: string;
+  readonly content: readonly EditorialBlock[];
+  readonly seoTitle: string | null;
+  readonly seoDescription: string | null;
+}
+
+export interface BlogPostSummary {
+  readonly id: string;
+  readonly discipline: ContentDiscipline;
+  readonly coverImagePath: string | null;
+  readonly readingMinutes: number;
+  readonly publishedAt: Date | null;
+  readonly slug: string;
+  readonly title: string;
+  readonly excerpt: string;
+  readonly resolvedLocale: SupportedLocale;
+  readonly isFallback: boolean;
+}
+
+export interface BlogPostDetail extends BlogPostSummary {
+  readonly content: readonly EditorialBlock[];
+  readonly seoTitle: string | null;
+  readonly seoDescription: string | null;
+  readonly alternateSlugs: Readonly<Partial<Record<SupportedLocale, string>>>;
+}
+
+export interface FreeResourceItem {
+  readonly id: string;
+  readonly discipline: ContentDiscipline;
+  readonly levelLabel: string;
+  readonly resourceType: FreeResourceType;
+  readonly accessGate: AccessGate;
+  readonly coverImagePath: string | null;
+  readonly videoProvider: VideoProvider | null;
+  readonly videoExternalId: string | null;
+  readonly durationLabel: string | null;
+  readonly hasDownloadableFile: boolean;
+  readonly downloadFileName: string | null;
+  readonly downloadCount: number;
+  readonly publishedAt: Date | null;
+  readonly slug: string;
+  readonly title: string;
+  readonly summary: string;
+  readonly resolvedLocale: SupportedLocale;
+  readonly isFallback: boolean;
+}
+
+export interface PublicSiteSettings {
+  readonly whatsappEnabled: boolean;
+  readonly whatsappNumber: string | null;
+  readonly whatsappMessagePt: string;
+  readonly whatsappMessageIt: string;
+  readonly contactEmail: string;
+}
+
+export interface SitemapPostEntry {
+  readonly postId: string;
+  readonly updatedAt: Date;
+  readonly slugsByLocale: Readonly<Partial<Record<SupportedLocale, string>>>;
+}

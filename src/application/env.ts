@@ -40,6 +40,10 @@ export const envSchema = z.object({
   CLOUDFLARE_TURNSTILE_SECRET_KEY: optionalNonEmptyString,
   RESEND_API_KEY: optionalNonEmptyString,
   EMAIL_FROM: z.string().min(3).default("Júlia Pontes <noreply@juliapontes.com.br>"),
+  R2_ACCOUNT_ID: optionalNonEmptyString,
+  R2_ACCESS_KEY_ID: optionalNonEmptyString,
+  R2_SECRET_ACCESS_KEY: optionalNonEmptyString,
+  R2_ASSETS_BUCKET: optionalNonEmptyString,
 });
 
 /**

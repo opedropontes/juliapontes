@@ -3,7 +3,7 @@
 # Imagem base Node.js 24 LTS pinada + execução non-root (Pilar 6 / Dia 2)
 # ==============================================================================
 
-FROM node:24.14.0-bookworm-slim AS base
+FROM node:26.15.1-bookworm-slim AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 

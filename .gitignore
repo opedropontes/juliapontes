@@ -10,6 +10,8 @@ build/
 dist/
 coverage/
 docs/api-generated/
+next-env.d.ts
+*.tsbuildinfo
 
 # Environment & Secrets (NEVER commit secrets)
 .env
@@ -45,5 +47,7 @@ playwright/.cache/
 # Local DB / Docker volumes / Temporary dumps
 .docker-data/
 *.sql
+!drizzle/**/*.sql
+!docker/**/*.sql
 *.dump
 *.bak

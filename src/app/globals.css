@@ -1,0 +1,160 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+ * Júlia Pontes — Tokens de Design (alinhados a docs/design/tokens.css)
+ * Temas: Claro (padrão) · Sépia (leitura) · Escuro (noturno) — WCAG AA/AAA
+ * ========================================================================== */
+
+@theme static {
+  --color-canvas: #F6F2EA;
+  --color-surface: #FCFBF7;
+  --color-subtle: #ECE5D8;
+  --color-hairline: #D9D0C1;
+  --color-primary: #1C1917;
+  --color-secondary: #595147;
+  --color-onbrand: #FCFBF7;
+
+  --color-brand-primary: #8E3524;
+  --color-brand-primary-hover: #72281A;
+  --color-brand-secondary: #2D4A3E;
+  --color-brand-accent: #233D58;
+
+  --color-success-text: #25593A;
+  --color-success-bg: #E8F2EC;
+  --color-warning-text: #865310;
+  --color-warning-bg: #FBF1DF;
+  --color-danger-text: #9A2626;
+  --color-danger-bg: #FAE9E9;
+  --color-info-bg: #E8EFF6;
+
+  --font-serif: var(--font-source-serif-4), Georgia, serif;
+  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+
+  --duration-instant: 100ms;
+  --duration-fast: 160ms;
+  --duration-surface: 200ms;
+  --duration-moderate: 240ms;
+}
+
+:root {
+  color-scheme: light dark;
+  accent-color: var(--color-brand-primary);
+}
+
+/* Segue preferência do sistema operacional quando não há escolha explícita */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --color-canvas: #161412;
+    --color-surface: #1E1B18;
+    --color-subtle: #27231F;
+    --color-hairline: #36302A;
+    --color-primary: #EAE3D7;
+    --color-secondary: #B5AA9C;
+    --color-onbrand: #161412;
+    --color-brand-primary: #DF7A63;
+    --color-brand-primary-hover: #EB917C;
+    --color-brand-secondary: #78A893;
+    --color-brand-accent: #7FA6CC;
+    --color-success-text: #7AC596;
+    --color-success-bg: #1A2D21;
+    --color-warning-text: #E3B261;
+    --color-warning-bg: #302311;
+    --color-danger-text: #EB8080;
+    --color-danger-bg: #351919;
+    --color-info-bg: #182534;
+  }
+}
+
+:root[data-theme="claro"] {
+  color-scheme: light;
+}
+
+:root[data-theme="sepia"] {
+  color-scheme: light;
+  --color-canvas: #EFE6D5;
+  --color-surface: #F6EFE0;
+  --color-subtle: #E4D8C1;
+  --color-hairline: #CFC0A6;
+  --color-primary: #241D15;
+  --color-secondary: #5E5142;
+  --color-onbrand: #FCFBF7;
+  --color-brand-primary: #842F1F;
+  --color-brand-primary-hover: #692316;
+  --color-brand-secondary: #274237;
+  --color-brand-accent: #1F364F;
+  --color-success-text: #25593A;
+  --color-success-bg: #E2ECE5;
+  --color-warning-text: #7D4D0E;
+  --color-warning-bg: #F5E7CE;
+  --color-danger-text: #8F2222;
+  --color-danger-bg: #F4DEDE;
+  --color-info-bg: #E1E9F0;
+}
+
+:root[data-theme="escuro"] {
+  color-scheme: dark;
+  --color-canvas: #161412;
+  --color-surface: #1E1B18;
+  --color-subtle: #27231F;
+  --color-hairline: #36302A;
+  --color-primary: #EAE3D7;
+  --color-secondary: #B5AA9C;
+  --color-onbrand: #161412;
+  --color-brand-primary: #DF7A63;
+  --color-brand-primary-hover: #EB917C;
+  --color-brand-secondary: #78A893;
+  --color-brand-accent: #7FA6CC;
+  --color-success-text: #7AC596;
+  --color-success-bg: #1A2D21;
+  --color-warning-text: #E3B261;
+  --color-warning-bg: #302311;
+  --color-danger-text: #EB8080;
+  --color-danger-bg: #351919;
+  --color-info-bg: #182534;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1;
+  transition:
+    background-color var(--duration-surface) ease-out,
+    color var(--duration-surface) ease-out;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+/* Skeleton shimmer habilitado apenas quando o usuário não prefere movimento reduzido */
+.jp-skeleton {
+  background-color: var(--color-subtle);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jp-skeleton {
+    background-image: linear-gradient(
+      90deg,
+      var(--color-subtle) 0%,
+      var(--color-surface) 50%,
+      var(--color-subtle) 100%
+    );
+    background-size: 200% 100%;
+    animation: jp-shimmer 1.6s linear infinite;
+  }
+}
+
+@keyframes jp-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}

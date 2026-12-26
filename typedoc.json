@@ -1,0 +1,13 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": [
+    "src/domain/shared/result.ts",
+    "src/domain/ports/health-check.port.ts",
+    "src/application/env.ts",
+    "src/application/health/check-health.ts"
+  ],
+  "out": "docs/api-generated",
+  "readme": "none",
+  "excludePrivate": true,
+  "excludeInternal": true
+}

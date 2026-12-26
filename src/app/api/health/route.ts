@@ -1,0 +1,53 @@
+import { NextResponse } from "next/server";
+import { parseEnv } from "@/application/env";
+import { CheckHealthUseCase } from "@/application/health/check-health";
+import { PgHealthCheckAdapter } from "@/infrastructure/health/pg-health-check.adapter";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * Endpoint público de saúde profunda (`GET /api/health`) consumido pelo Coolify e UptimeRobot.
+ * Não expõe segredos, versões internas nem mensagens de erro do banco.
+ */
+export async function GET(): Promise<NextResponse> {
+  const envResult = parseEnv(process.env);
+  if (!envResult.ok) {
+    return NextResponse.json(
+      {
+        status: "degraded",
+        checks: { database: "down", workerHeartbeat: "down" },
+        timestamp: new Date().toISOString(),
+      },
+      {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
+  }
+
+  const adapter = new PgHealthCheckAdapter(envResult.data.DATABASE_URL);
+  const useCase = new CheckHealthUseCase(adapter, { now: () => new Date() });
+  const result = await useCase.execute({
+    workerMaxAgeMs: envResult.data.WORKER_HEARTBEAT_MAX_AGE_MS,
+  });
+
+  if (!result.ok) {
+    return NextResponse.json(
+      {
+        status: "degraded",
+        checks: { database: "down", workerHeartbeat: "down" },
+        timestamp: new Date().toISOString(),
+      },
+      {
+        status: 503,
+        headers: { "Cache-Control": "no-store" },
+      },
+    );
+  }
+
+  const httpStatus = result.data.status === "ok" ? 200 : 503;
+  return NextResponse.json(result.data, {
+    status: httpStatus,
+    headers: { "Cache-Control": "no-store" },
+  });
+}

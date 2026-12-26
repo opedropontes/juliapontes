@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "title": "Júlia Pontes — Italiano e Portoghese",
+    "description": "Corsi, materiali di studio, lezioni aperte e lezioni private online di Italiano e Portoghese con la professoressa Júlia Pontes (USP e Circolo Italiano San Paolo)."
+  },
+  "nav": {
+    "brandName": "Júlia Pontes",
+    "brandSubtitle": "Italiano & Portoghese · USP",
+    "about": "Chi sono",
+    "catalog": "Corsi & Materiali",
+    "privateLessons": "Lezioni 1-a-1",
+    "freeArea": "Area Gratuita",
+    "blog": "Blog",
+    "studentArea": "Area Studenti",
+    "mainNavLabel": "Navigazione principale",
+    "switchLanguageLabel": "Passa al Portoghese"
+  },
+  "theme": {
+    "label": "Lettura",
+    "light": "Chiaro",
+    "sepia": "Seppia",
+    "dark": "Scuro",
+    "system": "Sistema"
+  },
+  "home": {
+    "eyebrow": "Lingua, Letteratura e Conversazione · San Paolo e Online",
+    "headline": "Italiano e Portoghese insegnati con rigore letterario e naturalezza nel parlato",
+    "lead": "Lezioni aperte, articoli bilingui, corsi registrati, classi dal vivo, club di studio e lezioni private online con Júlia Pontes.",
+    "primaryCta": "Esplora corsi e materiali",
+    "secondaryCta": "Prenota una lezione privata",
+    "credentialsEyebrow": "Formazione e Docenza",
+    "credential1Period": "2018–2020 · USP",
+    "credential1Title": "Laurea Magistrale in Lettere — Lingua e Letteratura Italiana",
+    "credential2Period": "2007–2014 · USP",
+    "credential2Title": "Laurea e Abilitazione in Lettere — Portoghese/Italiano",
+    "credential3Period": "Attualmente · San Paolo e Online",
+    "credential3Title": "Docente al Circolo Italiano San Paolo e insegnante privata"
+  },
+  "footer": {
+    "bio": "Laurea, Abilitazione e Magistrale in Lettere (Portoghese/Italiano) presso l'USP. Docente al Circolo Italiano San Paolo e insegnante privata online.",
+    "privacy": "Informativa sulla Privacy",
+    "cookies": "Preferenze Cookie",
+    "terms": "Termini di Utilizzo",
+    "copyright": "© 2026 Júlia Pontes · San Paolo, Brasile"
+  },
+  "errors": {
+    "generic": "Non è stato possibile completare la richiesta in questo momento. Riprova tra poco.",
+    "invalidEnv": "Configurazione di sistema incompleta.",
+    "unavailable": "Servizio temporaneamente non disponibile."
+  }
+}

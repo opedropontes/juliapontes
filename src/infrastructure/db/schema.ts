@@ -212,3 +212,155 @@ export const authRateLimits = pgTable("auth_rate_limits", {
   windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull().defaultNow(),
   lockedUntil: timestamp("locked_until", { withTimezone: true }),
 });
+
+// ============================================================================
+// Módulo content (Fase 4): Blog Bilíngue, Área Gratuita, Configurações e Contato
+// ============================================================================
+
+export const contentDisciplineEnum = pgEnum("content_discipline", [
+  "ITALIAN",
+  "PORTUGUESE",
+  "CULTURE",
+]);
+
+export const contentStatusEnum = pgEnum("content_status", ["DRAFT", "PUBLISHED", "ARCHIVED"]);
+
+export const freeResourceTypeEnum = pgEnum("free_resource_type", [
+  "VIDEO_LESSON",
+  "PDF_GUIDE",
+  "AUDIO",
+  "EXERCISE_SHEET",
+]);
+
+export const accessGateEnum = pgEnum("access_gate", ["PUBLIC", "FREE_ACCOUNT"]);
+
+export const videoProviderEnum = pgEnum("video_provider", [
+  "YOUTUBE",
+  "BUNNY_STREAM",
+  "CLOUDFLARE_STREAM",
+]);
+
+/**
+ * Artigos editoriais do blog (entidade-pai independente de idioma).
+ */
+export const blogPosts = pgTable(
+  "blog_posts",
+  {
+    id: uuid("id").primaryKey(),
+    discipline: contentDisciplineEnum("discipline").notNull().default("ITALIAN"),
+    status: contentStatusEnum("status").notNull().default("DRAFT"),
+    coverImagePath: text("cover_image_path"),
+    readingMinutes: integer("reading_minutes").notNull().default(5),
+    authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("blog_posts_status_published_idx").on(table.status, table.publishedAt)],
+);
+
+/**
+ * Traduções de artigos do blog (`PT-BR` e/ou `IT`) com fallback automático (ADR-0006).
+ * `content_json` armazena blocos estruturados validados por Zod (nunca HTML cru arbitrário).
+ */
+export const blogPostTranslations = pgTable(
+  "blog_post_translations",
+  {
+    id: uuid("id").primaryKey(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => blogPosts.id, { onDelete: "cascade" }),
+    locale: localeEnum("locale").notNull(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    excerpt: text("excerpt").notNull(),
+    contentJson: jsonb("content_json").$type<readonly Record<string, unknown>[]>().notNull(),
+    seoTitle: text("seo_title"),
+    seoDescription: text("seo_description"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("blog_post_translations_post_locale_unique").on(table.postId, table.locale),
+    uniqueIndex("blog_post_translations_locale_slug_unique").on(table.locale, table.slug),
+  ],
+);
+
+/**
+ * Materiais e aulas abertas da Área Gratuita com controle de `access_gate`
+ * (`PUBLIC` aberto sem cadastro por padrão, ou `FREE_ACCOUNT` opcional por recurso).
+ */
+export const freeResources = pgTable(
+  "free_resources",
+  {
+    id: uuid("id").primaryKey(),
+    discipline: contentDisciplineEnum("discipline").notNull().default("ITALIAN"),
+    levelLabel: text("level_label").notNull().default("A1–A2"),
+    resourceType: freeResourceTypeEnum("resource_type").notNull(),
+    accessGate: accessGateEnum("access_gate").notNull().default("PUBLIC"),
+    status: contentStatusEnum("status").notNull().default("PUBLISHED"),
+    coverImagePath: text("cover_image_path"),
+    videoProvider: videoProviderEnum("video_provider"),
+    videoExternalId: text("video_external_id"),
+    durationLabel: text("duration_label"),
+    r2ObjectKey: text("r2_object_key"),
+    downloadFileName: text("download_file_name"),
+    downloadCount: integer("download_count").notNull().default(0),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("free_resources_status_published_idx").on(table.status, table.publishedAt)],
+);
+
+/**
+ * Traduções dos recursos da Área Gratuita (`PT-BR` e/ou `IT`).
+ */
+export const freeResourceTranslations = pgTable(
+  "free_resource_translations",
+  {
+    id: uuid("id").primaryKey(),
+    resourceId: uuid("resource_id")
+      .notNull()
+      .references(() => freeResources.id, { onDelete: "cascade" }),
+    locale: localeEnum("locale").notNull(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("free_resource_translations_res_locale_unique").on(table.resourceId, table.locale),
+    uniqueIndex("free_resource_translations_locale_slug_unique").on(table.locale, table.slug),
+  ],
+);
+
+/**
+ * Configurações públicas/operacionais gerenciáveis pela Júlia (WhatsApp opcional,
+ * provedor de reunião padrão, cotas, etc.).
+ */
+export const siteSettings = pgTable("site_settings", {
+  key: text("key").primaryKey(),
+  valueJson: jsonb("value_json").$type<unknown>().notNull(),
+  updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Mensagens enviadas pelo formulário público de contato (protegido por Turnstile e rate limit).
+ */
+export const contactMessages = pgTable(
+  "contact_messages",
+  {
+    id: uuid("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    locale: localeEnum("locale").notNull().default("pt"),
+    subject: text("subject").notNull(),
+    message: text("message").notNull(),
+    ipHash: text("ip_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("contact_messages_created_idx").on(table.createdAt)],
+);

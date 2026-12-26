@@ -5,6 +5,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { routing } from "@/i18n/routing";
+import { CookieConsentProvider } from "@/components/privacy/CookieConsentProvider";
 import { ThemeInitScript } from "@/components/ui/ThemeInitScript";
 import "../globals.css";
 
@@ -76,7 +77,11 @@ export default async function LocaleLayout({
         <ThemeInitScript />
       </head>
       <body className="min-h-screen antialiased">
-        <NextIntlClientProvider messages={messages}>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider messages={messages}>
+          <CookieConsentProvider locale={locale === "it" ? "it" : "pt"}>
+            {children}
+          </CookieConsentProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

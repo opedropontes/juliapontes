@@ -1,0 +1,102 @@
+import type {
+  BlogPostDetail,
+  BlogPostSummary,
+  ContentDiscipline,
+  FreeResourceItem,
+  FreeResourceType,
+  PublicSiteSettings,
+  SitemapPostEntry,
+  VideoProvider,
+} from "@/domain/content/types";
+import type { SupportedLocale } from "@/domain/identity/types";
+import type { AppError, Result } from "@/domain/shared/result";
+
+export interface StoredFreeResourceDownload {
+  readonly id: string;
+  readonly accessGate: "PUBLIC" | "FREE_ACCOUNT";
+  readonly r2ObjectKey: string | null;
+  readonly downloadFileName: string;
+  readonly title: string;
+}
+
+export interface ContentRepositoryPort {
+  listPublishedBlogPosts(input: {
+    readonly locale: SupportedLocale;
+    readonly discipline?: ContentDiscipline;
+    readonly limit?: number;
+  }): Promise<readonly BlogPostSummary[]>;
+
+  findPublishedBlogPostBySlug(
+    slug: string,
+    requestedLocale: SupportedLocale,
+  ): Promise<BlogPostDetail | null>;
+
+  listPublishedBlogSitemapEntries(): Promise<readonly SitemapPostEntry[]>;
+
+  listPublishedFreeResources(input: {
+    readonly locale: SupportedLocale;
+    readonly discipline?: ContentDiscipline;
+    readonly resourceType?: FreeResourceType;
+  }): Promise<readonly FreeResourceItem[]>;
+
+  findFreeResourceForDownload(
+    resourceId: string,
+    locale: SupportedLocale,
+  ): Promise<StoredFreeResourceDownload | null>;
+
+  incrementFreeResourceDownloadCount(resourceId: string): Promise<void>;
+
+  getPublicSiteSettings(): Promise<PublicSiteSettings>;
+
+  saveContactMessage(input: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly locale: SupportedLocale;
+    readonly subject: string;
+    readonly message: string;
+    readonly ipHash: string;
+  }): Promise<void>;
+
+  appendConsentRecord(input: {
+    readonly id: string;
+    readonly userId: string | null;
+    readonly consentTokenHash: string | null;
+    readonly policyVersion: string;
+    readonly locale: SupportedLocale;
+    readonly externalMediaAccepted: boolean;
+    readonly analyticsAccepted: boolean;
+    readonly marketingAccepted: boolean;
+  }): Promise<void>;
+}
+
+/**
+ * Porta hexagonal para provedores de vídeo (YouTube inicial / `DT-01` → Bunny/Cloudflare Stream).
+ */
+export interface VideoProviderPort {
+  buildPrivacyEmbedUrl(
+    provider: VideoProvider,
+    externalId: string,
+  ): Result<string, AppError>;
+}
+
+export type StorageDownloadResolution =
+  | { readonly kind: "signed_url"; readonly url: string }
+  | {
+      readonly kind: "buffer";
+      readonly bytes: Buffer;
+      readonly contentType: string;
+      readonly fileName: string;
+    };
+
+/**
+ * Porta hexagonal para armazenamento de objetos privados (Cloudflare R2 / S3-compatível).
+ */
+export interface ObjectStoragePort {
+  resolveFileDownload(input: {
+    readonly objectKey: string;
+    readonly fileName: string;
+    readonly fallbackTitle: string;
+    readonly expiresInSeconds?: number;
+  }): Promise<Result<StorageDownloadResolution, AppError>>;
+}

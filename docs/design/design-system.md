@@ -16,6 +16,22 @@ Para evitar a aparência genérica de interfaces geradas por IA, ficam **explici
    - Proibido *cardception* (cards dentro de cards dentro de containers com borda + sombra) — a hierarquia nasce de **tipografia, proporção, espaço negativo intencional e fios finos (`1px` *hairlines*)**;
    - Proibido balão flutuante de chat tampando textos ou botões na Área do Aluno.
 4. **Ruído comercial:** zero contadores regressivos falsos, pop-ups agressivos ou animações gratuitas que quebrem o foco de leitura.
+5. **UX Writing — Zero jargão técnico na interface:** **nunca** expor siglas ou termos de engenharia/infraestrutura em telas voltadas a visitantes, alunos ou à Júlia (proibido exibir `HttpOnly`, `RAG`, `pgvector`, `SQL`, `ACL`, `SAQ-A`, `PCI-DSS`, `Argon2id`, `TOTP`, `RBAC`, `OAuth`, `R2`, `Entitlement`, `DataTable`, `CLS`, `aria-describedby`, `audit_logs`, etc. na UI). Esses termos pertencem exclusivamente à documentação técnica em `docs/` — na interface, usar linguagem editorial humana, clara e acolhedora (`PT-BR` e `IT`).
+
+---
+
+## 1.5 Direção de Fotografia, Capas e Recursos Visuais (Estímulo sem Poluição)
+
+Um ambiente focado em leitura e estudo **não deve ser árido ou monótono**. Imagens e ícones cumprem papel cognitivo e emocional claro — gerar acolhimento humano, situar culturalmente o aluno (Itália e Brasil) e criar ritmo visual entre blocos de texto:
+
+1. **Fotografia Editorial Autoral (Substituindo "stock genérico"):**
+   - **Retrato real da Júlia** na abertura da Home e na página Sobre (luz natural, livros, caderno — vínculo humano imediato);
+   - **Fotografia cultural & mesa de estudos** nas capas de artigos do Blog, cards de cursos/materiais e capas personalizadas dos vídeos (luz natural quente, textura de papel/madeira/arquitetura italiana, paleta harmônica com os temas `Claro`, `Sépia` e `Escuro`);
+   - **Proporções padronizadas:** `4:5` (retrato editorial), `16:9` (capas de blog, cursos e `VideoPlayerFacade`), `4:3` (destaques secundários), sempre servidas via `next/image` (WebP/AVIF, `sizes` explícitos e `priority` apenas no LCP) e hospedadas no nosso storage (nunca vazando IP do visitante para domínios externos antes do consentimento).
+2. **Iconografia Vetorial Limpa (`1.5px` stroke):**
+   - Ícones geométricos leves e monocromáticos (`16px` / `20px`, traço `1.5px` estilo Lucide) para dar escaneabilidade imediata em trilhas de aula (vídeo, PDF, áudio, quiz, redação), agenda (calendário, fuso, Zoom/Meet), controles de leitura e barra do Tutor de Idiomas — **nunca** emojis nem ícones 3D genéricos em círculos pastel.
+3. **Apoios Visuais Pedagógicos nos Conteúdos:**
+   - Tabelas comparativas limpas `PT / IT`, mapas/esquemas gramaticais curtos, cartões de vocabulário e faixas de áudio de pronúncia integrados ao fluxo de leitura para quebrar paredes de texto.
 
 ---
 
@@ -25,7 +41,7 @@ A plataforma é usada tanto para **leitura imersiva** (blog, literatura, notas c
 
 1. **Baixo ofuscamento ocular:** nunca usar branco puro `#FFFFFF` em blocos extensos de leitura nem preto absoluto `#000000` no modo escuro (que causa halo/fadiga em telas OLED).
 2. **Controles de conforto de leitura no Blog e no EAD:**
-   - Alternância de superfície de leitura: **Papel Claro (`Carta`)**, **Sépia Quente (`Pergamena`)** e **Noturno (`Inchiostro Scuro`)**;
+   - Alternância de tema com nomes diretos e imediatos: **`Claro`** *(padrão)*, **`Sépia`** *(leitura prolongada)* e **`Escuro`** *(noturno)* — na versão italiana da interface: **`Chiaro`**, **`Seppia`** e **`Scuro`**;
    - Ajuste instantâneo de escala de texto (`A-` / `A` / `A+`) persistido na preferência local;
    - **Modo Foco (`F`)**: recolhe sidebars e chrome secundário com 1 clique ou tecla para leitura/aula sem distrações.
 3. **Medida tipográfica ideal:** artigos e textos didáticos sempre limitados a **62–68 caracteres por linha (`660px–700px`)**, com entrelinha generosa (`1.72`) e **notas marginais (*sidenotes*)** em telas largas para vocabulário italiano, conjugações ou contexto histórico — o aluno consulta a nota sem perder o ponto do parágrafo.
@@ -37,33 +53,31 @@ A plataforma é usada tanto para **leitura imersiva** (blog, literatura, notas c
 
 ---
 
-## 3. Tipografia Autoral (Leve, Distintiva e Ótima para Diacríticos `PT-BR` / `IT`)
+## 3. Tipografia Autoral (2 Famílias · 5 Tamanhos Estritos · Diacríticos `PT-BR` / `IT`)
 
-Apenas **2 famílias principais + 1 monoespaçada** (subconjuntos `latin` via `next/font/google`, zero CLS, baixo peso de rede):
+Apenas **2 famílias principais** (subconjuntos `latin` via `next/font/google`, zero CLS, menor peso de rede e 100% em conformidade com o limite de 2 famílias no auditor FigCraft):
 
-- **Editorial & Leitura (`font-serif`):** **`Newsreader`** (Production Type — fonte variável com eixo real de tamanho óptico `opsz 6..72` e itálico clássico autêntico). Em títulos (`40px–56px`) exibe traço elegante de livro italiano impresso; em texto corrido (`18px–19px`) abre automaticamente os contrapontos para leitura longa sem cansaço. Expressões em italiano no meio do português brilham naturalmente em itálico genuíno.
-- **Interface, Controles & Tabelas Gramaticais (`font-sans`):** **`IBM Plex Sans`** (Bold Monday / IBM — humanista-precisa, legibilidade exemplar em tamanhos pequenos, acentuação latina impecável `à è é ì ò ù ç ã õ` e **`tabular-nums`** nativo para preços BRL, duração de aulas e grade de horários 1-a-1).
-- **Códigos, Fonética & Metadados Técnicos (`font-mono`):** **`IBM Plex Mono`** (usada exclusivamente em códigos de certificado `JP-2026-XXXX`, cupons, marcas de tempo de aula e transcrição fonética/IPA).
+- **Editorial & Leitura (`font-serif`):** **`Source Serif 4`** (Adobe — padrão ouro para leitura literária/acadêmica prolongada em tela, com itálico genuíno onde expressões em italiano no meio do português brilham naturalmente e diacríticos perfeitos).
+- **Interface, Controles, Tabelas & Códigos (`font-sans`):** **`IBM Plex Sans`** (Bold Monday / IBM — humanista-precisa, legibilidade exemplar em tamanhos pequenos, acentuação latina impecável `à è é ì ò ù ç ã õ` e **`tabular-nums` (`tnum`)** nativo para preços BRL, duração de aulas, grade de horários 1-a-1 e códigos de certificado `JP-2026-XXXX`).
 
-| Token | Família | Desktop / Mobile | Altura de Linha | Peso | Uso |
+| Token | Família | Tamanho | Altura de Linha | Peso | Uso |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| `display.editorial` | Newsreader (`opsz 60`) | `54px` / `36px` | `1.06` | `500` | Abertura assimétrica da Home e capa de dossiês |
-| `heading.h1` | Newsreader (`opsz 42`) | `40px` / `30px` | `1.14` | `500` | Títulos de página e artigos do Blog |
-| `heading.h2` | Newsreader (`opsz 30`) | `30px` / `24px` | `1.20` | `500` | Seções institucionais e cabeçalhos de módulo |
-| `heading.h3` | IBM Plex Sans | `20px` / `18px` | `1.32` | `600` | Títulos de blocos funcionais, painéis e formulários |
-| `reading.body` | Newsreader (`opsz 18`) | `19px` / `17.5px` | `1.72` | `400` | Corpo de leitura longa (Blog, ensaios, notas literárias) |
-| `ui.body` | IBM Plex Sans | `15px` / `15px` | `1.58` | `400` | Interface EAD, Admin, chat Tutor IA, formulários |
-| `ui.meta` | IBM Plex Sans | `13px` / `13px` | `1.45` | `500` | Metadados, timestamps, citações RAG, badges |
-| `ui.eyebrow` | IBM Plex Sans | `11.5px` / `11.5px` | `1.20` | `600` | Rubricas editoriais (`uppercase`, `tracking: 0.11em`) |
-| `code.meta` | IBM Plex Mono | `13px` / `12.5px` | `1.40` | `500` | Certificados, cupons, durações (`tabular-nums`) |
+| `Display/Editorial` | Source Serif 4 | `40px` | `46px` (`1.15`) | `500` | Abertura assimétrica da Home e títulos principais |
+| `Heading/Section` | Source Serif 4 | `28px` | `34px` (`1.21`) | `500` | Seções institucionais, subtítulos de artigo e cabeçalhos |
+| `Reading/Body` | Source Serif 4 | `18px` | `30px` (`1.67`) | `400` | Corpo de leitura longa (Blog, ensaios, notas de aula — 62–68 chars) |
+| `Heading/Block` | IBM Plex Sans | `18px` | `24px` (`1.33`) | `600` | Títulos de blocos funcionais, painéis e formulários |
+| `UI/Body` | IBM Plex Sans | `14px` | `22px` (`1.57`) | `400/500` | Interface EAD, Admin, chat Tutor IA, formulários (`tabular-nums`) |
+| `UI/Meta & Eyebrow` | IBM Plex Sans | `12px` | `16px` (`1.33`) | `500/600` | Rubricas (`uppercase`, `tracking: 1.2px`), metadados, citações RAG, tags |
+
+> **Arquivos sincronizados da Fase 1:** [`juliapontes.figcraft`](./juliapontes.figcraft) (fonte visual e componentes com variantes) e [`tokens.css`](./tokens.css) (variáveis CSS/Tailwind v4 exportadas do FigCraft).
 
 ---
 
-## 4. Paleta "Carta, Inchiostro & Siena" (Proporção 90 / 8 / 2 — WCAG AA/AAA)
+## 4. Paleta de Cores — Temas `Claro`, `Sépia` e `Escuro` (Proporção 90 / 8 / 2 — WCAG AA/AAA)
 
 Regra de contenção cromática: **90% superfícies neutras orgânicas de papel/carvão**, **8% tipografia e fios estruturais**, **2% acentos cirúrgicos com papel semântico claro**.
 
-| Token Semântico | Claro — `Carta` (Padrão) | Sépia — `Pergamena` (Leitura) | Noturno — `Inchiostro` (Dark) | Papel Semântico & Contraste |
+| Token Semântico | Tema `Claro` (Padrão) | Tema `Sépia` (Leitura) | Tema `Escuro` (Noturno) | Papel Semântico & Contraste |
 | :--- | :---: | :---: | :---: | :--- |
 | `bg.canvas` | `#F6F2EA` | `#EFE6D5` | `#161412` | Fundo principal sem ofuscamento |
 | `bg.surface` | `#FCFBF7` | `#F6EFE0` | `#1E1B18` | Superfície elevada limpa (zero `#FFFFFF` duro) |
@@ -71,10 +85,10 @@ Regra de contenção cromática: **90% superfícies neutras orgânicas de papel/
 | `border.hairline` | `#D9D0C1` | `#CFC0A6` | `#36302A` | Fios editoriais `1px` (substituem sombras pesadas) |
 | `text.primary` | `#1C1917` | `#241D15` | `#EAE3D7` | Texto principal (≥ 12:1 AAA) |
 | `text.secondary` | `#595147` | `#5E5142` | `#B5AA9C` | Metadados, legendas, notas marginais (≥ 6:1 AA+) |
-| `brand.siena` | `#8E3524` | `#842F1F` | `#DF7A63` | CTA principal, foco ativo, marca autoral (≥ 6.5:1) |
-| `brand.sienaHover` | `#72281A` | `#692316` | `#EB917C` | Hover de ação primária |
-| `brand.cipresso` | `#2D4A3E` | `#274237` | `#78A893` | Progresso de estudo, aulas concluídas, trilha Italiano |
-| `brand.inchiostro` | `#233D58` | `#1F364F` | `#7FA6CC` | Links acadêmicos, trilha Português, citações do Tutor IA |
+| `brand.primary` (Terracota) | `#8E3524` | `#842F1F` | `#DF7A63` | CTA principal, foco ativo, marca autoral (≥ 6.5:1) |
+| `brand.primaryHover` | `#72281A` | `#692316` | `#EB917C` | Hover de ação primária |
+| `brand.secondary` (Verde Oliva) | `#2D4A3E` | `#274237` | `#78A893` | Progresso de estudo, aulas concluídas, trilha Italiano |
+| `brand.accent` (Azul Tinta) | `#233D58` | `#1F364F` | `#7FA6CC` | Links acadêmicos, trilha Português, citações do Tutor |
 | `status.success` | `#25593A` (bg `#E8F2EC`) | idem | `#7AC596` (bg `#1A2D21`) | Confirmação, quiz correto, acesso liberado |
 | `status.warning` | `#865310` (bg `#FBF1DF`) | idem | `#E3B261` (bg `#302311`) | Renovação, janela 24h de reagendamento |
 | `status.danger` | `#9A2626` (bg `#FAE9E9`) | idem | `#EB8080` (bg `#351919`) | Erro de validação, cancelamento |
@@ -99,10 +113,10 @@ Todos os componentes abaixo serão construídos no FigCraft com **Variants** e *
 
 1. **Primitivos & Privacidade (`ui/`):**
    - `Button` (`variant: primary | secondary | quiet | outline | danger`, `size: sm | md | lg`, `state: default | hover | focus | disabled | loading`)
-   - `Input`, `Textarea`, `Select`, `Checkbox`, `Switch` (labels sempre visíveis, foco nítido `2px solid brand.siena`, erro inline via `aria-describedby`)
+   - `Input`, `Textarea`, `Select`, `Checkbox`, `Switch` (labels sempre visíveis, foco nítido `2px solid brand.primary`, erro inline via `aria-describedby`)
    - `Tag` (`discipline: italiano | portugues | cultura`, `level: A1..C1`, `access: livre | conta-gratuita | pago`)
-   - `EditorialCallout` (nota gramatical com fio lateral `brand.inchiostro`, nota cultural com `brand.cipresso`, aviso de idioma original PT/IT)
-   - `ReadingComfortBar` (controles `Carta | Pergamena | Inchiostro`, `A- | A | A+` e toggle `Modo Foco`)
+   - `EditorialCallout` (nota gramatical com fio lateral `brand.accent`, nota cultural com `brand.secondary`, aviso de idioma original PT/IT)
+   - `ReadingComfortBar` (controles `Claro | Sépia | Escuro`, `A- | A | A+` e toggle `Modo Foco`)
    - `Modal` / `Drawer` / `InlineConfirm` (confirmações inline sem `window.confirm`)
    - `DataTable` reutilizável (ordenação, filtros, busca, paginação, empty state — Admin e Histórico do Aluno)
    - `Tabs`, `Toast` (`success | info | warning | danger`, com suporte a ação `Desfazer`, empilhamento até 3 e `aria-live`), `Skeleton` (variantes geométricas sem CLS), `ProgressBar` (determinada para uploads/PDF e barra ultrafina `2px` de navegação), `Pagination`
@@ -127,7 +141,8 @@ Todos os componentes abaixo serão construídos no FigCraft com **Variants** e *
 4. **Estúdio Admin da Júlia (`admin/`):**
    - `AdminRail` (navegação agrupada por permissão RBAC)
    - `MetricStrip` (faixa limpa de métricas operacionais/financeiras com `tabular-nums`, sem poluição de widgets)
-   - `TiptapStudioEditor` (editor calmo com indicador de *autosave*, blocos didáticos de tabela de conjugação/áudio/nota marginal, edição paralela `PT-BR | IT` e toggle "Indexar na Base RAG")
+   - `TiptapStudioEditor` (editor calmo com indicador de *autosave*, blocos didáticos de tabela de conjugação/áudio/nota marginal, edição paralela `PT-BR | IT` e toggle "Usar esta aula no Tutor de Idiomas")
+   - `MediaLibraryModal` (seletor unificado com 3 abas: *Meus Arquivos*, *Enviar Arquivo* e *Banco Gratuito — Unsplash · Pexels · Pixabay*, filtros de fotos/vídeos curtos/ilustrações, descrição acessível `PT/IT` e atribuição automática de crédito)
    - `SplitGradingView` (tela dividida: entrega do aluno à esquerda + correção/nota/áudio da Júlia à direita)
 
 ---
@@ -141,7 +156,7 @@ Cada tipo de espera usa o padrão mais informativo e menos intrusivo para o cont
 | :--- | :--- | :--- |
 | **Carregamento de página / listas / troca de filtro** | **Skeleton Loading geométrico** | Espelha exatamente a estrutura real (mesma altura de linha, proporção `16:9` do vídeo, colunas de tabela) para garantir `CLS <= 0.05`. *Shimmer* sutil e lento (`1.6s linear` entre `bg.subtle` e `bg.surface` — estático em `prefers-reduced-motion`). Variantes padronizadas no FigCraft: `SkeletonTextLine`, `SkeletonEditorialRow`, `SkeletonCatalogBlock`, `SkeletonLessonWorkspace`, `SkeletonBookingGrid` e `SkeletonTableRows`. |
 | **Ação disparada em botão (submit/checkout/reserva)** | **`Button state=loading`** | Preserva a largura original do botão (sem salto lateral), exibe indicador discreto inline + verbo em andamento (*"Gerando Pix..."*, *"Reservando horário..."*) e bloqueia cliques duplicados. |
-| **Navegação entre rotas / troca de aula** | **Barra superior ultrafina (`2px`, `brand.siena`)** | Só aparece após **150ms de atraso proposital** (*anti-flash*: navegações instantâneas não piscam indicadores). |
+| **Navegação entre rotas / troca de aula** | **Barra superior ultrafina (`2px`, `brand.primary`)** | Só aparece após **150ms de atraso proposital** (*anti-flash*: navegações instantâneas não piscam indicadores). |
 | **Upload de arquivos / tarefas / PDFs / indexação RAG** | **`ProgressBar` determinada + status** | Progresso `0–100%` em `IBM Plex Mono` (`tabular-nums`) com opção de cancelar upload; processos em background (embeddings `pgvector`) exibem etapas claras (`Na fila` → `Indexando` → `Pronto` / `Tentar novamente`). |
 | **Respostas do Tutor IA (`AiTutorSidePanel`)** | **Streaming progressivo com estágio** | Etapas reais (*"Consultando base da Júlia..."* → texto chegando em streaming contínuo → cards de citação consolidados ao fim), sem bloquear leitura da aula. |
 | **Salvamento automático no Editor (`TiptapStudioEditor`)** | **Indicador calmo na barra superior** | *"Alterações não salvas"* → *"Salvando..."* → *"Salvo às 14:32"* — nunca disparar `Toast` repetitivo a cada autosave. |
@@ -153,7 +168,7 @@ Toda transição comunica relação espacial ou suaviza troca de estado — sem 
   - `motion.instant` (`100ms`, `cubic-bezier(0.2, 0, 0, 1)`): hover, foco, troca de aba, checkbox/switch;
   - `motion.fast` (`160ms`, `cubic-bezier(0.2, 0, 0, 1)`): dropdowns, tooltips, notas marginais mobile, entrada/saída de `Toast`;
   - `motion.moderate` (`240ms`, `cubic-bezier(0.22, 1, 0.36, 1)`): recolher/expandir `LessonRail`, acoplar/desacoplar `AiTutorSidePanel`, abrir `Modal`/`Drawer`, alternar **Modo Foco**;
-  - `motion.surface` (`200ms`, `ease-out`): transição suave de cor ao alternar tema de leitura (`Carta` ↔ `Pergamena` ↔ `Inchiostro`).
+  - `motion.surface` (`200ms`, `ease-out`): transição suave de cor ao alternar tema de leitura (`Claro` ↔ `Sépia` ↔ `Escuro`).
 - **Performance e A11y:** animar exclusivamente propriedades compostas (`transform`, `opacity`) para proteger `INP <= 150ms`; respeitar integralmente `prefers-reduced-motion: reduce` (substituindo deslocamentos e *shimmer* por troca imediata ou crossfade mínimo).
 
 ### 7.3 Arquitetura de Notificações (`Toast` vs. Inline vs. Banner)
@@ -163,7 +178,7 @@ Nem todo feedback deve virar `Toast`:
 3. **Confirmações de ação e feedback transitório** (ex.: *"Aula marcada como concluída"*, *"Cupom aplicado"*, *"Horário reservado — link Zoom enviado"*, *"Preferências de cookies salvas"*): **`Toast`**!
 
 **Especificação do componente `Toast`:**
-- **Estética editorial limpa:** superfície `bg.surface`, borda `1px solid border.hairline`, sombra sutil quente e **fio lateral esquerdo `3px`** na cor semântica (`status.success`, `status.warning`, `status.danger`, `brand.inchiostro` para info) — jamais blocos inteiros em cor neon chapada;
+- **Estética editorial limpa:** superfície `bg.surface`, borda `1px solid border.hairline`, sombra sutil quente e **fio lateral esquerdo `3px`** na cor semântica (`status.success`, `status.warning`, `status.danger`, `brand.accent` para info) — jamais blocos inteiros em cor neon chapada;
 - **Posicionamento & fila:** canto inferior direito no desktop (e área segura sem cobrir navegação no mobile), limite de **3 toasts simultâneos**;
 - **Tempo e controle:** auto-dismiss de `4s` (sucesso/info) e `6s` (aviso), **pausando automaticamente em `hover` e `focus-within`**; erros críticos e toasts com botão **"Desfazer"** permanecem visíveis até ação ou fechamento explícito;
 - **Acessibilidade:** `role="status"` + `aria-live="polite"` (sucesso/info) e `role="alert"` + `aria-live="assertive"` (erros críticos).
@@ -174,18 +189,18 @@ Nem todo feedback deve virar `Toast`:
 
 | Página no FigCraft | Escopo de Telas e Artefatos |
 | :--- | :--- |
-| **01 — Foundations & Tokens** | Variáveis `Carta` (Light), `Pergamena` (Sépia) e `Inchiostro` (Dark), escala `Newsreader` + `IBM Plex Sans/Mono`, grid editorial 12 col / 8px, raios, tokens de Motion, manifesto anti-slop e `design.configure`. |
+| **01 — Foundations & Tokens** | Variáveis `Claro` (padrão), `Sépia` (leitura) e `Escuro` (noturno), escala `Source Serif 4` + `IBM Plex Sans`, grid editorial 12 col / 8px, raios, tokens de Motion, manifesto anti-slop e `design.configure`. |
 | **02 — Component Library** | Todos os componentes da Seção 6 com `variants` e `properties` reais — incluindo `Skeleton` (variantes geométricas), `ProgressBar`, `Toast` (`success/info/warning/danger` + `Desfazer`), `Button state=loading`, `ReadingComfortBar`, `CookieConsentBanner`, `CookiePreferencesModal`, `VideoPlayerFrame` Click-to-Load e `AiTutorSidePanel`. |
 | **03 — Site Público (Desktop + Mobile)** | Home assimétrica editorial (com estado `CookieConsentBanner` e `CookiePreferencesModal`), Sobre (linha do tempo USP & Circolo), Catálogo dos 5 formatos (incluindo estado `Skeleton`), Blog + Artigo aberto (com notas marginais e barra de conforto de leitura), Área Gratuita (com vídeo Click-to-Load) e Aulas Particulares 1-a-1 (tela única). |
 | **04 — Auth & Checkout** | Login/Cadastro (Google + E-mail + Turnstile), Verificação 2FA Admin, Checkout Asaas (Pix/Cartão/Assinatura + Cupom + estado `Button loading` e `Toast`). |
 | **05 — Estúdio do Aluno (EAD)** | Dashboard do Aluno (retomar estudo, turmas ao vivo, créditos/próximas aulas 1-a-1), Sala de Aula Split-Pane (Vídeo + Abas + `AiTutorSidePanel` acoplado + estado streaming IA + `SkeletonLessonWorkspace` + Modo Foco) e Certificado verificável. |
-| **06 — Estúdio Admin da Júlia** | Dashboard operacional/financeiro enxuto, Editor Tiptap `PT/IT` (com indicador de autosave e progresso de indexação RAG), Gestão de Cursos/Turmas/Agenda e `SplitGradingView` (fila de correções). |
+| **06 — Estúdio Admin da Júlia** | Dashboard operacional/financeiro enxuto, Editor Tiptap `PT/IT` (com autosave, progresso do Tutor de Idiomas e acesso ao Banco de Imagens), **Biblioteca de Mídia & Banco Gratuito (Unsplash · Pexels · Pixabay)** e `SplitGradingView` (fila de correções). |
 
 ---
 
 ## 9. Padrões de Acessibilidade & Performance Budget (Mensuráveis)
 
-- **Acessibilidade (WCAG 2.1 AA):** contraste mínimo verificado em todas as 3 paletas (`Carta`, `Pergamena`, `Inchiostro`), foco visível inequívoco, navegação 100% por teclado (inclusive atalhos do EAD, calendário 1-a-1, banner de cookies e painel IA), `lang="pt-BR"` / `lang="it"` dinâmico e checagem automatizada com `axe` nos fluxos críticos E2E.
+- **Acessibilidade (WCAG 2.1 AA):** contraste mínimo verificado em todos os 3 temas (`Claro`, `Sépia`, `Escuro`), foco visível inequívoco, navegação 100% por teclado (inclusive atalhos do EAD, calendário 1-a-1, banner de cookies e painel IA), `lang="pt-BR"` / `lang="it"` dinâmico e checagem automatizada com `axe` nos fluxos críticos E2E.
 - **Performance Budget (Páginas Públicas):**
   - `LCP <= 1.8s` | `CLS <= 0.05` | `INP <= 150ms` (verificado via Lighthouse CI);
   - JS inicial nas páginas públicas/blog `< 100 KB` gzipped (Server Components + YouTube Click-to-Load + carregamento sob demanda de Tiptap/Player/Calendário).

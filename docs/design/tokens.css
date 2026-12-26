@@ -1,0 +1,91 @@
+/* ==========================================================================
+ * Júlia Pontes — Design System Tokens (Exportado de docs/design/juliapontes.figcraft)
+ * Temas: Claro (padrão) · Sépia (leitura) · Escuro (noturno) — WCAG AA/AAA
+ * ========================================================================== */
+
+@import "tailwindcss";
+
+/* Tema Claro (Padrão Diurno — Papel Quente de Baixo Ofuscamento) */
+@theme static {
+  --color-canvas: #F6F2EA;
+  --color-surface: #FCFBF7;
+  --color-subtle: #ECE5D8;
+  --color-hairline: #D9D0C1;
+  --color-primary: #1C1917;
+  --color-secondary: #595147;
+  --color-onbrand: #FCFBF7;
+
+  --color-brand-primary: #8E3524;
+  --color-brand-primary-hover: #72281A;
+  --color-brand-secondary: #2D4A3E;
+  --color-brand-accent: #233D58;
+
+  --color-success-text: #25593A;
+  --color-success-bg: #E8F2EC;
+  --color-warning-text: #865310;
+  --color-warning-bg: #FBF1DF;
+  --color-danger-text: #9A2626;
+  --color-danger-bg: #FAE9E9;
+  --color-info-bg: #E8EFF6;
+
+  /* Tipografia Autoral (2 Famílias · 5 Tamanhos Estritos: 40 / 28 / 18 / 14 / 12) */
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+
+  /* Raios Contidos */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+
+  /* Motion (Apenas transform e opacity · Respeitar prefers-reduced-motion) */
+  --duration-instant: 100ms;
+  --duration-fast: 160ms;
+  --duration-surface: 200ms;
+  --duration-moderate: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-panel: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Tema Sépia (Leitura Prolongada — Redução de Luz Azul) */
+[data-theme="sepia"] {
+  --color-canvas: #EFE6D5;
+  --color-surface: #F6EFE0;
+  --color-subtle: #E4D8C1;
+  --color-hairline: #CFC0A6;
+  --color-primary: #241D15;
+  --color-secondary: #5E5142;
+  --color-onbrand: #FCFBF7;
+  --color-brand-primary: #842F1F;
+  --color-brand-primary-hover: #692316;
+  --color-brand-secondary: #274237;
+  --color-brand-accent: #1F364F;
+  --color-success-text: #25593A;
+  --color-success-bg: #E2ECE5;
+  --color-warning-text: #7D4D0E;
+  --color-warning-bg: #F5E7CE;
+  --color-danger-text: #8F2222;
+  --color-danger-bg: #F4DEDE;
+  --color-info-bg: #E1E9F0;
+}
+
+/* Tema Escuro (Estudo Noturno — Carvão Quente sem Preto Absoluto) */
+[data-theme="escuro"] {
+  --color-canvas: #161412;
+  --color-surface: #1E1B18;
+  --color-subtle: #27231F;
+  --color-hairline: #36302A;
+  --color-primary: #EAE3D7;
+  --color-secondary: #B5AA9C;
+  --color-onbrand: #161412;
+  --color-brand-primary: #DF7A63;
+  --color-brand-primary-hover: #EB917C;
+  --color-brand-secondary: #78A893;
+  --color-brand-accent: #7FA6CC;
+  --color-success-text: #7AC596;
+  --color-success-bg: #1A2D21;
+  --color-warning-text: #E3B261;
+  --color-warning-bg: #302311;
+  --color-danger-text: #EB8080;
+  --color-danger-bg: #351919;
+  --color-info-bg: #182534;
+}

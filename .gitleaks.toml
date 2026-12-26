@@ -1,0 +1,16 @@
+title = "Gitleaks configuration — Plataforma Júlia Pontes"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Permitir apenas placeholders sintéticos declarados exclusivamente na suíte tests/"
+condition = "AND"
+paths = [
+  '''^tests/''',
+]
+regexes = [
+  '''whsec_(?:segredo|integration)_''',
+  '''(?:integration|unit|test)-(?:[a-z]+-)*(?:enc|encryption|sess|session)-?(?:key|secret)''',
+  '''dev_only_''',
+]

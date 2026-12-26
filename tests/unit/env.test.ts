@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv, resolveCryptoSecrets } from "@/application/env";
+import { parseEnv, resolveCryptoSecrets, resolveEffectiveAppUrl } from "@/application/env";
 
 describe("parseEnv (Schema-First)", () => {
   it("aplica defaults seguros quando variáveis opcionais estão ausentes", () => {
@@ -41,5 +41,23 @@ describe("parseEnv (Schema-First)", () => {
     if (withDevSecret.ok) {
       expect(resolveCryptoSecrets(withDevSecret.data).ok).toBe(false);
     }
+  });
+
+  it("acompanha a porta local em loopback e bloqueia Host Header Injection em produção", () => {
+    expect(resolveEffectiveAppUrl("http://localhost:3000", "http://localhost:3001")).toBe(
+      "http://localhost:3001",
+    );
+    expect(resolveEffectiveAppUrl("http://localhost:3000", "http://127.0.0.1:3100")).toBe(
+      "http://127.0.0.1:3100",
+    );
+    expect(resolveEffectiveAppUrl("http://localhost:3000", "https://evil.example")).toBe(
+      "http://localhost:3000",
+    );
+    expect(resolveEffectiveAppUrl("https://juliapontes.com.br", "http://localhost:3001")).toBe(
+      "https://juliapontes.com.br",
+    );
+    expect(resolveEffectiveAppUrl("https://juliapontes.com.br", "https://evil.example")).toBe(
+      "https://juliapontes.com.br",
+    );
   });
 });

@@ -7,18 +7,30 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
+function sanitizeNextPath(raw: string | undefined): string | undefined {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\")) {
+    return undefined;
+  }
+  return raw;
+}
+
 export default async function RegisterPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ next?: string }>;
 }) {
   const { locale } = await params;
   const resolvedLocale = locale === "it" ? "it" : "pt";
   setRequestLocale(resolvedLocale);
 
+  const query = await searchParams;
+  const safeNext = sanitizeNextPath(query.next);
+
   const { actor } = await getServerSessionActor();
   if (actor) {
-    redirect(`/${resolvedLocale}/conta`);
+    redirect(safeNext ? `/${resolvedLocale}${safeNext}` : `/${resolvedLocale}/conta`);
   }
 
   const t = await getTranslations("auth.register");
@@ -42,6 +54,7 @@ export default async function RegisterPage({
         locale={resolvedLocale}
         googleOAuthEnabled={googleOAuthEnabled}
         turnstileSiteKey={turnstileSiteKey}
+        nextPath={safeNext}
       />
     </AuthPageShell>
   );

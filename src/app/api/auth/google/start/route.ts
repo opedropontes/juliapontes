@@ -9,15 +9,17 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const rawLocale = request.nextUrl.searchParams.get("locale");
   const locale: SupportedLocale = rawLocale === "it" ? "it" : "pt";
 
-  const containerResult = createIdentityContainer();
+  const containerResult = createIdentityContainer(process.env, {
+    requestOrigin: request.nextUrl.origin,
+  });
   if (!containerResult.ok || !containerResult.data.googleOAuth.isConfigured()) {
     return NextResponse.redirect(
       new URL(`/${locale}/entrar?erro=google_indisponivel`, request.nextUrl.origin),
     );
   }
 
-  const { googleOAuth, cipher, env, isProductionHttps } = containerResult.data;
-  const redirectUri = `${env.APP_URL.replace(/\/+$/u, "")}/api/auth/google/callback`;
+  const { googleOAuth, cipher, effectiveAppUrl, isProductionHttps } = containerResult.data;
+  const redirectUri = `${effectiveAppUrl}/api/auth/google/callback`;
   const authReq = googleOAuth.createAuthorizationRequest({ redirectUri, locale });
 
   const encryptedState = cipher.encrypt(

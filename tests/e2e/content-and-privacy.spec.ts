@@ -85,10 +85,15 @@ test.describe("Site Público, Blog, Área Gratuita e Privacidade ANPD/Garante (F
     await dialog.getByRole("button", { name: "Fechar" }).click();
     await expect(dialog).toBeHidden();
 
-    // 5. Apenas após clique explícito na fachada Click-to-Load o iframe youtube-nocookie é montado
-    await page.getByRole("button", { name: "Carregar este vídeo" }).first().click();
-    const iframe = page.locator('iframe[src*="https://www.youtube-nocookie.com/embed/"]');
-    await expect(iframe).toBeVisible();
+    // 5. Mesmo após aceitar vídeos sempre, o player mantém fachada local até clique explícito (Opção B)
+    await page.getByRole("button", { name: "Permitir vídeos sempre" }).first().click();
+    await expect(
+      page.locator('iframe[src*="https://www.youtube-nocookie.com/embed/"]'),
+    ).toBeVisible();
+
+    await page.reload();
+    expect(await page.locator("iframe").count()).toBe(0);
+    await expect(page.getByRole("button", { name: "Assistir vídeo" }).first()).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);

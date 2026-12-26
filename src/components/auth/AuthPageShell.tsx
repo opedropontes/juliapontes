@@ -8,7 +8,7 @@ export interface AuthPageShellProps {
   readonly currentPath: string;
   readonly eyebrow: string;
   readonly title: string;
-  readonly subtitle: string;
+  readonly subtitle?: string;
   readonly maxWidthClass?: string;
   readonly children: ReactNode;
 }
@@ -69,7 +69,9 @@ export async function AuthPageShell({
             <h1 className="mt-2 font-[family-name:var(--font-serif)] text-3xl font-medium leading-tight text-[var(--color-primary)]">
               {title}
             </h1>
-            <p className="mt-2 text-sm leading-6 text-[var(--color-secondary)]">{subtitle}</p>
+            {subtitle ? (
+              <p className="mt-2 text-sm leading-6 text-[var(--color-secondary)]">{subtitle}</p>
+            ) : null}
           </div>
 
           <div className="rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8">

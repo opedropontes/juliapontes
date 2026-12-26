@@ -25,7 +25,7 @@ export function PasswordInput({
   const [visible, setVisible] = useState(false);
 
   return (
-    <div className="relative flex items-center">
+    <div className="jp-input-group relative flex items-center">
       <input
         {...rest}
         type={visible ? "text" : "password"}

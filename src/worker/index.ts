@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { sql } from "drizzle-orm";
+import { createCatalogBillingContainer } from "@/application/billing/container";
 import { parseEnv } from "@/application/env";
 import { closeDb, getDb } from "@/infrastructure/db/client";
 import { systemHeartbeats } from "@/infrastructure/db/schema";
@@ -47,7 +48,7 @@ async function pulseHeartbeat(databaseUrl: string): Promise<void> {
 
 /**
  * Ponto de entrada do processo worker de background (Docker / Coolify ARM64).
- * Nas fases seguintes processará `outbox_jobs`, ingestão `pgvector` e reconciliação Asaas.
+ * Executa heartbeat operacional e reconciliação periódica de pedidos pendentes no Asaas.
  */
 async function main(): Promise<void> {
   loadLocalEnvFiles();
@@ -59,14 +60,20 @@ async function main(): Promise<void> {
     return;
   }
 
-  const { DATABASE_URL, WORKER_HEARTBEAT_INTERVAL_MS } = envResult.data;
+  const {
+    DATABASE_URL,
+    WORKER_HEARTBEAT_INTERVAL_MS,
+    WORKER_RECONCILIATION_INTERVAL_MS,
+  } = envResult.data;
   if (!DATABASE_URL) {
     console.error("[worker] DATABASE_URL obrigatória para executar o worker.");
     process.exitCode = 1;
     return;
   }
 
-  console.info(`[worker] Iniciado com heartbeat a cada ${WORKER_HEARTBEAT_INTERVAL_MS}ms`);
+  console.info(
+    `[worker] Iniciado (heartbeat=${WORKER_HEARTBEAT_INTERVAL_MS}ms, reconciliacao=${WORKER_RECONCILIATION_INTERVAL_MS}ms)`,
+  );
 
   let stopping = false;
   const runPulse = async (): Promise<void> => {
@@ -74,19 +81,50 @@ async function main(): Promise<void> {
     try {
       await pulseHeartbeat(DATABASE_URL);
     } catch (error) {
-      console.error("[worker] Falha ao gravar heartbeat:", error instanceof Error ? error.message : "erro desconhecido");
+      console.error(
+        "[worker] Falha ao gravar heartbeat:",
+        error instanceof Error ? error.message : "erro desconhecido",
+      );
+    }
+  };
+
+  const runBillingReconciliation = async (): Promise<void> => {
+    if (stopping) return;
+    const containerRes = createCatalogBillingContainer(process.env);
+    if (!containerRes.ok) {
+      return;
+    }
+    try {
+      const summary = await containerRes.data.catalogBillingService.reconcilePendingOrders(15);
+      if (summary.checked > 0) {
+        console.info(
+          `[worker] Reconciliação financeira concluída (verificados=${summary.checked}, atualizados=${summary.updated})`,
+        );
+      }
+    } catch (error) {
+      console.error(
+        "[worker] Falha na reconciliação financeira:",
+        error instanceof Error ? error.message : "erro desconhecido",
+      );
     }
   };
 
   await runPulse();
-  const timer = setInterval(() => {
+  await runBillingReconciliation();
+
+  const heartbeatTimer = setInterval(() => {
     void runPulse();
   }, WORKER_HEARTBEAT_INTERVAL_MS);
+
+  const reconciliationTimer = setInterval(() => {
+    void runBillingReconciliation();
+  }, WORKER_RECONCILIATION_INTERVAL_MS);
 
   const shutdown = async (signal: string): Promise<void> => {
     if (stopping) return;
     stopping = true;
-    clearInterval(timer);
+    clearInterval(heartbeatTimer);
+    clearInterval(reconciliationTimer);
     console.info(`[worker] Encerrando graciosamente (${signal})...`);
     await closeDb();
     process.exit(0);

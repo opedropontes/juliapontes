@@ -9,6 +9,48 @@ export interface VerifyEmailClientProps {
   readonly token: string | null;
 }
 
+type VerifyOutcome =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly errorKey: string };
+
+/**
+ * Deduplica requisições de confirmação por token descartável na mesma aba, evitando que a
+ * dupla montagem do React 19 StrictMode consuma o token na 1ª chamada e exiba falso erro na 2ª.
+ */
+const inFlightVerifications = new Map<string, Promise<VerifyOutcome>>();
+
+function verifyEmailOnce(token: string): Promise<VerifyOutcome> {
+  const existing = inFlightVerifications.get(token);
+  if (existing) {
+    return existing;
+  }
+
+  const requestPromise: Promise<VerifyOutcome> = fetch("/api/auth/verify-email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  })
+    .then(async (res): Promise<VerifyOutcome> => {
+      const data = (await res.json()) as {
+        readonly error?: { readonly messageKey?: string };
+      };
+      if (!res.ok) {
+        return {
+          ok: false,
+          errorKey: data.error?.messageKey ?? "auth.errors.invalidOrExpiredToken",
+        };
+      }
+      return { ok: true };
+    })
+    .catch((): VerifyOutcome => {
+      inFlightVerifications.delete(token);
+      return { ok: false, errorKey: "errors.generic" };
+    });
+
+  inFlightVerifications.set(token, requestPromise);
+  return requestPromise;
+}
+
 export function VerifyEmailClient({ token }: VerifyEmailClientProps) {
   const t = useTranslations();
   const [status, setStatus] = useState<"loading" | "success" | "error">(
@@ -22,30 +64,17 @@ export function VerifyEmailClient({ token }: VerifyEmailClientProps) {
     if (!token) return;
     let active = true;
 
-    const run = async () => {
-      try {
-        const res = await fetch("/api/auth/verify-email", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-        const data = (await res.json()) as { readonly error?: { readonly messageKey?: string } };
-        if (!active) return;
-
-        if (!res.ok) {
-          setStatus("error");
-          setErrorKey(data.error?.messageKey ?? "auth.errors.invalidOrExpiredToken");
-          return;
-        }
+    void verifyEmailOnce(token).then((outcome) => {
+      if (!active) return;
+      if (outcome.ok) {
         setStatus("success");
-      } catch {
-        if (!active) return;
+        setErrorKey(null);
+      } else {
         setStatus("error");
-        setErrorKey("errors.generic");
+        setErrorKey(outcome.errorKey);
       }
-    };
+    });
 
-    void run();
     return () => {
       active = false;
     };

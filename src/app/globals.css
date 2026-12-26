@@ -164,13 +164,49 @@ body {
   border-color: var(--color-brand-primary);
 }
 
-.jp-input:is(:user-invalid, [aria-invalid="true"]) {
+.jp-input:is(:user-invalid, [aria-invalid="true"]),
+form[data-submitted="true"] .jp-input:invalid {
   border-color: var(--color-danger-text);
   background-color: var(--color-danger-bg);
 }
 
 .jp-input:user-valid {
   border-color: var(--color-success-text);
+}
+
+.jp-checkbox-field {
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  padding: 0.5rem 0.625rem;
+  margin-inline: -0.625rem;
+  transition:
+    border-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1),
+    background-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1);
+}
+
+.jp-checkbox-field:has(input:is(:user-invalid, [aria-invalid="true"])),
+form[data-submitted="true"] .jp-checkbox-field:has(input:invalid) {
+  border-color: var(--color-danger-text);
+  background-color: var(--color-danger-bg);
+}
+
+.jp-field-error {
+  display: none;
+  align-items: flex-start;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+  font-weight: 500;
+  color: var(--color-danger-text);
+}
+
+.jp-input:is(:user-invalid, [aria-invalid="true"]) + .jp-field-error,
+form[data-submitted="true"] .jp-input:invalid + .jp-field-error,
+.jp-input-group:has(.jp-input:is(:user-invalid, [aria-invalid="true"])) + .jp-field-error,
+form[data-submitted="true"] .jp-input-group:has(.jp-input:invalid) + .jp-field-error,
+.jp-checkbox-field:has(input:is(:user-invalid, [aria-invalid="true"])) .jp-field-error,
+form[data-submitted="true"] .jp-checkbox-field:has(input:invalid) .jp-field-error {
+  display: flex;
 }
 
 /* Modal nativo <dialog> com contenção de rolagem (Modern Web Guidance) */

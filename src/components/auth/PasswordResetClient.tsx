@@ -4,6 +4,11 @@ import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { FieldError } from "@/components/ui/FieldError";
+import {
+  STRICT_EMAIL_HTML_PATTERN,
+  validateFormOnSubmit,
+} from "@/components/ui/form-validation";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TurnstileField } from "@/components/ui/TurnstileField";
 import { Link } from "@/i18n/navigation";
@@ -37,6 +42,9 @@ export function PasswordResetClient({
 
   async function handleRequestReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateFormOnSubmit(event.currentTarget)) {
+      return;
+    }
     setSubmitting(true);
     setErrorKey(null);
     try {
@@ -64,6 +72,9 @@ export function PasswordResetClient({
 
   async function handleConfirmReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateFormOnSubmit(event.currentTarget)) {
+      return;
+    }
     if (!token) return;
     setSubmitting(true);
     setErrorKey(null);
@@ -108,7 +119,7 @@ export function PasswordResetClient({
             </Link>
           </div>
         ) : (
-          <form onSubmit={(e) => void handleConfirmReset(e)} className="flex flex-col gap-5">
+          <form noValidate onSubmit={(e) => void handleConfirmReset(e)} className="flex flex-col gap-5">
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="reset-new-password"
@@ -131,6 +142,7 @@ export function PasswordResetClient({
                 enterKeyHint="done"
                 minLength={12}
                 maxLength={128}
+                pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{12,}"
                 required
                 aria-describedby="reset-password-rules"
                 value={newPassword}
@@ -139,6 +151,10 @@ export function PasswordResetClient({
                 hideLabel={t("auth.common.hidePassword")}
                 showAriaLabel={t("auth.common.showPasswordAria")}
                 hideAriaLabel={t("auth.common.hidePasswordAria")}
+              />
+              <FieldError
+                id="reset-password-error"
+                message={t("forms.validation.passwordPolicy")}
               />
             </div>
 
@@ -182,7 +198,7 @@ export function PasswordResetClient({
           </Link>
         </div>
       ) : (
-        <form onSubmit={(e) => void handleRequestReset(e)} className="flex flex-col gap-5">
+        <form noValidate onSubmit={(e) => void handleRequestReset(e)} className="flex flex-col gap-5">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="reset-email" className="text-sm font-medium text-[var(--color-primary)]">
               {t("auth.login.emailLabel")}
@@ -191,6 +207,7 @@ export function PasswordResetClient({
               id="reset-email"
               name="email"
               type="email"
+              pattern={STRICT_EMAIL_HTML_PATTERN}
               autoComplete="username"
               spellCheck={false}
               enterKeyHint="done"
@@ -199,6 +216,7 @@ export function PasswordResetClient({
               onChange={(e) => setEmail(e.target.value)}
               className="jp-input"
             />
+            <FieldError id="reset-email-error" message={t("forms.validation.emailInvalid")} />
           </div>
 
           <TurnstileField siteKey={turnstileSiteKey} onTokenChange={setTurnstileToken} />

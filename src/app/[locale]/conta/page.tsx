@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { createCatalogBillingContainer } from "@/application/billing/container";
 import { AccountPanelClient } from "@/components/auth/AccountPanelClient";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
+import type { UserBillingSummary } from "@/domain/catalog/types";
 import { toPublicUserProfile } from "@/domain/identity/types";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
@@ -24,6 +26,23 @@ export default async function AccountPage({
   const t = await getTranslations("auth.account");
   const profile = toPublicUserProfile(actor.user, actor.twoFactorEnabled);
 
+  let billingSummary: UserBillingSummary = {
+    entitlements: [],
+    recentOrders: [],
+    availableLessonCredits: 0,
+  };
+  const billingContainer = createCatalogBillingContainer();
+  if (billingContainer.ok) {
+    try {
+      billingSummary = await billingContainer.data.catalogBillingService.getUserAccountBilling(
+        actor,
+        resolvedLocale,
+      );
+    } catch {
+      // Mantém página da conta funcional
+    }
+  }
+
   return (
     <AuthPageShell
       locale={resolvedLocale}
@@ -31,11 +50,13 @@ export default async function AccountPage({
       eyebrow={t("eyebrow")}
       title={t("title")}
       subtitle={t("subtitle")}
-      maxWidthClass="max-w-[720px]"
+      maxWidthClass="max-w-[780px]"
     >
       <AccountPanelClient
+        locale={resolvedLocale}
         user={profile}
         twoFactorVerified={actor.twoFactorVerifiedAt !== null}
+        billingSummary={billingSummary}
       />
     </AuthPageShell>
   );

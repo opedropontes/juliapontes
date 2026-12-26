@@ -4,6 +4,11 @@ import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { FieldError } from "@/components/ui/FieldError";
+import {
+  STRICT_EMAIL_HTML_PATTERN,
+  validateFormOnSubmit,
+} from "@/components/ui/form-validation";
 import { TurnstileField } from "@/components/ui/TurnstileField";
 
 export interface ContactFormProps {
@@ -32,6 +37,9 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!validateFormOnSubmit(event.currentTarget)) {
+      return;
+    }
     setSubmitting(true);
     setErrorKey(null);
 
@@ -75,7 +83,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
   }
 
   return (
-    <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
+    <form noValidate onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
       {errorKey ? (
         <EditorialCallout tone="danger" role="alert">
           {translateKey(errorKey)}
@@ -98,6 +106,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
           onChange={(e) => setName(e.target.value)}
           className="jp-input"
         />
+        <FieldError id="contact-name-error" message={t("forms.validation.nameInvalid")} />
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -108,6 +117,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
           id="contact-email"
           name="email"
           type="email"
+          pattern={STRICT_EMAIL_HTML_PATTERN}
           autoComplete="email"
           spellCheck={false}
           required
@@ -115,6 +125,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
           onChange={(e) => setEmail(e.target.value)}
           className="jp-input"
         />
+        <FieldError id="contact-email-error" message={t("forms.validation.emailInvalid")} />
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -136,6 +147,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
           onChange={(e) => setSubject(e.target.value)}
           className="jp-input"
         />
+        <FieldError id="contact-subject-error" message={t("forms.validation.subjectInvalid")} />
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -160,6 +172,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
           onChange={(e) => setMessage(e.target.value)}
           className="jp-input"
         />
+        <FieldError id="contact-message-error" message={t("forms.validation.messageInvalid")} />
       </div>
 
       <TurnstileField siteKey={turnstileSiteKey} onTokenChange={setTurnstileToken} />

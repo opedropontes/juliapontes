@@ -1,4 +1,9 @@
-import { parseEnv, resolveCryptoSecrets, type AppEnv } from "@/application/env";
+import {
+  parseEnv,
+  resolveCryptoSecrets,
+  resolveEffectiveAppUrl,
+  type AppEnv,
+} from "@/application/env";
 import { IdentityService } from "@/application/identity/identity.service";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
@@ -12,6 +17,7 @@ import { Rfc6238TotpAdapter } from "@/infrastructure/security/rfc6238-totp.adapt
 
 export interface IdentityRuntimeContainer {
   readonly env: AppEnv;
+  readonly effectiveAppUrl: string;
   readonly identityService: IdentityService;
   readonly googleOAuth: GoogleOAuthAdapter;
   readonly cipher: AesSecretCipherAdapter;
@@ -23,6 +29,7 @@ export interface IdentityRuntimeContainer {
  */
 export function createIdentityContainer(
   rawEnv: Readonly<Record<string, string | undefined>> = process.env,
+  options?: { readonly requestOrigin?: string | null },
 ): Result<IdentityRuntimeContainer, AppError> {
   const envResult = parseEnv(rawEnv);
   if (!envResult.ok) {
@@ -40,6 +47,7 @@ export function createIdentityContainer(
   }
 
   const isProductionHttps = env.NODE_ENV === "production" && env.APP_URL.startsWith("https://");
+  const effectiveAppUrl = resolveEffectiveAppUrl(env.APP_URL, options?.requestOrigin);
   const cipher = new AesSecretCipherAdapter(secretsResult.data);
   const repo = new PgIdentityRepository(env.DATABASE_URL);
   const rateLimiter = new PgRateLimiterAdapter(env.DATABASE_URL, cipher);
@@ -68,7 +76,7 @@ export function createIdentityContainer(
     emailProvider,
     rateLimiter,
     clock: { now: () => new Date() },
-    appUrl: env.APP_URL,
+    appUrl: effectiveAppUrl,
     sessionTtlDays: env.SESSION_TTL_DAYS,
     twoFactorIssuer: env.ADMIN_2FA_ISSUER,
   });
@@ -76,6 +84,7 @@ export function createIdentityContainer(
   return ok(
     Object.freeze({
       env,
+      effectiveAppUrl,
       identityService,
       googleOAuth,
       cipher,

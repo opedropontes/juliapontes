@@ -31,13 +31,15 @@ export function VideoPlayerFrame({
   const [loadedOnce, setLoadedOnce] = useState(false);
 
   const safeId = YOUTUBE_ID_REGEX.test(videoExternalId) ? videoExternalId : null;
-  const shouldShowEmbed = Boolean(safeId && (hasExternalMediaConsent || loadedOnce));
+  // Opção B: o iframe do YouTube só é montado após clique explícito no player,
+  // mantendo 0 requisições externas ao abrir a página mesmo com mídia externa autorizada.
+  const shouldShowEmbed = Boolean(safeId && loadedOnce);
 
   if (shouldShowEmbed && safeId) {
     return (
       <div className="relative aspect-video w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-black">
         <iframe
-          src={`https://www.youtube-nocookie.com/embed/${safeId}?rel=0&modestbranding=1`}
+          src={`https://www.youtube-nocookie.com/embed/${safeId}?rel=0&modestbranding=1&autoplay=1`}
           title={title}
           className="h-full w-full border-0"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -66,7 +68,9 @@ export function VideoPlayerFrame({
         <p className="max-w-[44ch] font-[family-name:var(--font-serif)] text-lg font-medium leading-snug">
           {title}
         </p>
-        <p className="max-w-[48ch] text-xs leading-5 text-[#EAE3D7]">{t("privacyNotice")}</p>
+        {!hasExternalMediaConsent ? (
+          <p className="max-w-[48ch] text-xs leading-5 text-[#EAE3D7]">{t("privacyNotice")}</p>
+        ) : null}
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2.5">
           <Button
             type="button"
@@ -74,19 +78,21 @@ export function VideoPlayerFrame({
             size="sm"
             onClick={() => setLoadedOnce(true)}
           >
-            {t("loadOnce")}
+            {hasExternalMediaConsent ? t("watchVideo") : t("loadOnce")}
           </Button>
-          <Button
-            type="button"
-            variant="overlay"
-            size="sm"
-            onClick={() => {
-              setLoadedOnce(true);
-              void acceptExternalMedia();
-            }}
-          >
-            {t("allowAlways")}
-          </Button>
+          {!hasExternalMediaConsent ? (
+            <Button
+              type="button"
+              variant="overlay"
+              size="sm"
+              onClick={() => {
+                setLoadedOnce(true);
+                void acceptExternalMedia();
+              }}
+            >
+              {t("allowAlways")}
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>

@@ -36,6 +36,13 @@
       "when": 1798268705812,
       "tag": "0004_lms_module",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798285337506,
+      "tag": "0005_ai_tutor_and_integrations",
+      "breakpoints": true
     }
   ]
 }

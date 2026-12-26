@@ -30,6 +30,12 @@ export const envSchema = z.object({
     .min(60_000)
     .max(86_400_000)
     .default(21_600_000),
+  WORKER_RAG_INDEX_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(5_000)
+    .max(3_600_000)
+    .default(30_000),
   SESSION_SECRET: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().min(32).optional(),
@@ -53,6 +59,14 @@ export const envSchema = z.object({
   ASAAS_API_KEY: optionalNonEmptyString,
   ASAAS_API_BASE_URL: z.string().url().default("https://api-sandbox.asaas.com/v3"),
   ASAAS_WEBHOOK_TOKEN: optionalNonEmptyString,
+  GEMINI_API_KEY: optionalNonEmptyString,
+  GEMINI_API_BASE_URL: z
+    .string()
+    .url()
+    .default("https://generativelanguage.googleapis.com/v1beta"),
+  OPENAI_API_KEY: optionalNonEmptyString,
+  OPENROUTER_API_KEY: optionalNonEmptyString,
+  ANTHROPIC_API_KEY: optionalNonEmptyString,
 });
 
 /**

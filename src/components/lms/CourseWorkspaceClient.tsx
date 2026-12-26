@@ -255,14 +255,20 @@ export function CourseWorkspaceClient({ locale, workspace }: CourseWorkspaceClie
     <div className="flex flex-col gap-8">
       {/* Topo do curso + barra de progresso */}
       <div className="flex flex-col gap-3 border-b border-[var(--color-hairline)] pb-6">
-        <p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/aluno"
             className="text-xs font-medium text-[var(--color-secondary)] hover:text-[var(--color-brand-primary)]"
           >
             ← {t("lms.backToDashboard")}
           </Link>
-        </p>
+          <Link
+            href={`/aluno/tutor?produto=${workspace.productId}`}
+            className="rounded-[var(--radius-sm)] border border-[var(--color-brand-secondary)]/30 bg-[var(--color-brand-secondary)]/10 px-3 py-1.5 text-xs font-medium text-[var(--color-brand-secondary)] hover:bg-[var(--color-brand-secondary)]/15"
+          >
+            {t("aiTutor.askTutorFromLesson")} →
+          </Link>
+        </div>
 
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>

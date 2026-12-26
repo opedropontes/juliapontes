@@ -2,15 +2,18 @@ import {
   type AnyPgColumn,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -1019,5 +1022,175 @@ export const assignmentSubmissions = pgTable(
   (table) => [
     index("assignment_submissions_user_assignment_idx").on(table.userId, table.assignmentId),
     index("assignment_submissions_status_idx").on(table.status),
+  ],
+);
+
+// ============================================================================
+// Módulo `ai-tutor` & Cofre de Integrações (Fase 7 — ADR-0004 & ADR-0009)
+// ============================================================================
+
+export const ragScopeTypeEnum = pgEnum("rag_scope_type", ["GLOBAL_PAID", "PRODUCT_SPECIFIC"]);
+
+export const ragSourceTypeEnum = pgEnum("rag_source_type", [
+  "LESSON_CONTENT",
+  "PDF_UPLOAD",
+  "MANUAL_NOTE",
+]);
+
+export const ragIndexStatusEnum = pgEnum("rag_index_status", [
+  "PENDING",
+  "INDEXING",
+  "READY",
+  "FAILED",
+]);
+
+export const aiMessageRoleEnum = pgEnum("ai_message_role", ["USER", "ASSISTANT"]);
+
+/**
+ * Cofre criptografado de integrações gerenciáveis via menu Admin > Integrações (ADR-0009).
+ * `api_key_encrypted` é sempre cifrado em repouso com AES-256-GCM + HKDF (`ENCRYPTION_KEY`)
+ * e jamais retornado em texto plano para o navegador (política write-only).
+ */
+export const integrationSecrets = pgTable("integration_secrets", {
+  provider: text("provider").primaryKey(),
+  apiKeyEncrypted: text("api_key_encrypted"),
+  keyHint: text("key_hint"),
+  configJson: jsonb("config_json").$type<Readonly<Record<string, unknown>>>().notNull().default({}),
+  lastTestedAt: timestamp("last_tested_at", { withTimezone: true }),
+  lastTestStatus: text("last_test_status"),
+  lastTestMessage: text("last_test_message"),
+  updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Documentos didáticos curados pela Júlia que alimentam o Tutor de Idiomas (ADR-0004).
+ */
+export const ragDocuments = pgTable(
+  "rag_documents",
+  {
+    id: uuid("id").primaryKey(),
+    title: text("title").notNull(),
+    discipline: productDisciplineEnum("discipline").notNull().default("ITALIAN"),
+    locale: localeEnum("locale").notNull().default("pt"),
+    scopeType: ragScopeTypeEnum("scope_type").notNull().default("GLOBAL_PAID"),
+    productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+    sourceType: ragSourceTypeEnum("source_type").notNull().default("MANUAL_NOTE"),
+    sourceRefId: uuid("source_ref_id"),
+    rawContent: text("raw_content").notNull(),
+    r2ObjectKey: text("r2_object_key"),
+    indexStatus: ragIndexStatusEnum("index_status").notNull().default("PENDING"),
+    embeddingSignature: text("embedding_signature").notNull().default("LOCAL_DEV:deterministic:768"),
+    contentHash: text("content_hash").notNull(),
+    isEnabled: boolean("is_enabled").notNull().default(true),
+    lastIndexedAt: timestamp("last_indexed_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("rag_documents_status_enabled_idx").on(table.indexStatus, table.isEnabled),
+    index("rag_documents_product_scope_idx").on(table.scopeType, table.productId),
+  ],
+);
+
+/**
+ * Trechos fragmentados e vetorizados (`pgvector` 768d) com metadados de permissão
+ * desnormalizados para filtragem ACL estrita diretamente no SQL antes do ranking vetorial.
+ */
+export const ragChunks = pgTable(
+  "rag_chunks",
+  {
+    id: uuid("id").primaryKey(),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => ragDocuments.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+    discipline: productDisciplineEnum("discipline").notNull().default("ITALIAN"),
+    scopeType: ragScopeTypeEnum("scope_type").notNull().default("GLOBAL_PAID"),
+    chunkIndex: integer("chunk_index").notNull(),
+    sectionLabel: text("section_label").notNull(),
+    content: text("content").notNull(),
+    tokenCount: integer("token_count").notNull().default(0),
+    embedding: vector("embedding", { dimensions: 768 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("rag_chunks_embedding_hnsw_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
+    index("rag_chunks_acl_idx").on(table.scopeType, table.productId, table.discipline),
+    index("rag_chunks_document_chunk_idx").on(table.documentId, table.chunkIndex),
+  ],
+);
+
+/**
+ * Conversas do Tutor de Idiomas estritamente escopadas por aluno (`user_id`).
+ */
+export const aiConversations = pgTable(
+  "ai_conversations",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+    discipline: productDisciplineEnum("discipline").notNull().default("ITALIAN"),
+    locale: localeEnum("locale").notNull().default("pt"),
+    title: text("title").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("ai_conversations_user_updated_idx").on(table.userId, table.updatedAt)],
+);
+
+/**
+ * Mensagens trocadas com o Tutor de Idiomas, incluindo citações verificáveis dos materiais.
+ */
+export const aiMessages = pgTable(
+  "ai_messages",
+  {
+    id: uuid("id").primaryKey(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: "cascade" }),
+    role: aiMessageRoleEnum("role").notNull(),
+    content: text("content").notNull(),
+    citationsJson: jsonb("citations_json")
+      .$type<
+        readonly {
+          readonly documentId: string;
+          readonly documentTitle: string;
+          readonly sectionLabel: string;
+          readonly productId: string | null;
+        }[]
+      >()
+      .notNull()
+      .default([]),
+    grounded: boolean("grounded").notNull().default(true),
+    tokensIn: integer("tokens_in").notNull().default(0),
+    tokensOut: integer("tokens_out").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("ai_messages_conversation_created_idx").on(table.conversationId, table.createdAt)],
+);
+
+/**
+ * Controle atômico de cota diária por aluno e teto global diário (STRIDE §1.3).
+ */
+export const aiUsageQuotas = pgTable(
+  "ai_usage_quotas",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    usageDateUtc: date("usage_date_utc").notNull(),
+    messagesCount: integer("messages_count").notNull().default(0),
+    tokensIn: integer("tokens_in").notNull().default(0),
+    tokensOut: integer("tokens_out").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.usageDateUtc] }),
+    index("ai_usage_quotas_date_idx").on(table.usageDateUtc),
+    check("ai_usage_quotas_messages_non_negative", sql`${table.messagesCount} >= 0`),
   ],
 );

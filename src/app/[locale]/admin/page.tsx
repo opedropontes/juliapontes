@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { assertPermission } from "@/domain/identity/rbac";
-import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 import { Link } from "@/i18n/navigation";
+import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
@@ -60,26 +61,42 @@ export default async function AdminPage({
   }
 
   const tAdmin = await getTranslations("auth.admin");
+  const tInt = await getTranslations("integrations");
   const canReadAudit = container
     ? await container.identityService.listAuditLogsForAdmin(studioAuth.data, 15)
     : null;
 
   return (
-    <AuthPageShell
+    <AdminStudioShell
       locale={resolvedLocale}
-      currentPath="/admin"
+      currentSection="overview"
+      actorRole={studioAuth.data.user.role}
       eyebrow={tAdmin("eyebrow")}
       title={tAdmin("title")}
       subtitle={tAdmin("subtitle")}
-      maxWidthClass="max-w-[820px]"
     >
       <div className="flex flex-col gap-6">
         {studioAuth.data.user.role === "EDITOR" ? (
           <EditorialCallout tone="info">{tAdmin("editorNotice")}</EditorialCallout>
-        ) : null}
+        ) : (
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
+            <div>
+              <h2 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+                {tInt("title")}
+              </h2>
+              <p className="mt-1 text-sm text-[var(--color-secondary)]">{tInt("subtitle")}</p>
+            </div>
+            <Link
+              href="/admin/integracoes"
+              className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+            >
+              {tInt("navIntegrations")} →
+            </Link>
+          </section>
+        )}
 
         {canReadAudit?.ok ? (
-          <section className="flex flex-col gap-3">
+          <section className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
             <h2 className="text-base font-semibold text-[var(--color-primary)]">
               {tAdmin("activityTitle")}
             </h2>
@@ -104,7 +121,7 @@ export default async function AdminPage({
                         <td className="px-3 py-2 text-[var(--color-secondary)]">
                           {entry.resourceType}
                         </td>
-                        <td className="px-3 py-2 text-[var(--color-secondary)]">
+                        <td className="px-3 py-2 text-[var(--color-secondary)] tabular-nums">
                           {entry.createdAt.toISOString()}
                         </td>
                       </tr>
@@ -116,6 +133,6 @@ export default async function AdminPage({
           </section>
         ) : null}
       </div>
-    </AuthPageShell>
+    </AdminStudioShell>
   );
 }

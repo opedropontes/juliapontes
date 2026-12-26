@@ -96,10 +96,19 @@ export interface AppError {
   - Revalida Google Calendar FreeBusy + debita 1 crédito no `lesson_credit_ledger` + insere `private_lesson_bookings` (protegido pela constraint `EXCLUDE USING gist`) na mesma transação + enfileira `CREATE_MEETING_LINK` (Zoom ou Meet) + evento no Google Calendar + e-mails de confirmação/lembrete.
 - **`POST /api/booking/[bookingId]/reschedule`** e **`/cancel`**: valida política `reschedule_min_hours` (padrão 24h) antes de estornar crédito e atualizar Google Calendar/Zoom.
 
-### 2.7 Tutor com IA RAG (`ai-tutor`)
+### 2.7 Tutor com IA RAG & Integrações Administrativas (`ai-tutor`)
+- **`GET /api/ai-tutor/conversations` (autenticado):** retorna elegibilidade do aluno (`eligible`, cursos/produtos elegíveis com `includes_ai_tutor = true`, saldo restante da cota diária e conversas recentes do próprio usuário).
+- **`GET /api/ai-tutor/conversations/[conversationId]` (autenticado, escopado por `user_id`):** retorna histórico completo da conversa com citações.
 - **`POST /api/ai-tutor/chat` (autenticado + `Entitlement` com `includes_ai_tutor = true`):**
-  - Entrada: `{ conversationId?: uuid, productId?: uuid, message: string (1..1500 chars), locale: 'pt' | 'it' }`
-  - Fluxo obrigatório: valida `Entitlement` → reserva/incrementa cota diária atomicamente → gera embedding da pergunta → busca Top-K em `rag_chunks` filtrado no SQL por `entitlements` do usuário → chama `AiTutorPort` com system prompt estrito + citações obrigatórias → persiste resposta e fontes (`citations_json`) → retorna `{ conversationId, answer, citations: [{ documentTitle, sectionLabel, productId }], remainingQuotaToday }`.
+  - Entrada (`.strict()`): `{ conversationId?: uuid, productId?: uuid, message: string (1..1500 chars), locale: 'pt' | 'it' }`
+  - Fluxo obrigatório: valida `Entitlement` → detecta e neutraliza *prompt injection* → reserva/incrementa cota diária individual + global atomicamente → gera embedding L2-normalizado (768d) → busca Top-K em `rag_chunks` filtrado no SQL por `entitlements` e `discipline` do usuário → chama `AiTutorPort` com system prompt estrito + citações obrigatórias → sanitiza saída → persiste resposta e fontes (`citations_json`) → retorna `{ conversationId, answer, grounded, citations: [{ documentId, documentTitle, sectionLabel, productId }], remainingQuotaToday, dailyLimit }`.
+- **Menu Integrações Multi-Provedor (`ADMIN` + 2FA obrigatório + `audit_logs`, ADR-0009):**
+  - `GET /api/admin/integrations/ai`: retorna configuração ativa do Tutor (`enabled`, `chatProvider`, `chatModel`, `embeddingProvider`, `embeddingModel`, cotas diárias) + status sanitizado de cada provedor (`GEMINI`, `OPENAI`, `OPENROUTER`, `ANTHROPIC`, `OPENAI_COMPATIBLE` — `configured`, `source`, `keyHint`, `baseUrl`, resultado do último teste; **nunca** a chave bruta);
+  - `PUT /api/admin/integrations/ai/settings`: atualiza provedor/modelo ativo de chat, provedor/modelo de busca (marcando automaticamente documentos divergentes como `PENDING` se a `embedding_signature` mudar), flag `enabled` e cotas diárias;
+  - `PUT /api/admin/integrations/ai/providers/[provider]`: cifra e salva a chave de API do provedor (AES-256-GCM) e `baseUrl` opcional (validada anti-SSRF para `OPENAI_COMPATIBLE`), gravando `audit_logs`;
+  - `DELETE /api/admin/integrations/ai/providers/[provider]`: remove a chave armazenada no cofre do provedor;
+  - `POST /api/admin/integrations/ai/providers/[provider]/test`: valida credenciais diretamente via header seguro (`x-goog-api-key` / `Authorization: Bearer` / `x-api-key`) e grava status sanitizado;
+  - `GET /api/admin/ai-tutor/documents`, `POST /api/admin/ai-tutor/documents`, `POST /api/admin/ai-tutor/reindex`: gerenciamento e reindexação sob demanda da base de estudos do Tutor.
 
 ### 2.8 Painel Administrativo (`admin`)
 - Todas as rotas `/api/admin/**` exigem:

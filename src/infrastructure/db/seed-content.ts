@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { EditorialBlock } from "@/domain/content/types";
 import { closeDb, getDb } from "@/infrastructure/db/client";
+import { seedInitialAiTutorKnowledge } from "@/infrastructure/db/seed-ai-tutor";
 import { seedInitialCatalog } from "@/infrastructure/db/seed-catalog";
 import { seedInitialLms } from "@/infrastructure/db/seed-lms";
 import {
@@ -447,8 +448,11 @@ if (isDirectExecution) {
   seedInitialContent(databaseUrl)
     .then(() => seedInitialCatalog(databaseUrl))
     .then(() => seedInitialLms(databaseUrl))
+    .then(() => seedInitialAiTutorKnowledge(databaseUrl))
     .then(async () => {
-      console.info("[seed] Conteúdo editorial, catálogo e cursos EAD aplicados com sucesso.");
+      console.info(
+        "[seed] Conteúdo editorial, catálogo, cursos EAD e base do Tutor aplicados com sucesso.",
+      );
       await closeDb();
     })
     .catch(async (error: unknown) => {

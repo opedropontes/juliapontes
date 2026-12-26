@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { sql } from "drizzle-orm";
+import { createAiTutorContainer } from "@/application/ai-tutor/container";
 import { createCatalogBillingContainer } from "@/application/billing/container";
 import { parseEnv } from "@/application/env";
 import { closeDb, getDb } from "@/infrastructure/db/client";
@@ -64,6 +65,7 @@ async function main(): Promise<void> {
     DATABASE_URL,
     WORKER_HEARTBEAT_INTERVAL_MS,
     WORKER_RECONCILIATION_INTERVAL_MS,
+    WORKER_RAG_INDEX_INTERVAL_MS,
   } = envResult.data;
   if (!DATABASE_URL) {
     console.error("[worker] DATABASE_URL obrigatória para executar o worker.");
@@ -72,7 +74,7 @@ async function main(): Promise<void> {
   }
 
   console.info(
-    `[worker] Iniciado (heartbeat=${WORKER_HEARTBEAT_INTERVAL_MS}ms, reconciliacao=${WORKER_RECONCILIATION_INTERVAL_MS}ms)`,
+    `[worker] Iniciado (heartbeat=${WORKER_HEARTBEAT_INTERVAL_MS}ms, reconciliacao=${WORKER_RECONCILIATION_INTERVAL_MS}ms, ragIndex=${WORKER_RAG_INDEX_INTERVAL_MS}ms)`,
   );
 
   let stopping = false;
@@ -109,8 +111,30 @@ async function main(): Promise<void> {
     }
   };
 
+  const runRagIndexing = async (): Promise<void> => {
+    if (stopping) return;
+    const aiContainerRes = createAiTutorContainer(process.env);
+    if (!aiContainerRes.ok) {
+      return;
+    }
+    try {
+      const summary = await aiContainerRes.data.aiTutorService.indexPendingDocuments(5);
+      if (summary.processed > 0) {
+        console.info(
+          `[worker] Indexação da base do Tutor concluída (processados=${summary.processed}, prontos=${summary.indexed}, falhas=${summary.failed})`,
+        );
+      }
+    } catch (error) {
+      console.error(
+        "[worker] Falha na indexação da base do Tutor:",
+        error instanceof Error ? error.message : "erro desconhecido",
+      );
+    }
+  };
+
   await runPulse();
   await runBillingReconciliation();
+  await runRagIndexing();
 
   const heartbeatTimer = setInterval(() => {
     void runPulse();
@@ -120,11 +144,16 @@ async function main(): Promise<void> {
     void runBillingReconciliation();
   }, WORKER_RECONCILIATION_INTERVAL_MS);
 
+  const ragIndexTimer = setInterval(() => {
+    void runRagIndexing();
+  }, WORKER_RAG_INDEX_INTERVAL_MS);
+
   const shutdown = async (signal: string): Promise<void> => {
     if (stopping) return;
     stopping = true;
     clearInterval(heartbeatTimer);
     clearInterval(reconciliationTimer);
+    clearInterval(ragIndexTimer);
     console.info(`[worker] Encerrando graciosamente (${signal})...`);
     await closeDb();
     process.exit(0);

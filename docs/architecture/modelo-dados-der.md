@@ -120,12 +120,13 @@ erDiagram
     ```
     Impede fisicamente *double-booking* no banco mesmo sob duas requisições simultâneas no mesmo milissegundo.
 
-### 3.6 Base de Conhecimento RAG & Tutor IA (`ai-tutor`)
-- **`rag_documents`**: `id`, `title`, `discipline`, `locale`, `scope_type` (`'GLOBAL_PAID' | 'PRODUCT_SPECIFIC'`), `product_id` (nullable), `source_type` (`'LESSON_CONTENT' | 'PDF_UPLOAD' | 'MANUAL_NOTE'`), `source_ref_id`, `r2_object_key`, `index_status` (`'PENDING' | 'INDEXING' | 'READY' | 'FAILED'`), `content_hash`, `is_enabled`.
-- **`rag_chunks`**: `id`, `document_id`, `product_id` (desnormalizado para filtro ACL rápido!), `scope_type`, `chunk_index`, `section_label` (para citação exata da fonte), `content`, `token_count`, `embedding` (`vector(768)` ou dimensão do modelo Gemini escolhido).
-  - Índice vetorial **HNSW** (`USING hnsw (embedding vector_cosine_ops)`) + índice B-Tree em `(scope_type, product_id)` para consultas rápidas com filtro de permissão.
-- **`ai_conversations`** & **`ai_messages`**: histórico do chat com `citations_json` (referência exata aos documentos/seções citados).
-- **`ai_usage_quotas`**: `(user_id, usage_date_utc)` unique, `messages_count`, `tokens_in`, `tokens_out` — atualizado atomicamente com `INSERT ... ON CONFLICT DO UPDATE` checando o teto antes de chamar a API Gemini.
+### 3.6 Base de Conhecimento RAG, Tutor IA & Cofre de Integrações (`ai-tutor` / `integrations`)
+- **`integration_secrets`**: cofre criptografado em repouso (AES-256-GCM + HKDF, ADR-0009) para credenciais multi-provedor gerenciáveis via menu **Integrações** no Admin (`ADMIN` + 2FA obrigatório): `provider` (PK: `'AI_TUTOR_SETTINGS'`, `'GEMINI'`, `'OPENAI'`, `'OPENROUTER'`, `'ANTHROPIC'`, `'OPENAI_COMPATIBLE'`), `api_key_encrypted` (nullable), `key_hint` (máscara segura, nunca a chave completa), `config_json` (roteamento ativo de chat/embeddings, `baseUrl` validada anti-SSRF, cotas), `last_tested_at`, `last_test_status`, `last_test_message`, `updated_by_user_id`, `updated_at`.
+- **`rag_documents`**: `id`, `title`, `discipline`, `locale`, `scope_type` (`'GLOBAL_PAID' | 'PRODUCT_SPECIFIC'`), `product_id` (nullable), `source_type` (`'LESSON_CONTENT' | 'PDF_UPLOAD' | 'MANUAL_NOTE'`), `source_ref_id`, `raw_content`, `r2_object_key`, `index_status` (`'PENDING' | 'INDEXING' | 'READY' | 'FAILED'`), `embedding_signature` (ex.: `'GEMINI:gemini-embedding-001:768'`, `'OPENAI:text-embedding-3-small:768'`, `'LOCAL_DEV:deterministic:768'`), `content_hash`, `is_enabled`, `last_indexed_at`, `last_error`.
+- **`rag_chunks`**: `id`, `document_id`, `product_id` (desnormalizado para filtro ACL rápido!), `discipline`, `scope_type`, `chunk_index`, `section_label` (para citação exata da fonte), `content`, `token_count`, `embedding` (`vector(768)` via `gemini-embedding-001` MRL com normalização L2).
+  - Índice vetorial **HNSW** (`USING hnsw (embedding vector_cosine_ops)`) + índice B-Tree em `(scope_type, product_id, discipline)` para consultas rápidas com filtro de permissão.
+- **`ai_conversations`** & **`ai_messages`**: histórico do chat com `citations_json` (referência exata aos documentos/seções citados), `grounded` e contagem de tokens.
+- **`ai_usage_quotas`**: `(user_id, usage_date_utc)` PK composta, `messages_count`, `tokens_in`, `tokens_out` — atualizado atomicamente com `INSERT ... ON CONFLICT DO UPDATE` checando cota individual e teto global antes de chamar a API Gemini.
 
 ### 3.7 Infraestrutura Interna (`notifications`)
 - **`outbox_jobs`**: `id`, `job_type` (`'SEND_EMAIL' | 'INDEX_RAG_DOC' | 'CREATE_MEETING_LINK' | 'RECONCILE_ASAAS' | 'SEND_LESSON_REMINDER'`), `payload_json`, `status` (`'PENDING' | 'RUNNING' | 'COMPLETED' | 'DEAD_LETTER'`), `attempts`, `max_attempts`, `next_run_at`, `last_error`, `locked_at`.

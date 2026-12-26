@@ -22,7 +22,9 @@ export type PermissionAction =
   | "billing:manage_finance_settings"
   | "users:manage_roles_and_delete"
   | "audit:read_logs"
-  | "settings:manage_site";
+  | "settings:manage_site"
+  | "integrations:manage_secrets"
+  | "ai_tutor:manage_knowledge";
 
 /**
  * Ações restritas à área administrativa que exigem 2FA ativo na sessão para `ADMIN`.
@@ -41,6 +43,8 @@ const ADMIN_2FA_ENFORCED_ACTIONS: ReadonlySet<PermissionAction> = new Set<Permis
   "users:manage_roles_and_delete",
   "audit:read_logs",
   "settings:manage_site",
+  "integrations:manage_secrets",
+  "ai_tutor:manage_knowledge",
 ]);
 
 /**
@@ -84,6 +88,8 @@ const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<PermissionAction>>
     "users:manage_roles_and_delete",
     "audit:read_logs",
     "settings:manage_site",
+    "integrations:manage_secrets",
+    "ai_tutor:manage_knowledge",
   ]),
 });
 

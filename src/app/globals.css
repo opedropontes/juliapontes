@@ -274,3 +274,8 @@ dialog.jp-dialog::backdrop {
     background-position: -200% 0;
   }
 }
+
+/* Alvo de rolagem inicial em conversas (Modern Web Guidance: scroll-target-on-load) */
+.jp-scroll-latest {
+  scroll-initial-target: nearest;
+}

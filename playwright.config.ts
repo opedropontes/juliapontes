@@ -8,7 +8,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? "github" : "list",
+  // No CI: anotações GitHub + report HTML (publicado como artifact pelo workflow).
+  // Localmente: reporter `list` no terminal.
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL,
     trace: "on-first-retry",
@@ -19,15 +21,21 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
+  // Sobe o mesmo artefato `output: "standalone"` empacotado em produção (Docker/Coolify)
+  // via `node .next/standalone/server.js` — não `next start`, que emite o aviso
+  // `"next start" does not work with "output: standalone"` no Next 16.5.
+  // O launcher copia `public/`/`.next/static/` e carrega `.env.local` quando existir.
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: `npx next start -H 127.0.0.1 -p ${e2ePort}`,
+        command: "node scripts/serve-standalone.mjs",
         url: `${baseURL}/pt`,
         reuseExistingServer: !process.env.CI,
         timeout: 60_000,
         env: {
           ...process.env,
+          PORT: e2ePort,
+          HOSTNAME: "127.0.0.1",
           APP_URL: baseURL,
         },
       },

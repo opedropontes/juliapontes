@@ -10,7 +10,7 @@ O lançamento ao público será **único e completo** (decisão de produto), por
 | :---: | :---: | :--- | :--- | :---: |
 | **Fase 0** | [#1](https://github.com/opedropontes/juliapontes/issues/1) | Desenho, ADRs, Visão Hexagonal, DER, Contratos Schema-First, STRIDE/LGPD, Design Spec, Runbook Dia 2 e Governança | Gemini 4 Neon | Concluída |
 | **Fase 1** | [#2](https://github.com/opedropontes/juliapontes/issues/2) | Design System + Mockups de UI no **FigCraft** (`docs/design/juliapontes.figcraft`, 6 páginas, Light/Dark, `design.audit`/`design.assert`, aprovação visual) | Gemini 4 Neon *(ajustes pontuais: Hydrogen)* | Concluída |
-| **Fase 2** | [#3](https://github.com/opedropontes/juliapontes/issues/3) | Scaffold Técnico (Next.js LTS, TypeScript, Tailwind, Drizzle, PostgreSQL LTS + `pgvector` + `btree_gist`, `next-intl` PT/IT), Docker non-root `linux/arm64` para Coolify, `/api/health` e CI/CD bloqueante | Gemini 4 Neon | Concluída |
+| **Fase 2** | [#3](https://github.com/opedropontes/juliapontes/issues/3) | Scaffold Técnico (Next.js LTS, TypeScript, Tailwind, Drizzle, PostgreSQL LTS + `pgvector` + `btree_gist`, `next-intl` PT/IT), Docker non-root `linux/arm64` para Coolify, `/api/health` e CI no GitHub Actions (`.github/workflows/ci.yml`, incluindo o job agregador `gate`; required checks e deploy previstos — Fase 10 #11 / issue #33) | Gemini 4 Neon | Concluída |
 | **Fase 3** | [#4](https://github.com/opedropontes/juliapontes/issues/4) | Módulo `identity`: Cadastro/Login Argon2id, Verificação de E-mail, OAuth Google, Sessões DB (`HttpOnly`), 2FA TOTP obrigatório no Admin, RBAC na aplicação, Turnstile, `audit_logs` e LGPD | Gemini 4 Neon *(revisão crítica: Carbon se necessário)* | Concluída |
 | **Fase 4** | [#5](https://github.com/opedropontes/juliapontes/issues/5) | Módulo `content`: Páginas institucionais (Home, Sobre USP/Circolo), Blog bilíngue `PT/IT` com fallback, SEO (`hreflang`/sitemap/JSON-LD), Contato + WhatsApp configurável e Área Gratuita com `access_gate` | Gemini 4 Neon *(páginas/copy: Hydrogen)* | Concluída |
 | **Fase 5** | [#6](https://github.com/opedropontes/juliapontes/issues/6) | Módulos `catalog` + `billing`: Catálogo unificado (5 formatos), Cupons, Vagas de Turmas, Checkout Asaas (SAQ-A), Webhooks idempotentes (`timingSafeEqual`), Assinaturas, `Entitlements` e Reconciliação diária | Gemini 4 Neon *(concorrência/webhook: Carbon se necessário)* | Concluída |
@@ -26,7 +26,7 @@ O lançamento ao público será **único e completo** (decisão de produto), por
 
 Nenhuma fase é considerada encerrada sem:
 1. **Testes da Pirâmide** adequados à fase passando (Unitários TDD no `domain/`, Integração em container PostgreSQL real, Contrato Zod/API e Smoke E2E nos fluxos críticos);
-2. **Quality Gates verdes:** `npm run lint`, `typecheck`, `i18n-check`, `Semgrep`, `Trivy`, `Gitleaks` e `npm audit`;
+2. **Quality Gates verdes:** `npm run lint`, `typecheck`, `test` (unitários + contrato; a paridade i18n é `tests/contract/i18n-parity.test.ts`, executada por `npm run test` — não existe script `i18n-check`), `Semgrep`, `Trivy`, `Gitleaks` e `npm audit --audit-level=high` (jobs de `.github/workflows/ci.yml`);
 3. **Docs-in-Same-Diff:** qualquer ajuste em schema, contrato ou arquitetura refletido em `docs/`;
 4. **Revisão de Dívidas Técnicas:** atualização de [`dividas-tecnicas.md`](./dividas-tecnicas.md);
 5. **Handoff obrigatório:** criação de `docs/handoffs/fase-NN-<slug>.md` + roteiro de validação manual para o mantenedor antes do commit/fechamento da Issue.

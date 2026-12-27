@@ -20,8 +20,8 @@ jobs:
     name: Lint, Typecheck, Unit & Contract Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "24"
           cache: "npm"
@@ -31,21 +31,117 @@ jobs:
         run: npm run lint
       - name: Type-check
         run: npm run typecheck
-      - name: Unit & Contract Tests (incl. i18n parity)
-        run: npm run test
+      - name: Unit & Contract Tests with coverage (incl. i18n parity)
+        run: npm run test:coverage
+      # Baseline de cobertura publicada como artifact (sem threshold nesta iteração — juliapontes#32).
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 7
       - name: Security dependency audit
         run: npm audit --audit-level=high
       - name: Production Build
         run: npm run build
 
+  integration-tests:
+    name: Integration Tests (PostgreSQL 16 + pgvector)
+    runs-on: ubuntu-latest
+    services:
+      # Mesma imagem do docker-compose.yml (extensões vector + btree_gist já disponíveis).
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: juliapontes
+          POSTGRES_PASSWORD: juliapontes_ci_only
+          POSTGRES_DB: juliapontes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U juliapontes -d juliapontes"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://juliapontes:juliapontes_ci_only@127.0.0.1:5432/juliapontes
+      # Contrato estrito (juliapontes#30): com CI definido, vitest.integration.config.mts
+      # recusa rodar sem DATABASE_URL e o reporter strict-skipped-reporter.mjs falha
+      # (exit 1) se qualquer teste for pulado ou se nada for executado.
+      CI: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          cache: "npm"
+      - name: Install deterministic dependencies
+        run: npm ci
+      - name: Apply Drizzle migrations
+        run: npm run db:migrate
+      - name: Integration Tests (fail on any skipped test)
+        run: npm run test:integration
+
+  e2e-tests:
+    name: E2E Tests (Playwright + Chromium + PostgreSQL 16)
+    runs-on: ubuntu-latest
+    services:
+      # Mesma imagem do docker-compose.yml — os E2E usam banco real (migrations + seed).
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: juliapontes
+          POSTGRES_PASSWORD: juliapontes_ci_only
+          POSTGRES_DB: juliapontes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U juliapontes -d juliapontes"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://juliapontes:juliapontes_ci_only@127.0.0.1:5432/juliapontes
+      # APP_URL em loopback HTTP: o app sobe com os segredos de desenvolvimento
+      # (src/application/env.ts) sem exigir SESSION_SECRET/ENCRYPTION_KEY no CI.
+      APP_URL: http://127.0.0.1:3100
+      CI: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          cache: "npm"
+      - name: Install deterministic dependencies
+        run: npm ci
+      - name: Apply Drizzle migrations
+        run: npm run db:migrate
+      - name: Seed baseline content (catálogo, LMS, blog, agenda, tutor)
+        run: npm run db:seed
+      - name: Install Playwright Chromium (+ system dependencies)
+        run: npx playwright install --with-deps chromium
+      - name: "Production build (output: standalone)"
+        run: npm run build
+      - name: E2E Tests (Playwright)
+        run: npm run test:e2e
+      # Publica o report HTML mesmo quando há falhas, para triagem no CI.
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
   secrets-gitleaks:
     name: Secret Scan (Gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -55,29 +151,58 @@ jobs:
     container:
       image: semgrep/semgrep:1.102.0
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Run Semgrep security rules
         run: semgrep scan --config p/typescript --config p/nextjs --config p/owasp-top-ten --error --metrics=off src/
 
   sca-and-docker-arm64:
     name: SCA (Trivy) & Docker ARM64 Build
     runs-on: ubuntu-latest
+    env:
+      # O inventário (SBOM e scan) inclui devDependencies. O trivy-action não expõe
+      # input dedicado para --include-dev-deps; a CLI lê a flag via variável de
+      # ambiente (juliapontes#32).
+      TRIVY_INCLUDE_DEV_DEPS: "true"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Generate SBOM (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "fs"
+          scan-ref: "."
+          format: "cyclonedx"
+          output: "sbom.cdx.json"
+          list-all-pkgs: true
+          exit-code: "0"
       - name: Trivy Filesystem Scan (SCA + Misconfig)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: "fs"
           scan-ref: "."
           severity: "CRITICAL,HIGH"
+          # Mantém o filtro de severidade no SARIF (sem isto o CLI zera a severidade
+          # ao gerar SARIF e o exit-code passa a disparar em LOW/MEDIUM também).
+          limit-severities-for-sarif: "true"
+          format: "sarif"
+          output: "trivy-results.sarif"
           exit-code: "1"
           ignore-unfixed: true
+      # Publica os relatórios mesmo quando o gate de segurança falha (if: always()).
+      - name: Upload Security Reports (SBOM + Trivy)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: security-reports
+          path: |
+            sbom.cdx.json
+            trivy-results.sarif
+          retention-days: 7
       - name: Set up QEMU (linux/arm64)
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Build linux/arm64 Runner Image (Coolify OCI Ampere)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           platforms: linux/arm64
@@ -85,3 +210,74 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # Leitura única e inequívoca do estado do PR (juliapontes#33): um só check para
+  # conferir, que falha se QUALQUER job acima não terminar com sucesso.
+  # Não substitui required checks — enquanto o repositório for privado no plano
+  # Free, a API de rulesets/branch protection retorna 403 (juliapontes#33).
+  # ATENÇÃO: ao adicionar um job novo neste workflow, incluí-lo também em `needs`.
+  gate:
+    name: Gate (resultado agregado dos jobs)
+    # `always()` é obrigatório: sem ele o job seria PULADO justamente quando algum
+    # job falha — e o gate precisa rodar para reportar a falha.
+    if: ${{ always() }}
+    needs:
+      - quality-and-tests
+      - integration-tests
+      - e2e-tests
+      - secrets-gitleaks
+      - sast-semgrep
+      - sca-and-docker-arm64
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Guarda contra drift: garante que `needs` cobre todos os jobs do arquivo.
+      - name: Verify gate covers every job in the workflow
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, sys
+
+          lines = open(".github/workflows/ci.yml", encoding="utf-8").read().splitlines()
+          start = next(i for i, l in enumerate(lines) if l.rstrip() == "jobs:")
+          jobs = []
+          for line in lines[start + 1:]:
+              if line.strip() and not line.startswith("  "):
+                  break  # saiu do bloco `jobs:`
+              m = re.match(r"^  ([A-Za-z0-9_-]+):\s*$", line)
+              if m:
+                  jobs.append(m.group(1))
+
+          needs = sorted(json.loads(os.environ["NEEDS_JSON"]).keys())
+          expected = sorted(j for j in jobs if j != "gate")
+          if needs != expected:
+              print(f"::error::`gate.needs` ({needs}) != jobs do workflow ({expected})")
+              sys.exit(1)
+          print(f"OK: gate cobre os {len(expected)} jobs: {', '.join(expected)}")
+          PY
+      - name: Aggregate job results
+        env:
+          # Mapa job -> { result, outputs } de TODOS os itens de `needs`.
+          # `needs` é contexto do próprio workflow (result ∈ success|failure|cancelled|skipped),
+          # nunca entrada de usuário — sem risco de injeção (o script lê via env, não interpola).
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+
+          needs = json.loads(os.environ["NEEDS_JSON"])
+
+          print("Resultado por job:")
+          for job in sorted(needs):
+              print(f"  {job}: {needs[job]['result']}")
+
+          failed = [f"{job}={needs[job]['result']}"
+                    for job in sorted(needs) if needs[job]['result'] != "success"]
+          if failed:
+              print("::error::Gate reprovado — job(s) sem sucesso:")
+              for item in failed:
+                  print(f"  {item}")
+              sys.exit(1)
+          print("Gate aprovado: todos os jobs concluíram com sucesso.")
+          PY

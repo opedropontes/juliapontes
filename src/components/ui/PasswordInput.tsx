@@ -36,7 +36,7 @@ export function PasswordInput({
         onClick={() => setVisible((prev) => !prev)}
         aria-pressed={visible}
         aria-label={visible ? hideAriaLabel : showAriaLabel}
-        className="absolute right-2 rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
+        className="absolute right-2 rounded-sm px-2 py-1 text-meta font-medium text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
       >
         {visible ? hideLabel : showLabel}
       </button>

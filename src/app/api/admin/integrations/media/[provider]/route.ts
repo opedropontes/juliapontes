@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminContainer } from "@/application/admin/container";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
 import { upsertMediaKeyContractSchema } from "@/application/contracts/admin.contracts";
 import type { StockMediaProvider } from "@/domain/admin/types";
 import { createAppError } from "@/domain/shared/result";

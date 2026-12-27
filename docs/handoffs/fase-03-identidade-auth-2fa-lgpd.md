@@ -51,3 +51,25 @@
 1. **A tabela `consent_records` já está criada e migrada** (`0001_identity_module.sql`): na Fase 4, basta implementar `POST /api/privacy/consent`, o cookie técnico `jp_consent` (6 meses / 180 dias), o banner simétrico ANPD/Garante e o componente `VideoPlayerFrame` (Click-to-Load YouTube) + teste E2E comprovando 0 rastreadores antes do aceite.
 2. **Reutilizar os primitivos de `src/components/ui/`** (`Button`, `EditorialCallout`, `ReadingThemeControl`) e criar os blocos editoriais em `src/components/editorial/` alinhados ao FigCraft (`docs/design/juliapontes.figcraft` Página 03).
 3. **Dívidas Técnicas revisadas (`docs/planning/dividas-tecnicas.md`):** `DT-01` e `DT-02` seguem `aberta`, sem novas dívidas abertas na Fase 3.
+
+---
+
+## 4. Como verificar
+
+Pré-requisitos: `docker compose up -d`, `npm run db:migrate` e `npm run db:seed` para os itens 3 e 4 (ver [`README.md`](../../README.md#como-rodar-localmente)).
+
+1. **Domínio, criptografia e contratos:** `npx vitest run tests/unit/security-primitives.test.ts tests/unit/rbac.test.ts tests/unit/identity-service.test.ts tests/contract/identity-contracts.test.ts tests/contract/i18n-parity.test.ts` → 5 arquivos / 26 testes verdes (UUIDv7, Argon2id, AES-256-GCM, TOTP RFC 6238, matriz RBAC com 2FA, casos de uso, contratos e i18n).
+2. **Migração `0001`:** `grep -c 'CREATE TABLE' drizzle/0001_identity_module.sql` → `9` tabelas (`users`, `sessions`, `oauth_accounts`, `email_verification_tokens`, `password_reset_tokens`, `totp_credentials`, `audit_logs`, `consent_records`, `auth_rate_limits`).
+3. **Integração PostgreSQL real:** `DATABASE_URL=$(grep '^DATABASE_URL=' .env.local | cut -d= -f2-) npm run test:integration -- tests/integration/identity.integration.test.ts` → 1 teste verde (cadastro, verificação, RBAC direto, 2FA `ADMIN` com rotação de sessão, `audit_logs` e LGPD).
+4. **E2E + `axe-core`:** `npm run test:e2e -- tests/e2e/auth.spec.ts` → 1 cenário verde (cadastro → conta → bloqueio `/admin` → exportação LGPD → logout → login → exclusão LGPD → `/it/entrar`).
+5. **Telas:** com `npm run dev`, abrir `/pt/entrar`, `/pt/cadastro`, `/pt/redefinir-senha`, `/pt/verificar-email`, `/pt/2fa` e `/pt/conta` → páginas renderizam nos dois idiomas, sem erros de console.
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` e `DT-02`: `aberta`, sem gatilho atingido; nenhuma dívida nova aberta na Fase 3.
+- **Pendências:** nenhuma aberta nesta fase; `/api/auth/**` e a matriz RBAC são reutilizados por `billing`, `lms` e `admin` nas fases seguintes.
+- **Próxima fase:** Fase 4 (`#5` — Conteúdo Público, Blog Bilíngue, Área Gratuita e Consentimento de Cookies).

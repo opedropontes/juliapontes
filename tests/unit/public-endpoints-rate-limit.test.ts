@@ -26,7 +26,7 @@ vi.mock("next/headers", () => ({
   })),
 }));
 
-vi.mock("@/application/identity/container", () => ({
+vi.mock("@/infrastructure/bootstrap/identity.container", () => ({
   createIdentityContainer: () => ({
     ok: true,
     data: {
@@ -36,7 +36,7 @@ vi.mock("@/application/identity/container", () => ({
   }),
 }));
 
-vi.mock("@/application/billing/container", () => ({
+vi.mock("@/infrastructure/bootstrap/billing.container", () => ({
   createCatalogBillingContainer: () => ({
     ok: true,
     data: {
@@ -46,7 +46,7 @@ vi.mock("@/application/billing/container", () => ({
   }),
 }));
 
-vi.mock("@/application/assessments/container", () => ({
+vi.mock("@/infrastructure/bootstrap/assessments.container", () => ({
   createAssessmentsContainer: () => ({
     ok: true,
     data: {
@@ -59,7 +59,7 @@ vi.mock("@/application/assessments/container", () => ({
   }),
 }));
 
-vi.mock("@/application/lms/container", () => ({
+vi.mock("@/infrastructure/bootstrap/lms.container", () => ({
   createLmsContainer: () => ({
     ok: true,
     data: {
@@ -69,7 +69,7 @@ vi.mock("@/application/lms/container", () => ({
   }),
 }));
 
-vi.mock("@/application/content/container", () => ({
+vi.mock("@/infrastructure/bootstrap/content.container", () => ({
   createContentContainer: () => ({
     ok: true,
     data: {

@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createAiTutorContainer } from "@/application/ai-tutor/container";
-import { createContentContainer } from "@/application/content/container";
+import { createAiTutorContainer } from "@/infrastructure/bootstrap/ai-tutor.container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { StudentTutorClient } from "@/components/ai-tutor/StudentTutorClient";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
@@ -55,18 +55,18 @@ export default async function StudentTutorPage({
           <p>
             <Link
               href="/aluno"
-              className="text-xs font-medium text-[var(--color-secondary)] hover:text-[var(--color-brand-primary)]"
+              className="inline-flex min-h-6 items-center text-meta font-medium text-[var(--color-secondary)] hover:text-[var(--color-brand-primary)]"
             >
               ← {t("backToStudentArea")}
             </Link>
           </p>
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+          <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
             {t("eyebrow")}
           </p>
-          <h1 className="font-[family-name:var(--font-serif)] text-4xl font-medium text-[var(--color-primary)]">
+          <h1 className="font-serif text-display font-medium text-[var(--color-primary)]">
             {t("title")}
           </h1>
-          <p className="max-w-[66ch] text-sm leading-6 text-[var(--color-secondary)]">
+          <p className="max-w-[66ch] text-body leading-6 text-[var(--color-secondary)]">
             {t("subtitle")}
           </p>
         </header>

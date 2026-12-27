@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminContainer } from "@/application/admin/container";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
 import { adminOrdersListQuerySchema } from "@/application/contracts/admin.contracts";
 import { createAppError } from "@/domain/shared/result";
 import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";

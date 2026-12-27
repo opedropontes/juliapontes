@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createLmsContainer } from "@/application/lms/container";
+import { createLmsContainer } from "@/infrastructure/bootstrap/lms.container";
 import {
   enforcePublicRateLimit,
   PUBLIC_RATE_LIMITS,

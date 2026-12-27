@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { THEME_AXE_SCAN_TARGETS } from "./a11y-themes";
+import {
+  THEME_AXE_SCAN_TARGETS,
+  blockingAxeViolations,
+  expectAxeCleanInThemes,
+} from "./a11y-themes";
 
 test.describe("Smoke E2E & Acessibilidade (Fase 2)", () => {
   test("renderiza /pt e alterna para /it sem erros de console ou violações críticas", async ({
@@ -28,31 +32,40 @@ test.describe("Smoke E2E & Acessibilidade (Fase 2)", () => {
 
     const ptAudit = await new AxeBuilder({ page }).analyze();
     expect(
-      ptAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      blockingAxeViolations(ptAudit.violations),
     ).toEqual([]);
 
-    // Issue #43: contraste AA também nos temas Escuro e Sépia (scans axe reais pela UI)
+    // Issue #43/#52: contraste AA nos 3 temas (Claro, Escuro e Sépia) — pela UI no desktop
+    // e por `data-theme` no mobile (onde o controle de tema do cabeçalho fica oculto em < sm).
     const themeButtonLabels: Record<(typeof THEME_AXE_SCAN_TARGETS)[number], string> = {
+      claro: "Claro",
       sepia: "Sépia",
       escuro: "Escuro",
     };
-    for (const theme of THEME_AXE_SCAN_TARGETS) {
-      await page.getByRole("button", { name: themeButtonLabels[theme] }).click();
-      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await page.waitForTimeout(400);
-      const themeAudit = await new AxeBuilder({ page }).analyze();
-      expect(
-        themeAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
-        `violações axe no tema ${theme}`,
-      ).toEqual([]);
+    const themeControlVisible = await page
+      .getByRole("button", { name: themeButtonLabels.sepia })
+      .isVisible();
+    if (themeControlVisible) {
+      for (const theme of THEME_AXE_SCAN_TARGETS) {
+        await page.getByRole("button", { name: themeButtonLabels[theme] }).click();
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await page.waitForTimeout(400);
+        const themeAudit = await new AxeBuilder({ page }).analyze();
+        expect(
+          blockingAxeViolations(themeAudit.violations),
+          `violações axe no tema ${theme}`,
+        ).toEqual([]);
+      }
+
+      // Restaura Sépia para o reload persistido abaixo
+      await page.getByRole("button", { name: "Sépia" }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "sepia");
+
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "sepia");
+    } else {
+      await expectAxeCleanInThemes(page);
     }
-
-    // O loop termina em Escuro; restaura Sépia para o reload persistido abaixo
-    await page.getByRole("button", { name: "Sépia" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "sepia");
-
-    await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "sepia");
 
     await page.getByRole("link", { name: /PT \/ IT — Alternar para Italiano/ }).click();
     await expect(page).toHaveURL(/\/it$/);
@@ -61,7 +74,7 @@ test.describe("Smoke E2E & Acessibilidade (Fase 2)", () => {
 
     const itAudit = await new AxeBuilder({ page }).analyze();
     expect(
-      itAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      blockingAxeViolations(itAudit.violations),
     ).toEqual([]);
 
     expect(consoleErrors).toEqual([]);

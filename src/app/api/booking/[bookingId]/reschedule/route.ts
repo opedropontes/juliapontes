@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { createBookingContainer } from "@/application/booking/container";
+import { createBookingContainer } from "@/infrastructure/bootstrap/booking.container";
 import { rescheduleBookingSchema } from "@/application/contracts/booking.contracts";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { createAppError } from "@/domain/shared/result";
 import {
   enforceSameOriginMutation,

@@ -49,3 +49,26 @@
 2. **Rigidez de componentes no FigCraft:** construir todos os elementos repetidos como componentes reais com **Variants** e **Properties** (e instâncias nas telas) para habilitar `component_mappings` direto com os componentes React da Fase 2+.
 3. **Validação visual + automática:** rodar `design.audit` / `design.assert` (contraste WCAG AA, grid 8px, raios e tipografia) e inspecionar via `screenshot` antes de submeter para aprovação sua e da Júlia.
 4. **Dívidas Técnicas revisadas neste fechamento:** `DT-01` (YouTube → Bunny/Cloudflare Stream) e `DT-02` (BRL Asaas → Stripe EUR/USD) permanecem `aberta`, sem gatilho atingido.
+
+---
+
+## 4. Como verificar
+
+Pré-requisitos: comandos a partir da raiz do repositório; o item 4 exige `gh` autenticado.
+
+1. **Documentos fundacionais:** `ls docs/adr/000[1-7]-*.md docs/architecture/visao-geral.md docs/architecture/modelo-dados-der.md docs/architecture/contratos-schema-first.md docs/architecture/fluxos-criticos.md docs/security/threat-model-stride.md docs/design/design-system.md docs/operations/dia-2-runbook.md docs/planning/roadmap-fases.md docs/planning/dividas-tecnicas.md` → 7 ADRs fundacionais (`0001`–`0007`) e os documentos listados no índice [`docs/README.md`](../README.md).
+2. **Links relativos:** todos os links relativos de `docs/**/*.md` e `README.md` resolvem (0 quebrados na verificação de 2026-12-27).
+3. **Diagramas Mermaid:** os blocos ` ```mermaid ` de `docs/architecture/visao-geral.md`, `docs/architecture/modelo-dados-der.md` e `docs/architecture/fluxos-criticos.md` renderizam na visualização Markdown do GitHub.
+4. **Rastreabilidade:** `gh issue list -R opedropontes/juliapontes --state all --limit 100` → Issues `#1`–`#10` fechadas e `#11` (Fase 10) aberta.
+5. **Registro de dívidas:** `docs/planning/dividas-tecnicas.md` → `DT-01` e `DT-02` `aberta` (demais DTs no §5).
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` (`lms` / `VideoProviderPort` — vídeos pagos no YouTube não-listado → Bunny/Cloudflare Stream): `aberta`; gatilho não atingido (faturamento recorrente de cursos gravados ou evidência de compartilhamento de links).
+- `DT-02` (`billing` / `PaymentGatewayPort` — BRL/Asaas exclusivo na v1): `aberta`; gatilho não atingido (> 3 solicitações/mês de pagamento em EUR/USD).
+- `DT-03` (`ai-tutor` / `lms` — moderação determinística e fila `FLAGGED`) e `DT-04` (`ci` / `infra` — repositório privado sem required checks) foram registradas depois: `DT-03` quitada na Fase 9; `DT-04` aberta (Etapa 1).
+- **Próxima fase:** Fase 1 (`#2` — Design System & FigCraft), sobre os ADRs `0001`–`0007` e `docs/design/design-system.md`.

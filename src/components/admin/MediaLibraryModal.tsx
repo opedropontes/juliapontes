@@ -2,6 +2,7 @@
 
 import { Check, Download, FolderOpen, Image as ImageIcon, Search, Settings, Upload, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -102,13 +103,7 @@ export function MediaLibraryModal({
     <ErrorRetryCallout onRetry={() => void loadAssets()} />
   );
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   async function handleUploadSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -274,7 +269,7 @@ export function MediaLibraryModal({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-hairline)] pb-3">
           <h2
             id="media-library-title"
-            className="text-base font-semibold tracking-[-0.015em] text-[var(--admin-text)]"
+            className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]"
           >
             {t("adminStudio.mediaModalTitle")}
           </h2>
@@ -291,14 +286,20 @@ export function MediaLibraryModal({
           </Button>
         </div>
 
-        <div className="flex gap-1.5 border-b border-[var(--admin-border)] pb-3" role="tablist">
+        <div
+          className="flex gap-1.5 border-b border-[var(--admin-border)] pb-3"
+          role="tablist"
+          aria-label={t("adminStudio.mediaModalTitle")}
+        >
           <button
             type="button"
             role="tab"
+            id="media-tab-library"
+            aria-controls="media-panel-library"
             title={t("adminStudio.mediaTabLibrary")}
             aria-selected={activeTab === "library"}
             onClick={() => setActiveTab("library")}
-            className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               activeTab === "library"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
@@ -310,10 +311,12 @@ export function MediaLibraryModal({
           <button
             type="button"
             role="tab"
+            id="media-tab-stock"
+            aria-controls="media-panel-stock"
             title={t("adminStudio.mediaTabStock")}
             aria-selected={activeTab === "stock"}
             onClick={() => setActiveTab("stock")}
-            className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               activeTab === "stock"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
@@ -329,14 +332,21 @@ export function MediaLibraryModal({
         ) : null}
 
         {activeTab === "library" ? (
-          <div key="media-tab-library" className="flex flex-col gap-5">
+          <div
+            key="media-tab-library"
+            id="media-panel-library"
+            role="tabpanel"
+            aria-labelledby="media-tab-library"
+            tabIndex={0}
+            className="flex flex-col gap-5"
+          >
             <form
               key="upload-form"
               onSubmit={(e) => void handleUploadSubmit(e)}
-              className="grid grid-cols-1 gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 sm:grid-cols-2"
+              className="grid grid-cols-1 gap-3 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 sm:grid-cols-2"
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
-                <label htmlFor="modal-upload-file" className="text-xs font-medium text-[var(--color-primary)]">
+                <label htmlFor="modal-upload-file" className="text-meta font-medium text-[var(--color-primary)]">
                   {t("adminStudio.uploadLabel")}
                 </label>
                 <input
@@ -345,11 +355,11 @@ export function MediaLibraryModal({
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,audio/mpeg,audio/ogg,audio/wav,audio/mp4"
                   onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)}
-                  className="jp-input text-xs"
+                  className="jp-input text-meta"
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label htmlFor="modal-upload-alt-pt" className="text-xs font-medium text-[var(--color-primary)]">
+                <label htmlFor="modal-upload-alt-pt" className="text-meta font-medium text-[var(--color-primary)]">
                   {t("adminStudio.uploadAltPtLabel")}
                 </label>
                 <input
@@ -361,7 +371,7 @@ export function MediaLibraryModal({
                 />
               </div>
               <div className="flex flex-col gap-1">
-                <label htmlFor="modal-upload-alt-it" className="text-xs font-medium text-[var(--color-primary)]">
+                <label htmlFor="modal-upload-alt-it" className="text-meta font-medium text-[var(--color-primary)]">
                   {t("adminStudio.uploadAltItLabel")}
                 </label>
                 <input
@@ -388,14 +398,14 @@ export function MediaLibraryModal({
 
             {loadingAssets ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div className="jp-skeleton h-32 rounded-[var(--radius-sm)]" />
-                <div className="jp-skeleton h-32 rounded-[var(--radius-sm)]" />
-                <div className="jp-skeleton h-32 rounded-[var(--radius-sm)]" />
+                <div className="jp-skeleton h-32 rounded-sm" />
+                <div className="jp-skeleton h-32 rounded-sm" />
+                <div className="jp-skeleton h-32 rounded-sm" />
               </div>
             ) : loadError ? (
               loadErrorCallout
             ) : assets.length === 0 ? (
-              <p className="text-sm text-[var(--color-secondary)]">
+              <p className="text-body text-[var(--color-secondary)]">
                 {t("adminStudio.emptyMediaLibrary")}
               </p>
             ) : (
@@ -403,13 +413,13 @@ export function MediaLibraryModal({
                 {assets.map((asset) => (
                   <div
                     key={asset.id}
-                    className="flex flex-col justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-2"
+                    className="flex flex-col justify-between gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-2"
                   >
-                    <div className="aspect-[16/10] overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-subtle)]">
+                    <div className="aspect-[16/10] overflow-hidden rounded-sm bg-[var(--color-subtle)]">
                       {asset.kind === "AUDIO_CLIP" ? (
                         <div className="flex h-full flex-col items-center justify-center gap-2 p-2">
-                          <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--admin-accent)]">
-                            Áudio
+                          <span className="text-meta font-semibold uppercase tracking-wide text-[var(--admin-accent)]">
+                            {t("adminStudio.enums.resourceType.AUDIO")}
                           </span>
                           <audio src={asset.publicUrl} controls preload="metadata" className="w-full" />
                         </div>
@@ -420,7 +430,7 @@ export function MediaLibraryModal({
                         <img src={asset.publicUrl} alt={asset.altPt} className="h-full w-full object-cover" />
                       )}
                     </div>
-                    <p className="line-clamp-2 text-[11px] text-[var(--color-secondary)]">
+                    <p className="line-clamp-2 text-meta text-[var(--color-secondary)]">
                       {asset.altPt}
                     </p>
                     <Button
@@ -443,23 +453,30 @@ export function MediaLibraryModal({
             )}
           </div>
         ) : (
-          <div key="media-tab-stock" className="flex flex-col gap-4">
+          <div
+            key="media-tab-stock"
+            id="media-panel-stock"
+            role="tabpanel"
+            aria-labelledby="media-tab-stock"
+            tabIndex={0}
+            className="flex flex-col gap-4"
+          >
             {loadError ? (
               loadErrorCallout
             ) : configuredProviders.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-[12px] border border-dashed border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/50 px-6 py-10 text-center">
+              <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-dashed border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/50 px-6 py-10 text-center">
                 <ImageIcon className="h-6 w-6 text-[var(--admin-text-muted)]" aria-hidden="true" />
-                <p className="text-sm font-semibold text-[var(--admin-text)]">
+                <p className="text-body font-semibold text-[var(--admin-text)]">
                   {t("adminStudio.stockNoProvidersTitle")}
                 </p>
-                <p className="max-w-[44ch] text-xs leading-relaxed text-[var(--admin-text-muted)]">
+                <p className="max-w-[44ch] text-meta leading-relaxed text-[var(--admin-text-muted)]">
                   {t("adminStudio.stockNoProvidersBody")}
                 </p>
                 <Link
                   href="/admin/integracoes"
                   title={t("adminStudio.configureStockProvidersCta")}
                   onClick={onClose}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] border border-[var(--admin-accent)] bg-[var(--admin-accent)] px-3.5 py-1.5 text-xs font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-control border border-[var(--admin-accent)] bg-[var(--admin-accent)] px-3.5 py-1.5 text-meta font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
                 >
                   <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("adminStudio.configureStockProvidersCta")}</span>
@@ -473,7 +490,7 @@ export function MediaLibraryModal({
                   className="flex flex-wrap items-end gap-2"
                 >
                   <div className="flex min-w-[200px] flex-1 flex-col gap-1">
-                    <label htmlFor="stock-search-input" className="text-xs font-medium text-[var(--color-primary)]">
+                    <label htmlFor="stock-search-input" className="text-meta font-medium text-[var(--color-primary)]">
                       {t("adminStudio.stockSearchLabel")}
                     </label>
                     <input
@@ -488,8 +505,8 @@ export function MediaLibraryModal({
                   <select
                     value={provider}
                     onChange={(e) => setProvider(e.target.value as "ALL" | StockMediaProvider)}
-                    aria-label="Provedor"
-                    title="Provedor"
+                    aria-label={t("adminStudio.table.provider")}
+                    title={t("adminStudio.table.provider")}
                     className="jp-input w-auto"
                   >
                     {configuredProviders.length > 1 ? (
@@ -504,8 +521,8 @@ export function MediaLibraryModal({
                   <select
                     value={kind}
                     onChange={(e) => setKind(e.target.value as "photo" | "illustration" | "video")}
-                    aria-label="Tipo"
-                    title="Tipo"
+                    aria-label={t("adminStudio.table.type")}
+                    title={t("adminStudio.table.type")}
                     className="jp-input w-auto"
                   >
                     <option value="photo">{t("adminStudio.stockKindPhoto")}</option>
@@ -536,13 +553,13 @@ export function MediaLibraryModal({
                     return (
                       <div
                         key={itemKey}
-                        className="flex flex-col justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-2"
+                        className="flex flex-col justify-between gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-2"
                       >
-                        <div className="aspect-[16/10] overflow-hidden rounded-[var(--radius-sm)] bg-[var(--color-subtle)]">
+                        <div className="aspect-[16/10] overflow-hidden rounded-sm bg-[var(--color-subtle)]">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={previewSrc} alt={item.altSuggestion} className="h-full w-full object-cover" />
                         </div>
-                        <div className="text-[11px] text-[var(--color-secondary)]">
+                        <div className="text-meta text-[var(--color-secondary)]">
                           <p className="font-medium text-[var(--color-primary)]">{item.authorName}</p>
                           <p>{item.provider} · {item.licenseLabel}</p>
                         </div>

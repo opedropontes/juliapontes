@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createCatalogBillingContainer } from "@/application/billing/container";
+import { createCatalogBillingContainer } from "@/infrastructure/bootstrap/billing.container";
 import { asaasWebhookPayloadSchema } from "@/application/contracts/billing.contracts";
 import { createAppError } from "@/domain/shared/result";
 import { errorToJsonResponse } from "@/infrastructure/http/auth-http";

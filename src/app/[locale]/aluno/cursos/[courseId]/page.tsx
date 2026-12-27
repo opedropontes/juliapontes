@@ -1,21 +1,40 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createContentContainer } from "@/application/content/container";
 import { parseEnv } from "@/application/env";
-import { createLmsContainer } from "@/application/lms/container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { CourseWorkspaceClient } from "@/components/lms/CourseWorkspaceClient";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import type { PublicSiteSettings } from "@/domain/content/types";
-import { Link } from "@/i18n/navigation";
+import type { LessonDetailView } from "@/domain/lms/types";
+import type { AppError, Result } from "@/domain/shared/result";
+import type { ContentRuntimeContainer } from "@/infrastructure/bootstrap/content.container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
+import { createLmsContainer } from "@/infrastructure/bootstrap/lms.container";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 import {
   listCourseModuleItems,
   type HydratedModuleItem,
 } from "@/infrastructure/lms/module-items.repository";
+import { Link } from "@/i18n/navigation";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Resolve a URL de embed da aula ativa pela porta `VideoProviderPort` (fonte única da regra).
+ * Devolve `null` quando o container falhou ou o provedor rejeita o vídeo.
+ */
+function resolveActiveLessonEmbedUrl(
+  container: Result<ContentRuntimeContainer, AppError>,
+  lesson: LessonDetailView | null,
+): string | null {
+  if (!container.ok || !lesson?.videoExternalId) return null;
+  const embed = container.data.videoProvider.buildPrivacyEmbedUrl(
+    lesson.videoProvider ?? "YOUTUBE",
+    lesson.videoExternalId,
+  );
+  return embed.ok ? embed.data : null;
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -73,6 +92,11 @@ export default async function CourseWorkspacePage({
     }
   }
 
+  const activeLessonEmbedUrl = resolveActiveLessonEmbedUrl(
+    contentContainer,
+    workspaceRes?.ok ? workspaceRes.data.activeLesson : null,
+  );
+
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader locale={resolvedLocale} currentPath={`/aluno/cursos/${courseId}`} />
@@ -86,13 +110,13 @@ export default async function CourseWorkspacePage({
             <div className="flex flex-wrap gap-3">
               <Link
                 href="/cursos"
-                className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)]"
+                className="rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)]"
               >
                 {t("exploreCatalogCta")} →
               </Link>
               <Link
                 href="/aluno"
-                className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-primary)]"
+                className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-body font-medium text-[var(--color-primary)]"
               >
                 {t("backToDashboard")}
               </Link>
@@ -104,6 +128,7 @@ export default async function CourseWorkspacePage({
             locale={resolvedLocale}
             workspace={workspaceRes.data}
             moduleItems={moduleItems}
+            activeLessonEmbedUrl={activeLessonEmbedUrl}
           />
         )}
       </main>

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createContentContainer } from "@/application/content/container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import type { BlogPostSummary, PublicSiteSettings } from "@/domain/content/types";
@@ -51,10 +51,7 @@ export default async function HomePage({
     "@context": "https://schema.org",
     "@type": "Person",
     name: "Júlia Pontes",
-    jobTitle:
-      resolvedLocale === "it"
-        ? "Docente di Italiano e Portoghese"
-        : "Professora de Italiano e Português",
+    jobTitle: tHome("jobTitle"),
     alumniOf: {
       "@type": "CollegeOrUniversity",
       name: "Universidade de São Paulo (USP)",
@@ -78,25 +75,25 @@ export default async function HomePage({
         {/* Abertura assimétrica editorial com fotografia LCP priorizada */}
         <section className="grid grid-cols-1 items-start gap-10 border-b border-[var(--color-hairline)] pb-14 lg:grid-cols-12">
           <div className="flex flex-col gap-5 lg:col-span-7">
-            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+            <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
               {tHome("eyebrow")}
             </p>
-            <h1 className="font-[family-name:var(--font-serif)] text-4xl font-medium leading-[1.15] text-[var(--color-primary)]">
+            <h1 className="font-serif text-display font-medium leading-[1.15] text-[var(--color-primary)]">
               {tHome("headline")}
             </h1>
-            <p className="max-w-[60ch] text-base leading-7 text-[var(--color-secondary)]">
+            <p className="max-w-[60ch] text-reading leading-7 text-[var(--color-secondary)]">
               {tHome("lead")}
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
                 href="/cursos"
-                className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-5 py-3 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+                className="rounded-sm bg-[var(--color-brand-primary)] px-5 py-3 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
               >
                 {tHome("primaryCta")}
               </Link>
               <Link
                 href="/contato"
-                className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-5 py-3 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-5 py-3 text-body font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
               >
                 {tHome("secondaryCta")}
               </Link>
@@ -104,26 +101,26 @@ export default async function HomePage({
 
             <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-[var(--color-hairline)] pt-6 sm:grid-cols-3">
               <div>
-                <dt className="text-xs font-semibold text-[var(--color-secondary)]">
+                <dt className="text-meta font-semibold text-[var(--color-secondary)]">
                   {tHome("credential1Period")}
                 </dt>
-                <dd className="mt-1 text-xs leading-5 text-[var(--color-primary)]">
+                <dd className="mt-1 text-meta leading-5 text-[var(--color-primary)]">
                   {tHome("credential1Title")}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-[var(--color-secondary)]">
+                <dt className="text-meta font-semibold text-[var(--color-secondary)]">
                   {tHome("credential2Period")}
                 </dt>
-                <dd className="mt-1 text-xs leading-5 text-[var(--color-primary)]">
+                <dd className="mt-1 text-meta leading-5 text-[var(--color-primary)]">
                   {tHome("credential2Title")}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold text-[var(--color-brand-primary)]">
+                <dt className="text-meta font-semibold text-[var(--color-brand-primary)]">
                   {tHome("credential3Period")}
                 </dt>
-                <dd className="mt-1 text-xs leading-5 text-[var(--color-primary)]">
+                <dd className="mt-1 text-meta leading-5 text-[var(--color-primary)]">
                   {tHome("credential3Title")}
                 </dd>
               </div>
@@ -131,7 +128,7 @@ export default async function HomePage({
           </div>
 
           <figure className="lg:col-span-5">
-            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
+            <div className="relative aspect-[4/5] w-full overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
               <Image
                 src="/images/editorial/julia-portrait.jpg"
                 alt={tExt("portraitAlt")}
@@ -142,7 +139,7 @@ export default async function HomePage({
                 className="object-cover"
               />
             </div>
-            <figcaption className="mt-3 text-xs text-[var(--color-secondary)]">
+            <figcaption className="mt-3 text-meta text-[var(--color-secondary)]">
               {tExt("portraitCaption")}
             </figcaption>
           </figure>
@@ -151,16 +148,16 @@ export default async function HomePage({
         {/* Índice editorial dos 5 formatos de estudo (fios 1px, sem grade monótona) */}
         <section className="grid grid-cols-1 gap-8 border-b border-[var(--color-hairline)] pb-14 lg:grid-cols-12">
           <div className="lg:col-span-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-secondary)]">
+            <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-secondary)]">
               {tExt("formatsEyebrow")}
             </p>
-            <h2 className="mt-2 font-[family-name:var(--font-serif)] text-3xl font-medium leading-tight text-[var(--color-primary)]">
+            <h2 className="mt-2 font-serif text-section font-medium leading-tight text-[var(--color-primary)]">
               {tExt("formatsTitle")}
             </h2>
             <p className="mt-4">
               <Link
                 href="/sobre"
-                className="text-sm font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
+                className="text-body font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
               >
                 {tHome("credentialsEyebrow")} →
               </Link>
@@ -173,13 +170,13 @@ export default async function HomePage({
                 key={item.num}
                 className="grid grid-cols-1 gap-2 py-5 sm:grid-cols-12 sm:items-baseline"
               >
-                <span className="text-xs font-semibold tracking-wider text-[var(--color-brand-primary)] sm:col-span-1">
+                <span className="text-meta font-semibold tracking-wider text-[var(--color-brand-primary)] sm:col-span-1">
                   {item.num}
                 </span>
-                <h3 className="font-[family-name:var(--font-serif)] text-lg font-medium text-[var(--color-primary)] sm:col-span-4">
+                <h3 className="font-serif text-reading font-medium text-[var(--color-primary)] sm:col-span-4">
                   {item.title}
                 </h3>
-                <p className="text-sm leading-6 text-[var(--color-secondary)] sm:col-span-7">
+                <p className="text-body leading-6 text-[var(--color-secondary)] sm:col-span-7">
                   {item.desc}
                 </p>
               </li>
@@ -189,7 +186,7 @@ export default async function HomePage({
 
         {/* Destaque Área Gratuita com fotografia editorial */}
         <section className="grid grid-cols-1 items-center gap-8 border-b border-[var(--color-hairline)] pb-14 lg:grid-cols-12">
-          <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] lg:col-span-6">
+          <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)] lg:col-span-6">
             <Image
               src="/images/editorial/study-corner.jpg"
               alt={tExt("freeSectionTitle")}
@@ -199,17 +196,17 @@ export default async function HomePage({
             />
           </div>
           <div className="flex flex-col gap-4 lg:col-span-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+            <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
               {tExt("freeSectionEyebrow")}
             </p>
-            <h2 className="font-[family-name:var(--font-serif)] text-3xl font-medium leading-tight text-[var(--color-primary)]">
+            <h2 className="font-serif text-section font-medium leading-tight text-[var(--color-primary)]">
               {tExt("freeSectionTitle")}
             </h2>
-            <p className="text-sm leading-6 text-[var(--color-secondary)]">{tHome("lead")}</p>
+            <p className="text-body leading-6 text-[var(--color-secondary)]">{tHome("lead")}</p>
             <div>
               <Link
                 href="/gratis"
-                className="inline-flex rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-5 py-2.5 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                className="inline-flex rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-5 py-2.5 text-body font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
               >
                 {tExt("freeSectionCta")} →
               </Link>
@@ -222,16 +219,16 @@ export default async function HomePage({
           <section className="flex flex-col gap-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-accent)]">
+                <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-accent)]">
                   {tExt("blogSectionEyebrow")}
                 </p>
-                <h2 className="mt-2 font-[family-name:var(--font-serif)] text-3xl font-medium text-[var(--color-primary)]">
+                <h2 className="mt-2 font-serif text-section font-medium text-[var(--color-primary)]">
                   {tExt("blogSectionTitle")}
                 </h2>
               </div>
               <Link
                 href="/blog"
-                className="text-sm font-medium text-[var(--color-brand-primary)] underline underline-offset-4"
+                className="text-body font-medium text-[var(--color-brand-primary)] underline underline-offset-4"
               >
                 {tExt("blogSectionCta")} →
               </Link>
@@ -244,11 +241,11 @@ export default async function HomePage({
                   className="grid grid-cols-1 gap-4 py-6 md:grid-cols-12 md:items-center"
                 >
                   <div className="md:col-span-9">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                    <p className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
                       {tBlog("readingTime", { minutes: post.readingMinutes })}
                       {post.isFallback ? ` · ${post.resolvedLocale.toUpperCase()}` : ""}
                     </p>
-                    <h3 className="mt-1 font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+                    <h3 className="mt-1 font-serif text-reading font-medium text-[var(--color-primary)]">
                       <Link
                         href={`/blog/${post.slug}`}
                         className="hover:text-[var(--color-brand-primary)]"
@@ -256,14 +253,14 @@ export default async function HomePage({
                         {post.title}
                       </Link>
                     </h3>
-                    <p className="mt-1.5 max-w-[66ch] text-sm leading-6 text-[var(--color-secondary)]">
+                    <p className="mt-1.5 max-w-[66ch] text-body leading-6 text-[var(--color-secondary)]">
                       {post.excerpt}
                     </p>
                   </div>
                   <div className="md:col-span-3 md:text-right">
                     <Link
                       href={`/blog/${post.slug}`}
-                      className="text-sm font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
+                      className="text-body font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
                     >
                       {tBlog("readArticle")} →
                     </Link>

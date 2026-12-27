@@ -17,7 +17,7 @@ vi.mock("next/headers", () => ({
   })),
 }));
 
-vi.mock("@/application/identity/container", () => ({
+vi.mock("@/infrastructure/bootstrap/identity.container", () => ({
   createIdentityContainer: () => ({
     ok: true,
     data: {
@@ -27,7 +27,7 @@ vi.mock("@/application/identity/container", () => ({
   }),
 }));
 
-vi.mock("@/application/lms/container", () => ({
+vi.mock("@/infrastructure/bootstrap/lms.container", () => ({
   createLmsContainer: mocks.createLmsContainer,
 }));
 

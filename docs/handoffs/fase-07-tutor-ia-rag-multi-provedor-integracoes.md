@@ -58,3 +58,26 @@
 1. **Menu `Integrações` pronto como hub único:** na Fase 8 (Google Calendar, Google Meet, Zoom, Resend) e na Fase 9 (Asaas, Unsplash, Pexels, Pixabay), novas credenciais podem reutilizar diretamente a tabela `integration_secrets` (AES-256-GCM + RBAC `integrations:manage_secrets` + `audit_logs`) e a tela `/admin/integracoes`.
 2. **Restrição física de concorrência (`btree_gist`):** a extensão `btree_gist` já está ativa na migração `0000`, pronta para a constraint `EXCLUDE USING gist (slot_range WITH &&) WHERE (status IN ('HOLD', 'CONFIRMED'))` na Fase 8.
 3. **Revisão de Dívidas Técnicas (`docs/planning/dividas-tecnicas.md`):** `DT-01` e `DT-02` revisadas e permanecem `aberta`; aberta **`DT-03`** (Issue [#26](https://github.com/opedropontes/juliapontes/issues/26)) para moderação de conteúdo sensível/ilícito no Tutor IA (`safetySettings` + pré-filtro PT/IT) e fila `FLAGGED` de comentários, agendada para a Fase 9 (antes do Go-Live).
+
+---
+
+## 4. Como verificar
+
+Pré-requisitos: `docker compose up -d`, `npm run db:migrate` e `npm run db:seed` para os itens 3 e 4 (ver [`README.md`](../../README.md#como-rodar-localmente)).
+
+1. **Domínio, anti-SSRF e contratos:** `npx vitest run tests/unit/ai-tutor.test.ts tests/contract/ai-tutor-contracts.test.ts` → 2 arquivos / 10 testes verdes (chunking, embeddings 768d, *prompt injection* PT/IT/EN, sanitização de saída, anti-SSRF, cabeçalhos por provedor).
+2. **Migração `0005`:** `grep -c 'CREATE TABLE' drizzle/0005_ai_tutor_and_integrations.sql` → `6` tabelas (`integration_secrets`, `rag_documents`, `rag_chunks`, `ai_conversations`, `ai_messages`, `ai_usage_quotas`).
+3. **Integração PostgreSQL real + `pgvector`:** `DATABASE_URL=$(grep '^DATABASE_URL=' .env.local | cut -d= -f2-) npm run test:integration -- tests/integration/ai-tutor.integration.test.ts` → 1 teste verde (ACL-first no SQL, cota atômica paralela, cofre cifrado com RBAC + 2FA).
+4. **E2E + `axe-core`:** `npm run test:e2e -- tests/e2e/ai-tutor-and-integrations.spec.ts` → 1 cenário verde (citações verificáveis, bloqueio de *prompt injection*, isolamento de materiais não contratados).
+5. **Cofre write-only:** com `npm run dev`, `/pt/admin/integracoes` (login `ADMIN` com 2FA) lista os provedores com apenas `keyHint` mascarado; `GET /api/admin/integrations/ai` nunca devolve a chave completa.
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` e `DT-02`: `aberta`, sem gatilho atingido.
+- `DT-03` (`ai-tutor` / `lms` — moderação de conteúdo e fila `FLAGGED` de comentários): aberta nesta fase (Issue `#26`) e paga na Fase 9.
+- **Pendências:** nenhuma aberta nesta fase; em produção, o Tutor exige um provedor configurado em `/admin/integracoes` ou por variável de ambiente (fallback) e falha fechado sem nenhum.
+- **Próxima fase:** Fase 8 (`#9` — Módulos `booking` + `notifications`).

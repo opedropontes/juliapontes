@@ -61,3 +61,26 @@
 2. **Testar integração contra o container PostgreSQL local:** rodar `docker compose up -d` e `DATABASE_URL=... npm run test:integration` sempre que novas migrações Drizzle forem criadas na Fase 3.
 3. **Dependência nativa `argon2` em `linux/arm64`:** ao adicionar hash de senha **Argon2id** na Fase 3, validar o build da imagem Docker `linux/arm64` para garantir pré-builds/compilação limpa do módulo nativo no Debian Bookworm slim.
 4. **Dívidas Técnicas revisadas:** `DT-01` e `DT-02` permanecem `aberta`, sem novas dívidas abertas na Fase 2.
+
+---
+
+## 4. Como verificar
+
+Pré-requisitos: `docker compose up -d` e `npm run db:migrate` para os itens 2 e 3; `npm run db:seed` e `npm run build` para o item 4 (ver [`README.md`](../../README.md#como-rodar-localmente)).
+
+1. **Núcleo e contratos:** `npx vitest run tests/unit/result.test.ts tests/unit/env.test.ts tests/unit/check-health.test.ts tests/contract/i18n-parity.test.ts` → 4 arquivos / 12 testes verdes.
+2. **Banco, extensões e heartbeat:** `DATABASE_URL=$(grep '^DATABASE_URL=' .env.local | cut -d= -f2-) npm run test:integration -- tests/integration/health-db.integration.test.ts` → 2 testes verdes (extensões `vector` e `btree_gist`; gravação/leitura em `system_heartbeats`).
+3. **Endpoint de saúde:** `npm run build && node scripts/serve-standalone.mjs`; em outro terminal, `curl -i http://127.0.0.1:3000/api/health` → `200`, `Cache-Control: no-store` e corpo `{"status":"ok","checks":{"database":"up","workerHeartbeat":"up"|"degraded"},"timestamp":"..."}`; sem banco → `503` com `status: "degraded"`.
+4. **E2E base:** `npm run test:e2e -- tests/e2e/smoke.spec.ts` → 3 cenários verdes (`/pt` → `/it` com `axe-core`, CSP com nonce único e `GET /api/health` com `no-store`).
+5. **CI:** `.github/workflows/ci.yml` define os jobs `quality-and-tests`, `integration-tests`, `e2e-tests`, `secrets-gitleaks`, `sast-semgrep`, `sca-and-docker-arm64` (build `linux/arm64` via Buildx/QEMU) e `gate` (agregador).
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` e `DT-02`: `aberta`, sem gatilho atingido; nenhuma dívida nova aberta na Fase 2.
+- **Pendência registrada na fase (§2.3):** 6 alertas moderados de `npm audit` exclusivamente em devDependencies (`esbuild` transitivo do `drizzle-kit`; `minimatch` transitivo do `typedoc`), fora da imagem de produção (`npm audit --omit=dev` = 0), acompanhados pelo Dependabot (`.github/dependabot.yml`).
+- **Infraestrutura:** required checks e deploy ficam para a Fase 10 (`#11`); o repositório é privado no plano Free e não tem branch protection (`DT-04`, `aberta`, registrada na Etapa 1).
+- **Próxima fase:** Fase 3 (`#4` — Identidade, Auth, 2FA e LGPD).

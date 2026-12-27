@@ -4,7 +4,7 @@
 - **Issues Relacionadas:**
   - [#10 — [Fase 9] Painel Administrativo Completo da Júlia (Tiptap PT/IT, RAG, Correções e Dashboard)](https://github.com/opedropontes/juliapontes/issues/10)
   - [#26 — [Segurança / Fase 9] Moderação de conteúdo no Tutor IA e comentários de aula (anti-ilícitos, ódio e fila FLAGGED)](https://github.com/opedropontes/juliapontes/issues/26)
-- **Status:** Implementada e validada nas 4 camadas automatizadas, com os 12 ajustes da validação manual do PO aplicados (aguardando aprovação do usuário para commit/fechamento)
+- **Status:** Concluída e aprovada (commit `3986e7e` na `main`; Issues `#10` e `#26` fechadas em 2026-12-27)
 
 ---
 
@@ -12,7 +12,7 @@
 
 1. **Dependências Estáveis, Storage Local & Migração `0007` (`drizzle/0007_admin_media_assets.sql`):**
    - Instalados `@tiptap/react@3.35.3`, `@tiptap/pm@3.35.3`, `@tiptap/starter-kit@3.35.3`, `@tiptap/extension-table@3.35.3` e `sharp@0.35.6` — **zero conflitos de `peerDependencies`** e **`0` vulnerabilidades** no `npm audit --omit=dev` (compatível com `linux/arm64` / Coolify).
-   - Adicionada tabela `media_assets` (total de **50 tabelas** no PostgreSQL 16) e enums `media_asset_kind` e `media_source_provider`.
+   - Adicionada tabela `media_assets` (migração `0007`, que leva o total a 50; ao fim da Fase 9, com as migrações `0008`–`0010`, o PostgreSQL 16 tem **67 tabelas** — `0008` acrescenta 15 e `0010` mais 2 — ver [`modelo-dados-der.md`](../architecture/modelo-dados-der.md)) e enums `media_asset_kind` e `media_source_provider`.
    - Estendido `CloudflareR2StorageAdapter` com persistência local em `.local-storage/` (ignorado no Git, validado contra path traversal `..`) e `deleteObject`, garantindo uploads/mídia consistentes em dev/E2E mesmo sem credenciais R2.
    - Atualizados `modelo-dados-der.md` e `contratos-schema-first.md` (§2.8) no mesmo diff.
 2. **Moderação de Conteúdo em Camadas (Issue `#26` / `DT-03` quitada):**
@@ -111,3 +111,28 @@
    - **`DT-03` (Moderação anti-ilícitos/ódio + fila `FLAGGED`): `quitada` na Fase 9 (Issue `#26`).**
    - **Nenhuma nova dívida técnica aberta na Fase 9.**
 3. **Antes do Go-Live (Fase 10):** configurar chaves reais de produção no Coolify/UI (`RESEND_API_KEY`, `R2_*`, `ASAAS_*`, `UNSPLASH_ACCESS_KEY`/`PEXELS_API_KEY`/`PIXABAY_API_KEY`, provedor de IA e Google Calendar/Zoom), isolar banco de testes de integração (`juliapontes_test`), rodar DAST (OWASP ZAP), Lighthouse CI, deploy `linux/arm64` + Cloudflare Tunnel/WAF + UptimeRobot + drill de backup/restore no R2.
+
+---
+
+## 4. Como verificar
+
+Pré-requisitos: `docker compose up -d`, `npm run db:migrate` e `npm run db:seed` para os itens 2–5 (ver [`README.md`](../../README.md#como-rodar-localmente)).
+
+1. **Domínio, contratos e i18n do Admin:** `npx vitest run tests/unit/moderation.test.ts tests/unit/admin-studio.test.ts tests/unit/rich-doc.test.ts tests/unit/media-audio.test.ts tests/unit/assessment-engine.test.ts tests/contract/admin-contracts.test.ts tests/contract/assessment-contracts.test.ts tests/contract/taxonomy-contracts.test.ts tests/contract/i18n-parity.test.ts` → 9 arquivos / 33 testes verdes (3 + 14 + 3 + 2 + 2 + 3 + 2 + 2 + 2).
+2. **Migrações `0007`–`0010` e total de tabelas:** `for f in 0007 0008 0009 0010; do echo "$f $(grep -c 'CREATE TABLE' drizzle/${f}_*.sql)"; done` → `0007: 1`, `0008: 15`, `0009: 0`, `0010: 2`; `grep -c 'pgTable(' src/infrastructure/db/schema.ts` → `67` tabelas no schema atual (migrações `0000`–`0012`; ver [`modelo-dados-der.md`](../architecture/modelo-dados-der.md) §1).
+3. **Integração PostgreSQL real:** `DATABASE_URL=$(grep '^DATABASE_URL=' .env.local | cut -d= -f2-) npm run test:integration -- tests/integration/admin.integration.test.ts tests/integration/assessments-entitlement.integration.test.ts tests/integration/audit-logs.integration.test.ts tests/integration/admin-listing-pagination.integration.test.ts tests/integration/media-public.integration.test.ts` → 5 arquivos / 12 testes verdes (1 + 4 + 4 + 1 + 2).
+4. **E2E + `axe-core`:** `npm run test:e2e -- tests/e2e/admin-studio.spec.ts` → 1 cenário verde (percorre `/admin` e os módulos do Estúdio com 2FA, sem violações WCAG críticas/sérias, overflow horizontal ou erros de console).
+5. **Status da entrega:** Issues [#10](https://github.com/opedropontes/juliapontes/issues/10) e [#26](https://github.com/opedropontes/juliapontes/issues/26) fechadas; `git merge-base --is-ancestor 3986e7e HEAD && echo ok` → `ok`.
+6. **Condição Padrão protegida:** `PUT /api/admin/commercial-rules/[ruleId]` tentando `isDefault: false` ou `isActive: false` na condição padrão → `409 VALIDATION_ERROR` (`adminStudio.errors.cannotUnsetDefaultRule`), sem chamar o repositório (coberto em `tests/unit/admin-studio.test.ts` e no E2E).
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` (`lms` / `VideoProviderPort` — YouTube não-listado → Bunny/Cloudflare Stream): `aberta`; gatilho não atingido.
+- `DT-02` (`billing` / `PaymentGatewayPort` — BRL/Asaas exclusivo na v1): `aberta`; gatilho não atingido.
+- `DT-03` (`ai-tutor` / `lms` — moderação determinística e fila `FLAGGED`): `quitada` na Fase 9 (Issues `#10` e `#26`).
+- `DT-04` (`ci` / `infra` — repositório privado sem required checks): `aberta`, registrada depois da Fase 9 (Etapa 1, Issue `#33`).
+- **Pendências para a Fase 10 (`#11`, aberta):** chaves reais de produção no Coolify/UI, banco de testes de integração isolado (`juliapontes_test`), DAST (OWASP ZAP), Lighthouse CI, deploy `linux/arm64` + Cloudflare Tunnel/WAF, UptimeRobot e drill de backup/restore no R2 (ver §3.3).

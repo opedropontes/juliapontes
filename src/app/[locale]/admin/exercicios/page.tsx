@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createAssessmentsContainer } from "@/application/assessments/container";
-import { createTaxonomyContainer } from "@/application/taxonomy/container";
+import { createAssessmentsContainer } from "@/infrastructure/bootstrap/assessments.container";
+import { createTaxonomyContainer } from "@/infrastructure/bootstrap/taxonomy.container";
 import { AdminExercisesClient } from "@/components/admin/AdminExercisesClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";

@@ -89,14 +89,14 @@ function AdminToastCard({
     >
       <ToneIcon className={`mt-0.5 h-5 w-5 shrink-0 ${iconColor}`} strokeWidth={1.75} aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--admin-text-muted)]">
+        <p className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--admin-text-muted)]">
           {toneLabel}
         </p>
-        <p className="text-sm font-medium text-[var(--admin-text)] [overflow-wrap:anywhere]">
+        <p className="text-body font-medium text-[var(--admin-text)] [overflow-wrap:anywhere]">
           {toast.title}
         </p>
         {toast.description ? (
-          <p className="text-xs leading-relaxed text-[var(--admin-text-muted)] [overflow-wrap:anywhere]">
+          <p className="text-meta leading-relaxed text-[var(--admin-text-muted)] [overflow-wrap:anywhere]">
             {toast.description}
           </p>
         ) : null}
@@ -106,7 +106,7 @@ function AdminToastCard({
         type="button"
         aria-label={`${closeLabel}: ${toast.title}`}
         onClick={handleClose}
-        className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+        className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
       >
         <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
       </button>
@@ -243,7 +243,6 @@ export function AdminToastProvider({ children }: { readonly children: ReactNode 
     <AdminToastContext.Provider value={value}>
       {children}
 
-      <p className="visually-hidden">{t("toastRegionLabel")}</p>
       <div aria-live="polite" aria-atomic="true" className="visually-hidden">
         {liveAnnouncement}
       </div>

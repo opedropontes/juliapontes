@@ -78,7 +78,7 @@ export function SegmentedControl<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               selected
                 ? activeClasses
                 : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
@@ -87,7 +87,7 @@ export function SegmentedControl<T extends string>({
             <span>{option.label}</span>
             {option.badge !== undefined ? (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums ${
+                className={`rounded-pill px-1.5 py-0.5 text-meta leading-none tabular-nums ${
                   selected
                     ? "bg-white/20 text-current"
                     : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"

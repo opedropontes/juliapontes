@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createAiTutorContainer } from "@/application/ai-tutor/container";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createAiTutorContainer } from "@/infrastructure/bootstrap/ai-tutor.container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import {
   enforceSameOriginMutation,
   errorToJsonResponse,

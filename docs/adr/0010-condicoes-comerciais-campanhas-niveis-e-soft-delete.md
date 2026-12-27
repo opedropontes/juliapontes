@@ -1,13 +1,17 @@
-# ADR-0010: Regras Comerciais Reutilizáveis, Campanhas de Oferta, Níveis CEFR Multiselect e Soft Delete Global
+# ADR-0010 — Regras Comerciais Reutilizáveis, Campanhas de Oferta, Níveis CEFR Multiselect e Soft Delete Global
 
-- **Status:** Aceito (Fase 9 — Issues `#10` e `#26`)
+- **Status:** Aceita (Fase 9 — Issues `#10` e `#26`)
 - **Data:** 2026-12-26
-- **Contexto:** Ao evoluir o Estúdio Administrativo para uso diário da professora Júlia Pontes, identificamos três melhorias estruturais essenciais para escalabilidade comercial, precisão pedagógica e integridade de relatórios temporais:
-  1. Desacoplar condições de pagamento/parcelamento do cadastro individual de cada curso;
-  2. Permitir campanhas promocionais com vigência automática que sobreponham regras e interajam de forma segura com cupons;
-  3. Padronizar os níveis dos cursos como multiselect CEFR (`A1`–`C2` + "Todos os níveis") e converter todas as exclusões de conteúdo/comercial/agenda para **soft delete** (`deleted_at`) com Lixeira e restauração.
 
-## Decisões Arquiteturais
+## Contexto
+
+Ao evoluir o Estúdio Administrativo para uso diário da professora Júlia Pontes, identificamos três melhorias estruturais essenciais para escalabilidade comercial, precisão pedagógica e integridade de relatórios temporais:
+
+1. Desacoplar condições de pagamento/parcelamento do cadastro individual de cada curso;
+2. Permitir campanhas promocionais com vigência automática que sobreponham regras e interajam de forma segura com cupons;
+3. Padronizar os níveis dos cursos como multiselect CEFR (`A1`–`C2` + "Todos os níveis") e converter todas as exclusões de conteúdo/comercial/agenda para **soft delete** (`deleted_at`) com Lixeira e restauração.
+
+## Decisão
 
 ### 1. Regras Comerciais Reutilizáveis (`commercial_rules`)
 - Cada regra controla:
@@ -41,6 +45,10 @@
   - Arquivos de mídia excluídos preservam o objeto no Cloudflare R2 para possibilitar restauração e não quebrar histórico.
 - **Reutilização segura de slugs/códigos:** na exclusão lógica, slugs e códigos únicos recebem sufixo `--del-<8chars>` (`__DEL_<8CHARS>` em cupons); na restauração, o sufixo é removido automaticamente se o original estiver livre (ou recebe `-restaurado-<4chars>` caso já reutilizado).
 - **Exceções de segurança e LGPD:** chaves revogadas em `integration_secrets`, tokens efêmeros de autenticação/rate-limit e anonimização LGPD em `users` (`anonymized_at`) seguem exclusão/anonimização definitiva conforme políticas de segurança e privacidade.
+
+## Alternativas Consideradas
+
+Não há alternativas registradas na versão original desta ADR (Fase 9 — Issues `#10` e `#26`).
 
 ## Consequências
 - **Positivas:** zero perda de dados para relatórios temporais, gestão centralizada de condições de pagamento/campanhas sem editar curso a curso, restauração segura via Lixeira e UX unificada para a professora Júlia.

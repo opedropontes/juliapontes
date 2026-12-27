@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseEnv } from "@/application/env";
 import { CheckHealthUseCase } from "@/application/health/check-health";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { PgHealthCheckAdapter } from "@/infrastructure/health/pg-health-check.adapter";
 import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
@@ -27,7 +28,7 @@ export const GET = withRouteHandler(async (): Promise<NextResponse> => {
   }
 
   const adapter = new PgHealthCheckAdapter(envResult.data.DATABASE_URL);
-  const useCase = new CheckHealthUseCase(adapter, { now: () => new Date() });
+  const useCase = new CheckHealthUseCase(adapter, new SystemClockAdapter());
   const result = await useCase.execute({
     workerMaxAgeMs: envResult.data.WORKER_HEARTBEAT_MAX_AGE_MS,
   });

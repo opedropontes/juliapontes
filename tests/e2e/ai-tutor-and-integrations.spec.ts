@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
 
 test.describe("Tutor de Idiomas (RAG Bilíngue, Citações, Isolamento e Defesa contra Prompt Injection — Fase 7)", () => {
@@ -51,7 +52,7 @@ test.describe("Tutor de Idiomas (RAG Bilíngue, Citações, Isolamento e Defesa 
 
       const tutorAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        tutorAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(tutorAudit.violations),
       ).toEqual([]);
 
       // 3. Envia pergunta coberta pelo curso A1–A2 e verifica fontes citadas + decremento da cota

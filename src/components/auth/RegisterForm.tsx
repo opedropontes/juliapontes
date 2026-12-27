@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -53,13 +54,7 @@ export function RegisterForm({
   const requiresGuardianConsent =
     ageYears !== null && ageYears >= MINIMUM_ACCOUNT_AGE_YEARS && ageYears < ADULT_AGE_YEARS;
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -117,14 +112,14 @@ export function RegisterForm({
         <>
           <a
             href={`/api/auth/google/start?locale=${locale}`}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-body font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
           >
             <span>{t("auth.login.googleCta")}</span>
           </a>
 
           <div className="relative flex items-center justify-center">
             <span className="w-full border-t border-[var(--color-hairline)]" />
-            <span className="bg-[var(--color-surface)] px-3 text-xs text-[var(--color-secondary)]">
+            <span className="bg-[var(--color-surface)] px-3 text-meta text-[var(--color-secondary)]">
               {t("auth.login.divider")}
             </span>
             <span className="w-full border-t border-[var(--color-hairline)]" />
@@ -139,10 +134,10 @@ export function RegisterForm({
         className="flex flex-col gap-5"
       >
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="register-name" className="text-sm font-medium text-[var(--color-primary)]">
+          <label htmlFor="register-name" className="text-body font-medium text-[var(--color-primary)]">
             {t("auth.register.nameLabel")}
           </label>
-          <span id="register-name-hint" className="text-xs text-[var(--color-secondary)]">
+          <span id="register-name-hint" className="text-meta text-[var(--color-secondary)]">
             {t("auth.register.nameHint")}
           </span>
           <input
@@ -170,11 +165,11 @@ export function RegisterForm({
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="register-birth-date"
-            className="text-sm font-medium text-[var(--color-primary)]"
+            className="text-body font-medium text-[var(--color-primary)]"
           >
             {t("auth.register.birthDateLabel")}
           </label>
-          <span id="register-birth-date-hint" className="text-xs text-[var(--color-secondary)]">
+          <span id="register-birth-date-hint" className="text-meta text-[var(--color-secondary)]">
             {t("auth.register.birthDateHint")}
           </span>
           <input
@@ -201,7 +196,7 @@ export function RegisterForm({
           {isBelowMinimumAge ? (
             <p
               id="register-birth-date-min-age"
-              className="text-xs text-[var(--color-danger-text)]"
+              className="text-meta text-[var(--color-danger-text)]"
               role="alert"
             >
               {t("auth.register.minimumAgeNotice")}
@@ -210,18 +205,18 @@ export function RegisterForm({
         </div>
 
         {requiresGuardianConsent ? (
-          <fieldset className="flex flex-col gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] p-4">
-            <legend className="px-1 text-sm font-semibold text-[var(--color-primary)]">
+          <fieldset className="flex flex-col gap-3 rounded-sm border border-[var(--color-hairline)] p-4">
+            <legend className="px-1 text-body font-semibold text-[var(--color-primary)]">
               {t("auth.register.guardianLegend")}
             </legend>
-            <p id="register-guardian-hint" className="text-xs text-[var(--color-secondary)]">
+            <p id="register-guardian-hint" className="text-meta text-[var(--color-secondary)]">
               {t("auth.register.guardianHint")}
             </p>
 
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="register-guardian-name"
-                className="text-sm font-medium text-[var(--color-primary)]"
+                className="text-body font-medium text-[var(--color-primary)]"
               >
                 {t("auth.register.guardianNameLabel")}
               </label>
@@ -253,7 +248,7 @@ export function RegisterForm({
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="register-guardian-email"
-                className="text-sm font-medium text-[var(--color-primary)]"
+                className="text-body font-medium text-[var(--color-primary)]"
               >
                 {t("auth.register.guardianEmailLabel")}
               </label>
@@ -283,7 +278,7 @@ export function RegisterForm({
             </div>
 
             <div className="jp-checkbox-field flex flex-col gap-2">
-              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-[var(--color-primary)]">
+              <label className="flex cursor-pointer items-start gap-2.5 text-body text-[var(--color-primary)]">
                 <input
                   id="register-guardian-consent"
                   type="checkbox"
@@ -311,11 +306,11 @@ export function RegisterForm({
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="register-email"
-            className="text-sm font-medium text-[var(--color-primary)]"
+            className="text-body font-medium text-[var(--color-primary)]"
           >
             {t("auth.register.emailLabel")}
           </label>
-          <span id="register-email-hint" className="text-xs text-[var(--color-secondary)]">
+          <span id="register-email-hint" className="text-meta text-[var(--color-secondary)]">
             {t("auth.register.emailHint")}
           </span>
           <input
@@ -343,11 +338,11 @@ export function RegisterForm({
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="register-password"
-            className="text-sm font-medium text-[var(--color-primary)]"
+            className="text-body font-medium text-[var(--color-primary)]"
           >
             {t("auth.register.passwordLabel")}
           </label>
-          <div id="register-password-rules" className="text-xs text-[var(--color-secondary)]">
+          <div id="register-password-rules" className="text-meta text-[var(--color-secondary)]">
             <p className="font-medium">{t("auth.register.passwordRulesTitle")}</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
               <li>{t("auth.register.passwordRuleLength")}</li>
@@ -382,7 +377,7 @@ export function RegisterForm({
 
         <div className="flex flex-col gap-2 pt-1">
           <div className="jp-checkbox-field flex flex-col gap-2">
-            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-[var(--color-primary)]">
+            <label className="flex cursor-pointer items-start gap-2.5 text-body text-[var(--color-primary)]">
               <input
                 id="register-accepted-terms"
                 type="checkbox"
@@ -402,7 +397,7 @@ export function RegisterForm({
             <FieldError id="register-terms-error" message={t("forms.validation.termsRequired")} />
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2.5 px-0.5 text-sm text-[var(--color-secondary)]">
+          <label className="flex cursor-pointer items-start gap-2.5 px-0.5 text-body text-[var(--color-secondary)]">
             <input
               type="checkbox"
               name="marketingOptIn"
@@ -428,7 +423,7 @@ export function RegisterForm({
         </Button>
       </form>
 
-      <p className="border-t border-[var(--color-hairline)] pt-4 text-center text-sm text-[var(--color-secondary)]">
+      <p className="border-t border-[var(--color-hairline)] pt-4 text-center text-body text-[var(--color-secondary)]">
         {t("auth.register.hasAccount")}{" "}
         <Link
           href={nextPath ? `/entrar?next=${encodeURIComponent(nextPath)}` : "/entrar"}

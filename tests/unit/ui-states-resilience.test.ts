@@ -110,56 +110,56 @@ vi.mock("@/infrastructure/http/auth-http", () => ({
   getServerSessionActor: () => mocks.getServerSessionActor(),
 }));
 
-vi.mock("@/application/content/container", () => ({
+vi.mock("@/infrastructure/bootstrap/content.container", () => ({
   createContentContainer: () =>
     mocks.containerOk.content
       ? { ok: true as const, data: { contentService: mocks.contentService } }
       : { ok: false as const },
 }));
 
-vi.mock("@/application/billing/container", () => ({
+vi.mock("@/infrastructure/bootstrap/billing.container", () => ({
   createCatalogBillingContainer: () =>
     mocks.containerOk.billing
       ? { ok: true as const, data: { catalogBillingService: mocks.catalogBillingService } }
       : { ok: false as const },
 }));
 
-vi.mock("@/application/lms/container", () => ({
+vi.mock("@/infrastructure/bootstrap/lms.container", () => ({
   createLmsContainer: () =>
     mocks.containerOk.lms
       ? { ok: true as const, data: { lmsService: mocks.lmsService } }
       : { ok: false as const },
 }));
 
-vi.mock("@/application/admin/container", () => ({
+vi.mock("@/infrastructure/bootstrap/admin.container", () => ({
   createAdminContainer: () =>
     mocks.containerOk.admin
       ? { ok: true as const, data: { adminService: mocks.adminService } }
       : { ok: false as const },
 }));
 
-vi.mock("@/application/taxonomy/container", () => ({
+vi.mock("@/infrastructure/bootstrap/taxonomy.container", () => ({
   createTaxonomyContainer: () =>
     mocks.containerOk.taxonomy
       ? { ok: true as const, data: { taxonomyService: mocks.taxonomyService } }
       : { ok: false as const },
 }));
 
-vi.mock("@/application/assessments/container", () => ({
+vi.mock("@/infrastructure/bootstrap/assessments.container", () => ({
   createAssessmentsContainer: () =>
     mocks.containerOk.assessments
       ? { ok: true as const, data: { assessmentsService: mocks.assessmentsService } }
       : { ok: false as const },
 }));
 
-vi.mock("@/application/ai-tutor/container", () => ({
+vi.mock("@/infrastructure/bootstrap/ai-tutor.container", () => ({
   createAiTutorContainer: () =>
     mocks.containerOk.aiTutor
       ? { ok: true as const, data: { aiTutorService: mocks.aiTutorService } }
       : { ok: false as const },
 }));
 
-vi.mock("@/application/booking/container", () => ({
+vi.mock("@/infrastructure/bootstrap/booking.container", () => ({
   createBookingContainer: () =>
     mocks.containerOk.booking
       ? { ok: true as const, data: { bookingService: mocks.bookingService } }

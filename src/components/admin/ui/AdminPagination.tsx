@@ -47,7 +47,7 @@ export function AdminPagination({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/45 px-4 py-3 text-xs text-[var(--admin-text-muted)] sm:px-5">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/45 px-4 py-3 text-meta text-[var(--admin-text-muted)] sm:px-5">
       <div className="flex flex-wrap items-center gap-3">
         <span className="tabular-nums">
           {t("showing", { start, end, total: totalItems })}
@@ -63,7 +63,7 @@ export function AdminPagination({
                 onPageSizeChange(Number(e.target.value));
                 onPageChange(1);
               }}
-              className="rounded-[8px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-1 text-xs text-[var(--admin-text)] tabular-nums"
+              className="rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-1 text-meta text-[var(--admin-text)] tabular-nums"
             >
               {pageSizeOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -82,7 +82,7 @@ export function AdminPagination({
             disabled={safePage <= 1}
             title={t("previousTooltip")}
             onClick={() => onPageChange(safePage - 1)}
-            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[8px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 text-xs font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t("previous")}</span>
@@ -100,7 +100,7 @@ export function AdminPagination({
                 aria-current={entry === safePage ? "page" : undefined}
                 title={t("pageTooltip", { page: entry })}
                 onClick={() => onPageChange(entry)}
-                className={`inline-flex h-[34px] min-w-[34px] cursor-pointer items-center justify-center rounded-[8px] border px-2 text-xs font-semibold tabular-nums transition-colors ${
+                className={`inline-flex h-[34px] min-w-[34px] cursor-pointer items-center justify-center rounded-md border px-2 text-meta font-semibold tabular-nums transition-colors ${
                   entry === safePage
                     ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                     : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
@@ -116,7 +116,7 @@ export function AdminPagination({
             disabled={safePage >= totalPages}
             title={t("nextTooltip")}
             onClick={() => onPageChange(safePage + 1)}
-            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-[8px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 text-xs font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <span>{t("next")}</span>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

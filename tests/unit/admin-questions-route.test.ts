@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/application/assessments/container", () => ({
+vi.mock("@/infrastructure/bootstrap/assessments.container", () => ({
   createAssessmentsContainer: mocks.createAssessmentsContainer,
 }));
 

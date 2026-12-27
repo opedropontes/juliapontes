@@ -17,13 +17,13 @@ function renderTextWithMarks(node: RichTextNode, key: string): ReactNode {
       content = <s className="line-through">{content}</s>;
     } else if (mark.type === "code") {
       content = (
-        <code className="rounded bg-[var(--color-subtle)] px-1.5 py-0.5 font-mono text-[0.9em]">
+        <code className="rounded-sm bg-[var(--color-subtle)] px-1.5 py-0.5 font-mono text-body">
           {content}
         </code>
       );
     } else if (mark.type === "highlight") {
       content = (
-        <mark className="rounded bg-[#FBF1DF] px-0.5 text-[#1C1917] dark:bg-[#4B3A18] dark:text-[#F6EFE0]">
+        <mark className="rounded-sm bg-[#FBF1DF] px-0.5 text-[#1C1917] dark:bg-[#4B3A18] dark:text-[#F6EFE0]">
           {content}
         </mark>
       );
@@ -68,28 +68,33 @@ function renderInline(nodes: readonly RichTextNode[] | undefined, prefix: string
   });
 }
 
-function renderBlock(node: RichTextNode, key: string): ReactNode {
+interface RenderBlockOptions {
+  /** Texto do `<caption>` invisível das tabelas do editor (issue #52 — lido por leitores de tela). */
+  readonly tableCaption?: string;
+}
+
+function renderBlock(node: RichTextNode, key: string, options: RenderBlockOptions = {}): ReactNode {
   const alignment = alignClass(node.attrs);
 
   if (node.type === "heading") {
     const level = Number(node.attrs?.level ?? 2);
-    const cls = `max-w-[68ch] pt-3 font-[family-name:var(--font-serif)] font-medium leading-snug text-[var(--color-primary)] ${alignment}`;
+    const cls = `max-w-[68ch] pt-3 font-serif font-medium leading-snug text-[var(--color-primary)] ${alignment}`;
     if (level === 1 || level === 2) {
       return (
-        <h2 key={key} className={`text-2xl ${cls}`}>
+        <h2 key={key} className={`text-section ${cls}`}>
           {renderInline(node.content, key)}
         </h2>
       );
     }
     if (level === 3) {
       return (
-        <h3 key={key} className={`text-xl ${cls}`}>
+        <h3 key={key} className={`text-reading ${cls}`}>
           {renderInline(node.content, key)}
         </h3>
       );
     }
     return (
-      <h4 key={key} className={`text-lg ${cls}`}>
+      <h4 key={key} className={`text-reading ${cls}`}>
         {renderInline(node.content, key)}
       </h4>
     );
@@ -108,7 +113,7 @@ function renderBlock(node: RichTextNode, key: string): ReactNode {
               p.type === "paragraph" ? (
                 <span key={`${key}-li-${idx}-${pIdx}`}>{renderInline(p.content, `${key}-li-${idx}-${pIdx}`)}</span>
               ) : (
-                renderBlock(p, `${key}-li-${idx}-${pIdx}`)
+                renderBlock(p, `${key}-li-${idx}-${pIdx}`, options)
               ),
             )}
           </li>
@@ -130,7 +135,7 @@ function renderBlock(node: RichTextNode, key: string): ReactNode {
               p.type === "paragraph" ? (
                 <span key={`${key}-oi-${idx}-${pIdx}`}>{renderInline(p.content, `${key}-oi-${idx}-${pIdx}`)}</span>
               ) : (
-                renderBlock(p, `${key}-oi-${idx}-${pIdx}`)
+                renderBlock(p, `${key}-oi-${idx}-${pIdx}`, options)
               ),
             )}
           </li>
@@ -143,7 +148,7 @@ function renderBlock(node: RichTextNode, key: string): ReactNode {
     return (
       <pre
         key={key}
-        className="max-w-[68ch] overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-4 font-mono text-sm leading-relaxed text-[var(--color-primary)]"
+        className="max-w-[68ch] overflow-x-auto rounded-sm border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-4 font-mono text-body leading-relaxed text-[var(--color-primary)]"
       >
         <code>{extractPlain(node)}</code>
       </pre>
@@ -169,13 +174,13 @@ function renderBlock(node: RichTextNode, key: string): ReactNode {
     return (
       <blockquote
         key={key}
-        className="max-w-[68ch] space-y-2 border-l-2 border-[var(--color-brand-primary)] pl-5 font-[family-name:var(--font-serif)] text-xl italic leading-relaxed text-[var(--color-primary)]"
+        className="max-w-[68ch] space-y-2 border-l-2 border-[var(--color-brand-primary)] pl-5 font-serif text-reading italic leading-relaxed text-[var(--color-primary)]"
       >
         {(node.content ?? []).map((child, idx) =>
           child.type === "paragraph" ? (
             <p key={`${key}-bq-${idx}`}>{renderInline(child.content, `${key}-bq-${idx}`)}</p>
           ) : (
-            renderBlock(child, `${key}-bq-${idx}`)
+            renderBlock(child, `${key}-bq-${idx}`, options)
           ),
         )}
       </blockquote>
@@ -187,13 +192,14 @@ function renderBlock(node: RichTextNode, key: string): ReactNode {
     const headerRow = rows[0];
     const bodyRows = rows.slice(1);
     return (
-      <div key={key} className="max-w-[68ch] overflow-x-auto">
-        <table className="w-full border-collapse rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] text-left text-sm">
+      <div key={key} tabIndex={0} className="max-w-[68ch] overflow-x-auto">
+        <table className="w-full border-collapse rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] text-left text-body">
+          <caption className="visually-hidden">{options.tableCaption ?? ""}</caption>
           {headerRow ? (
-            <thead className="border-b border-[var(--color-hairline)] bg-[var(--color-subtle)] text-xs uppercase tracking-wide text-[var(--color-secondary)]">
+            <thead className="border-b border-[var(--color-hairline)] bg-[var(--color-subtle)] text-meta uppercase tracking-wide text-[var(--color-secondary)]">
               <tr>
                 {(headerRow.content ?? []).map((cell, cIdx) => (
-                  <th key={`${key}-th-${cIdx}`} className="px-4 py-2.5 font-semibold">
+                  <th key={`${key}-th-${cIdx}`} scope="col" className="px-4 py-2.5 font-semibold">
                     {(cell.content ?? []).map((p, pIdx) => renderInline(p.content, `${key}-th-${cIdx}-${pIdx}`))}
                   </th>
                 ))}
@@ -230,22 +236,22 @@ function renderBlock(node: RichTextNode, key: string): ReactNode {
         return (
           <figure key={key} className="max-w-[68ch]">
             {kind === "AUDIO_CLIP" ? (
-              <div className="rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-4">
-                <p className="mb-2 text-xs font-medium text-[var(--color-primary)]">{alt}</p>
+              <div className="rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-4">
+                <p className="mb-2 text-meta font-medium text-[var(--color-primary)]">{alt}</p>
                 <audio controls preload="metadata" src={src} className="w-full" />
               </div>
             ) : kind === "VIDEO_CLIP" ? (
-              <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
+              <div className="overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
                 <video src={src} controls preload="metadata" aria-label={alt} className="max-h-[420px] w-full bg-black" />
               </div>
             ) : (
-              <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
+              <div className="overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={src} alt={alt} loading="lazy" className="max-h-[460px] w-full object-cover" />
               </div>
             )}
             {caption ? (
-              <figcaption className="mt-2 text-xs text-[var(--color-secondary)]">{caption}</figcaption>
+              <figcaption className="mt-2 text-meta text-[var(--color-secondary)]">{caption}</figcaption>
             ) : null}
           </figure>
         );
@@ -269,10 +275,18 @@ function renderBlock(node: RichTextNode, key: string): ReactNode {
 /**
  * Renderizador React puro e seguro (zero `dangerouslySetInnerHTML`) para AST JSON do Tiptap.
  */
-export function RichContentRenderer({ doc }: { readonly doc: RichTextDoc }) {
+export function RichContentRenderer({
+  doc,
+  tableCaption,
+}: {
+  readonly doc: RichTextDoc;
+  readonly tableCaption?: string;
+}) {
   return (
     <div className="flex flex-col gap-5">
-      {doc.content.map((node, index) => renderBlock(node, `rich-${index}`))}
+      {doc.content.map((node, index) =>
+        renderBlock(node, `rich-${index}`, { tableCaption }),
+      )}
     </div>
   );
 }

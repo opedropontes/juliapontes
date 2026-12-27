@@ -33,11 +33,11 @@ export async function AuthPageShell({
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <Link href="/" className="group focus-visible:rounded-[var(--radius-sm)]">
-            <p className="font-[family-name:var(--font-serif)] text-lg font-semibold leading-6 text-[var(--color-primary)] group-hover:text-[var(--color-brand-primary)]">
+          <Link href="/" className="group focus-visible:rounded-sm">
+            <p className="font-serif text-reading font-semibold leading-6 text-[var(--color-primary)] group-hover:text-[var(--color-brand-primary)]">
               {tNav("brandName")}
             </p>
-            <p className="text-xs text-[var(--color-secondary)]">{tNav("brandSubtitle")}</p>
+            <p className="text-meta text-[var(--color-secondary)]">{tNav("brandSubtitle")}</p>
           </Link>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -51,10 +51,10 @@ export async function AuthPageShell({
             <Link
               href={currentPath}
               locale={otherLocale}
-              aria-label={`${locale === "pt" ? "PT / IT" : "IT / PT"} — ${tNav("switchLanguageLabel")}`}
-              className="rounded-full bg-[var(--color-subtle)] px-3 py-1 text-xs font-semibold text-[var(--color-primary)]"
+              aria-label={`${tNav("switchLanguageText")} — ${tNav("switchLanguageLabel")}`}
+              className="rounded-pill bg-[var(--color-subtle)] px-3 py-1 text-meta font-semibold text-[var(--color-primary)]"
             >
-              {locale === "pt" ? "PT / IT" : "IT / PT"}
+              {tNav("switchLanguageText")}
             </Link>
           </div>
         </div>
@@ -63,22 +63,22 @@ export async function AuthPageShell({
       <main className="mx-auto flex w-full flex-1 flex-col items-center justify-center px-6 py-12">
         <div className={`w-full ${maxWidthClass}`}>
           <div className="mb-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+            <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
               {eyebrow}
             </p>
-            <h1 className="mt-2 font-[family-name:var(--font-serif)] text-3xl font-medium leading-tight text-[var(--color-primary)]">
+            <h1 className="mt-2 font-serif text-display font-medium leading-tight text-[var(--color-primary)]">
               {title}
             </h1>
             {subtitle ? (
-              <p className="mt-2 text-sm leading-6 text-[var(--color-secondary)]">{subtitle}</p>
+              <p className="mt-2 text-body leading-6 text-[var(--color-secondary)]">{subtitle}</p>
             ) : null}
           </div>
 
-          <div className="rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8">
+          <div className="rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8">
             {children}
           </div>
 
-          <p className="mt-6 text-center text-xs text-[var(--color-secondary)]">
+          <p className="mt-6 text-center text-meta text-[var(--color-secondary)]">
             <Link
               href="/"
               className="font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"

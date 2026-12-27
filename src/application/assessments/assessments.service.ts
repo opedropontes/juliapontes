@@ -16,11 +16,11 @@ import type {
 } from "@/domain/assessments/types";
 import { assertPermission } from "@/domain/identity/rbac";
 import type { AuthenticatedActor } from "@/domain/identity/types";
+import type { AssessmentsRepositoryPort } from "@/domain/ports/assessments.ports";
 import type { ClockPort } from "@/domain/ports/health-check.port";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { generateUuidV7 } from "@/domain/shared/uuid";
 import type { CefrLevel, QuestionDifficulty } from "@/domain/taxonomy/types";
-import type { PgAssessmentsRepository } from "@/infrastructure/assessments/pg-assessments.repository";
 
 function toRunnerQuestion(q: QuestionBankItemRecord): AssessmentRunnerQuestion {
   return {
@@ -37,7 +37,7 @@ function toRunnerQuestion(q: QuestionBankItemRecord): AssessmentRunnerQuestion {
 
 export class AssessmentsService {
   constructor(
-    private readonly repo: PgAssessmentsRepository,
+    private readonly repo: AssessmentsRepositoryPort,
     private readonly clock: ClockPort,
   ) {}
 

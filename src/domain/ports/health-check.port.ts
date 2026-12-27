@@ -7,11 +7,16 @@ export type DependencyStatus = "up" | "down" | "degraded";
  * Relatório público seguro de saúde da aplicação (consumido por Coolify e UptimeRobot).
  */
 export interface HealthReport {
+  /** Status agregado: `ok` (HTTP 200) ou `degraded` (HTTP 503). */
   readonly status: "ok" | "degraded";
+  /** Estado individual das dependências monitoradas (`database` e `workerHeartbeat`). */
   readonly checks: {
+    /** Estado da conectividade de leitura com o PostgreSQL. */
     readonly database: DependencyStatus;
+    /** Estado do último heartbeat do worker dentro da janela máxima aceita. */
     readonly workerHeartbeat: DependencyStatus;
   };
+  /** Instante da checagem em ISO 8601 (UTC), lido do `ClockPort`. */
   readonly timestamp: string;
 }
 
@@ -29,5 +34,6 @@ export interface HealthCheckPort {
  * Porta hexagonal de relógio para determinismo absoluto em testes unitários.
  */
 export interface ClockPort {
+  /** Instante atual (relógio injetado para determinismo em testes). */
   now(): Date;
 }

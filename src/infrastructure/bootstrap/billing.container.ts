@@ -9,6 +9,7 @@ import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { AsaasPaymentAdapter } from "@/infrastructure/billing/asaas-payment.adapter";
 import { PgCatalogBillingRepository } from "@/infrastructure/billing/pg-catalog-billing.repository";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 
@@ -61,7 +62,7 @@ export function createCatalogBillingContainer(
     repo,
     paymentGateway,
     cipher,
-    clock: { now: () => new Date() },
+    clock: new SystemClockAdapter(),
   });
 
   return ok(

@@ -54,3 +54,23 @@
 2. **Carregar apenas `Source Serif 4` e `IBM Plex Sans`** via `next/font/google` (subset `latin`, `display: 'swap'`) para manter o *performance budget* (`JS < 100 KB`, `LCP <= 1.8s`, `CLS <= 0.05`).
 3. **Mapeamento de componentes:** ao criar `src/components/ui/*`, `editorial/*`, `lms/*` e `admin/*`, espelhar os nomes e variantes da Página 2 (`Button`, `Tag`, `InputField`, `Toast`, `EditorialCallout`, `SkeletonBlock`, `ReadingComfortBar`, `ProgressBar`, `VideoPlayerFacade`, `CookieConsentBanner`, `CookiePreferencesModal`).
 4. **Dívidas Técnicas revisadas:** `DT-01` (YouTube → Bunny/Cloudflare Stream) e `DT-02` (Asaas BRL → Stripe EUR/USD) permanecem `aberta`, sem gatilhos atingidos nem novas dívidas criadas na Fase 1.
+
+---
+
+## 4. Como verificar
+
+1. **Artefatos:** `ls -la docs/design/design-system.md docs/design/tokens.css docs/design/juliapontes.figcraft` → os três arquivos existem; `docs/design/juliapontes.figcraft` é um zip com `document.json` de 6 páginas (`unzip -p docs/design/juliapontes.figcraft document.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).pages.length))"` → `6`).
+2. **Tokens dos 3 temas:** `grep -n 'data-theme' docs/design/tokens.css` → `[data-theme="sepia"]` e `[data-theme="escuro"]`, além do tema padrão Claro em `@theme static`; `src/app/globals.css` mantém os tokens alinhados a `docs/design/tokens.css`.
+3. **Zero jargão técnico na UI:** `npx vitest run tests/contract/i18n-parity.test.ts` → 2 testes verdes (paridade exata PT/IT e ausência de jargão técnico em `messages/pt.json` e `messages/it.json`).
+4. **Temas no E2E:** `expectAxeCleanInThemes` (`tests/e2e/a11y-themes.ts`) audita `data-theme="escuro"` e `"sepia"`; `npm run test:e2e -- tests/e2e/admin-studio.spec.ts` executa o helper com `axe-core`.
+5. **Validação no FigCraft:** abrir `docs/design/juliapontes.figcraft` no FigCraft e rodar `design.assert` → `high: 0, medium: 0, ok: true` (96/100 em `Claro` e `Sépia`; 98/100 em `Escuro`, conforme §1.3).
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` e `DT-02`: `aberta`, sem gatilho atingido; nenhuma dívida nova aberta na Fase 1.
+- `DT-03` (quitada na Fase 9) e `DT-04` (aberta) foram registradas depois desta fase.
+- **Próxima fase:** Fase 2 (`#3` — Scaffold Técnico), consumindo `docs/design/tokens.css` e as regras de `design-system.md`.

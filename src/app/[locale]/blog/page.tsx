@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createContentContainer } from "@/application/content/container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
@@ -94,13 +94,13 @@ export default async function BlogIndexPage({
 
       <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-10 px-6 py-12">
         <header className="max-w-[66ch]">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+          <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
             {t("eyebrow")}
           </p>
-          <h1 className="mt-2 font-[family-name:var(--font-serif)] text-4xl font-medium text-[var(--color-primary)]">
+          <h1 className="mt-2 font-serif text-display font-medium text-[var(--color-primary)]">
             {t("title")}
           </h1>
-          <p className="mt-3 text-sm leading-6 text-[var(--color-secondary)]">{t("subtitle")}</p>
+          <p className="mt-3 text-body leading-6 text-[var(--color-secondary)]">{t("subtitle")}</p>
         </header>
 
         <div className="flex flex-wrap gap-2 border-b border-[var(--color-hairline)] pb-6">
@@ -113,8 +113,8 @@ export default async function BlogIndexPage({
                 href={href}
                 className={
                   active
-                    ? "rounded-full bg-[var(--color-brand-primary)] px-4 py-1.5 text-xs font-semibold text-[var(--color-onbrand)]"
-                    : "rounded-full border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                    ? "rounded-pill bg-[var(--color-brand-primary)] px-4 py-1.5 text-meta font-semibold text-[var(--color-onbrand)]"
+                    : "rounded-pill border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-1.5 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                 }
               >
                 {item.label}
@@ -126,7 +126,7 @@ export default async function BlogIndexPage({
         {loadFailed ? (
           <ErrorRetryCallout />
         ) : posts.length === 0 ? (
-          <p className="text-sm text-[var(--color-secondary)]">{t("empty")}</p>
+          <p className="text-body text-[var(--color-secondary)]">{t("empty")}</p>
         ) : (
           <div className="divide-y divide-[var(--color-hairline)]">
             {posts.map((post) => (
@@ -137,7 +137,7 @@ export default async function BlogIndexPage({
                 {post.coverImagePath ? (
                   <Link
                     href={`/blog/${post.slug}`}
-                    className="group relative block aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] md:col-span-4"
+                    className="group relative block aspect-[16/10] w-full overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)] md:col-span-4"
                   >
                     <Image
                       src={post.coverImagePath}
@@ -151,11 +151,11 @@ export default async function BlogIndexPage({
                 ) : null}
 
                 <div className={post.coverImagePath ? "md:col-span-8" : "md:col-span-12"}>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                  <p className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
                     {t("readingTime", { minutes: post.readingMinutes })}
                     {post.isFallback ? ` · ${post.resolvedLocale.toUpperCase()}` : ""}
                   </p>
-                  <h2 className="mt-2 font-[family-name:var(--font-serif)] text-2xl font-medium leading-snug text-[var(--color-primary)]">
+                  <h2 className="mt-2 font-serif text-section font-medium leading-snug text-[var(--color-primary)]">
                     <Link
                       href={`/blog/${post.slug}`}
                       className="hover:text-[var(--color-brand-primary)]"
@@ -163,13 +163,13 @@ export default async function BlogIndexPage({
                       {post.title}
                     </Link>
                   </h2>
-                  <p className="mt-2 max-w-[66ch] text-sm leading-6 text-[var(--color-secondary)]">
+                  <p className="mt-2 max-w-[66ch] text-body leading-6 text-[var(--color-secondary)]">
                     {post.excerpt}
                   </p>
                   <p className="mt-4">
                     <Link
                       href={`/blog/${post.slug}`}
-                      className="text-sm font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
+                      className="text-body font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
                     >
                       {t("readArticle")} →
                     </Link>

@@ -177,12 +177,12 @@ export function CookieConsentProvider({ locale, children }: CookieConsentProvide
       {showBanner ? (
         <aside
           aria-label={t("bannerAriaLabel")}
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-hairline)] bg-[var(--color-surface)] shadow-[0_-4px_24px_rgba(28,25,23,0.1)]"
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-hairline)] bg-[var(--color-surface)] shadow-[var(--shadow-banner)]"
         >
           <div className="mx-auto flex max-w-[1240px] flex-col gap-4 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-[66ch]">
-              <p className="text-sm font-semibold text-[var(--color-primary)]">{t("title")}</p>
-              <p className="mt-1 text-xs leading-5 text-[var(--color-secondary)]">
+              <p className="text-body font-semibold text-[var(--color-primary)]">{t("title")}</p>
+              <p className="mt-1 text-meta leading-5 text-[var(--color-secondary)]">
                 {t("description")}{" "}
                 <Link
                   href="/cookies"
@@ -249,13 +249,13 @@ export function CookieConsentProvider({ locale, children }: CookieConsentProvide
         <div className="flex flex-col gap-5 p-6">
           <div className="flex items-start justify-between gap-4 border-b border-[var(--color-hairline)] pb-4">
             <div>
-              <h1
+              <h2
                 id="cookie-preferences-title"
-                className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]"
+                className="font-serif text-reading font-medium text-[var(--color-primary)]"
               >
                 {t("modalTitle")}
-              </h1>
-              <p className="mt-1 text-xs leading-5 text-[var(--color-secondary)]">
+              </h2>
+              <p className="mt-1 text-meta leading-5 text-[var(--color-secondary)]">
                 {t("modalSubtitle")}
               </p>
             </div>
@@ -263,33 +263,33 @@ export function CookieConsentProvider({ locale, children }: CookieConsentProvide
               type="button"
               onClick={() => dialogRef.current?.close()}
               aria-label={t("close")}
-              className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
+              className="rounded-sm px-2.5 py-1 text-meta font-medium text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
             >
               {t("close")}
             </button>
           </div>
 
           <div className="flex flex-col gap-4">
-            <div className="flex items-start justify-between gap-4 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+            <div className="flex items-start justify-between gap-4 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
               <div>
-                <p className="text-sm font-semibold text-[var(--color-primary)]">
+                <p className="text-body font-semibold text-[var(--color-primary)]">
                   {t("catNecessaryTitle")}
                 </p>
-                <p className="mt-1 text-xs leading-5 text-[var(--color-secondary)]">
+                <p className="mt-1 text-meta leading-5 text-[var(--color-secondary)]">
                   {t("catNecessaryDesc")}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-[var(--color-subtle)] px-2.5 py-1 text-xs font-semibold text-[var(--color-primary)]">
+              <span className="shrink-0 rounded-pill bg-[var(--color-subtle)] px-2.5 py-1 text-meta font-semibold text-[var(--color-primary)]">
                 {t("alwaysActive")}
               </span>
             </div>
 
-            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
+            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
               <div>
-                <span className="block text-sm font-semibold text-[var(--color-primary)]">
+                <span className="block text-body font-semibold text-[var(--color-primary)]">
                   {t("catExternalMediaTitle")}
                 </span>
-                <span className="mt-1 block text-xs leading-5 text-[var(--color-secondary)]">
+                <span className="mt-1 block text-meta leading-5 text-[var(--color-secondary)]">
                   {t("catExternalMediaDesc")}
                 </span>
               </div>
@@ -301,12 +301,12 @@ export function CookieConsentProvider({ locale, children }: CookieConsentProvide
               />
             </label>
 
-            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
+            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
               <div>
-                <span className="block text-sm font-semibold text-[var(--color-primary)]">
+                <span className="block text-body font-semibold text-[var(--color-primary)]">
                   {t("catAnalyticsTitle")}
                 </span>
-                <span className="mt-1 block text-xs leading-5 text-[var(--color-secondary)]">
+                <span className="mt-1 block text-meta leading-5 text-[var(--color-secondary)]">
                   {t("catAnalyticsDesc")}
                 </span>
               </div>
@@ -318,12 +318,12 @@ export function CookieConsentProvider({ locale, children }: CookieConsentProvide
               />
             </label>
 
-            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
+            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
               <div>
-                <span className="block text-sm font-semibold text-[var(--color-primary)]">
+                <span className="block text-body font-semibold text-[var(--color-primary)]">
                   {t("catMarketingTitle")}
                 </span>
-                <span className="mt-1 block text-xs leading-5 text-[var(--color-secondary)]">
+                <span className="mt-1 block text-meta leading-5 text-[var(--color-secondary)]">
                   {t("catMarketingDesc")}
                 </span>
               </div>

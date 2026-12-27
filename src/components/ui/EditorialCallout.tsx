@@ -33,7 +33,7 @@ export function EditorialCallout({
   return (
     <div
       role={role}
-      className={`rounded-[var(--radius-sm)] border border-[var(--color-hairline)] border-l-[3px] px-4 py-3 text-sm leading-6 ${TONE_STYLES[tone]} ${className}`.trim()}
+      className={`rounded-sm border border-[var(--color-hairline)] border-l-[3px] px-4 py-3 text-body leading-6 ${TONE_STYLES[tone]} ${className}`.trim()}
     >
       {title ? <p className="font-semibold text-[var(--color-primary)]">{title}</p> : null}
       <div className={title ? "mt-1 text-[var(--color-secondary)]" : ""}>{children}</div>

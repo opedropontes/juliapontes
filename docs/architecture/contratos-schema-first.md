@@ -106,10 +106,15 @@ Todo endpoint público listado na issue #40 consome `RateLimiterPort` (tabela `a
   - Validação estrita do payload Zod → inserção idempotente em `payment_webhook_events(provider, provider_event_id)` → transição atômica de `orders`/`subscriptions`/`entitlements` + enfileiramento de e-mail em `outbox_jobs`.
 
 ### 2.4 Downloads Protegidos & Marca d'Água (`lms` / `content`)
-- **`GET /api/files/download/[attachmentId]`**:
-  - Verifica se o item é recurso gratuito (`PUBLIC` → permite direto; `FREE_ACCOUNT` → exige sessão) ou anexo pago (exige `Entitlement` `ACTIVE` para o curso/material).
-  - Se `apply_watermark === true` e `mime_type === 'application/pdf'` e `file_size_bytes <= 25 MB`: aplica rodapé com nome + e-mail + ID do download em memória controlada via `PdfProcessorPort` e transmite com `Content-Disposition: attachment; filename="..."` e `Cache-Control: private, no-store`.
-  - Caso contrário: gera URL assinada de curta duração (60s) no Cloudflare R2.
+- **`GET /api/lms/attachments/[attachmentId]/download`** (anexo de aula):
+  - Exige sessão (`student:access_workspace`) e `Entitlement` `ACTIVE` do produto do curso (ou `ADMIN` com 2FA verificado); sem matrícula → `403 FORBIDDEN` (`lms.errors.enrollmentRequired`); anexo inexistente → `404 NOT_FOUND`; `attachmentId` fora do formato UUID → `400 VALIDATION_ERROR`.
+  - Query opcional `?locale=pt|it` (padrão: `preferredLocale` do usuário autenticado) escolhe o idioma do rodapé da marca d'água.
+  - Se `apply_watermark === true` e `mime_type === 'application/pdf'` e `file_size_bytes <= 25 MB` (`MAX_WATERMARK_PDF_BYTES` em `src/domain/lms/file-validation.ts`): aplica rodapé com nome + e-mail + ID do download em memória controlada via `PdfProcessorPort` e transmite com `Content-Disposition: attachment; filename="..."`, `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store`.
+  - Caso contrário: gera URL assinada de curta duração (60s) no Cloudflare R2 e responde `302` com `Cache-Control: private, no-store`.
+- **`GET /api/free-resources/[id]/download`** (recurso gratuito ou material de apoio):
+  - Rate limit `freeResourceDownload` (30 / 15 min, usuário → IP, §1) antes de executar o caso de uso.
+  - `access_gate = 'PUBLIC'` → permite direto; `access_gate = 'FREE_ACCOUNT'` → exige sessão (sem ator → `401 UNAUTHORIZED` `content.errors.freeAccountRequired`); recurso inexistente ou sem arquivo → `404 NOT_FOUND`.
+  - Query opcional `?locale=pt|it`; entrega os bytes (`200`, `Content-Disposition: attachment; filename="..."`, `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store`) ou `302` para URL assinada (60s) no R2. Incrementa `download_count` do recurso gratuito ou do material de apoio correspondente (mesmo `id`).
 
 ### 2.5 Verificação Pública de Certificado (`lms`)
 - **`GET /api/certificates/verify/[verificationCode]`** (e página `/[locale]/certificados/[code]`):
@@ -158,9 +163,210 @@ Todo endpoint público listado na issue #40 consome `RateLimiterPort` (tabela `a
   - Conteúdo (`ADMIN` e `EDITOR`): `GET`/`POST /api/admin/blog`, `PUT`/`DELETE /api/admin/blog/[postId]` (com toggle `indexInTutor` → `rag_documents`), `GET`/`POST /api/admin/free-resources`, `PUT`/`DELETE /api/admin/free-resources/[resourceId]`, `GET /api/admin/media`, `POST /api/admin/media/upload`, `DELETE /api/admin/media/[assetId]`, `GET /api/admin/media/stock/search`, `GET /api/admin/media/stock/preview`, `POST /api/admin/media/stock/import`;
   - Cursos & Turmas (`ADMIN` + 2FA): `GET /api/admin/courses`, `POST`/`PUT /api/admin/products`, `POST /api/admin/courses/[courseId]/modules`, `POST`/`PUT /api/admin/courses/lessons` (toggle `indexInTutor`), `POST`/`PUT /api/admin/cohorts`, `GET /api/admin/submissions` (correção via `POST /api/lms/submissions/[submissionId]/grade`);
   - Moderação de Dúvidas (`ADMIN` e `EDITOR`): `GET /api/admin/comments`, `PATCH /api/admin/comments/[commentId]`;
-  - Comercial, Configurações & Chaves de Mídia (`ADMIN` + 2FA): `GET`/`POST /api/admin/coupons` (o `GET` aceita `includeDeleted=1` para a Lixeira), `PATCH /api/admin/coupons/[couponId]`, `GET /api/admin/students`, `POST /api/admin/enrollments/manual`, `PATCH /api/admin/enrollments/[entitlementId]`, `PATCH /api/admin/users/[userId]/role`, `GET`/`PUT /api/admin/settings`, `PUT`/`DELETE /api/admin/integrations/media/[provider]`.
+  - Comercial, Configurações & Chaves de Mídia (`ADMIN` + 2FA): `GET`/`POST /api/admin/coupons` (o `GET` aceita `includeDeleted=1` para a Lixeira), `PUT`/`PATCH`/`DELETE /api/admin/coupons/[couponId]` (`PUT` reusa `createCouponContractSchema`, `PATCH` envia `{ isActive }`, `DELETE` é soft delete), `GET /api/admin/students`, `POST /api/admin/enrollments/manual`, `PATCH /api/admin/enrollments/[entitlementId]`, `PATCH /api/admin/users/[userId]/role`, `GET`/`PUT /api/admin/settings`, `PUT`/`DELETE /api/admin/integrations/media/[provider]`.
 - **Listagens administrativas paginadas no servidor (`juliapontes#38`):**
   - `GET /api/admin/students`, `GET /api/admin/orders`, `GET /api/admin/contacts` e `GET /api/admin/audit-logs` aceitam `q` (busca `ILIKE` com curingas escapados, máx. 120 caracteres), `page` (≥ 1), `pageSize` (1..100, padrão 10) e, em pedidos, `status` (`PENDING|PAID|FAILED|REFUNDED|CHARGEBACK|CANCELED`). Query validada por `adminPagedListQuerySchema` / `adminOrdersListQuerySchema` (`.strict()`, erro `400 VALIDATION_ERROR`).
   - Contrato de resposta padrão com total: `{ items, total, page, pageSize }` (`AdminPagedResult<T>` em `src/domain/admin/types.ts`). Filtros (`WHERE`/`ILIKE`, incluindo `EXISTS` no título do produto em pedidos) e ordenação determinística (`created_at DESC, id DESC`) rodam no SQL antes de `LIMIT/OFFSET`, apoiados nos índices `users_created_at_idx`, `audit_logs_created_at_idx` e `orders_created_at_idx` (migração `0011`).
   - O Estúdio Administrativo (`AdminCommercialClient` nas abas Alunos/Pedidos/Mensagens e `AdminSettingsClient` na Auditoria) consome essas rotas via `useAdminPagedList`, com busca debounced, `total` da API no `AdminPagination` e seleção de aluno para matrícula manual também busca no servidor.
-- **Banco de Questões (`juliapontes#39`):** `GET /api/admin/questions` valida a query com `listQuestionsQuerySchema`: `disciplineId` (UUID), `cefrLevel` (`A1..C2`), `difficulty` (`EASY|MEDIUM|HARD`), `questionType` (`MULTIPLE_CHOICE|TRUE_FALSE|ESSAY|FILL_BLANK`) e `includeDeleted` (`0|1`) — valor inválido → `400 VALIDATION_ERROR` sem consultar o serviço.
+- **Banco de Questões (`juliapontes#39`):** `GET /api/admin/questions` valida a query com `listQuestionsQuerySchema`: `disciplineId` (UUID), `cefrLevel` (`A1..C2`), `difficulty` (`EASY|MEDIUM|HARD`), `questionType` (`MULTIPLE_CHOICE|TRUE_FALSE|ESSAY|FILL_BLANK`) e `includeDeleted` (`0|1`) — valor inválido → `400 VALIDATION_ERROR` sem consultar o serviço. `POST /api/admin/questions` cria (`201`) ou atualiza (`200` com `id`) a questão pelo `upsertQuestionSchema`; escrita, edição e exclusão do banco estão em §2.9.1.
+
+---
+
+### 2.9 Estúdio Administrativo — Fase 9 (`admin`, `assessments`, `taxonomy`, `lms`)
+Rotas da Fase 9 que ainda não tinham contrato em §2. Todas passam por `assertPermission` no caso de uso (matriz de §2.8): sem sessão → `401 UNAUTHORIZED`; papel sem a permissão → `403 FORBIDDEN`; `ADMIN` sem 2FA verificado na sessão em ação administrativa → `403 TWO_FACTOR_REQUIRED`. Mutações exigem mesma origem (`enforceSameOriginMutation`), a query/body é validada por Zod `.strict()` (`400 VALIDATION_ERROR` em valor inválido) e a resposta sai com `Cache-Control: no-store`. `EDITOR` não precisa de 2FA; `ADMIN` sempre precisa.
+
+#### 2.9.1 Banco de Questões e Avaliações (`assessments`; permissão `content:manage_blog` — `ADMIN` + 2FA e `EDITOR`)
+- **`POST /api/admin/questions`** — cria (`201`) ou atualiza (`200` quando `id` vem no corpo); resposta `{ question }`. Payload `upsertQuestionSchema`:
+  - `{ id?: uuid, disciplineId?: uuid | null, questionType: 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'ESSAY' | 'FILL_BLANK', cefrLevel?: 'A1'..'C2' (padrão 'A1'), difficulty?: 'EASY' | 'MEDIUM' | 'HARD' (padrão 'MEDIUM'), promptPt?: string (≤ 2000), promptIt?: string (≤ 2000), options?: [{ key: string (1..16), labelPt?: string (≤ 400), labelIt?: string (≤ 400) }] (máx. 26), correctAnswer?: string (≤ 400), explanationPt?: string (≤ 2000), explanationIt?: string (≤ 2000), isActive?: boolean (padrão true), media?: [{ mediaKind: 'AUDIO' | 'IMAGE' | 'VIDEO', mediaAssetId?: uuid | null, videoProvider?: 'YOUTUBE' | 'BUNNY_STREAM' | 'CLOUDFLARE_STREAM' | null, videoExternalId?: string (≤ 120), captionPt?: string (≤ 240), captionIt?: string (≤ 240), position?: 1..20 (padrão 1) }] (máx. 6), categoryIds?: uuid[] (máx. 20), tagIds?: uuid[] (máx. 30) }`.
+  - Regras `superRefine`: exige `promptPt` ou `promptIt`; `MULTIPLE_CHOICE` exige ≥ 2 `options` e `correctAnswer` igual a uma `key`; `TRUE_FALSE` exige `correctAnswer` `'TRUE'` ou `'FALSE'`; `FILL_BLANK` exige `correctAnswer`; cada opção precisa de `labelPt` ou `labelIt`; cada mídia precisa de `mediaAssetId` ou de vídeo com `videoExternalId`.
+- **`PUT /api/admin/questions/[questionId]`** — mesmo `upsertQuestionSchema` com `id` forçado pela URL → `{ question }`. **`DELETE /api/admin/questions/[questionId]`** — soft delete → `{ ok: true }` (`404 NOT_FOUND` se a questão não existe ou já está excluída).
+- **`GET /api/admin/assessments`** (query opcional `includeDeleted=1`) → `{ assessments }`.
+- **`POST /api/admin/assessments`** — cria (`201`) ou atualiza (`200` com `id`) a lista/quiz; resposta `{ assessment }`. Payload `upsertAssessmentSchema`:
+  - `{ id?: uuid, kind: 'QUIZ' | 'EXERCISE_LIST', selectionMode?: 'MANUAL' | 'RANDOM_FIXED' | 'RANDOM_PER_ATTEMPT' (padrão 'MANUAL'), disciplineId?: uuid | null, cefrLevel?: 'A1'..'C2' | null, difficulty?: 'EASY' | 'MEDIUM' | 'HARD' | null, slug?: string (kebab-case 2..96), titlePt?: string (≤ 180), titleIt?: string (≤ 180), descriptionPt?: string (≤ 1000), descriptionIt?: string (≤ 1000), passingScorePct?: 0..100 (padrão 70), showModelAnswerImmediately?: boolean (padrão true), isFreeArea?: boolean (padrão false), freeAccessGate?: 'PUBLIC' | 'FREE_ACCOUNT' (padrão 'PUBLIC'), status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' (padrão 'PUBLISHED'), categoryIds?: uuid[] (máx. 20), tagIds?: uuid[] (máx. 30), items?: [{ questionId: uuid, position?: 1..200 (padrão 1), points?: 1..100 (padrão 1) }] (máx. 200), randomRules?: randomRuleSchema[] (máx. 12) }`.
+  - `randomRuleSchema` = `{ disciplineId?: uuid | null, cefrLevels?: ('A1'..'C2')[] (máx. 6), difficulties?: ('EASY' | 'MEDIUM' | 'HARD')[] (máx. 3), questionTypes?: ('MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'ESSAY' | 'FILL_BLANK')[] (máx. 4), categoryIds?: uuid[] (máx. 20), tagIds?: uuid[] (máx. 30), questionCount?: 1..100 (padrão 5) }`. Exige `titlePt` ou `titleIt`.
+- **`PUT /api/admin/assessments/[assessmentId]`** — mesmo schema com `id` da URL → `{ assessment }`. **`DELETE /api/admin/assessments/[assessmentId]`** — soft delete → `{ ok: true }` (`404 NOT_FOUND`).
+- **`POST /api/admin/assessments/draw`** — pré-visualiza o sorteio aleatório; `drawQuestionsSchema` `{ rules: randomRuleSchema[] (1..12), excludeQuestionIds?: uuid[] (máx. 200) }` → `{ questions, warnings }`.
+- **`GET /api/admin/essays`** (permissão `lms:grade_assignments` — somente `ADMIN` + 2FA) — fila de respostas dissertativas → `{ essays }`.
+- **`POST /api/admin/essays/[answerId]/grade`** (mesma permissão) — `gradeEssayAnswerSchema` `{ grade?: string (≤ 40) | null, teacherFeedbackText: string (2..2000) }` → `{ ok: true }`.
+
+#### 2.9.2 Taxonomia e Materiais de Apoio (`taxonomy`)
+- **`GET /api/admin/taxonomy`** (permissão `admin:access_studio` — `ADMIN` + 2FA e `EDITOR`; query `includeDeleted=1`) → snapshot `{ disciplines, categories, tags }`.
+- **Disciplinas** (`content:manage_blog`): `POST /api/admin/taxonomy/disciplines` (`201`; `200` se `id` no corpo) e `PUT`/`DELETE /api/admin/taxonomy/disciplines/[id]` → `{ discipline }` / `{ ok: true }`. Payload `upsertDisciplineSchema`: `{ id?: uuid, slug?: string (kebab-case 2..96), namePt: 2..100, nameIt: 2..100, descriptionPt?: ≤ 300, descriptionIt?: ≤ 300, position?: 0..999 (padrão 0), isActive?: boolean (padrão true) }`.
+- **Categorias** (`content:manage_blog`): `POST /api/admin/taxonomy/categories` (`201`/`200`) e `PUT`/`DELETE /api/admin/taxonomy/categories/[id]` → `{ category }` / `{ ok: true }`. Payload `upsertCategorySchema`: `{ id?: uuid, disciplineId?: uuid | null, slug?: string (kebab-case 2..96), namePt: 2..100, nameIt: 2..100, descriptionPt?: ≤ 300, descriptionIt?: ≤ 300, position?: 0..999 (padrão 0) }`.
+- **Tags** (`content:manage_blog`): `POST /api/admin/taxonomy/tags` (`201`) e `PUT`/`DELETE /api/admin/taxonomy/tags/[id]` → `{ tag }` / `{ ok: true }`. Payload `createTagSchema`: `{ slug?: string (kebab-case 2..96), namePt: 1..60, nameIt?: 1..60 }`.
+- **Materiais de Apoio** (`content:manage_free_area` — `ADMIN` + 2FA e `EDITOR`): `GET /api/admin/materials` (query `includeDeleted=1`) → `{ materials }`; `POST /api/admin/materials` (`201`/`200` com `id`) e `PUT`/`DELETE /api/admin/materials/[materialId]` → `{ material }` / `{ ok: true }`. Payload `upsertSupportMaterialSchema`:
+  - `{ id?: uuid, disciplineId?: uuid | null, legacyDiscipline?: 'ITALIAN' | 'PORTUGUESE' | 'CULTURE' (padrão 'ITALIAN'), cefrLevel?: 'A1'..'C2' | null, levelLabel?: 2..40 (padrão 'A1–A2'), resourceType: 'VIDEO_LESSON' | 'PDF_GUIDE' | 'AUDIO' | 'EXERCISE_SHEET' | 'EXTERNAL_LINK', isFreeArea?: boolean (padrão false), freeAccessGate?: 'PUBLIC' | 'FREE_ACCOUNT' (padrão 'PUBLIC'), status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' (padrão 'PUBLISHED'), coverImagePath?: string (vazio, `/images/...` ou `/api/media/...`), mediaAssetId?: uuid | null, videoProvider?: 'YOUTUBE' | 'BUNNY_STREAM' | 'CLOUDFLARE_STREAM' | null, videoExternalId?: ≤ 120, externalUrl?: string (≤ 600, HTTPS), durationLabel?: ≤ 40, categoryIds?: uuid[] (máx. 20), tagIds?: uuid[] (máx. 30), pt?: { slug?, title: 2..180, summary: 4..600, richContent? }, it?: (mesmo formato) }`.
+  - Exige `pt` ou `it`; `EXTERNAL_LINK` exige `externalUrl`; `AUDIO` com `externalUrl` aceita só Spotify, SoundCloud ou Deezer (`parseAudioEmbedUrl`).
+
+#### 2.9.3 Condições Comerciais e Campanhas (`billing:manage_finance_settings` / `billing:manage_coupons` — somente `ADMIN` + 2FA)
+- **`GET /api/admin/commercial-rules`** (query `includeDeleted=1`) → `{ rules }`; **`POST /api/admin/commercial-rules`** (`201`; `200` com `id`) e **`PUT`/`DELETE /api/admin/commercial-rules/[ruleId]`** → `{ rule }` / `{ ok: true }`. Payload `upsertCommercialRuleContractSchema`:
+  - `{ id?: uuid, name: 2..120, description?: ≤ 400, acceptedPaymentMethods: ('PIX' | 'CREDIT_CARD' | 'BOLETO')[] (1..3, deduplicado), maxInstallments?: 1..12 (padrão 1), minInstallmentCents?: 0..5_000_000 (padrão 0), pixDiscountPct?: 0..50 (padrão 0), isDefault?: boolean (padrão false), isActive?: boolean (padrão true) }`.
+  - Regra Padrão da Escola (ADR-0010): desmarcar `isDefault` ou desativar a regra padrão → `409 VALIDATION_ERROR` (`adminStudio.errors.cannotUnsetDefaultRule`); excluir a padrão → `409 VALIDATION_ERROR` (`adminStudio.errors.cannotDeleteDefaultRule`).
+- **`GET /api/admin/campaigns`** (query `includeDeleted=1`) → `{ campaigns }`; **`POST /api/admin/campaigns`** (`201`/`200`) e **`PUT /api/admin/campaigns/[campaignId]`** → `{ campaign }`. Payload `upsertOfferCampaignContractSchema`: `{ id?: uuid, name: 2..140, badgePt?: ≤ 80, badgeIt?: ≤ 80, discountType?: 'PERCENTAGE' | 'FIXED_CENTS' (padrão 'PERCENTAGE'), discountValue?: 0..5_000_000 (padrão 0), overrideCommercialRuleId?: uuid | null, applicableProductIds?: uuid[] (máx. 200), startsAt: datetime ISO, endsAt: datetime ISO, isActive?: boolean (padrão true) }` — `endsAt` posterior a `startsAt` e desconto percentual ≤ 100.
+- **`PATCH /api/admin/campaigns/[campaignId]`** — `toggleOfferCampaignContractSchema` `{ isActive: boolean }` → `{ ok: true }`. **`DELETE /api/admin/campaigns/[campaignId]`** — soft delete → `{ ok: true }`.
+
+#### 2.9.4 Construtor de Cursos — `module_items` (`lms:manage_courses` — somente `ADMIN` + 2FA)
+- **`GET /api/admin/courses/[courseId]/items`** → `{ itemsByModule }` (itens `LESSON`, `QUIZ`, `EXERCISE_LIST` e `MATERIAL` ordenados por módulo).
+- **`POST /api/admin/courses/[courseId]/items`** — união discriminada por `action`:
+  - `{ action: 'attach', moduleId: uuid, itemType: 'LESSON' | 'QUIZ' | 'EXERCISE_LIST' | 'MATERIAL', lessonId?: uuid | null, assessmentId?: uuid | null, materialId?: uuid | null }` → `201 { itemsByModule }`;
+  - `{ action: 'update_course_meta', productId: uuid, disciplineId?: uuid | null, isFreeArea: boolean, freeAccessGate?: 'PUBLIC' | 'FREE_ACCOUNT' (padrão 'PUBLIC'), categoryIds?: uuid[] (máx. 20), tagIds?: uuid[] (máx. 30) }` → `{ ok: true }`.
+- **`PATCH /api/admin/courses/[courseId]/items`** — `{ moduleId: uuid, itemId: uuid, direction: 'UP' | 'DOWN' }` → `{ itemsByModule }`.
+- **`DELETE /api/admin/courses/[courseId]/items?itemId=<uuid>`** → `{ itemsByModule }` (`itemId` ausente → `400 VALIDATION_ERROR`).
+
+#### 2.9.5 Produtos e Cursos (`lms:manage_courses` — somente `ADMIN` + 2FA)
+- **`PUT /api/admin/products/[productId]`** — `upsertProductContractSchema` com `id` da URL → `{ productId }`; o mesmo schema é aceito em `POST`/`PUT /api/admin/products` (§2.8).
+  - `{ id?: uuid, productType: 'RECORDED_COURSE' | 'DIGITAL_MATERIAL' | 'LIVE_COHORT' | 'SUBSCRIPTION_PLAN' | 'PRIVATE_LESSON_PACK', discipline: 'ITALIAN' | 'PORTUGUESE' | 'BOTH', level?: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'ALL' (padrão 'ALL'), cefrLevels?: ('A1'..'C2')[] (máx. 6, padrão []), commercialRuleId?: uuid | null, priceCents: 0..5_000_000, billingInterval?: 'ONE_TIME' | 'MONTHLY' | 'ANNUAL' (padrão 'ONE_TIME'), maxInstallments?: 1..12 (padrão 1), creditsGranted?: 0..200 (padrão 0), includesAiTutor?: boolean (padrão false), status?: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' (padrão 'PUBLISHED'), coverImagePath?, slugPt: kebab-case, titlePt: 3..180, subtitlePt: 3..320, slugIt: kebab-case, titleIt: 3..180, subtitleIt: 3..320, workloadHours?: 0..500 (padrão 10), certificateEnabled?: boolean (padrão true) }`.
+- **`PATCH /api/admin/products/[productId]`** — `updateProductStatusContractSchema` `{ status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' }` → `{ ok: true }`.
+- **`DELETE /api/admin/products/[productId]`** — soft delete (`deleted_at`, `status = 'ARCHIVED'` e slug tombstonado) → `{ ok: true }`; `404 NOT_FOUND` quando não há produto ativo com esse id.
+
+#### 2.9.6 Lixeira e Restauração (`trash`)
+- **`POST /api/admin/trash/restore`** — `restoreTrashEntityContractSchema` `{ entityType: 'PRODUCT' | 'COMMERCIAL_RULE' | 'OFFER_CAMPAIGN' | 'COUPON' | 'BLOG_POST' | 'SUPPORT_MATERIAL' | 'FREE_RESOURCE' | 'MEDIA_ASSET' | 'QUESTION' | 'ASSESSMENT' | 'DISCIPLINE' | 'CATEGORY' | 'TAG' | 'AVAILABILITY_RULE' | 'AVAILABILITY_BLOCK', id: uuid }` → `{ ok: true }`. Cada tipo delega ao serviço do respectivo domínio (permissão e 2FA do domínio: `ADMIN` + 2FA em comercial, cupons, produtos e agenda; `ADMIN` + 2FA ou `EDITOR` em blog, área gratuita, mídia, taxonomia e questões), grava `audit_logs` e responde `404 NOT_FOUND` quando a entidade não existe.
+
+---
+
+### 2.10 Complemento — Sessão, Avaliações Públicas, LMS, Checkout e Contato
+Rotas de `identity`, `assessments`, `lms`, `billing` e `content` que ainda não tinham contrato em §2. Mutações exigem mesma origem (`enforceSameOriginMutation`) e respondem `Cache-Control: no-store`; payload inválido → `400 VALIDATION_ERROR`.
+
+#### 2.10.1 Sessão, OAuth Google, 2FA, e-mail e senha (`identity`)
+- **`GET /api/auth/session`** (público) → `{ authenticated, user | null, twoFactorVerified, googleOAuthEnabled, turnstileSiteKey }` (`Cache-Control: private, no-store`); `user` é o `PublicUserProfile` (`id`, `email`, `name`, `role`, `preferredLocale`, `emailVerified`, `hasPassword`, `twoFactorEnabled`, `createdAt`).
+- **`POST /api/auth/logout`** — revoga a sessão atual (quando há token), limpa o cookie de sessão e responde `{ loggedOut: true }` (`200`) com `Clear-Site-Data: "cache"`; idempotente quando não há sessão.
+- **`POST /api/auth/2fa/setup`** (autenticado; `account:read_self`) — gera segredo TOTP e 10 backup codes; retorna `{ otpAuthUri, qrSvg, manualKey, backupCodes }` (`Cache-Control: private, no-store`). Com 2FA já ativo e sessão ainda não verificada → `403 TWO_FACTOR_REQUIRED`.
+- **`POST /api/auth/verify-email`** — `verifyEmailSchema` `{ token: string (16..256) }` → `{ verified: true }`; token inválido/expirado → `400 VALIDATION_ERROR`.
+- **`POST /api/auth/password-reset/request`** — `requestPasswordResetSchema` `{ email, locale?: 'pt' | 'it' (padrão 'pt'), turnstileToken? }` → `{ accepted: true }` para e-mail existente ou não (anti-enumeração); rate limit por IP (10 tentativas na janela de login) e Cloudflare Turnstile.
+- **`POST /api/auth/password-reset/confirm`** — `confirmPasswordResetSchema` `{ token: string (16..256), newPassword }` → `{ reset: true }`; revoga todas as sessões do usuário e limpa o cookie de sessão; token inválido/expirado → `400 VALIDATION_ERROR`.
+- **`GET /api/auth/google/start?locale=pt|it`** — inicia o OAuth Google com PKCE; grava `state` + `codeVerifier` em cookie cifrado (`HttpOnly`, `SameSite=Lax`, `maxAge` 600 s) e redireciona ao provedor. Sem configuração do Google → redirect `/{locale}/entrar?erro=google_indisponivel`.
+- **`GET /api/auth/google/callback?code&state`** — compara `state` em tempo constante, troca `code` + `codeVerifier` pelo perfil e cria a sessão (`attachSessionCookie`); redireciona para `/{locale}/conta` (ou `/{locale}/2fa` quando `requiresTwoFactor`). Falha → `/{locale}/entrar?erro=google_estado_invalido` ou `google_falha`.
+
+#### 2.10.2 Avaliações Públicas (`assessments`)
+- **`POST /api/assessments/[assessmentId]/start`** — `startAssessmentSchema` `{ courseId?: uuid | null }`; rate limit `assessmentStart` (20/dia, usuário → IP, §1); `404 NOT_FOUND` se a avaliação não estiver `PUBLISHED`. Com `courseId` o modo é `ENROLLED`: exige sessão, avaliação vinculada ao produto do curso (`403 auth.errors.forbidden` se não) e `Entitlement` ativo (ou `ADMIN` com 2FA). Sem `courseId` o modo é `FREE_AREA`: a avaliação precisa ter `isFreeArea = true` (`403 auth.errors.forbidden`) e, em `free_access_gate = 'FREE_ACCOUNT'`, sessão (`401 UNAUTHORIZED`). Retorna `AssessmentStartPayload` `{ attemptId, assessmentId, kind, contextMode, titlePt/titleIt, descriptionPt/descriptionIt, passingScorePct, questions }` (sem gabarito; em `RANDOM_PER_ATTEMPT` o sorteio ocorre aqui).
+- **`POST /api/assessments/[assessmentId]/submit`** — `submitAssessmentSchema` `{ attemptId?: uuid | null, courseId?: uuid | null, questionIds?: uuid[] (máx. 200), answers: Record<questionId, string (≤ 4000)> }`; rate limit `assessmentSubmit` (20/dia). Retorna `AssessmentSubmitResult` `{ attemptId, objectiveScorePct, passed, totalObjective, correctObjective, hasEssayQuestions, essayMode, results[] }` — objetivo corrigido no servidor; dissertativas entram na fila de correção da professora.
+
+#### 2.10.3 LMS — Progresso, Comentários, Quizzes, Tarefas e Certificados (`lms`)
+- **`POST /api/lms/lessons/[lessonId]/progress`** (autenticado; matrícula ativa) — `updateLessonProgressSchema` `{ completed: boolean, lastPositionSeconds?: 0..86400 (padrão 0) }` → `200 { completed, completedLessons, totalLessons, progressPct, certificate }`. `lessonId` inválido → `400 VALIDATION_ERROR`; sem matrícula → `403 FORBIDDEN`; aula inexistente → `404 NOT_FOUND`.
+- **`POST /api/lms/lessons/[lessonId]/comments`** (autenticado; matrícula ativa) — `createLessonCommentSchema` `{ body: string (2..2000), parentCommentId?: uuid | null }` → `201 { comment }`. Moderação (`moderateStudentText`) só para alunos: `BLOCK_SEVERE` → `422 VALIDATION_ERROR` (`lms.errors.commentBlockedModeration`); `FLAG_FOR_REVIEW` grava com `status = 'FLAGGED'` (invisível aos demais até a moderação); `ADMIN`/`EDITOR` não passam pelo filtro.
+- **`POST /api/lms/quizzes/[quizId]/attempts`** (autenticado; matrícula ativa) — `submitQuizAttemptSchema` `{ answers: Record<questionId (uuid), string (≤ 300)> }` (`.strict()` bloqueia `scorePct`/`passed` enviados pelo cliente) → `201 { result }`; idioma por `Accept-Language`.
+- **`POST /api/lms/assignments/[assignmentId]/submissions`** (autenticado; matrícula ativa) — aceita `multipart/form-data` (`submissionText` + `file`: PDF ou áudio ≤ 15 MB validado por magic bytes) ou JSON `{ submissionText }` (≤ 8000 caracteres); exige texto ou arquivo (`400 lms.errors.submissionEmpty`); autenticação antes da leitura do corpo e checagem de `Content-Length` antes do parse → `201 { submission }`.
+- **`POST /api/lms/submissions/[submissionId]/grade`** (`lms:grade_assignments` — somente `ADMIN` + 2FA; chamado pelo Estúdio a partir de `GET /api/admin/submissions`, §2.8) — `gradeAssignmentSubmissionSchema` `{ status: 'GRADED' | 'RESUBMISSION_REQUESTED', teacherFeedbackText: string (3..4000), grade?: string (≤ 32) | null }` → `{ submission }`.
+- **`POST /api/lms/courses/[courseId]/certificate`** (autenticado; matrícula ativa) — emite ou devolve o certificado existente → `201 { certificate }`; `400 VALIDATION_ERROR` (`lms.errors.certificateUnavailable`) quando o produto tem `certificate_enabled = false`; `422 VALIDATION_ERROR` (`lms.errors.courseNotCompleted`) quando há aula pendente.
+- **`GET /api/lms/certificates/[certificateId]/pdf?locale=pt|it`** (autenticado) — devolve `200 application/pdf` com `Content-Disposition: attachment; filename="..."`, `X-Content-Type-Options: nosniff` e `Cache-Control: private, no-store`; `certificateId` inválido → `400 VALIDATION_ERROR`; certificado inexistente ou revogado → `404 NOT_FOUND` (`lms.errors.certificateNotFound`); certificado de outro titular → `403 FORBIDDEN` (somente o titular ou `ADMIN` com 2FA).
+
+#### 2.10.4 Checkout e Contato (`billing` / `content`)
+- **`POST /api/checkout/preview`** (público; rate limit `checkoutPreview` 30 / 10 min, §1) — `checkoutPreviewSchema` `{ productId: uuid, cohortId?: uuid | null, couponCode?: string (≤ 40) | null, paymentMethod?: 'PIX' | 'CREDIT_CARD' | 'BOLETO' (padrão 'PIX'), installments?: 1..12 (padrão 1) }` → `{ preview: { product, cohort | null, pricing } }`; preço, cupom e vagas calculados no servidor; idioma pelo `Accept-Language`.
+- **`POST /api/checkout/sandbox-confirm`** — ativo só em modo sandbox local (HTTP sem `ASAAS_API_KEY`); fora disso `404 NOT_FOUND` antes de qualquer parse. Autenticado; `sandboxConfirmSchema` `{ providerPaymentId: string (1..160), event?: 'PAYMENT_CONFIRMED' | 'PAYMENT_REFUNDED' (padrão 'PAYMENT_CONFIRMED') }` → `{ confirmed: true, ... }`.
+- **`POST /api/contact`** — `contactFormSchema` `{ name: 2..120, email, locale?: 'pt' | 'it' (padrão 'pt'), subject: 3..140, message: 10..2000, turnstileToken? }` → `201 { received: true }`; rate limit por IP (5 tentativas / 15 min com lockout de 15 min) e Cloudflare Turnstile.
+
+---
+
+### 2.11 Inventário Completo das Rotas HTTP (106/106)
+
+Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139 handlers exportados). O Squad Audit 26/12 contou 104 porque `/api/admin/contacts` e `/api/admin/orders` entraram na Etapa 2 — ambos já contratados em §2.8. Cada linha aponta a seção onde estão os métodos, o payload Zod, o acesso e as respostas; nenhuma rota fica sem seção.
+
+| Rota | Métodos | Contrato |
+| :--- | :--- | :--- |
+| `/api/account/lgpd/delete` | `POST` | §2.2 |
+| `/api/account/lgpd/export` | `POST` | §2.2 |
+| `/api/admin/ai-tutor/documents` | `GET`, `POST` | §2.7 |
+| `/api/admin/ai-tutor/reindex` | `POST` | §2.7 |
+| `/api/admin/assessments` | `GET`, `POST` | §2.9.1 |
+| `/api/admin/assessments/[assessmentId]` | `DELETE`, `PUT` | §2.9.1 |
+| `/api/admin/assessments/draw` | `POST` | §2.9.1 |
+| `/api/admin/audit-logs` | `GET` | §2.8 |
+| `/api/admin/blog` | `GET`, `POST` | §2.8 |
+| `/api/admin/blog/[postId]` | `DELETE`, `PUT` | §2.8 |
+| `/api/admin/booking/blocks` | `POST` | §2.6 |
+| `/api/admin/booking/blocks/[blockId]` | `DELETE` | §2.6 |
+| `/api/admin/booking/policy` | `PUT` | §2.6 |
+| `/api/admin/booking/rules` | `POST` | §2.6 |
+| `/api/admin/booking/rules/[ruleId]` | `DELETE` | §2.6 |
+| `/api/admin/booking/schedule` | `GET` | §2.6 |
+| `/api/admin/campaigns` | `GET`, `POST` | §2.9.3 |
+| `/api/admin/campaigns/[campaignId]` | `DELETE`, `PATCH`, `PUT` | §2.9.3 |
+| `/api/admin/cohorts` | `POST`, `PUT` | §2.8 |
+| `/api/admin/comments` | `GET` | §2.8 |
+| `/api/admin/comments/[commentId]` | `PATCH` | §2.8 |
+| `/api/admin/commercial-rules` | `GET`, `POST` | §2.9.3 |
+| `/api/admin/commercial-rules/[ruleId]` | `DELETE`, `PUT` | §2.9.3 |
+| `/api/admin/contacts` | `GET` | §2.8 |
+| `/api/admin/coupons` | `GET`, `POST` | §2.8 |
+| `/api/admin/coupons/[couponId]` | `DELETE`, `PATCH`, `PUT` | §2.8 |
+| `/api/admin/courses` | `GET` | §2.8 |
+| `/api/admin/courses/[courseId]/items` | `DELETE`, `GET`, `PATCH`, `POST` | §2.9.4 |
+| `/api/admin/courses/[courseId]/modules` | `POST` | §2.8 |
+| `/api/admin/courses/lessons` | `POST`, `PUT` | §2.8 |
+| `/api/admin/dashboard` | `GET` | §2.8 |
+| `/api/admin/enrollments/[entitlementId]` | `PATCH` | §2.8 |
+| `/api/admin/enrollments/manual` | `POST` | §2.8 |
+| `/api/admin/essays` | `GET` | §2.9.1 |
+| `/api/admin/essays/[answerId]/grade` | `POST` | §2.9.1 |
+| `/api/admin/free-resources` | `GET`, `POST` | §2.8 |
+| `/api/admin/free-resources/[resourceId]` | `DELETE`, `PUT` | §2.8 |
+| `/api/admin/integrations/ai` | `GET` | §2.7 |
+| `/api/admin/integrations/ai/providers/[provider]` | `DELETE`, `PUT` | §2.7 |
+| `/api/admin/integrations/ai/providers/[provider]/test` | `POST` | §2.7 |
+| `/api/admin/integrations/ai/settings` | `PUT` | §2.7 |
+| `/api/admin/integrations/media/[provider]` | `DELETE`, `PUT` | §2.8 |
+| `/api/admin/materials` | `GET`, `POST` | §2.9.2 |
+| `/api/admin/materials/[materialId]` | `DELETE`, `PUT` | §2.9.2 |
+| `/api/admin/media` | `GET` | §2.8 |
+| `/api/admin/media/[assetId]` | `DELETE` | §2.8 |
+| `/api/admin/media/stock/import` | `POST` | §2.8 |
+| `/api/admin/media/stock/preview` | `GET` | §2.8 |
+| `/api/admin/media/stock/search` | `GET` | §2.8 |
+| `/api/admin/media/upload` | `POST` | §2.8 |
+| `/api/admin/orders` | `GET` | §2.8 |
+| `/api/admin/products` | `POST`, `PUT` | §2.8 |
+| `/api/admin/products/[productId]` | `DELETE`, `PATCH`, `PUT` | §2.9.5 |
+| `/api/admin/questions` | `GET`, `POST` | §2.8 · §2.9.1 |
+| `/api/admin/questions/[questionId]` | `DELETE`, `PUT` | §2.9.1 |
+| `/api/admin/settings` | `GET`, `PUT` | §2.8 |
+| `/api/admin/students` | `GET` | §2.8 |
+| `/api/admin/submissions` | `GET` | §2.8 |
+| `/api/admin/taxonomy` | `GET` | §2.9.2 |
+| `/api/admin/taxonomy/categories` | `POST` | §2.9.2 |
+| `/api/admin/taxonomy/categories/[id]` | `DELETE`, `PUT` | §2.9.2 |
+| `/api/admin/taxonomy/disciplines` | `POST` | §2.9.2 |
+| `/api/admin/taxonomy/disciplines/[id]` | `DELETE`, `PUT` | §2.9.2 |
+| `/api/admin/taxonomy/tags` | `POST` | §2.9.2 |
+| `/api/admin/taxonomy/tags/[id]` | `DELETE`, `PUT` | §2.9.2 |
+| `/api/admin/trash/restore` | `POST` | §2.9.6 |
+| `/api/admin/users/[userId]/role` | `PATCH` | §2.8 |
+| `/api/ai-tutor/chat` | `POST` | §2.7 |
+| `/api/ai-tutor/conversations` | `GET` | §2.7 |
+| `/api/ai-tutor/conversations/[conversationId]` | `GET` | §2.7 |
+| `/api/assessments/[assessmentId]/start` | `POST` | §2.10.2 |
+| `/api/assessments/[assessmentId]/submit` | `POST` | §2.10.2 |
+| `/api/auth/2fa/setup` | `POST` | §2.10.1 |
+| `/api/auth/2fa/verify` | `POST` | §2.2 |
+| `/api/auth/google/callback` | `GET` | §2.10.1 |
+| `/api/auth/google/start` | `GET` | §2.10.1 |
+| `/api/auth/login` | `POST` | §2.2 |
+| `/api/auth/logout` | `POST` | §2.10.1 |
+| `/api/auth/password-reset/confirm` | `POST` | §2.10.1 |
+| `/api/auth/password-reset/request` | `POST` | §2.10.1 |
+| `/api/auth/register` | `POST` | §2.2 |
+| `/api/auth/session` | `GET` | §2.10.1 |
+| `/api/auth/verify-email` | `POST` | §2.10.1 |
+| `/api/booking/[bookingId]/cancel` | `POST` | §2.6 |
+| `/api/booking/[bookingId]/reschedule` | `POST` | §2.6 |
+| `/api/booking/my-bookings` | `GET` | §2.6 |
+| `/api/booking/reserve` | `POST` | §2.6 |
+| `/api/booking/slots` | `GET` | §2.6 |
+| `/api/certificates/verify/[verificationCode]` | `GET` | §2.5 |
+| `/api/checkout/preview` | `POST` | §2.10.4 |
+| `/api/checkout/sandbox-confirm` | `POST` | §2.10.4 |
+| `/api/checkout/session` | `POST` | §2.3 |
+| `/api/contact` | `POST` | §2.10.4 |
+| `/api/free-resources/[id]/download` | `GET` | §2.4 |
+| `/api/health` | `GET` | §2.1 |
+| `/api/lms/assignments/[assignmentId]/submissions` | `POST` | §2.10.3 |
+| `/api/lms/attachments/[attachmentId]/download` | `GET` | §2.4 |
+| `/api/lms/certificates/[certificateId]/pdf` | `GET` | §2.10.3 |
+| `/api/lms/courses/[courseId]/certificate` | `POST` | §2.10.3 |
+| `/api/lms/lessons/[lessonId]/comments` | `POST` | §2.10.3 |
+| `/api/lms/lessons/[lessonId]/progress` | `POST` | §2.10.3 |
+| `/api/lms/quizzes/[quizId]/attempts` | `POST` | §2.10.3 |
+| `/api/lms/submissions/[submissionId]/grade` | `POST` | §2.8 · §2.10.3 |
+| `/api/media/[assetId]` | `GET` | §2.8 |
+| `/api/privacy/consent` | `POST` | §2.2 |
+| `/api/webhooks/asaas` | `POST` | §2.3 |
+

@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requestPasswordResetSchema } from "@/application/contracts/identity.contracts";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import {
   enforceSameOriginMutation,
   errorToJsonResponse,

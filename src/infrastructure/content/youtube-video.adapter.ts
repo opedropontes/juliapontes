@@ -1,8 +1,7 @@
 import type { VideoProvider } from "@/domain/content/types";
+import { YOUTUBE_ID_REGEX } from "@/domain/media/media-embed";
 import type { VideoProviderPort } from "@/domain/ports/content.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
-
-const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/u;
 
 /**
  * Adaptador de vídeo v1 (`ADR-0003` / `DT-01`).

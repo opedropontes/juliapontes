@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -31,13 +32,7 @@ export function PasswordResetClient({
   const [done, setDone] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   async function handleRequestReset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -112,7 +107,7 @@ export function PasswordResetClient({
             </EditorialCallout>
             <Link
               href="/entrar"
-              className="inline-flex w-fit rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)]"
+              className="inline-flex w-fit rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)]"
             >
               {t("auth.passwordReset.backToLogin")}
             </Link>
@@ -127,13 +122,13 @@ export function PasswordResetClient({
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="reset-new-password"
-                className="text-sm font-medium text-[var(--color-primary)]"
+                className="text-body font-medium text-[var(--color-primary)]"
               >
                 {t("auth.passwordReset.newPasswordLabel")}
               </label>
               <ul
                 id="reset-password-rules"
-                className="list-disc space-y-0.5 pl-4 text-xs text-[var(--color-secondary)]"
+                className="list-disc space-y-0.5 pl-4 text-meta text-[var(--color-secondary)]"
               >
                 <li>{t("auth.register.passwordRuleLength")}</li>
                 <li>{t("auth.register.passwordRuleCase")}</li>
@@ -201,7 +196,7 @@ export function PasswordResetClient({
           </EditorialCallout>
           <Link
             href="/entrar"
-            className="text-sm font-medium text-[var(--color-brand-accent)] underline underline-offset-4"
+            className="text-body font-medium text-[var(--color-brand-accent)] underline underline-offset-4"
           >
             {t("auth.passwordReset.backToLogin")}
           </Link>
@@ -214,7 +209,7 @@ export function PasswordResetClient({
           className="flex flex-col gap-5"
         >
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="reset-email" className="text-sm font-medium text-[var(--color-primary)]">
+            <label htmlFor="reset-email" className="text-body font-medium text-[var(--color-primary)]">
               {t("auth.login.emailLabel")}
             </label>
             <input

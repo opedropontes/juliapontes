@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createAiTutorContainer } from "@/application/ai-tutor/container";
+import { createAiTutorContainer } from "@/infrastructure/bootstrap/ai-tutor.container";
 import { upsertAiProviderCredentialSchema } from "@/application/contracts/ai-tutor.contracts";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { AI_PROVIDER_IDS, type AiProviderId } from "@/domain/ai-tutor/types";
 import { createAppError } from "@/domain/shared/result";
 import {

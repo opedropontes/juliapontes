@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
-import { createCatalogBillingContainer } from "@/application/billing/container";
-import { createContentContainer } from "@/application/content/container";
+import { createCatalogBillingContainer } from "@/infrastructure/bootstrap/billing.container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { parseEnv } from "@/application/env";
 
 export const dynamic = "force-dynamic";

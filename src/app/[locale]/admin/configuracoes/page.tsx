@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createAdminContainer } from "@/application/admin/container";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
 import { AdminSettingsClient } from "@/components/admin/AdminSettingsClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";

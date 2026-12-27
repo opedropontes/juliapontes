@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminContainer } from "@/application/admin/container";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
 import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";
 import { withRouteHandler } from "@/infrastructure/http/route-handler";
 

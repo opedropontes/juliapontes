@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createContentContainer } from "@/application/content/container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { contactFormSchema } from "@/application/contracts/content.contracts";
 import {
   enforceSameOriginMutation,

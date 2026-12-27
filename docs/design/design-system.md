@@ -60,16 +60,18 @@ Apenas **2 famílias principais** (subconjuntos `latin` via `next/font/google`, 
 - **Editorial & Leitura (`font-serif`):** **`Source Serif 4`** (Adobe — padrão ouro para leitura literária/acadêmica prolongada em tela, com itálico genuíno onde expressões em italiano no meio do português brilham naturalmente e diacríticos perfeitos).
 - **Interface, Controles, Tabelas & Códigos (`font-sans`):** **`IBM Plex Sans`** (Bold Monday / IBM — humanista-precisa, legibilidade exemplar em tamanhos pequenos, acentuação latina impecável `à è é ì ò ù ç ã õ` e **`tabular-nums` (`tnum`)** nativo para preços BRL, duração de aulas, grade de horários 1-a-1 e códigos de certificado `JP-2026-XXXX`).
 
-| Token | Família | Tamanho | Altura de Linha | Peso | Uso |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| `Display/Editorial` | Source Serif 4 | `40px` | `46px` (`1.15`) | `500` | Abertura assimétrica da Home e títulos principais |
-| `Heading/Section` | Source Serif 4 | `28px` | `34px` (`1.21`) | `500` | Seções institucionais, subtítulos de artigo e cabeçalhos |
-| `Reading/Body` | Source Serif 4 | `18px` | `30px` (`1.67`) | `400` | Corpo de leitura longa (Blog, ensaios, notas de aula — 62–68 chars) |
-| `Heading/Block` | IBM Plex Sans | `18px` | `24px` (`1.33`) | `600` | Títulos de blocos funcionais, painéis e formulários |
-| `UI/Body` | IBM Plex Sans | `14px` | `22px` (`1.57`) | `400/500` | Interface EAD, Admin, chat Tutor IA, formulários (`tabular-nums`) |
-| `UI/Meta & Eyebrow` | IBM Plex Sans | `12px` | `16px` (`1.33`) | `500/600` | Rubricas (`uppercase`, `tracking: 1.2px`), metadados, citações RAG, tags |
+| Token | Token CSS (`docs/design/tokens.css`) | Família | Tamanho | Altura de Linha | Peso | Uso |
+| :--- | :--- | :--- | :---: | :---: | :---: | :--- |
+| `Display/Editorial` | `--text-display` · `text-display` | Source Serif 4 | `40px` | `46px` (`1.15`) | `500` | Abertura assimétrica da Home e títulos principais (`h1` das páginas) |
+| `Heading/Section` | `--text-section` · `text-section` | Source Serif 4 | `28px` | `34px` (`1.21`) | `500` | Seções institucionais, subtítulos de artigo e cabeçalhos (`h2`) |
+| `Reading/Body` | `--text-reading` · `text-reading` | Source Serif 4 | `18px` | `30px` (`1.67`) | `400` | Corpo de leitura longa (Blog, ensaios, notas de aula — 62–68 chars) |
+| `Heading/Block` | `--text-block` · `text-block` | IBM Plex Sans | `18px` | `24px` (`1.33`) | `600` | Títulos de blocos funcionais, painéis e formulários |
+| `UI/Body` | `--text-body` · `text-body` | IBM Plex Sans | `14px` | `22px` (`1.57`) | `400/500` | Interface EAD, Admin, chat Tutor IA, formulários (`tabular-nums`) |
+| `UI/Meta & Eyebrow` | `--text-meta` · `text-meta` | IBM Plex Sans | `12px` | `16px` (`1.33`) | `500/600` | Rubricas (`uppercase`, `tracking: 1.2px`), metadados, citações RAG, tags, chips e badges |
 
-> **Arquivos sincronizados da Fase 1:** [`juliapontes.figcraft`](./juliapontes.figcraft) (fonte visual e componentes com variantes) e [`tokens.css`](./tokens.css) (variáveis CSS/Tailwind v4 exportadas do FigCraft).
+> **Escala fechada (6 tokens, nenhum tamanho fora da escala):** os utilitários `text-display/section/reading/block/body/meta` são a única tipografia em `src/` — os nomes genéricos do Tailwind (`text-xs`, `text-sm`, `text-base`, `text-2xl`, `text-4xl`…) e valores arbitrários (`text-[11px]`, `text-[10px]`, `text-[1.75rem]`…) são proibidos e há guarda em `tests/unit/design-tokens-guard.test.ts`. O `h1` das páginas públicas usa `text-display` (40px); o título da topbar do Estúdio Admin usa `text-block`/`text-section`. Exceção: o controle de conforto de leitura (`A- / A / A+`, §2) multiplica a escala via `--jp-reading-size`. A família tipográfica usa `font-serif` / `font-sans`.
+>
+> **Arquivos sincronizados:** [`juliapontes.figcraft`](./juliapontes.figcraft) (fonte visual e componentes com variantes) e [`tokens.css`](./tokens.css) — **fonte única de tokens** (variáveis CSS/Tailwind v4 + escalas `--text-*`/`--radius-*` + identidade do Estúdio Admin), importado por `src/app/globals.css` (`@import "../../docs/design/tokens.css"`). Nenhum token é redeclarado em `globals.css`.
 
 ---
 
@@ -93,6 +95,32 @@ Regra de contenção cromática: **90% superfícies neutras orgânicas de papel/
 | `status.warning` | `#865310` (bg `#FBF1DF`) | idem | `#E3B261` (bg `#302311`) | Renovação, janela 24h de reagendamento |
 | `status.danger` | `#9A2626` (bg `#FAE9E9`) | idem | `#EB8080` (bg `#351919`) | Erro de validação, cancelamento |
 
+### 4.1 Identidade do Estúdio Admin — "Caderno Modular" (Opção 4, Fase 9)
+
+O Estúdio Administrativo (`/admin/**`, escopado em `.jp-admin-studio`) tem identidade própria de **caderno modular**: fundo cinza-papel, cartões claros, azul-tinta italiano e acentos terracota/verde-oliva. A paleta vive em `docs/design/tokens.css` (blocos `.jp-admin-studio`), que publica também os aliases `--color-*` → `--admin-*` para os componentes compartilhados herdarem o tema **sem alterar** o site público nem a Área do Aluno.
+
+| Token do Estúdio | Tema `Claro` | Tema `Sépia` | Tema `Escuro` | Papel semântico |
+| :--- | :---: | :---: | :---: | :--- |
+| `--admin-bg` | `#F1F0EC` | `#ECE4D5` | `#13161A` | Fundo do Estúdio (canvas) |
+| `--admin-surface` | `#FFFFFF` | `#FAF6EC` | `#1B1F25` | Cartões, painéis e superfícies elevadas |
+| `--admin-surface-muted` | `#F7F6F2` | `#F2E9D8` | `#232830` | Faixas internas, cabeçalhos de tabela, hovers |
+| `--admin-border` | `#E5E3DC` | `#D9CCB6` | `#2E343F` | Fios e bordas estruturais |
+| `--admin-text` | `#1A1D21` | `#241D15` | `#ECEFF4` | Texto principal |
+| `--admin-text-muted` | `#545B64` | `#5E5142` | `#A8B0BC` | Metadados, legendas e rótulos |
+| `--admin-accent` (Azul Tinta) | `#213A57` | `#213A57` | `#8BB4E3` | Ação primária, foco e links do Estúdio |
+| `--admin-accent-hover` | `#182B42` | `#172A40` | `#A5C6EC` | Hover de ação primária |
+| `--admin-on-accent` | `#FFFFFF` | `#FAF6EC` | `#11161D` | Texto/ícone sobre acento (≥ 4.5:1 em todos os temas) |
+| `--admin-accent-soft` | `#EBF0F6` | `#E4E9EE` | `#1F2B3A` | Fundo suave de destaque/informação |
+| `--admin-alert` (Terracota) | `#A63D26` | `#9A3822` | `#EC927A` | Erro, exclusão, alerta |
+| `--admin-alert-soft` | `#FBF0ED` | `#F7E6E0` | `#311F1B` | Fundo suave de erro/alerta |
+| `--admin-positive` (Verde Oliva) | `#265D43` | `#24573F` | `#6DC496` | Sucesso, publicado, ativo |
+| `--admin-positive-soft` | `#EAF4EF` | `#E4EFE9` | `#182D23` | Fundo suave de sucesso |
+
+- **Exceções deliberadas do Estúdio (documentadas):**
+  1. `--admin-surface: #FFFFFF` no tema `Claro` é permitido — os cartões claros do "Caderno Modular" ficam sobre `--admin-bg` (`#F1F0EC`), nunca em blocos extensos de leitura (a regra de "zero `#FFFFFF`" do §2 vale para o texto do site/EAD);
+  2. o Estúdio **não** redefine `status.warning` — avisos usam os tokens globais `--color-warning-text`/`--color-warning-bg` (definidos apenas no `@theme`, fora dos aliases do Estúdio);
+  3. sombras e overlays do Estúdio usam `--admin-shadow`, `--admin-shadow-elevated` e `--admin-overlay` (§5); o tema do sistema (`prefers-color-scheme: dark` sem `data-theme`) tem bloco próprio `:root:not([data-theme]) .jp-admin-studio`.
+
 ---
 
 ## 5. Grid Editorial, Ritmo e Proporções
@@ -102,8 +130,18 @@ Regra de contenção cromática: **90% superfícies neutras orgânicas de papel/
   - **Público / Editorial:** contêiner `1240px` em 12 colunas com **composições assimétricas** (ex.: coluna de índice/rubrica `3 col` + conteúdo principal `9 col`, ou texto principal `7 col` + notas marginais `4 col`), separados por fios finos `1px` horizontais e verticais discretos;
   - **Artigo de Blog:** coluna central de leitura `680px` + margem lateral direita `240px` para notas gramaticais/índice (em mobile, notas recolhíveis inline);
   - **Workspace EAD & Admin:** largura fluida até `1480px`, margens enxutas (`16px–24px`), painéis redimensionáveis/recolhíveis para maximizar área de vídeo/leitura/edição.
-- **Raios (`border-radius`) contidos e precisos:** `4px` (inputs, botões, linhas de tabela), `8px` (containers principais, modais, player), `9999px` (somente pequenas tags de idioma `PT | IT` e nível `A1–C1`).
-- **Elevação:** padrão **flat com `1px solid border.hairline`**; sombra sutil quente (`0 4px 16px rgba(28, 25, 23, 0.08)`) reservada exclusivamente a elementos flutuantes reais (modais, dropdowns, banner de cookies e toasts).
+- **Raios (`border-radius`) contidos e tokenizados —** nenhum valor literal fora dos tokens em `src/` (guarda em `tests/unit/design-tokens-guard.test.ts`):
+
+| Token (`docs/design/tokens.css`) | Utilitário | Valor | Uso |
+| :--- | :--- | :---: | :--- |
+| `--radius-sm` | `rounded-sm` | `4px` | Inputs, botões, chips e linhas de tabela do site público e da Área do Aluno |
+| `--radius-md` | `rounded-md` | `8px` | Containers, modais, player e controles secundários (público/EAD) |
+| `--radius-control` | `rounded-control` | `10px` | Inputs, botões e controles do Estúdio Admin ("Caderno Modular") |
+| `--radius-card` | `rounded-card` | `12px` | Cards, tabelas, toasts, tooltips e drawers do Estúdio Admin |
+| `--radius-bento` | `rounded-bento` | `16px` | Cards-bento do dashboard e do hub do Estúdio Admin (`.jp-bento-card`) |
+| `--radius-pill` | `rounded-pill` | `999px` | Tags de idioma `PT | IT`, níveis `A1–C1`, badges e avatares |
+
+- **Elevação tokenizada:** padrão **flat com `1px solid border.hairline`**; sombras vivem em `tokens.css` e são reservadas a elementos flutuantes reais — `--shadow-dialog` (modais `<dialog>`), `--shadow-toast` (toasts), `--shadow-banner` (banner de cookies); overlays `--overlay-backdrop` (modais) e `--overlay-drawer` (drawer mobile). No Estúdio Admin: `--admin-shadow` (cards `.jp-bento-card`) e `--admin-shadow-elevated` (drawers, toasts, tooltips), com overlay `--admin-overlay`.
 
 ---
 
@@ -138,9 +176,11 @@ Todos os componentes abaixo serão construídos no FigCraft com **Variants** e *
    - `AiTutorSidePanel` (**painel lateral acoplável**, nunca balão flutuante — exibe cota diária restante, citações clicáveis da base da Júlia e aviso pedagógico)
    - `SingleScreenBooking` (calendário + horários no fuso local com `tabular-nums` + badge Zoom/Meet + saldo de créditos e ação imediata)
    - `CertificateSheet` (layout diplomático editorial com QR Code e código `IBM Plex Mono`)
-4. **Estúdio Admin da Júlia (`admin/`):**
+4. **Estúdio Admin da Júlia (`admin/`) — identidade "Caderno Modular" (`.jp-admin-studio`, §4.1):**
+   - `AdminStudioShell` / `AdminStudioFrame`: rail lateral flutuante colapsável (`240px ↔ 76px`), topbar com `ReadingThemeControl variant="studio"`, título `h1` em `text-section` e drawer `<dialog>` nativo no mobile;
    - `AdminRail` (navegação agrupada por permissão RBAC)
-   - `MetricStrip` (faixa limpa de métricas operacionais/financeiras com `tabular-nums`, sem poluição de widgets)
+   - `MetricStrip` (faixa limpa de métricas operacionais/financeiras com `tabular-nums`, sem poluição de widgets; KPIs em `text-section`)
+   - Primitivos do Estúdio (`admin/ui/`): `HelpTooltip`, `ModuleSwitch`, `SegmentedControl`, `SideDrawer`, `EmptyStateCard`, `AdminToast`, `ConfirmInlineAction`, `AdminBreadcrumb`, `AdminPagination`, `AdminSearchableEntityPicker`, `AdminInlineFormPanel` — todos em `.jp-bento-card`/`--radius-card`/`--radius-control` e sombras `--admin-shadow*`;
    - `TiptapStudioEditor` (editor calmo com indicador de *autosave*, blocos didáticos de tabela de conjugação/áudio/nota marginal, edição paralela `PT-BR | IT` e toggle "Usar esta aula no Tutor de Idiomas")
    - `MediaLibraryModal` (seletor unificado com 3 abas: *Meus Arquivos*, *Enviar Arquivo* e *Banco Gratuito — Unsplash · Pexels · Pixabay*, filtros de fotos/vídeos curtos/ilustrações, descrição acessível `PT/IT` e atribuição automática de crédito)
    - `SplitGradingView` (tela dividida: entrega do aluno à esquerda + correção/nota/áudio da Júlia à direita)

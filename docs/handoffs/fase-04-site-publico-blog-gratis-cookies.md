@@ -44,3 +44,25 @@
 1. **Reutilizar `SiteHeader` / `SiteFooter` e os primitivos de `src/components/ui/`** nas novas páginas `/cursos` (catálogo unificado dos 5 formatos) e `/checkout`, adicionando link direto de **Cursos & Materiais** na navegação do `SiteHeader` quando o catálogo entrar no ar.
 2. **Nenhuma dívida técnica nova aberta:** `DT-01` (YouTube → Bunny/Cloudflare Stream) e `DT-02` (Asaas BRL → Stripe EUR/USD) revisadas em `docs/planning/dividas-tecnicas.md` e permanecem `aberta`.
 3. **Atenção crítica na Fase 5:** manter **SAQ-A estrito** (zero PAN/CVV no servidor), lock transacional `SELECT ... FOR UPDATE` para vagas de `cohorts`, validação `crypto.timingSafeEqual` no header `asaas-access-token` e tabela `payment_webhook_events` com constraint única para idempotência absoluta.
+
+---
+
+## 4. Como verificar
+
+Pré-requisitos: `docker compose up -d`, `npm run db:migrate` e `npm run db:seed` para os itens 3–5 (ver [`README.md`](../../README.md#como-rodar-localmente)).
+
+1. **Domínio, contratos e consentimento:** `npx vitest run tests/unit/content.test.ts tests/contract/content-contracts.test.ts tests/contract/i18n-parity.test.ts` → 3 arquivos / 9 testes verdes (fallback PT→IT, cookie de consentimento de 6 meses, `youtube-nocookie.com`, `access_gate` e rate limit do contato).
+2. **Migração `0002`:** `grep -c 'CREATE TABLE' drizzle/0002_content_module.sql` → `6` tabelas (`blog_posts`, `blog_post_translations`, `free_resources`, `free_resource_translations`, `site_settings`, `contact_messages`).
+3. **Integração PostgreSQL real:** `DATABASE_URL=$(grep '^DATABASE_URL=' .env.local | cut -d= -f2-) npm run test:integration -- tests/integration/content.integration.test.ts` → 1 teste verde (blog bilíngue com fallback, `access_gate`, contato e consentimento).
+4. **E2E + privacidade:** `npm run test:e2e -- tests/e2e/content-and-privacy.spec.ts` → 2 cenários verdes (0 cookies não essenciais e 0 requisições ao YouTube/rastreadores antes do aceite e após recusa; Blog com fallback, download público/bloqueado, Contato e Sitemap; `axe-core` sem violações críticas/sérias).
+5. **Páginas e sitemap:** com `npm run dev`, abrir `/pt` e `/it` (Home, `/sobre`, `/blog`, `/blog/[slug]`, `/gratis`, `/contato`, `/privacidade`, `/cookies`, `/termos`) e `curl -s http://localhost:3000/sitemap.xml` → URLs nos dois idiomas com `hreflang`.
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` e `DT-02`: `aberta`, sem gatilho atingido; nenhuma dívida nova aberta na Fase 4.
+- **Pendências:** nenhuma aberta nesta fase.
+- **Próxima fase:** Fase 5 (`#6` — Catálogo Unificado, Checkout Asaas SAQ-A e Entitlements).

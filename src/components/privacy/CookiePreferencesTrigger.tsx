@@ -18,7 +18,7 @@ export function CookiePreferencesTrigger({ label, className = "" }: CookiePrefer
       onClick={openPreferencesModal}
       className={
         className ||
-        "cursor-pointer text-left text-xs font-medium text-[var(--color-primary)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
+        "inline-flex min-h-6 cursor-pointer items-center text-left text-meta font-medium text-[var(--color-primary)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
       }
     >
       {label}

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eContactMessage } from "./db-cleanup";
 
 const TRACKER_OR_YOUTUBE_HOSTS = [
@@ -82,7 +83,7 @@ test.describe("Site Público, Blog, Área Gratuita e Privacidade ANPD/Garante (F
 
     const gratisAudit = await new AxeBuilder({ page }).analyze();
     expect(
-      gratisAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      blockingAxeViolations(gratisAudit.violations),
     ).toEqual([]);
 
     // 4. Reabre preferências pelo rodapé (<dialog> nativo) e valida controles
@@ -122,7 +123,7 @@ test.describe("Site Público, Blog, Área Gratuita e Privacidade ANPD/Garante (F
 
     const articleAudit = await new AxeBuilder({ page }).analyze();
     expect(
-      articleAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      blockingAxeViolations(articleAudit.violations),
     ).toEqual([]);
 
     // 2. Área Gratuita: download PUBLIC funciona (PDF) e FREE_ACCOUNT bloqueia sem sessão (401)
@@ -142,7 +143,7 @@ test.describe("Site Público, Blog, Área Gratuita e Privacidade ANPD/Garante (F
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     const aboutAudit = await new AxeBuilder({ page }).analyze();
     expect(
-      aboutAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      blockingAxeViolations(aboutAudit.violations),
     ).toEqual([]);
 
     await page.goto("/pt/contato");

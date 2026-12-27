@@ -59,11 +59,11 @@ export function AdminInlineFormPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-border)] pb-3">
         <div>
-          <h3 className="text-base font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
+          <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
             {title}
-          </h3>
+          </h2>
           {subtitle ? (
-            <p className="mt-0.5 text-xs text-[var(--admin-text-muted)]">{subtitle}</p>
+            <p className="mt-0.5 text-meta text-[var(--admin-text-muted)]">{subtitle}</p>
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">

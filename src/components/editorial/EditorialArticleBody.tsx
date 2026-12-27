@@ -10,6 +10,8 @@ import type { EditorialBlock } from "@/domain/content/types";
 export interface EditorialArticleBodyProps {
   readonly blocks: readonly EditorialBlock[];
   readonly richContent?: Readonly<Record<string, unknown>> | null;
+  /** Texto do `<caption>` invisível das tabelas do editor rico (issue #52). */
+  readonly richTableCaption?: string;
 }
 
 /**
@@ -18,14 +20,21 @@ export interface EditorialArticleBodyProps {
  * - Notas marginais (*sidenotes*) na coluna lateral direita no desktop e expansíveis no mobile;
  * - Tabelas comparativas PT / IT e Modo Foco (`F`).
  */
-export function EditorialArticleBody({ blocks, richContent }: EditorialArticleBodyProps) {
+export function EditorialArticleBody({
+  blocks,
+  richContent,
+  richTableCaption,
+}: EditorialArticleBodyProps) {
   const [focusMode, setFocusMode] = useState(false);
 
   if (richContent && (richContent as { type?: string }).type === "doc") {
     return (
       <div className="flex flex-col gap-8">
         <ReadingComfortBar onFocusModeChange={setFocusMode} />
-        <RichContentRenderer doc={richContent as unknown as RichTextDoc} />
+        <RichContentRenderer
+          doc={richContent as unknown as RichTextDoc}
+          tableCaption={richTableCaption}
+        />
       </div>
     );
   }
@@ -43,7 +52,7 @@ export function EditorialArticleBody({ blocks, richContent }: EditorialArticleBo
             return (
               <Tag
                 key={key}
-                className="max-w-[68ch] pt-3 font-[family-name:var(--font-serif)] text-2xl font-medium leading-snug text-[var(--color-primary)]"
+                className="max-w-[68ch] pt-3 font-serif text-section font-medium leading-snug text-[var(--color-primary)]"
               >
                 {block.text}
               </Tag>
@@ -54,11 +63,11 @@ export function EditorialArticleBody({ blocks, richContent }: EditorialArticleBo
             return (
               <blockquote
                 key={key}
-                className="max-w-[68ch] border-l-2 border-[var(--color-brand-primary)] pl-5 font-[family-name:var(--font-serif)] text-xl italic leading-relaxed text-[var(--color-primary)]"
+                className="max-w-[68ch] border-l-2 border-[var(--color-brand-primary)] pl-5 font-serif text-reading italic leading-relaxed text-[var(--color-primary)]"
               >
                 <p>{block.text}</p>
                 {block.attribution ? (
-                  <footer className="mt-2 font-[family-name:var(--font-sans)] text-xs not-italic text-[var(--color-secondary)]">
+                  <footer className="mt-2 font-sans text-meta not-italic text-[var(--color-secondary)]">
                     — {block.attribution}
                   </footer>
                 ) : null}
@@ -87,7 +96,7 @@ export function EditorialArticleBody({ blocks, richContent }: EditorialArticleBo
             if (!safeSrc) return null;
             return (
               <figure key={key} className="max-w-[68ch]">
-                <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
+                <div className="overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
                   {block.kind === "VIDEO_CLIP" ? (
                     <video
                       src={safeSrc}
@@ -107,7 +116,7 @@ export function EditorialArticleBody({ blocks, richContent }: EditorialArticleBo
                   )}
                 </div>
                 {block.caption || block.credit ? (
-                  <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-secondary)]">
+                  <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 text-meta text-[var(--color-secondary)]">
                     <span>{block.caption ?? ""}</span>
                     {block.credit ? <span className="italic">{block.credit}</span> : null}
                   </figcaption>
@@ -119,14 +128,15 @@ export function EditorialArticleBody({ blocks, richContent }: EditorialArticleBo
           if (block.type === "comparisonTable") {
             return (
               <figure key={key} className="max-w-[68ch] overflow-x-auto">
-                <figcaption className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-secondary)]">
+                <figcaption className="mb-2 text-meta font-semibold uppercase tracking-[0.08em] text-[var(--color-secondary)]">
                   {block.caption}
                 </figcaption>
-                <table className="w-full border-collapse rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] text-left text-sm">
-                  <thead className="border-b border-[var(--color-hairline)] bg-[var(--color-subtle)] text-xs uppercase tracking-wide text-[var(--color-secondary)]">
+                <table className="w-full border-collapse rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] text-left text-body">
+                  <caption className="visually-hidden">{block.caption}</caption>
+                  <thead className="border-b border-[var(--color-hairline)] bg-[var(--color-subtle)] text-meta uppercase tracking-wide text-[var(--color-secondary)]">
                     <tr>
-                      <th className="px-4 py-2.5 font-semibold">{block.leftHeader}</th>
-                      <th className="px-4 py-2.5 font-semibold">{block.rightHeader}</th>
+                      <th scope="col" className="px-4 py-2.5 font-semibold">{block.leftHeader}</th>
+                      <th scope="col" className="px-4 py-2.5 font-semibold">{block.rightHeader}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-hairline)]">
@@ -136,7 +146,7 @@ export function EditorialArticleBody({ blocks, richContent }: EditorialArticleBo
                         <td className="px-4 py-3 text-[var(--color-primary)]">
                           <span className="font-medium">{row.right}</span>
                           {row.note ? (
-                            <span className="mt-1 block text-xs text-[var(--color-secondary)]">
+                            <span className="mt-1 block text-meta text-[var(--color-secondary)]">
                               {row.note}
                             </span>
                           ) : null}
@@ -167,7 +177,7 @@ export function EditorialArticleBody({ blocks, richContent }: EditorialArticleBo
               </p>
 
               {block.marginalNote && !focusMode ? (
-                <aside className="rounded-[var(--radius-sm)] border-l-2 border-[var(--color-brand-accent)] bg-[var(--color-subtle)]/70 px-3.5 py-2.5 text-xs leading-5 text-[var(--color-secondary)] lg:col-span-4 lg:bg-transparent lg:py-0">
+                <aside className="rounded-sm border-l-2 border-[var(--color-brand-accent)] bg-[var(--color-subtle)]/70 px-3.5 py-2.5 text-meta leading-5 text-[var(--color-secondary)] lg:col-span-4 lg:bg-transparent lg:py-0">
                   <p className="font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-accent)]">
                     {block.marginalNote.label}
                   </p>

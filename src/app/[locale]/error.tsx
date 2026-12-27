@@ -59,13 +59,13 @@ export default function LocaleError({ error, retry }: LocaleErrorProps) {
     <div className="flex min-h-screen flex-col bg-[var(--color-canvas)]">
       <main className="mx-auto flex w-full max-w-[720px] flex-1 flex-col justify-center gap-8 px-6 py-16">
         <div role="alert" className="flex flex-col gap-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+          <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
             {t("eyebrow")}
           </p>
-          <h1 className="font-[family-name:var(--font-serif)] text-4xl font-medium leading-tight text-[var(--color-primary)]">
+          <h1 className="font-serif text-display font-medium leading-tight text-[var(--color-primary)]">
             {t("title")}
           </h1>
-          <p className="max-w-[60ch] text-sm leading-6 text-[var(--color-secondary)]">
+          <p className="max-w-[60ch] text-body leading-6 text-[var(--color-secondary)]">
             {t("body")}
           </p>
         </div>
@@ -82,7 +82,7 @@ export default function LocaleError({ error, retry }: LocaleErrorProps) {
           </Button>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+            className="inline-flex items-center gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-body font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
           >
             <Home className="h-4 w-4" aria-hidden="true" />
             <span>{t("homeCta")}</span>
@@ -90,7 +90,7 @@ export default function LocaleError({ error, retry }: LocaleErrorProps) {
         </div>
 
         {digest ? (
-          <p className="text-xs tabular-nums text-[var(--color-secondary)]">
+          <p className="text-meta tabular-nums text-[var(--color-secondary)]">
             {t("digestLabel", { code: digest })}
           </p>
         ) : null}

@@ -19,4 +19,25 @@ Este é o índice central da documentação do projeto **Júlia Pontes** (Tier 3
 1. **Nunca misture documentos soltos na raiz de `docs/`** — apenas este `README.md` atua como índice.
 2. **Docs-in-Same-Diff:** qualquer mudança de schema, endpoint, porta hexagonal ou fluxo crítico exige atualização sincronizada nos arquivos acima.
 3. **Leitura obrigatória entre fases:** ao iniciar uma nova fase do [Roadmap](./planning/roadmap-fases.md), leia sempre os documentos da fase e o último arquivo em [`handoffs/`](./handoffs/).
-4. **Docs gerados automaticamente** (ex.: TypeDoc / OpenAPI) devem ficar isolados em `docs/api-generated/` (ignorado no Git ou gerado em CI).
+4. **Docs gerados automaticamente** (ex.: TypeDoc / OpenAPI) ficam isolados em `docs/api-generated/` (ignorado no Git). O CI (`.github/workflows/ci.yml`) **não** roda `docs:api` nem publica artifact de API: a referência TypeDoc é gerada localmente por `npm run docs:api` — ver [Referência de API (TypeDoc)](#referência-de-api-typedoc).
+5. **Handoff de fase:** todo arquivo de [`handoffs/`](./handoffs/) segue `fase-NN-<slug>.md` com as seções `1. O que foi feito`, `2. O que deu errado e como foi corrigido`, `3. Lições Aprendidas e Pontos de Atenção`, `4. Como verificar` (comandos e resultado esperado) e `5. Pendências e Dívidas Técnicas`.
+
+## Referência de API (TypeDoc)
+
+`docs/api-generated/` é a saída HTML do TypeDoc `0.28.20` gerada por `npm run docs:api` (`typedoc`). A pasta é ignorada pelo Git (`.gitignore`), pelo ESLint (`eslint.config.mjs` → `docs/api-generated/**`) e pelo `tsconfig.json`; o CI não gera nem publica o HTML, então a referência só existe onde o comando é executado.
+
+Entrypoints em `typedoc.json` — **7 arquivos, 28 exports** (eram 4 arquivos / 17 exports):
+
+| Entrypoint | Exports | Conteúdo |
+| :--- | :---: | :--- |
+| `src/domain/shared/result.ts` | 6 | `ErrorCode`, `AppError`, `Result`, `ok`, `err`, `createAppError` |
+| `src/domain/shared/json-ld.ts` | 1 | `serializeJsonLd` |
+| `src/domain/shared/uuid.ts` | 2 | `generateUuidV7`, `isValidUuid` |
+| `src/domain/ports/health-check.port.ts` | 4 | `DependencyStatus`, `HealthReport`, `HealthCheckPort`, `ClockPort` |
+| `src/domain/media/media-embed.ts` | 8 | validadores/formatadores de YouTube, áudio incorporado e link externo |
+| `src/application/env.ts` | 5 | `envSchema`, `AppEnv`, `parseEnv`, `resolveEffectiveAppUrl`, `resolveCryptoSecrets` |
+| `src/application/health/check-health.ts` | 2 | `CheckHealthInput`, `CheckHealthUseCase` |
+
+**Meta de cobertura:** 100% dos exports dos entrypoints documentados — `typedoc.json` liga `validation.notDocumented` com `treatWarningsAsErrors`, então `npm run docs:api` sai com código diferente de `0` se qualquer reflection de entrypoint ficar sem TSDoc (ou se uma referência de tipo não estiver entre os entrypoints). Exceção única: os 9 membros de enum gerados por `z.enum` dentro de `envSchema` (`NODE_ENV`, `LOG_LEVEL`, `BOOKING_DEFAULT_MEETING_PROVIDER`) não têm símbolo próprio para receber TSDoc e estão listados em `intentionallyNotDocumented`; a lista também é validada (entrada obsoleta gera warning e quebra o build).
+
+Adicionar um módulo como entrypoint exige documentar 100% do que ele expõe e das referências de tipo que arrasta (o `notExported` também derruba o build). A cobertura ainda fora da referência está registrada em [`DT-05`](./planning/dividas-tecnicas.md).

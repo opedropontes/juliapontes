@@ -23,7 +23,7 @@ export function CefrMultiSelect({
   onChange,
   label,
   allowAllOption = false,
-  allLabel = "Todos os níveis",
+  allLabel = "—",
   helperText,
   id,
 }: CefrMultiSelectProps) {
@@ -47,8 +47,8 @@ export function CefrMultiSelect({
     <div id={id} className="flex flex-col gap-1.5">
       {label ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[var(--color-primary)]">{label}</span>
-          <span className="rounded-full bg-[var(--admin-surface-muted)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-text-muted)]">
+          <span className="text-meta font-medium text-[var(--color-primary)]">{label}</span>
+          <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-text-muted)]">
             {formatted}
           </span>
         </div>
@@ -65,7 +65,7 @@ export function CefrMultiSelect({
             aria-pressed={isAll}
             title={allLabel}
             onClick={() => onChange([])}
-            className={`min-h-[34px] cursor-pointer rounded-full border px-3 text-xs font-semibold transition-colors ${
+            className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
               isAll
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:border-[var(--admin-accent)]/40 hover:text-[var(--admin-text)]"
@@ -84,7 +84,7 @@ export function CefrMultiSelect({
               aria-pressed={active}
               title={`CEFR ${lvl}`}
               onClick={() => toggleLevel(lvl)}
-              className={`min-h-[34px] min-w-[42px] cursor-pointer rounded-full border px-2.5 text-xs font-semibold transition-colors ${
+              className={`min-h-[34px] min-w-[42px] cursor-pointer rounded-pill border px-2.5 text-meta font-semibold transition-colors ${
                 active
                   ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                   : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:border-[var(--admin-accent)]/40 hover:text-[var(--admin-text)]"
@@ -97,7 +97,7 @@ export function CefrMultiSelect({
       </div>
 
       {helperText ? (
-        <span className="text-[11px] text-[var(--admin-text-muted)]">{helperText}</span>
+        <span className="text-meta text-[var(--admin-text-muted)]">{helperText}</span>
       ) : null}
     </div>
   );

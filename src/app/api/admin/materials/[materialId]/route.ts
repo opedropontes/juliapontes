@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createTaxonomyContainer } from "@/application/taxonomy/container";
+import { createTaxonomyContainer } from "@/infrastructure/bootstrap/taxonomy.container";
 import { upsertSupportMaterialSchema } from "@/domain/taxonomy/contracts";
 import {
   enforceSameOriginMutation,

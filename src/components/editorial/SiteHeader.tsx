@@ -23,44 +23,44 @@ export async function SiteHeader({
   return (
     <header className="border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-6 py-4">
-        <Link href="/" className="group focus-visible:rounded-[var(--radius-sm)]">
-          <p className="font-[family-name:var(--font-serif)] text-lg font-semibold leading-6 text-[var(--color-primary)] group-hover:text-[var(--color-brand-primary)]">
+        <Link href="/" className="group focus-visible:rounded-sm">
+          <p className="font-serif text-reading font-semibold leading-6 text-[var(--color-primary)] group-hover:text-[var(--color-brand-primary)]">
             {tNav("brandName")}
           </p>
-          <p className="text-xs text-[var(--color-secondary)]">{tNav("brandSubtitle")}</p>
+          <p className="text-meta text-[var(--color-secondary)]">{tNav("brandSubtitle")}</p>
         </Link>
 
         <nav
           aria-label={tNav("mainNavLabel")}
-          className="hidden items-center gap-6 text-sm lg:flex"
+          className="hidden items-center gap-6 text-body lg:flex"
         >
           <Link
             href="/sobre"
-            className="font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
           >
             {tNav("about")}
           </Link>
           <Link
             href="/cursos"
-            className="font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
           >
             {tNav("catalog")}
           </Link>
           <Link
             href="/gratis"
-            className="font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
           >
             {tNav("freeArea")}
           </Link>
           <Link
             href="/blog"
-            className="font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
           >
             {tNav("blog")}
           </Link>
           <Link
             href="/contato"
-            className="font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
           >
             {tNav("contact")}
           </Link>
@@ -79,14 +79,14 @@ export async function SiteHeader({
           <Link
             href={alternateHref ?? currentPath}
             locale={otherLocale}
-            aria-label={`${locale === "pt" ? "PT / IT" : "IT / PT"} — ${tNav("switchLanguageLabel")}`}
-            className="rounded-full bg-[var(--color-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-hairline)]"
+            aria-label={`${tNav("switchLanguageText")} — ${tNav("switchLanguageLabel")}`}
+            className="rounded-pill bg-[var(--color-subtle)] px-3 py-1.5 text-meta font-semibold text-[var(--color-primary)] hover:bg-[var(--color-hairline)]"
           >
-            {locale === "pt" ? "PT / IT" : "IT / PT"}
+            {tNav("switchLanguageText")}
           </Link>
           <Link
             href="/aluno"
-            className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+            className="rounded-sm bg-[var(--color-brand-primary)] px-4 py-2 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
           >
             {tNav("studentArea")}
           </Link>
@@ -96,21 +96,21 @@ export async function SiteHeader({
       {/* Navegação móvel limpa sem depender de JS extra */}
       <nav
         aria-label={`${tNav("mainNavLabel")} (mobile)`}
-        className="flex flex-wrap items-center gap-4 border-t border-[var(--color-hairline)] px-6 py-2.5 text-xs lg:hidden"
+        className="flex flex-wrap items-center gap-4 border-t border-[var(--color-hairline)] px-6 py-2.5 text-meta lg:hidden"
       >
-        <Link href="/sobre" className="font-medium text-[var(--color-primary)]">
+        <Link href="/sobre" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
           {tNav("about")}
         </Link>
-        <Link href="/cursos" className="font-medium text-[var(--color-primary)]">
+        <Link href="/cursos" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
           {tNav("catalog")}
         </Link>
-        <Link href="/gratis" className="font-medium text-[var(--color-primary)]">
+        <Link href="/gratis" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
           {tNav("freeArea")}
         </Link>
-        <Link href="/blog" className="font-medium text-[var(--color-primary)]">
+        <Link href="/blog" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
           {tNav("blog")}
         </Link>
-        <Link href="/contato" className="font-medium text-[var(--color-primary)]">
+        <Link href="/contato" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
           {tNav("contact")}
         </Link>
       </nav>

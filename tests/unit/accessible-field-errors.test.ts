@@ -90,8 +90,8 @@ describe("FieldError acessível — aria-describedby + aria-invalid em todos os 
   it("cobre todos os formulários que renderizam FieldError", () => {
     const paths = filesWithFieldError.map((file) => file.file);
     for (const expected of [
-      "src/components/admin/AdminScheduleClient.tsx",
-      "src/components/admin/IntegrationsClient.tsx",
+      "src/components/admin/schedule/SchedulePolicyPanel.tsx",
+      "src/components/admin/integrations/TutorAiDrawer.tsx",
       "src/components/ai-tutor/StudentTutorClient.tsx",
       "src/components/auth/LoginForm.tsx",
       "src/components/auth/PasswordResetClient.tsx",
@@ -214,7 +214,7 @@ function contrastRatio(foreground: string, background: string): number {
 
 function readAdminThemeTokens(css: string, selector: string): Record<string, string> {
   const start = css.indexOf(selector);
-  expect(start, `seletor ausente em globals.css: ${selector}`).toBeGreaterThanOrEqual(0);
+  expect(start, `seletor ausente em docs/design/tokens.css: ${selector}`).toBeGreaterThanOrEqual(0);
   const block = css.slice(start, css.indexOf("}", start));
   const tokens: Record<string, string> = {};
   for (const match of block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) {
@@ -225,7 +225,8 @@ function readAdminThemeTokens(css: string, selector: string): Record<string, str
 }
 
 describe("Contraste do tema Escuro no Estúdio Administrativo (≥ 4.5:1)", () => {
-  const css = readFileSync(resolve(process.cwd(), "src/app/globals.css"), "utf8");
+  // Issue #51: a identidade "Caderno Modular" (--admin-*) vive na fonte única docs/design/tokens.css.
+  const css = readFileSync(resolve(process.cwd(), "docs/design/tokens.css"), "utf8");
   const THEME_BLOCKS = [
     { name: "claro", selector: ".jp-admin-studio {" },
     { name: "sepia", selector: ':root[data-theme="sepia"] .jp-admin-studio {' },
@@ -271,25 +272,26 @@ describe("Contraste do tema Escuro no Estúdio Administrativo (≥ 4.5:1)", () =
   });
 });
 
-describe("Scans axe nos temas Escuro e Sépia", () => {
+describe("Scans axe nos 3 temas (Claro, Escuro e Sépia)", () => {
   const readE2e = (name: string): string =>
     readFileSync(resolve(process.cwd(), "tests/e2e", name), "utf8");
 
-  it("helper compartilhado roda AxeBuilder em data-theme escuro e sepia", () => {
+  it("helper compartilhado roda AxeBuilder em data-theme claro, escuro e sepia (moderate+)", () => {
     const helper = readE2e("a11y-themes.ts");
-    expect(helper).toContain('["escuro", "sepia"]');
+    expect(helper).toContain('["claro", "escuro", "sepia"]');
     expect(helper).toContain("new AxeBuilder({ page }).analyze()");
     expect(helper).toContain("data-theme");
+    expect(helper).toContain("moderate");
   });
 
-  it("smoke E2E audita /pt em escuro e sepia alternando o tema real da UI", () => {
+  it("smoke E2E audita /pt nos 3 temas alternando o tema real da UI", () => {
     const smoke = readE2e("smoke.spec.ts");
     expect(smoke).toContain("THEME_AXE_SCAN_TARGETS");
     expect(smoke).toContain('toHaveAttribute("data-theme"');
     expect(smoke).toMatch(/new AxeBuilder\(\{ page \}\)\.analyze\(\)/);
   });
 
-  it("admin-studio E2E roda scans temáticos (escuro e sepia) nas telas do Caderno Modular", () => {
+  it("admin-studio E2E roda scans temáticos (claro, escuro e sepia) nas telas do Caderno Modular", () => {
     const adminStudio = readE2e("admin-studio.spec.ts");
     expect(adminStudio).toContain("expectAxeCleanInThemes(page)");
     expect(adminStudio).toContain("a11y-themes");

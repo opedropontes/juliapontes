@@ -162,7 +162,7 @@ function NavList({
         aria-label={collapsed ? item.label : undefined}
         title={item.label}
         onClick={onNavigate}
-        className={`relative flex min-h-[44px] items-center rounded-[10px] text-sm transition-colors ${
+        className={`relative flex min-h-[44px] items-center rounded-control text-body transition-colors ${
           collapsed ? "w-full justify-center px-0" : "gap-2.5 px-3"
         } ${
           active
@@ -176,11 +176,11 @@ function NavList({
           collapsed ? (
             <span
               aria-hidden="true"
-              className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--admin-alert)] ring-2 ring-[var(--admin-surface)]"
+              className="absolute right-2 top-2 h-2 w-2 rounded-pill bg-[var(--admin-alert)] ring-2 ring-[var(--admin-surface)]"
             />
           ) : (
             <span
-              className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
+              className={`inline-flex min-w-[20px] items-center justify-center rounded-pill px-1.5 py-0.5 text-meta font-semibold leading-none tabular-nums ${
                 active
                   ? "bg-white/20 text-[var(--admin-on-accent)]"
                   : "bg-[var(--admin-alert)] text-[var(--admin-on-accent)]"
@@ -203,7 +203,7 @@ function NavList({
             className={groupIdx > 0 ? "border-t border-[var(--admin-border)]/70 pt-3" : ""}
           >
             {!collapsed ? (
-              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--admin-text-muted)]/85">
+              <p className="mb-1.5 px-3 text-meta font-semibold uppercase tracking-[0.07em] text-[var(--admin-text-muted)]/85">
                 {group.heading}
               </p>
             ) : null}
@@ -288,7 +288,8 @@ function AdminStudioFrameInner({
         >
           {/* Rail lateral flutuante arredondado colapsável (Desktop) */}
           <aside
-            className={`sticky hidden shrink-0 flex-col rounded-[16px] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3 shadow-[var(--admin-shadow)] transition-[width] duration-200 lg:flex ${
+            aria-label={navAriaLabel}
+            className={`sticky hidden shrink-0 flex-col rounded-bento border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3 shadow-[var(--admin-shadow)] transition-[width] duration-200 lg:flex ${
               focusMode ? "top-3 h-[calc(100dvh-1.5rem)]" : "top-5 h-[calc(100dvh-2.5rem)]"
             } ${collapsed ? "w-[76px]" : "w-[240px]"}`}
           >
@@ -301,17 +302,17 @@ function AdminStudioFrameInner({
               <Link
                 href="/admin"
                 title={brandName}
-                className="flex min-w-0 items-center gap-2.5 rounded-[10px]"
+                className="flex min-w-0 items-center gap-2.5 rounded-control"
               >
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--admin-accent)] text-xs font-semibold tracking-tight text-[var(--admin-on-accent)]">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-pill bg-[var(--admin-accent)] text-meta font-semibold tracking-tight text-[var(--admin-on-accent)]">
                   {actorInitials}
                 </span>
                 {!collapsed ? (
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold leading-tight text-[var(--admin-text)]">
+                    <span className="block truncate text-body font-semibold leading-tight text-[var(--admin-text)]">
                       {brandName}
                     </span>
-                    <span className="block truncate text-[11px] text-[var(--admin-text-muted)]">
+                    <span className="block truncate text-meta text-[var(--admin-text-muted)]">
                       {brandSubtitle}
                     </span>
                   </span>
@@ -325,7 +326,7 @@ function AdminStudioFrameInner({
                   aria-label={collapsed ? expandSidebarLabel : collapseSidebarLabel}
                   title={collapsed ? expandSidebarLabel : collapseSidebarLabel}
                   onClick={toggleCollapsed}
-                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
                 >
                   {collapsed ? (
                     <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -349,9 +350,9 @@ function AdminStudioFrameInner({
 
             {/* Rodapé do rail com perfil discreto */}
             {!collapsed ? (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-[10px] bg-[var(--admin-surface-muted)] px-3 py-2 text-xs">
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-control bg-[var(--admin-surface-muted)] px-3 py-2 text-meta">
                 <span className="truncate font-medium text-[var(--admin-text)]">{actorLabel}</span>
-                <span className="shrink-0 rounded-full bg-[var(--admin-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--admin-accent)]">
+                <span className="shrink-0 rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
                   {roleBadge}
                 </span>
               </div>
@@ -370,7 +371,7 @@ function AdminStudioFrameInner({
                     type="button"
                     aria-label={menuButtonLabel}
                     onClick={() => drawerRef.current?.showModal()}
-                    className="inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)] lg:hidden"
+                    className="inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)] lg:hidden"
                   >
                     <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   </button>
@@ -396,7 +397,7 @@ function AdminStudioFrameInner({
                     target="_blank"
                     rel="noopener noreferrer"
                     title={viewSiteLabel}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-xs font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     <span>{viewSiteLabel}</span>
                     <ExternalLink className="h-3.5 w-3.5 text-[var(--admin-text-muted)]" strokeWidth={1.75} aria-hidden="true" />
@@ -404,7 +405,7 @@ function AdminStudioFrameInner({
                   <Link
                     href="/aluno"
                     title={studentAreaLabel}
-                    className="inline-flex min-h-[40px] items-center rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-xs font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-[40px] items-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     {studentAreaLabel}
                   </Link>
@@ -413,7 +414,7 @@ function AdminStudioFrameInner({
                     locale={otherLocale}
                     title={switchLanguageAriaLabel}
                     aria-label={switchLanguageAriaLabel}
-                    className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-xs font-semibold text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-[40px] items-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     {switchLanguageText}
                   </Link>
@@ -422,11 +423,11 @@ function AdminStudioFrameInner({
 
               {/* Linha 2: Título e subtítulo */}
               <div className="space-y-1">
-                <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--admin-text)] sm:text-[1.75rem]">
+                <h1 className="text-section font-semibold tracking-[-0.02em] text-[var(--admin-text)]">
                   {title}
                 </h1>
                 {subtitle ? (
-                  <p className="max-w-[72ch] text-sm leading-relaxed text-[var(--admin-text-muted)]">
+                  <p className="max-w-[72ch] text-body leading-relaxed text-[var(--admin-text-muted)]">
                     {subtitle}
                   </p>
                 ) : null}
@@ -458,19 +459,19 @@ function AdminStudioFrameInner({
           <div className="jp-mobile-drawer-sheet flex flex-col p-4">
             <div className="mb-4 flex items-center justify-between border-b border-[var(--admin-border)] pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--admin-accent)] text-xs font-semibold text-[var(--admin-on-accent)]">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-[var(--admin-accent)] text-meta font-semibold text-[var(--admin-on-accent)]">
                   {actorInitials}
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-[var(--admin-text)]">{brandName}</p>
-                  <p className="text-[11px] text-[var(--admin-text-muted)]">{brandSubtitle}</p>
+                  <p className="text-body font-semibold text-[var(--admin-text)]">{brandName}</p>
+                  <p className="text-meta text-[var(--admin-text-muted)]">{brandSubtitle}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => drawerRef.current?.close()}
                 aria-label={closeMenuLabel}
-                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>

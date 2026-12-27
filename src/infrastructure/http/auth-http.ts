@@ -4,7 +4,7 @@ import type { z } from "zod";
 import {
   createIdentityContainer,
   type IdentityRuntimeContainer,
-} from "@/application/identity/container";
+} from "@/infrastructure/bootstrap/identity.container";
 import type { RequestContext } from "@/application/identity/identity.service";
 import type { AuthenticatedActor } from "@/domain/identity/types";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";

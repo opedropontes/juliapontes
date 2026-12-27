@@ -6,14 +6,14 @@ const mocks = vi.hoisted(() => ({
   handleAsaasWebhook: vi.fn(),
 }));
 
-vi.mock("@/application/content/container", () => ({
+vi.mock("@/infrastructure/bootstrap/content.container", () => ({
   createContentContainer: () => ({
     ok: true,
     data: { contentService: { submitContactMessage: mocks.submitContactMessage } },
   }),
 }));
 
-vi.mock("@/application/billing/container", () => ({
+vi.mock("@/infrastructure/bootstrap/billing.container", () => ({
   createCatalogBillingContainer: () => ({
     ok: true,
     data: { catalogBillingService: { handleAsaasWebhook: mocks.handleAsaasWebhook } },

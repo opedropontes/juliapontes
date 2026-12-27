@@ -6,7 +6,9 @@ import {
 } from "@/application/env";
 import { IdentityService } from "@/application/identity/identity.service";
 import { RetentionService } from "@/application/identity/retention.service";
+import type { OAuthProviderPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
 import { PgIdentityRepository } from "@/infrastructure/identity/pg-identity.repository";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
@@ -23,7 +25,7 @@ export interface IdentityRuntimeContainer {
   readonly identityService: IdentityService;
   /** Job de retenção/expurgo LGPD executado pelo worker (`WORKER_RETENTION_INTERVAL_MS`). */
   readonly retentionService: RetentionService;
-  readonly googleOAuth: GoogleOAuthAdapter;
+  readonly googleOAuth: OAuthProviderPort;
   readonly cipher: AesSecretCipherAdapter;
   readonly isProductionHttps: boolean;
 }
@@ -71,7 +73,7 @@ export function createIdentityContainer(
     clientSecret: env.GOOGLE_CLIENT_SECRET,
   });
 
-  const clock = { now: () => new Date() };
+  const clock = new SystemClockAdapter();
   const identityService = new IdentityService({
     repo,
     passwordHasher,

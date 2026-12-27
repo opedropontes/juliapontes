@@ -89,7 +89,7 @@ export function CommercialRuleSelectField({
 
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={selectId} className="text-xs font-medium text-[var(--color-primary)]">
+      <label htmlFor={selectId} className="text-meta font-medium text-[var(--color-primary)]">
         {label}
       </label>
       <select
@@ -110,7 +110,7 @@ export function CommercialRuleSelectField({
       {hasRules ? null : (
         <p
           id={hintId}
-          className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--admin-text-muted)]"
+          className="flex flex-wrap items-center gap-1.5 text-meta text-[var(--admin-text-muted)]"
         >
           <span>{emptyHint}.</span>
           <Link

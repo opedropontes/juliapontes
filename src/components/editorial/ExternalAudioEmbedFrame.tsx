@@ -34,7 +34,7 @@ export function ExternalAudioEmbedFrame({
 
   if (loadedOnce) {
     return (
-      <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
+      <div className="overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)]">
         <iframe
           src={parsed.embedUrl}
           title={`${title} — ${providerName}`}
@@ -48,17 +48,17 @@ export function ExternalAudioEmbedFrame({
   }
 
   return (
-    <div className="flex min-h-[166px] flex-col items-center justify-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-5 text-center">
-      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-accent)]">
+    <div className="flex min-h-[166px] flex-col items-center justify-center gap-3 rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-5 text-center">
+      <div className="flex items-center gap-2 text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-accent)]">
         <Headphones className="h-4 w-4" aria-hidden="true" />
         <span>{providerName}</span>
         {durationLabel ? <span>· {durationLabel}</span> : null}
       </div>
-      <p className="max-w-[44ch] font-[family-name:var(--font-serif)] text-base font-medium text-[var(--color-primary)]">
+      <p className="max-w-[44ch] font-serif text-reading font-medium text-[var(--color-primary)]">
         {title}
       </p>
       {!hasExternalMediaConsent ? (
-        <p className="max-w-[46ch] text-xs leading-5 text-[var(--color-secondary)]">
+        <p className="max-w-[46ch] text-meta leading-5 text-[var(--color-secondary)]">
           {t("privacyNotice")}
         </p>
       ) : null}

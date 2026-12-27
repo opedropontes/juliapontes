@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { createAiTutorContainer } from "@/application/ai-tutor/container";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createAiTutorContainer } from "@/infrastructure/bootstrap/ai-tutor.container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { createAppError } from "@/domain/shared/result";
 import {
   errorToJsonResponse,

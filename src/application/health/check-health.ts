@@ -5,6 +5,7 @@ import { ok, type AppError, type Result } from "@/domain/shared/result";
  * Parâmetros de execução do caso de uso de verificação de saúde.
  */
 export interface CheckHealthInput {
+  /** Janela máxima (ms) desde o último heartbeat do worker para considerá-lo vivo (`WORKER_HEARTBEAT_MAX_AGE_MS`). */
   readonly workerMaxAgeMs: number;
 }
 

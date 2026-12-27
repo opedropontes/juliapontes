@@ -83,9 +83,9 @@ export function VerifyEmailClient({ token }: VerifyEmailClientProps) {
   if (status === "loading") {
     return (
       <div className="flex flex-col gap-3" aria-busy="true">
-        <div className="jp-skeleton h-5 w-3/4 rounded-[var(--radius-sm)]" />
-        <div className="jp-skeleton h-4 w-full rounded-[var(--radius-sm)]" />
-        <p className="pt-1 text-sm text-[var(--color-secondary)]">
+        <div className="jp-skeleton h-5 w-3/4 rounded-sm" />
+        <div className="jp-skeleton h-4 w-full rounded-sm" />
+        <p className="pt-1 text-body text-[var(--color-secondary)]">
           {t("auth.verifyEmail.verifying")}
         </p>
       </div>
@@ -101,7 +101,7 @@ export function VerifyEmailClient({ token }: VerifyEmailClientProps) {
         <div className="flex flex-wrap gap-3">
           <Link
             href="/conta"
-            className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)]"
+            className="rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)]"
           >
             {t("auth.verifyEmail.goToAccount")}
           </Link>
@@ -126,7 +126,7 @@ export function VerifyEmailClient({ token }: VerifyEmailClientProps) {
       </EditorialCallout>
       <Link
         href="/entrar"
-        className="inline-flex w-fit rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium text-[var(--color-primary)]"
+        className="inline-flex w-fit rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-body font-medium text-[var(--color-primary)]"
       >
         {t("auth.verifyEmail.goToLogin")}
       </Link>

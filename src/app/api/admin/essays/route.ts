@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAssessmentsContainer } from "@/application/assessments/container";
+import { createAssessmentsContainer } from "@/infrastructure/bootstrap/assessments.container";
 import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";
 import { withRouteHandler } from "@/infrastructure/http/route-handler";
 

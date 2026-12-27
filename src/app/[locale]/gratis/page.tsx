@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createContentContainer } from "@/application/content/container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { parseEnv } from "@/application/env";
 import { ExternalAudioEmbedFrame } from "@/components/editorial/ExternalAudioEmbedFrame";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { VideoPlayerFrame } from "@/components/editorial/VideoPlayerFrame";
 import type { PublicSiteSettings } from "@/domain/content/types";
+import type { AppError, Result } from "@/domain/shared/result";
 import type { CefrLevel } from "@/domain/taxonomy/types";
+import type { ContentRuntimeContainer } from "@/infrastructure/bootstrap/content.container";
 import {
   listUnifiedFreeAreaItems,
   type FreeCatalogKind,
@@ -18,6 +20,22 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 import { Link } from "@/i18n/navigation";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Resolve a URL de embed do player pela porta `VideoProviderPort` (fonte única da regra).
+ * Devolve `null` quando o container falhou ou o provedor rejeitou o ID.
+ */
+function resolveVideoEmbedUrl(
+  container: Result<ContentRuntimeContainer, AppError>,
+  item: UnifiedFreeAreaItem,
+): string | null {
+  if (!container.ok || !item.videoExternalId) return null;
+  const embed = container.data.videoProvider.buildPrivacyEmbedUrl(
+    item.videoProvider ?? "YOUTUBE",
+    item.videoExternalId,
+  );
+  return embed.ok ? embed.data : null;
+}
 
 function parseKind(raw: string | undefined): FreeCatalogKind {
   if (raw === "MATERIAL" || raw === "ARTICLE" || raw === "COURSE" || raw === "EXERCISE") {
@@ -64,7 +82,6 @@ export default async function FreeAreaPage({
 }) {
   const { locale } = await params;
   const resolvedLocale = locale === "it" ? "it" : "pt";
-  const isIt = resolvedLocale === "it";
   setRequestLocale(resolvedLocale);
 
   const query = await searchParams;
@@ -100,22 +117,22 @@ export default async function FreeAreaPage({
   const kindLabel = (k: UnifiedFreeAreaItem["kind"]): string => {
     switch (k) {
       case "ARTICLE":
-        return isIt ? "Articolo" : "Artigo";
+        return t("kindArticle");
       case "COURSE":
-        return isIt ? "Corso" : "Curso";
+        return t("kindCourse");
       case "EXERCISE":
-        return isIt ? "Esercizi e Quiz" : "Exercícios e Quiz";
+        return t("kindExercise");
       default:
-        return isIt ? "Materiale" : "Material";
+        return t("kindMaterial");
     }
   };
 
   const kindFilters: ReadonlyArray<{ readonly key: FreeCatalogKind; readonly label: string }> = [
     { key: "ALL", label: t("filterAll") },
-    { key: "MATERIAL", label: isIt ? "Materiali" : "Materiais" },
-    { key: "ARTICLE", label: isIt ? "Articoli" : "Artigos" },
-    { key: "COURSE", label: isIt ? "Corsi" : "Cursos" },
-    { key: "EXERCISE", label: isIt ? "Esercizi e Quiz" : "Exercícios e Quizzes" },
+    { key: "MATERIAL", label: t("filterMaterial") },
+    { key: "ARTICLE", label: t("filterArticle") },
+    { key: "COURSE", label: t("filterCourse") },
+    { key: "EXERCISE", label: t("filterExercise") },
   ];
 
   const makeHref = (next: { tipo?: string; disciplina?: string; nivel?: string }) => {
@@ -136,13 +153,13 @@ export default async function FreeAreaPage({
 
       <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-8 px-6 py-12">
         <header className="max-w-[68ch]">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+          <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
             {t("eyebrow")}
           </p>
-          <h1 className="mt-2 font-[family-name:var(--font-serif)] text-4xl font-medium text-[var(--color-primary)]">
+          <h1 className="mt-2 font-serif text-display font-medium text-[var(--color-primary)]">
             {t("title")}
           </h1>
-          <p className="mt-3 text-sm leading-6 text-[var(--color-secondary)]">{t("subtitle")}</p>
+          <p className="mt-3 text-body leading-6 text-[var(--color-secondary)]">{t("subtitle")}</p>
         </header>
 
         {/* Filtros unificados: Tipo + Disciplina + Nível CEFR */}
@@ -156,8 +173,8 @@ export default async function FreeAreaPage({
                   href={makeHref({ tipo: f.key })}
                   className={
                     active
-                      ? "rounded-full bg-[var(--color-brand-primary)] px-4 py-1.5 text-xs font-semibold text-[var(--color-onbrand)]"
-                      : "rounded-full border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                      ? "rounded-pill bg-[var(--color-brand-primary)] px-4 py-1.5 text-meta font-semibold text-[var(--color-onbrand)]"
+                      : "rounded-pill border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-1.5 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                   }
                 >
                   {f.label}
@@ -166,18 +183,18 @@ export default async function FreeAreaPage({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 text-meta">
             <Link
               href={makeHref({ disciplina: "" })}
-              className={!disciplineId ? "font-semibold text-[var(--color-brand-primary)] underline underline-offset-4" : "text-[var(--color-secondary)] hover:text-[var(--color-primary)]"}
+              className={!disciplineId ? "inline-flex min-h-6 items-center font-semibold text-[var(--color-brand-primary)] underline underline-offset-4" : "inline-flex min-h-6 items-center text-[var(--color-secondary)] hover:text-[var(--color-primary)]"}
             >
-              {isIt ? "Tutte le discipline" : "Todas as disciplinas"}
+              {t("allDisciplines")}
             </Link>
             {disciplines.map((d) => (
               <Link
                 key={d.id}
                 href={makeHref({ disciplina: d.id })}
-                className={disciplineId === d.id ? "font-semibold text-[var(--color-brand-primary)] underline underline-offset-4" : "text-[var(--color-secondary)] hover:text-[var(--color-primary)]"}
+                className={disciplineId === d.id ? "inline-flex min-h-6 items-center font-semibold text-[var(--color-brand-primary)] underline underline-offset-4" : "inline-flex min-h-6 items-center text-[var(--color-secondary)] hover:text-[var(--color-primary)]"}
               >
                 {d.name}
               </Link>
@@ -189,8 +206,8 @@ export default async function FreeAreaPage({
                 href={makeHref({ nivel: cefrLevel === lvl ? "" : lvl })}
                 className={
                   cefrLevel === lvl
-                    ? "rounded-full bg-[var(--color-subtle)] px-2.5 py-0.5 font-semibold text-[var(--color-primary)]"
-                    : "rounded-full border border-[var(--color-hairline)] px-2.5 py-0.5 text-[var(--color-secondary)] hover:text-[var(--color-primary)]"
+                    ? "inline-flex min-h-6 items-center rounded-pill bg-[var(--color-subtle)] px-2.5 py-0.5 font-semibold text-[var(--color-primary)]"
+                    : "inline-flex min-h-6 items-center rounded-pill border border-[var(--color-hairline)] px-2.5 py-0.5 text-[var(--color-secondary)] hover:text-[var(--color-primary)]"
                 }
               >
                 {lvl}
@@ -200,11 +217,12 @@ export default async function FreeAreaPage({
         </div>
 
         {items.length === 0 ? (
-          <p className="text-sm text-[var(--color-secondary)]">{t("empty")}</p>
+          <p className="text-body text-[var(--color-secondary)]">{t("empty")}</p>
         ) : (
           <div className="divide-y divide-[var(--color-hairline)]">
             {items.map((item) => {
               const requiresSignIn = item.accessGate === "FREE_ACCOUNT" && !actor;
+              const videoEmbedUrl = resolveVideoEmbedUrl(container, item);
 
               return (
                 <article
@@ -214,7 +232,7 @@ export default async function FreeAreaPage({
                   <div className="lg:col-span-5">
                     {item.resourceType === "VIDEO_LESSON" && item.videoExternalId ? (
                       <VideoPlayerFrame
-                        videoExternalId={item.videoExternalId}
+                        embedUrl={videoEmbedUrl}
                         title={item.title}
                         coverImagePath={item.coverImagePath ?? "/images/editorial/study-corner.jpg"}
                         durationLabel={item.durationLabel}
@@ -226,14 +244,14 @@ export default async function FreeAreaPage({
                         durationLabel={item.durationLabel}
                       />
                     ) : item.resourceType === "AUDIO" && item.mediaAssetId ? (
-                      <div className="flex min-h-[166px] flex-col items-center justify-center gap-3 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-5">
-                        <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-accent)]">
-                          {isIt ? "Audio di studio" : "Áudio de estudo"}
+                      <div className="flex min-h-[166px] flex-col items-center justify-center gap-3 rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-5">
+                        <p className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-accent)]">
+                          {t("audioStudyLabel")}
                         </p>
                         <audio controls preload="metadata" src={`/api/media/${item.mediaAssetId}`} className="w-full" />
                       </div>
                     ) : (
-                      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
+                      <div className="relative aspect-[16/10] w-full overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
                         <Image
                           src={item.coverImagePath ?? "/images/editorial/florence-blog.jpg"}
                           alt={item.title}
@@ -247,44 +265,44 @@ export default async function FreeAreaPage({
                   </div>
 
                   <div className="flex flex-col gap-3 lg:col-span-7">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="rounded-full bg-[var(--color-subtle)] px-3 py-0.5 font-semibold text-[var(--color-primary)]">
+                    <div className="flex flex-wrap items-center gap-2 text-meta">
+                      <span className="rounded-pill bg-[var(--color-subtle)] px-3 py-0.5 font-semibold text-[var(--color-primary)]">
                         {kindLabel(item.kind)}
                       </span>
-                      <span className="rounded-full border border-[var(--color-hairline)] px-3 py-0.5 font-medium text-[var(--color-secondary)]">
+                      <span className="rounded-pill border border-[var(--color-hairline)] px-3 py-0.5 font-medium text-[var(--color-secondary)]">
                         {item.disciplineLabel}
                       </span>
-                      <span className="rounded-full border border-[var(--color-hairline)] px-3 py-0.5 font-medium text-[var(--color-secondary)]">
+                      <span className="rounded-pill border border-[var(--color-hairline)] px-3 py-0.5 font-medium text-[var(--color-secondary)]">
                         {item.levelLabel}
                       </span>
                       <span
                         className={
                           item.accessGate === "PUBLIC"
-                            ? "rounded-full bg-[var(--color-success-bg)] px-3 py-0.5 font-semibold text-[var(--color-success-text)]"
-                            : "rounded-full bg-[var(--color-info-bg)] px-3 py-0.5 font-semibold text-[var(--color-brand-accent)]"
+                            ? "rounded-pill bg-[var(--color-success-bg)] px-3 py-0.5 font-semibold text-[var(--color-success-text)]"
+                            : "rounded-pill bg-[var(--color-info-bg)] px-3 py-0.5 font-semibold text-[var(--color-brand-accent)]"
                         }
                       >
                         {item.accessGate === "PUBLIC" ? t("gatePublic") : t("gateAccount")}
                       </span>
                     </div>
 
-                    <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium leading-snug text-[var(--color-primary)]">
+                    <h2 className="font-serif text-section font-medium leading-snug text-[var(--color-primary)]">
                       {item.title}
                     </h2>
-                    <p className="text-sm leading-6 text-[var(--color-secondary)]">{item.summary}</p>
+                    <p className="text-body leading-6 text-[var(--color-secondary)]">{item.summary}</p>
 
                     <div className="mt-2 flex flex-wrap items-center gap-4">
                       {requiresSignIn ? (
                         <Link
                           href="/cadastro"
-                          className="inline-flex rounded-[var(--radius-sm)] border border-[var(--color-brand-primary)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-subtle)]"
+                          className="inline-flex rounded-sm border border-[var(--color-brand-primary)] bg-[var(--color-surface)] px-4 py-2.5 text-body font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-subtle)]"
                         >
                           {t("accountGateCta")}
                         </Link>
                       ) : item.downloadUrl ? (
                         <a
                           href={item.downloadUrl}
-                          className="inline-flex rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+                          className="inline-flex rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
                         >
                           {t("downloadCta")}
                         </a>
@@ -293,27 +311,21 @@ export default async function FreeAreaPage({
                           href={item.externalUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+                          className="inline-flex rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
                         >
-                          {isIt ? "Apri link esterno ↗" : "Abrir link externo ↗"}
+                          {t("externalLinkCta")}
                         </a>
                       ) : item.kind === "ARTICLE" || item.kind === "COURSE" || item.kind === "EXERCISE" ? (
                         <Link
                           href={item.href}
-                          className="inline-flex rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+                          className="inline-flex rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
                         >
-                          {item.kind === "EXERCISE"
-                            ? isIt
-                              ? "Inizia esercizio"
-                              : "Praticar agora"
-                            : isIt
-                              ? "Apri contenuto"
-                              : "Acessar conteúdo"}
+                          {item.kind === "EXERCISE" ? t("startExerciseCta") : t("openContentCta")}
                         </Link>
                       ) : null}
 
                       {item.durationLabel ? (
-                        <span className="text-xs text-[var(--color-secondary)]">
+                        <span className="text-meta text-[var(--color-secondary)]">
                           {item.durationLabel}
                         </span>
                       ) : null}

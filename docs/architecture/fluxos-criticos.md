@@ -152,7 +152,7 @@ sequenceDiagram
     participant R2 as Cloudflare R2 (Privado)
     participant PDF as PdfLibAdapter
 
-    Aluno->>App: GET /api/files/download/[attachmentId]
+    Aluno->>App: GET /api/lms/attachments/[attachmentId]/download
     App->>DB: Verifica sessão + Entitlement ativo no curso/material
     alt Sem acesso
         App-->>Aluno: 403 FORBIDDEN

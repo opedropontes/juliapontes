@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminContainer } from "@/application/admin/container";
-import { createAssessmentsContainer } from "@/application/assessments/container";
-import { createBookingContainer } from "@/application/booking/container";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
+import { createAssessmentsContainer } from "@/infrastructure/bootstrap/assessments.container";
+import { createBookingContainer } from "@/infrastructure/bootstrap/booking.container";
 import { restoreTrashEntityContractSchema } from "@/application/contracts/admin.contracts";
-import { createTaxonomyContainer } from "@/application/taxonomy/container";
+import { createTaxonomyContainer } from "@/infrastructure/bootstrap/taxonomy.container";
 import {
   enforceSameOriginMutation,
   errorToJsonResponse,

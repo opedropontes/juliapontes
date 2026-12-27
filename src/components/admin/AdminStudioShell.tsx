@@ -237,8 +237,8 @@ export async function AdminStudioShell({
       closeMenuLabel={tStudio("shell.closeMenu")}
       viewSiteLabel={tStudio("shell.viewSite")}
       studentAreaLabel={tNav("studentArea")}
-      switchLanguageAriaLabel={`${locale === "pt" ? "PT / IT" : "IT / PT"} — ${tNav("switchLanguageLabel")}`}
-      switchLanguageText={locale === "pt" ? "PT / IT" : "IT / PT"}
+      switchLanguageAriaLabel={`${tNav("switchLanguageText")} — ${tNav("switchLanguageLabel")}`}
+      switchLanguageText={tNav("switchLanguageText")}
       themeLabels={{
         label: tTheme("label"),
         light: tTheme("light"),

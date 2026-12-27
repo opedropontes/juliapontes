@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createCatalogBillingContainer } from "@/application/billing/container";
+import { createCatalogBillingContainer } from "@/infrastructure/bootstrap/billing.container";
 import { AccountPanelClient } from "@/components/auth/AccountPanelClient";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import type { UserBillingSummary } from "@/domain/catalog/types";

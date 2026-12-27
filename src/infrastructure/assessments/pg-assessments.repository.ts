@@ -10,7 +10,6 @@ import type {
   AssessmentRandomRuleRecord,
   AssessmentRecord,
   BankQuestionType,
-  EssayReviewStatus,
   QuestionBankItemRecord,
   QuestionLinkedReference,
   QuestionMediaItem,
@@ -18,6 +17,10 @@ import type {
   QuestionOptionItem,
 } from "@/domain/assessments/types";
 import { slugifyEditorialText } from "@/domain/media/media-security";
+import type {
+  AssessmentsRepositoryPort,
+  CompleteAttemptWithEssayAnswersInput,
+} from "@/domain/ports/assessments.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { restoreSlugCandidate, tombstoneSlug } from "@/domain/shared/soft-delete";
 import { generateUuidV7 } from "@/domain/shared/uuid";
@@ -52,31 +55,9 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 /**
- * Dissertativa pronta para gravação atômica junto com a conclusão da tentativa.
+ * Adaptador Drizzle/PostgreSQL da porta `AssessmentsRepositoryPort`.
  */
-export interface EssayAnswerRowInput {
-  readonly id: string;
-  readonly attemptId: string;
-  readonly questionId: string;
-  readonly userId: string;
-  readonly answerText: string;
-  readonly status: EssayReviewStatus;
-  readonly now: Date;
-}
-
-/**
- * Entrada da conclusão transacional de tentativa (`completeAttemptWithEssayAnswers`).
- */
-export interface CompleteAttemptWithEssayAnswersInput {
-  readonly attemptId: string;
-  readonly answers: Readonly<Record<string, string>>;
-  readonly objectiveScorePct: number | null;
-  readonly passed: boolean | null;
-  readonly essayRows: readonly EssayAnswerRowInput[];
-  readonly now: Date;
-}
-
-export class PgAssessmentsRepository {
+export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
   private readonly db;
 
   constructor(databaseUrl: string) {

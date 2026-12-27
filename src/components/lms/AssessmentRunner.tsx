@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, RotateCcw, XCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -36,8 +37,18 @@ export function AssessmentRunner({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<AssessmentSubmitResult | null>(null);
 
+  const t = useTranslations("assessmentRunner");
   const isIt = locale === "it";
 
+  /**
+   * Inicia (ou reinicia) uma tentativa para a lista atual e limpa o estado de correção.
+   *
+   * @returns Nada — atualiza `session`, `error` e `loading`.
+   * @throws Nunca lança: falhas de rede viram mensagem traduzida em `error`.
+   *
+   * @example
+   * <Button onClick={() => void startAttempt()}>Nova tentativa</Button>
+   */
   async function startAttempt() {
     setLoading(true);
     setError(null);
@@ -50,24 +61,12 @@ export function AssessmentRunner({
         body: JSON.stringify({ courseId }),
       });
       if (!res.ok) {
-        setError(
-          res.status === 401
-            ? isIt
-              ? "Accedi con un account gratuito per iniziare questo esercizio."
-              : "Entre com uma conta gratuita para iniciar este exercício."
-            : isIt
-              ? "Impossibile caricare questo esercizio al momento."
-              : "Não foi possível carregar este exercício agora.",
-        );
+        setError(res.status === 401 ? t("authRequired") : t("loadFailed"));
         return;
       }
       setSession((await res.json()) as AssessmentStartPayload);
     } catch {
-      setError(
-        isIt
-          ? "Errore di connessione. Riprova."
-          : "Erro de conexão. Tente novamente.",
-      );
+      setError(t("connectionError"));
     } finally {
       setLoading(false);
     }
@@ -84,25 +83,13 @@ export function AssessmentRunner({
         });
         if (!active) return;
         if (!res.ok) {
-          setError(
-            res.status === 401
-              ? isIt
-                ? "Accedi con un account gratuito per iniziare questo esercizio."
-                : "Entre com uma conta gratuita para iniciar este exercício."
-              : isIt
-                ? "Impossibile caricare questo esercizio al momento."
-                : "Não foi possível carregar este exercício agora.",
-          );
+          setError(res.status === 401 ? t("authRequired") : t("loadFailed"));
           return;
         }
         setSession((await res.json()) as AssessmentStartPayload);
       } catch {
         if (!active) return;
-        setError(
-          isIt
-            ? "Errore di connessione. Riprova."
-            : "Erro de conexão. Tente novamente.",
-        );
+        setError(t("connectionError"));
       } finally {
         if (active) setLoading(false);
       }
@@ -111,7 +98,7 @@ export function AssessmentRunner({
     return () => {
       active = false;
     };
-  }, [assessmentId, courseId, isIt]);
+  }, [assessmentId, courseId, t]);
 
   async function handleSubmit() {
     if (!session) return;
@@ -129,11 +116,7 @@ export function AssessmentRunner({
         }),
       });
       if (!res.ok) {
-        setError(
-          isIt
-            ? "Impossibile inviare le risposte ora."
-            : "Não foi possível enviar as respostas agora.",
-        );
+        setError(t("submitFailed"));
         return;
       }
       setResult((await res.json()) as AssessmentSubmitResult);
@@ -144,9 +127,9 @@ export function AssessmentRunner({
 
   if (loading) {
     return (
-      <div className="space-y-3 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
-        <div className="jp-skeleton h-5 w-48 rounded" />
-        <div className="jp-skeleton h-20 w-full rounded" />
+      <div className="space-y-3 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
+        <div className="jp-skeleton h-5 w-48 rounded-sm" />
+        <div className="jp-skeleton h-20 w-full rounded-sm" />
       </div>
     );
   }
@@ -162,9 +145,7 @@ export function AssessmentRunner({
   if (!session || session.questions.length === 0) {
     return (
       <EditorialCallout tone="info">
-        {isIt
-          ? "Nessuna domanda disponibile in questa lista al momento."
-          : "Nenhuma pergunta disponível nesta lista no momento."}
+        {t("empty")}
       </EditorialCallout>
     );
   }
@@ -184,35 +165,27 @@ export function AssessmentRunner({
           }
           title={
             result.objectiveScorePct !== null
-              ? isIt
-                ? `Punteggio oggettivo: ${result.objectiveScorePct}% (${result.correctObjective}/${result.totalObjective})`
-                : `Pontuação objetiva: ${result.objectiveScorePct}% (${result.correctObjective}/${result.totalObjective})`
-              : isIt
-                ? "Risposte inviate"
-                : "Respostas enviadas"
+              ? t("objectiveScore", {
+                  pct: result.objectiveScorePct,
+                  correct: result.correctObjective,
+                  total: result.totalObjective,
+                })
+              : t("answersSubmitted")
           }
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm">
+            <p className="text-body">
               {result.hasEssayQuestions
                 ? result.essayMode === "TEACHER_QUEUE"
-                  ? isIt
-                    ? "Le risposte aperte sono state inviate alla professoressa Júlia per la correzione."
-                    : "As respostas dissertativas foram enviadas para a fila de correção da professora Júlia."
-                  : isIt
-                    ? "Confronta le tue risposte aperte con il modello commentato qui sotto."
-                    : "Compare suas respostas dissertativas com a resposta modelo comentada abaixo."
+                  ? t("essaySentToTeacher")
+                  : t("essayCompareModel")
                 : result.passed
-                  ? isIt
-                    ? "Ottimo lavoro!"
-                    : "Excelente resultado!"
-                  : isIt
-                    ? "Rivedi i commenti e riprova quando vuoi."
-                    : "Revise os comentários e tente novamente quando quiser."}
+                  ? t("excellentResult")
+                  : t("reviewAndRetry")}
             </p>
             <Button type="button" variant="outline" size="sm" onClick={() => void startAttempt()}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{isIt ? "Nuovo tentativo" : "Nova tentativa"}</span>
+              <span>{t("newAttempt")}</span>
             </Button>
           </div>
         </EditorialCallout>
@@ -227,15 +200,15 @@ export function AssessmentRunner({
           return (
             <li
               key={q.id}
-              className="rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5"
+              className="rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5"
             >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-meta">
                 <span className="font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-primary)]">
-                  {isIt ? `Domanda ${idx + 1}` : `Pergunta ${idx + 1}`} · {q.cefrLevel}
+                  {t("questionNumber", { number: idx + 1 })} · {q.cefrLevel}
                 </span>
                 {graded?.isObjective ? (
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${
+                    className={`inline-flex items-center gap-1 rounded-pill px-2.5 py-0.5 font-semibold ${
                       graded.isCorrect
                         ? "bg-[var(--color-success-bg)] text-[var(--color-success-text)]"
                         : "bg-[var(--color-danger-bg)] text-[var(--color-danger-text)]"
@@ -246,18 +219,12 @@ export function AssessmentRunner({
                     ) : (
                       <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                     )}
-                    {graded.isCorrect
-                      ? isIt
-                        ? "Corretta"
-                        : "Correta"
-                      : isIt
-                        ? "Da rivedere"
-                        : "Revisar"}
+                    {graded.isCorrect ? t("correct") : t("toReview")}
                   </span>
                 ) : null}
               </div>
 
-              <p className="mb-4 text-base font-medium leading-relaxed text-[var(--color-primary)]">
+              <p className="mb-4 text-reading font-medium leading-relaxed text-[var(--color-primary)]">
                 {prompt}
               </p>
 
@@ -272,11 +239,11 @@ export function AssessmentRunner({
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={m.publicUrl}
-                          alt={m.captionPt ?? m.captionIt ?? "Imagem da pergunta"}
-                          className="max-h-[320px] rounded-[var(--radius-sm)] border border-[var(--color-hairline)] object-contain"
+                          alt={m.captionPt ?? m.captionIt ?? t("imageAlt")}
+                          className="max-h-[320px] rounded-sm border border-[var(--color-hairline)] object-contain"
                         />
                       ) : m.mediaKind === "VIDEO" && m.publicUrl ? (
-                        <video controls preload="metadata" src={m.publicUrl} className="max-h-[340px] w-full rounded-[var(--radius-sm)] bg-black" />
+                        <video controls preload="metadata" src={m.publicUrl} className="max-h-[340px] w-full rounded-sm bg-black" />
                       ) : null}
                     </div>
                   ))}
@@ -293,7 +260,7 @@ export function AssessmentRunner({
                     return (
                       <label
                         key={opt.key}
-                        className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)]/50 px-3.5 py-2.5 text-sm hover:bg-[var(--color-subtle)]"
+                        className="flex cursor-pointer items-center gap-3 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)]/50 px-3.5 py-2.5 text-body hover:bg-[var(--color-subtle)]"
                       >
                         <input
                           type="radio"
@@ -315,7 +282,7 @@ export function AssessmentRunner({
                   {(["TRUE", "FALSE"] as const).map((tf) => (
                     <label
                       key={tf}
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)]/50 px-4 py-2 text-sm font-medium hover:bg-[var(--color-subtle)]"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)]/50 px-4 py-2 text-body font-medium hover:bg-[var(--color-subtle)]"
                     >
                       <input
                         type="radio"
@@ -326,13 +293,7 @@ export function AssessmentRunner({
                         className="h-4 w-4 accent-[var(--color-brand-primary)]"
                       />
                       <span>
-                        {tf === "TRUE"
-                          ? isIt
-                            ? "Vero"
-                            : "Verdadeiro"
-                          : isIt
-                            ? "Falso"
-                            : "Falso"}
+                        {tf === "TRUE" ? t("trueLabel") : t("falseLabel")}
                       </span>
                     </label>
                   ))}
@@ -341,7 +302,7 @@ export function AssessmentRunner({
                 <input
                   type="text"
                   disabled={Boolean(result)}
-                  placeholder={isIt ? "Scrivi la parola mancante..." : "Digite a palavra que completa a lacuna..."}
+                  placeholder={t("fillBlankPlaceholder")}
                   value={value}
                   onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: e.target.value }))}
                   className="jp-input max-w-[360px]"
@@ -350,7 +311,7 @@ export function AssessmentRunner({
                 <textarea
                   rows={4}
                   disabled={Boolean(result)}
-                  placeholder={isIt ? "Scrivi qui la tua risposta..." : "Escreva sua resposta aqui..."}
+                  placeholder={t("essayPlaceholder")}
                   value={value}
                   onChange={(e) => setAnswers((p) => ({ ...p, [q.id]: e.target.value }))}
                   className="jp-input"
@@ -359,10 +320,10 @@ export function AssessmentRunner({
 
               {/* Feedback comentado após envio */}
               {graded ? (
-                <div className="mt-4 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-subtle)]/70 p-3.5 text-xs leading-relaxed text-[var(--color-primary)]">
+                <div className="mt-4 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-subtle)]/70 p-3.5 text-meta leading-relaxed text-[var(--color-primary)]">
                   {graded.expectedAnswer ? (
                     <p className="font-semibold">
-                      {isIt ? "Risposta attesa / modello: " : "Resposta esperada / modelo: "}
+                      {t("expectedAnswerLabel")}{" "}
                       <span className="font-normal">{graded.expectedAnswer}</span>
                     </p>
                   ) : null}
@@ -383,7 +344,7 @@ export function AssessmentRunner({
       {!result ? (
         <div>
           <Button type="button" loading={submitting} onClick={() => void handleSubmit()}>
-            {isIt ? "Invia risposte" : "Enviar respostas"}
+            {t("submitCta")}
           </Button>
         </div>
       ) : null}

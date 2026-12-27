@@ -47,7 +47,7 @@ export function AdminListToolbar({
               placeholder={placeholder}
               value={searchValue ?? ""}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="jp-input h-[38px] py-0 pl-9 pr-8 text-xs"
+              className="jp-input h-[38px] py-0 pl-9 pr-8 text-meta"
             />
             {searchValue ? (
               <button
@@ -55,7 +55,7 @@ export function AdminListToolbar({
                 aria-label={t("clearSearch")}
                 title={t("clearSearch")}
                 onClick={() => onSearchChange("")}
-                className="absolute right-2 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                className="absolute right-2 inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-pill text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -66,7 +66,7 @@ export function AdminListToolbar({
         {filters}
 
         {totalCount !== undefined ? (
-          <span className="inline-flex h-[32px] items-center rounded-full border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 text-[11px] font-medium text-[var(--admin-text-muted)] tabular-nums">
+          <span className="inline-flex h-[32px] items-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
             {t("resultsCount", { count: totalCount })}
           </span>
         ) : null}

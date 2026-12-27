@@ -63,7 +63,7 @@ export function SideDrawer({
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--admin-border)] px-5 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
             {icon ? (
-              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[var(--admin-accent-soft)] text-[var(--admin-accent)]">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-card bg-[var(--admin-accent-soft)] text-[var(--admin-accent)]">
                 {icon}
               </span>
             ) : null}
@@ -71,14 +71,14 @@ export function SideDrawer({
               <div className="flex flex-wrap items-center gap-2">
                 <h2
                   id={titleId}
-                  className="text-lg font-semibold leading-snug text-[var(--admin-text)]"
+                  className="text-block font-semibold leading-snug text-[var(--admin-text)]"
                 >
                   {title}
                 </h2>
                 {badge}
               </div>
               {subtitle ? (
-                <p className="text-xs leading-relaxed text-[var(--admin-text-muted)]">
+                <p className="text-meta leading-relaxed text-[var(--admin-text-muted)]">
                   {subtitle}
                 </p>
               ) : null}
@@ -89,7 +89,7 @@ export function SideDrawer({
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
           >
             <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </button>

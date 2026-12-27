@@ -1,14 +1,16 @@
 import { AssessmentsService } from "@/application/assessments/assessments.service";
 import { parseEnv, resolveCryptoSecrets } from "@/application/env";
+import type { AssessmentsRepositoryPort } from "@/domain/ports/assessments.ports";
 import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { PgAssessmentsRepository } from "@/infrastructure/assessments/pg-assessments.repository";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 
 export interface AssessmentsContainer {
   readonly assessmentsService: AssessmentsService;
-  readonly assessmentsRepo: PgAssessmentsRepository;
+  readonly assessmentsRepo: AssessmentsRepositoryPort;
   readonly rateLimiter: RateLimiterPort;
 }
 
@@ -24,6 +26,6 @@ export function createAssessmentsContainer(): Result<AssessmentsContainer, AppEr
   const cipher = new AesSecretCipherAdapter(secretsRes.data);
   const rateLimiter = new PgRateLimiterAdapter(envRes.data.DATABASE_URL, cipher);
   const assessmentsRepo = new PgAssessmentsRepository(envRes.data.DATABASE_URL);
-  const assessmentsService = new AssessmentsService(assessmentsRepo, { now: () => new Date() });
+  const assessmentsService = new AssessmentsService(assessmentsRepo, new SystemClockAdapter());
   return ok({ assessmentsService, assessmentsRepo, rateLimiter });
 }

@@ -10,24 +10,24 @@ import {
   Video,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useRef, useState, type FormEvent } from "react";
 import type { IntegrationModuleId } from "@/application/contracts/admin.contracts";
 import {
-  ConfirmInlineAction,
-  handleIntegerKeyDown,
   HelpTooltip,
   ModuleSwitch,
-  sanitizeIntegerInput,
   SegmentedControl,
-  SideDrawer,
   useAdminToast,
 } from "@/components/admin/ui";
-import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
-import { FieldError } from "@/components/ui/FieldError";
 import { validateFormOnSubmit } from "@/components/ui/form-validation";
 import { useFieldValidation } from "@/components/ui/use-field-validation";
-import type { MediaProviderKeyStatus, StockMediaProvider } from "@/domain/admin/types";
+import { useBookingPolicyForm } from "@/components/admin/booking/useBookingPolicyForm";
+import { SchedulingDrawer } from "@/components/admin/integrations/SchedulingDrawer";
+import { HubDrawers } from "@/components/admin/integrations/HubDrawers";
+import { TutorAiDrawer, type TutorAiDrawerModel } from "@/components/admin/integrations/TutorAiDrawer";
+import { useMediaProviderKeys } from "@/components/admin/media/useMediaProviderKeys";
+import type { MediaProviderKeyStatus } from "@/domain/admin/types";
 import type {
   AiEmbeddingProviderId,
   AiIntegrationsOverview,
@@ -38,7 +38,6 @@ import type {
 import type { BookingPolicySettings } from "@/domain/booking/types";
 import type { ProductDiscipline } from "@/domain/catalog/types";
 import type { SupportedLocale } from "@/domain/identity/types";
-import { Link } from "@/i18n/navigation";
 
 export type { IntegrationModuleId };
 
@@ -138,37 +137,15 @@ export function IntegrationsClient({
   const [docFormKey, setDocFormKey] = useState(0);
   const [creatingDoc, setCreatingDoc] = useState(false);
 
-  // Estado Bancos de Imagens
-  const [mediaProviders, setMediaProviders] =
-    useState<readonly MediaProviderKeyStatus[]>(initialMediaProviders);
-  const [selectedMediaProvider, setSelectedMediaProvider] =
-    useState<StockMediaProvider>("UNSPLASH");
-  const [mediaApiKey, setMediaApiKey] = useState("");
-  const [savingMediaKey, setSavingMediaKey] = useState(false);
+  const mediaKeys = useMediaProviderKeys(initialMediaProviders);
 
-  // Estado Política de Agenda / Salas Zoom
-  const [defaultMeetingProvider, setDefaultMeetingProvider] = useState<"ZOOM" | "GOOGLE_MEET">(
-    initialBookingPolicy.defaultMeetingProvider,
-  );
-  const [rescheduleMinHours, setRescheduleMinHours] = useState(
-    String(initialBookingPolicy.rescheduleMinHours),
-  );
-  const [minLeadHours, setMinLeadHours] = useState(String(initialBookingPolicy.minLeadHours));
-  const [fallbackMeetingUrl, setFallbackMeetingUrl] = useState(
-    initialBookingPolicy.fallbackMeetingUrl ?? "",
-  );
-  const [savingPolicy, setSavingPolicy] = useState(false);
+  // Estado Política de Agenda / Salas Zoom (hook compartilhado com /admin/agenda)
+  const bookingPolicy = useBookingPolicyForm({ initialPolicy: initialBookingPolicy });
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   const configuredAiProviders = overview.providers.filter((p) => p.configured);
-  const configuredMediaCount = mediaProviders.filter((m) => m.configured).length;
+  const configuredMediaCount = mediaKeys.providers.filter((m) => m.configured).length;
   const tutorActive = enabled && configuredAiProviders.length > 0;
   const mediaActive = configuredMediaCount > 0;
 
@@ -486,77 +463,6 @@ export function IntegrationsClient({
     }
   }
 
-  // Handlers Bancos de Imagens
-  async function handleSaveMediaKey(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (mediaApiKey.trim().length < 8) return;
-    setSavingMediaKey(true);
-    try {
-      const res = await fetch(`/api/admin/integrations/media/${selectedMediaProvider}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiKey: mediaApiKey.trim() }),
-      });
-      const data = (await res.json()) as {
-        readonly providers?: readonly MediaProviderKeyStatus[];
-        readonly error?: { readonly messageKey?: string };
-      };
-      if (!res.ok || !data.providers) {
-        pushToast({
-          tone: "error",
-          title: translateKey(data.error?.messageKey ?? "errors.generic"),
-        });
-        return;
-      }
-      setMediaProviders(data.providers);
-      setMediaApiKey("");
-      pushToast({ tone: "success", title: t("adminStudio.savedSuccess") });
-    } finally {
-      setSavingMediaKey(false);
-    }
-  }
-
-  async function handleDeleteMediaKey(provider: StockMediaProvider) {
-    const res = await fetch(`/api/admin/integrations/media/${provider}`, { method: "DELETE" });
-    const data = (await res.json()) as { readonly providers?: readonly MediaProviderKeyStatus[] };
-    if (res.ok && data.providers) {
-      setMediaProviders(data.providers);
-      pushToast({ tone: "success", title: t("adminStudio.deletedSuccess") });
-    } else {
-      pushToast({ tone: "error", title: t("errors.generic") });
-    }
-  }
-
-  // Handler Política de Agenda / Vídeo
-  async function handleSaveBookingPolicy(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!validateFormOnSubmit(event.currentTarget)) return;
-    setSavingPolicy(true);
-    try {
-      const res = await fetch("/api/admin/booking/policy", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          defaultMeetingProvider,
-          rescheduleMinHours: Number.parseInt(rescheduleMinHours, 10),
-          minLeadHours: Number.parseInt(minLeadHours, 10),
-          ...(fallbackMeetingUrl.trim() ? { fallbackMeetingUrl: fallbackMeetingUrl.trim() } : {}),
-        }),
-      });
-      const data = (await res.json()) as { readonly error?: { readonly messageKey?: string } };
-      if (!res.ok) {
-        pushToast({
-          tone: "error",
-          title: translateKey(data.error?.messageKey ?? "errors.generic"),
-        });
-        return;
-      }
-      pushToast({ tone: "success", title: t("booking.policySavedSuccess") });
-    } finally {
-      setSavingPolicy(false);
-    }
-  }
-
   const docStatusLabel = (status: RagDocumentRecord["indexStatus"]) => {
     switch (status) {
       case "READY":
@@ -667,8 +573,66 @@ export function IntegrationsClient({
     category === "all" ? modules : modules.filter((m) => m.category === category);
   const activeCount = modules.filter((m) => m.active).length;
 
-  const selectedEntry = overview.providers.find((p) => p.provider === selectedProviderToAdd);
-  const isAdding = busyProvider === selectedProviderToAdd;
+  const tutorModel: TutorAiDrawerModel = {
+    tutorActive,
+    tutorDrawerTab,
+    setTutorDrawerTab,
+    overview,
+    documents,
+    enabled,
+    setEnabled,
+    chatProvider,
+    chatModel,
+    setChatModel,
+    embeddingProvider,
+    embeddingModel,
+    setEmbeddingModel,
+    dailyQuotaPerStudent,
+    setDailyQuotaPerStudent,
+    globalDailyQuota,
+    setGlobalDailyQuota,
+    savingSettings,
+    selectedProviderToAdd,
+    setSelectedProviderToAdd,
+    newApiKey,
+    setNewApiKey,
+    showNewApiKey,
+    setShowNewApiKey,
+    customBaseUrl,
+    setCustomBaseUrl,
+    providerFormKey,
+    apiKeyInputRef,
+    busyProvider,
+    reindexing,
+    docTitle,
+    docDiscipline,
+    docScope,
+    docProductId,
+    docContent,
+    docFormKey,
+    creatingDoc,
+    setDocTitle,
+    setDocDiscipline,
+    setDocScope,
+    setDocProductId,
+    setDocContent,
+    configuredAiProviders,
+    selectedChatCatalog,
+    embeddingProviders,
+    selectedEmbeddingCatalog,
+    products,
+    docStatusLabel,
+    validation,
+    handleChatProviderChange,
+    handleEmbeddingProviderChange,
+    handleSaveSettings,
+    handleAddOrUpdateProvider,
+    handleSelectProviderForReplace,
+    handleTestProvider,
+    handleRemoveProviderKey,
+    handleReindexKnowledge,
+    handleCreateDocument,
+  };
 
   return (
     <div className="flex flex-col gap-5">
@@ -693,7 +657,7 @@ export function IntegrationsClient({
         />
 
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-[var(--admin-positive-soft)] px-3 py-1 text-xs font-semibold text-[var(--admin-positive)] tabular-nums">
+          <span className="rounded-pill bg-[var(--admin-positive-soft)] px-3 py-1 text-meta font-semibold text-[var(--admin-positive)] tabular-nums">
             {t("adminStudio.hub.activeCounter", {
               active: activeCount,
               total: modules.length,
@@ -718,7 +682,7 @@ export function IntegrationsClient({
           >
             <div className="space-y-3">
               <div className="flex items-start justify-between gap-3">
-                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[var(--admin-accent-soft)] text-[var(--admin-accent)]">
+                <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-card bg-[var(--admin-accent-soft)] text-[var(--admin-accent)]">
                   {mod.icon}
                 </span>
                 <ModuleSwitch
@@ -729,8 +693,8 @@ export function IntegrationsClient({
               </div>
 
               <div>
-                <h2 className="text-base font-semibold text-[var(--admin-text)]">{mod.title}</h2>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--admin-text-muted)]">
+                <h2 className="text-block font-semibold text-[var(--admin-text)]">{mod.title}</h2>
+                <p className="mt-1 text-meta leading-relaxed text-[var(--admin-text-muted)]">
                   {mod.description}
                 </p>
               </div>
@@ -738,14 +702,14 @@ export function IntegrationsClient({
 
             <div className="flex items-center justify-between border-t border-[var(--admin-border)]/70 pt-3">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                className={`inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
                   mod.active
                     ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                     : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"
                 }`}
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
+                  className={`h-1.5 w-1.5 rounded-pill ${
                     mod.active ? "bg-[var(--admin-positive)]" : "bg-[var(--admin-text-muted)]"
                   }`}
                   aria-hidden="true"
@@ -759,7 +723,7 @@ export function IntegrationsClient({
                   e.stopPropagation();
                   setOpenModule(mod.id);
                 }}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 text-xs font-semibold text-[var(--admin-accent)] group-hover:underline group-hover:underline-offset-4"
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 text-meta font-semibold text-[var(--admin-accent)] group-hover:underline group-hover:underline-offset-4"
               >
                 <span>{t("adminStudio.hub.configureCta")}</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -769,839 +733,22 @@ export function IntegrationsClient({
         ))}
       </div>
 
-      {/* DRAWER 1: Tutor de Idiomas (IA) — mantém 100% da UX aprovada */}
-      <SideDrawer
-        open={openModule === "tutor"}
+      <TutorAiDrawer open={openModule === "tutor"} onClose={() => setOpenModule(null)} model={tutorModel} />
+
+      <SchedulingDrawer
+        mode={openModule === "zoom" || openModule === "calendar" ? (openModule === "calendar" ? "calendar" : "zoom") : null}
         onClose={() => setOpenModule(null)}
-        title={t("adminStudio.hub.moduleTutorTitle")}
-        subtitle={t("adminStudio.hub.moduleTutorDesc")}
-        icon={<Sparkles className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
-        badge={
-          <span
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-              tutorActive
-                ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
-                : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"
-            }`}
-          >
-            {tutorActive ? t("adminStudio.hub.statusActive") : t("adminStudio.hub.statusOff")}
-          </span>
-        }
-        closeLabel={t("adminStudio.hub.closeDrawerLabel")}
-      >
-        <div className="flex flex-col gap-5">
-          <SegmentedControl<"providers" | "knowledge">
-            label={t("adminStudio.hub.moduleTutorTitle")}
-            value={tutorDrawerTab}
-            onChange={setTutorDrawerTab}
-            options={[
-              {
-                value: "providers",
-                label: t("adminStudio.integrationsTabProviders"),
-                badge: configuredAiProviders.length,
-              },
-              {
-                value: "knowledge",
-                label: t("adminStudio.integrationsTabKnowledge"),
-                badge: overview.knowledgeStats.totalDocuments,
-                accent: "secondary",
-              },
-            ]}
-          />
+        policy={bookingPolicy}
+      />
 
-          {tutorDrawerTab === "providers" ? (
-            <div className="flex flex-col gap-6">
-              {/* Adicionar provedor (dropdown + chave) */}
-              <section className="flex flex-col gap-3 rounded-[14px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4">
-                <h3 className="text-sm font-semibold text-[var(--admin-text)]">
-                  {t("integrations.providersTitle")}
-                </h3>
-                <form
-                  key={providerFormKey}
-                  {...validation.formProps}
-                  noValidate
-                  onSubmit={(e) => void handleAddOrUpdateProvider(e)}
-                  className="flex flex-col gap-3"
-                >
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor="add-provider-select"
-                      className="text-xs font-medium text-[var(--admin-text)]"
-                    >
-                      {t("integrations.providerSelectLabel")}
-                    </label>
-                    <select
-                      id="add-provider-select"
-                      value={selectedProviderToAdd}
-                      onChange={(e) => {
-                        const next = e.target.value as AiProviderId;
-                        setSelectedProviderToAdd(next);
-                        const match = overview.providers.find((p) => p.provider === next);
-                        if (match?.allowsCustomBaseUrl) setCustomBaseUrl(match.baseUrl);
-                      }}
-                      className="jp-input"
-                    >
-                      {overview.providers.map((p) => (
-                        <option key={p.provider} value={p.provider}>
-                          {p.displayName}
-                          {p.configured
-                            ? ` (${t("integrations.providerAlreadyConfiguredTag")})`
-                            : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor="add-provider-apikey"
-                      className="text-xs font-medium text-[var(--admin-text)]"
-                    >
-                      {t("integrations.apiKeyInputLabel")}
-                    </label>
-                    <div className="jp-input-group flex items-stretch gap-2">
-                      <input
-                        ref={apiKeyInputRef}
-                        id="add-provider-apikey"
-                        type={showNewApiKey ? "text" : "password"}
-                        autoComplete="new-password"
-                        required
-                        minLength={8}
-                        maxLength={300}
-                        placeholder={t("integrations.apiKeyPlaceholder")}
-                        aria-invalid={validation.ariaInvalid("add-provider-apikey")}
-                        aria-describedby={validation.describedBy(
-                          "add-provider-apikey",
-                          "add-provider-apikey-error",
-                        )}
-                        value={newApiKey}
-                        onChange={(e) => setNewApiKey(e.target.value)}
-                        className="jp-input"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewApiKey((prev) => !prev)}
-                        className="min-h-[42px] rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-xs font-medium text-[var(--admin-text)]"
-                      >
-                        {showNewApiKey ? t("integrations.hideKey") : t("integrations.showKey")}
-                      </button>
-                    </div>
-                    <FieldError
-                      id="add-provider-apikey-error"
-                      message={t("integrations.apiKeyValidation")}
-                    />
-                  </div>
-
-                  {selectedEntry?.allowsCustomBaseUrl ? (
-                    <div className="flex flex-col gap-1">
-                      <label
-                        htmlFor="add-provider-baseurl"
-                        className="text-xs font-medium text-[var(--admin-text)]"
-                      >
-                        {t("integrations.baseUrlLabel")}
-                      </label>
-                      <input
-                        id="add-provider-baseurl"
-                        type="url"
-                        required
-                        placeholder={t("integrations.baseUrlPlaceholder")}
-                        aria-invalid={validation.ariaInvalid("add-provider-baseurl")}
-                        aria-describedby={validation.describedBy(
-                          "add-provider-baseurl",
-                          "add-provider-baseurl-error",
-                        )}
-                        value={customBaseUrl}
-                        onChange={(e) => setCustomBaseUrl(e.target.value)}
-                        className="jp-input"
-                      />
-                      <FieldError
-                        id="add-provider-baseurl-error"
-                        message={t("integrations.baseUrlValidation")}
-                      />
-                    </div>
-                  ) : null}
-
-                  <Button type="submit" disabled={isAdding} className="min-h-[44px] w-full">
-                    {isAdding
-                      ? t("integrations.savingCta")
-                      : selectedEntry?.configured
-                        ? t("integrations.updateKeyCta")
-                        : t("integrations.addProviderCta")}
-                  </Button>
-                </form>
-
-                {/* Lista de provedores configurados */}
-                <div className="space-y-2 pt-2">
-                  <p className="text-xs font-semibold text-[var(--admin-text-muted)]">
-                    {t("integrations.configuredListTitle", { count: configuredAiProviders.length })}
-                  </p>
-                  {configuredAiProviders.length === 0 ? (
-                    <p className="rounded-[10px] border border-dashed border-[var(--admin-border)] bg-[var(--admin-surface)] p-3 text-xs text-[var(--admin-text-muted)]">
-                      {t("integrations.configuredListEmpty")}
-                    </p>
-                  ) : (
-                    <ul className="space-y-2">
-                      {configuredAiProviders.map((item) => {
-                        const isRowBusy = busyProvider === item.provider;
-                        return (
-                          <li
-                            key={item.provider}
-                            className="flex flex-col gap-2.5 rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3.5"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-sm font-semibold text-[var(--admin-text)]">
-                                {item.displayName}
-                              </span>
-                              <span className="rounded-full bg-[var(--admin-positive-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--admin-positive)]">
-                                {item.source === "DATABASE"
-                                  ? t("integrations.statusConnectedDb")
-                                  : t("integrations.statusConnectedEnv")}
-                              </span>
-                            </div>
-                            {item.keyHint ? (
-                              <p className="text-xs text-[var(--admin-text-muted)] tabular-nums">
-                                {t("integrations.activeKeyLabel")}: <code>{item.keyHint}</code>
-                              </p>
-                            ) : null}
-                            {item.lastTestStatus ? (
-                              <p
-                                className={`text-xs ${
-                                  item.lastTestStatus === "OK"
-                                    ? "text-[var(--admin-positive)]"
-                                    : "text-[var(--admin-alert)]"
-                                }`}
-                              >
-                                {item.lastTestStatus === "OK"
-                                  ? t("integrations.lastTestOk")
-                                  : t("integrations.lastTestFailed")}
-                                {item.lastTestMessage ? ` · ${item.lastTestMessage}` : ""}
-                              </p>
-                            ) : null}
-                            <div className="flex flex-wrap gap-2">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="min-h-[36px]"
-                                disabled={isRowBusy}
-                                onClick={() => void handleTestProvider(item)}
-                              >
-                                {isRowBusy
-                                  ? t("integrations.testingCta")
-                                  : t("integrations.testConnectionCta")}
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="min-h-[36px]"
-                                disabled={isRowBusy}
-                                onClick={() => handleSelectProviderForReplace(item)}
-                              >
-                                {t("integrations.replaceKeyCta")}
-                              </Button>
-                              {item.source === "DATABASE" ? (
-                                <ConfirmInlineAction
-                                  triggerLabel={t("integrations.removeKeyCta")}
-                                  triggerSrSuffix={item.displayName}
-                                  confirmMessage={t("adminStudio.confirmRemoveKeyMessage", {
-                                    provider: item.displayName,
-                                  })}
-                                  confirmLabel={t("integrations.confirmDeleteCta")}
-                                  cancelLabel={t("integrations.cancelCta")}
-                                  loading={isRowBusy}
-                                  onConfirm={() => handleRemoveProviderKey(item)}
-                                />
-                              ) : null}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              </section>
-
-              {/* Preferências do Tutor e limites diários */}
-              <form
-                noValidate
-                onSubmit={(event) => void handleSaveSettings(event)}
-                className="flex flex-col gap-4 rounded-[14px] border border-[var(--admin-border)] p-4"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-[var(--admin-text)]">
-                    {t("integrations.routingTitle")}
-                  </h3>
-                  <HelpTooltip
-                    label={t("adminStudio.hub.quotaTooltipLabel")}
-                    content={t("adminStudio.hub.quotaTooltipText")}
-                  />
-                </div>
-
-                <label className="flex items-center gap-2.5 text-sm font-medium text-[var(--admin-text)]">
-                  <input
-                    type="checkbox"
-                    checked={enabled}
-                    onChange={(e) => setEnabled(e.target.checked)}
-                    className="h-4 w-4 rounded accent-[var(--admin-accent)]"
-                  />
-                  <span>{t("integrations.enabledLabel")}</span>
-                </label>
-
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="chat-provider-select" className="text-xs font-medium">
-                      {t("integrations.chatProviderLabel")}
-                    </label>
-                    <select
-                      id="chat-provider-select"
-                      value={chatProvider}
-                      onChange={(e) => handleChatProviderChange(e.target.value as AiProviderId)}
-                      className="jp-input"
-                    >
-                      {overview.providers.map((p) => (
-                        <option key={p.provider} value={p.provider}>
-                          {p.displayName} {p.configured ? "✓" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="chat-model-input" className="text-xs font-medium">
-                      {t("integrations.chatModelLabel")}
-                    </label>
-                    {selectedChatCatalog?.allowsCustomModelId ? (
-                      <>
-                        <input
-                          id="chat-model-input"
-                          list={`models-${chatProvider}`}
-                          required
-                          minLength={2}
-                          maxLength={120}
-                          value={chatModel}
-                          onChange={(e) => setChatModel(e.target.value)}
-                          className="jp-input"
-                        />
-                        <datalist id={`models-${chatProvider}`}>
-                          {selectedChatCatalog.chatModels.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.label}
-                            </option>
-                          ))}
-                        </datalist>
-                      </>
-                    ) : (
-                      <select
-                        id="chat-model-input"
-                        value={chatModel}
-                        onChange={(e) => setChatModel(e.target.value)}
-                        className="jp-input"
-                      >
-                        {(selectedChatCatalog?.chatModels ?? []).map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="embedding-provider-select" className="text-xs font-medium">
-                      {t("integrations.embeddingProviderLabel")}
-                    </label>
-                    <select
-                      id="embedding-provider-select"
-                      value={embeddingProvider}
-                      onChange={(e) =>
-                        handleEmbeddingProviderChange(e.target.value as AiEmbeddingProviderId)
-                      }
-                      className="jp-input"
-                    >
-                      {embeddingProviders.map((p) => (
-                        <option key={p.provider} value={p.provider}>
-                          {p.displayName} {p.configured ? "✓" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="embedding-model-input" className="text-xs font-medium">
-                      {t("integrations.embeddingModelLabel")}
-                    </label>
-                    {selectedEmbeddingCatalog?.allowsCustomModelId ? (
-                      <>
-                        <input
-                          id="embedding-model-input"
-                          list={`emb-models-${embeddingProvider}`}
-                          required
-                          minLength={2}
-                          maxLength={120}
-                          value={embeddingModel}
-                          onChange={(e) => setEmbeddingModel(e.target.value)}
-                          className="jp-input"
-                        />
-                        <datalist id={`emb-models-${embeddingProvider}`}>
-                          {selectedEmbeddingCatalog.embeddingModels.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.label}
-                            </option>
-                          ))}
-                        </datalist>
-                      </>
-                    ) : (
-                      <select
-                        id="embedding-model-input"
-                        value={embeddingModel}
-                        onChange={(e) => setEmbeddingModel(e.target.value)}
-                        className="jp-input"
-                      >
-                        {(selectedEmbeddingCatalog?.embeddingModels ?? []).map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="quota-student-input" className="text-xs font-medium">
-                      {t("integrations.dailyQuotaStudentLabel")}
-                    </label>
-                    <input
-                      id="quota-student-input"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      required
-                      value={dailyQuotaPerStudent}
-                      onKeyDown={handleIntegerKeyDown}
-                      onChange={(e) => setDailyQuotaPerStudent(sanitizeIntegerInput(e.target.value))}
-                      className="jp-input tabular-nums"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="quota-global-input" className="text-xs font-medium">
-                      {t("integrations.dailyQuotaGlobalLabel")}
-                    </label>
-                    <input
-                      id="quota-global-input"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]*"
-                      required
-                      value={globalDailyQuota}
-                      onKeyDown={handleIntegerKeyDown}
-                      onChange={(e) => setGlobalDailyQuota(sanitizeIntegerInput(e.target.value))}
-                      className="jp-input tabular-nums"
-                    />
-                  </div>
-                </div>
-
-                {chatProvider === "ANTHROPIC" ? (
-                  <EditorialCallout tone="info">
-                    {t("integrations.anthropicEmbeddingNote")}
-                  </EditorialCallout>
-                ) : null}
-
-                <Button type="submit" disabled={savingSettings} className="min-h-[44px] w-full">
-                  {savingSettings ? t("integrations.savingCta") : t("integrations.saveSettingsCta")}
-                </Button>
-              </form>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-[var(--admin-text-muted)]">
-                  {t("integrations.knowledgeSubtitle")}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={reindexing}
-                  onClick={() => void handleReindexKnowledge()}
-                >
-                  {reindexing ? t("integrations.reindexingCta") : t("integrations.reindexCta")}
-                </Button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <div className="rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] p-3">
-                  <p className="text-[11px] text-[var(--admin-text-muted)]">{t("integrations.statTotal")}</p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums">{overview.knowledgeStats.totalDocuments}</p>
-                </div>
-                <div className="rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-positive-soft)] p-3">
-                  <p className="text-[11px] text-[var(--admin-positive)]">{t("integrations.statReady")}</p>
-                  <p className="mt-1 text-lg font-semibold text-[var(--admin-positive)] tabular-nums">{overview.knowledgeStats.readyDocuments}</p>
-                </div>
-                <div className="rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] p-3">
-                  <p className="text-[11px] text-[var(--admin-text-muted)]">{t("integrations.statPending")}</p>
-                  <p className="mt-1 text-lg font-semibold tabular-nums">{overview.knowledgeStats.pendingDocuments}</p>
-                </div>
-                <div className="rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-alert-soft)] p-3">
-                  <p className="text-[11px] text-[var(--admin-alert)]">{t("integrations.statFailed")}</p>
-                  <p className="mt-1 text-lg font-semibold text-[var(--admin-alert)] tabular-nums">{overview.knowledgeStats.failedDocuments}</p>
-                </div>
-              </div>
-
-              {documents.length > 0 ? (
-                <ul className="divide-y divide-[var(--admin-border)] rounded-[12px] border border-[var(--admin-border)]">
-                  {documents.map((doc) => (
-                    <li key={doc.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-[var(--admin-text)]">{doc.title}</p>
-                        <p className="text-[var(--admin-text-muted)]">
-                          {doc.scopeType === "GLOBAL_PAID"
-                            ? t("integrations.scopeGlobalPaid")
-                            : (doc.productTitle ?? t("integrations.scopeProductSpecific"))}
-                        </p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-[var(--admin-surface-muted)] px-2 py-0.5 text-[11px] font-semibold">
-                        {docStatusLabel(doc.indexStatus)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-
-              <details className="rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/55 p-3.5">
-                <summary className="cursor-pointer text-xs font-semibold text-[var(--admin-accent)]">
-                  {t("integrations.addDocumentToggle")}
-                </summary>
-                <form
-                  key={docFormKey}
-                  noValidate
-                  onSubmit={(event) => void handleCreateDocument(event)}
-                  className="mt-3 flex flex-col gap-3"
-                >
-                  <input
-                    type="text"
-                    required
-                    minLength={3}
-                    maxLength={160}
-                    placeholder={t("integrations.docTitleLabel")}
-                    value={docTitle}
-                    onChange={(e) => setDocTitle(e.target.value)}
-                    className="jp-input"
-                  />
-                  <div className="grid grid-cols-2 gap-2">
-                    <select
-                      aria-label={t("integrations.docDisciplineLabel")}
-                      value={docDiscipline}
-                      onChange={(e) => setDocDiscipline(e.target.value as ProductDiscipline)}
-                      className="jp-input"
-                    >
-                      <option value="ITALIAN">{t("catalog.disciplineItalian")}</option>
-                      <option value="PORTUGUESE">{t("catalog.disciplinePortuguese")}</option>
-                    </select>
-                    <select
-                      aria-label={t("integrations.docScopeLabel")}
-                      value={docScope}
-                      onChange={(e) =>
-                        setDocScope(e.target.value as "GLOBAL_PAID" | "PRODUCT_SPECIFIC")
-                      }
-                      className="jp-input"
-                    >
-                      <option value="GLOBAL_PAID">{t("integrations.scopeGlobalPaid")}</option>
-                      <option value="PRODUCT_SPECIFIC">{t("integrations.scopeProductSpecific")}</option>
-                    </select>
-                  </div>
-                  {docScope === "PRODUCT_SPECIFIC" ? (
-                    <select
-                      aria-label={t("integrations.docProductLabel")}
-                      required
-                      value={docProductId}
-                      onChange={(e) => setDocProductId(e.target.value)}
-                      className="jp-input"
-                    >
-                      {products.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.title}
-                        </option>
-                      ))}
-                    </select>
-                  ) : null}
-                  <textarea
-                    rows={5}
-                    required
-                    minLength={30}
-                    maxLength={40000}
-                    placeholder={t("integrations.docContentPlaceholder")}
-                    value={docContent}
-                    onChange={(e) => setDocContent(e.target.value)}
-                    className="jp-input"
-                  />
-                  <Button type="submit" disabled={creatingDoc} className="min-h-[42px]">
-                    {creatingDoc ? t("integrations.savingCta") : t("integrations.addDocumentCta")}
-                  </Button>
-                </form>
-              </details>
-            </div>
-          )}
-        </div>
-      </SideDrawer>
-
-      {/* DRAWER 2: Bancos de Imagens */}
-      <SideDrawer
-        open={openModule === "media"}
+      <HubDrawers
+        openModule={openModule}
         onClose={() => setOpenModule(null)}
-        title={t("adminStudio.hub.moduleMediaTitle")}
-        subtitle={t("adminStudio.mediaProvidersSubtitle")}
-        icon={<ImageIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
-        closeLabel={t("adminStudio.hub.closeDrawerLabel")}
-      >
-        <div className="flex flex-col gap-5">
-          <form
-            onSubmit={(e) => void handleSaveMediaKey(e)}
-            className="flex flex-col gap-3 rounded-[14px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4"
-          >
-            <div className="flex flex-col gap-1">
-              <label htmlFor="hub-media-provider" className="text-xs font-medium">
-                {t("integrations.providerSelectLabel")}
-              </label>
-              <select
-                id="hub-media-provider"
-                value={selectedMediaProvider}
-                onChange={(e) => setSelectedMediaProvider(e.target.value as StockMediaProvider)}
-                className="jp-input"
-              >
-                <option value="UNSPLASH">Unsplash</option>
-                <option value="PEXELS">Pexels</option>
-                <option value="PIXABAY">Pixabay</option>
-              </select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="hub-media-key" className="text-xs font-medium">
-                {t("integrations.apiKeyInputLabel")}
-              </label>
-              <input
-                id="hub-media-key"
-                type="password"
-                placeholder={t("integrations.apiKeyPlaceholder")}
-                value={mediaApiKey}
-                onChange={(e) => setMediaApiKey(e.target.value)}
-                className="jp-input"
-              />
-            </div>
-            <Button type="submit" disabled={savingMediaKey} className="min-h-[44px]">
-              {t("adminStudio.saveCta")}
-            </Button>
-          </form>
-
-          <ul className="space-y-2">
-            {mediaProviders.map((item) => (
-              <li
-                key={item.provider}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--admin-border)] p-3.5 text-sm"
-              >
-                <div>
-                  <p className="font-semibold text-[var(--admin-text)]">{item.displayName}</p>
-                  <p className="text-xs text-[var(--admin-text-muted)]">
-                    {item.configured ? `${item.keyHint ?? "✓"} (${item.source})` : t("adminStudio.hub.statusPending")}
-                  </p>
-                </div>
-                {item.configured && item.source === "DATABASE" ? (
-                  <ConfirmInlineAction
-                    triggerLabel={t("adminStudio.deleteCta")}
-                    triggerSrSuffix={item.displayName}
-                    confirmMessage={t("adminStudio.confirmRemoveKeyMessage", {
-                      provider: item.displayName,
-                    })}
-                    confirmLabel={t("adminStudio.confirmDeleteCta")}
-                    cancelLabel={t("adminStudio.cancelCta")}
-                    onConfirm={() => handleDeleteMediaKey(item.provider)}
-                  />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </SideDrawer>
-
-      {/* DRAWER 3 & 4: Salas Zoom / Google Agenda */}
-      <SideDrawer
-        open={openModule === "zoom" || openModule === "calendar"}
-        onClose={() => setOpenModule(null)}
-        title={
-          openModule === "calendar"
-            ? t("adminStudio.hub.moduleCalendarTitle")
-            : t("adminStudio.hub.moduleZoomTitle")
-        }
-        subtitle={
-          openModule === "calendar"
-            ? t("adminStudio.hub.moduleCalendarDesc")
-            : t("adminStudio.hub.moduleZoomDesc")
-        }
-        icon={
-          openModule === "calendar" ? (
-            <Calendar className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <Video className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-          )
-        }
-        closeLabel={t("adminStudio.hub.closeDrawerLabel")}
-      >
-        <form noValidate onSubmit={(e) => void handleSaveBookingPolicy(e)} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="hub-meeting-provider" className="text-xs font-medium">
-              {t("adminStudio.hub.zoomProviderLabel")}
-            </label>
-            <select
-              id="hub-meeting-provider"
-              value={defaultMeetingProvider}
-              onChange={(e) => setDefaultMeetingProvider(e.target.value as "ZOOM" | "GOOGLE_MEET")}
-              className="jp-input"
-            >
-              <option value="ZOOM">Zoom</option>
-              <option value="GOOGLE_MEET">Google Meet</option>
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-1">
-                <label htmlFor="hub-lead-hours" className="text-xs font-medium">
-                  {t("booking.minLeadHoursLabel")}
-                </label>
-                <HelpTooltip
-                  label={t("booking.minLeadHoursLabel")}
-                  content={t("adminStudio.tooltips.minLeadHours")}
-                />
-              </div>
-              <input
-                id="hub-lead-hours"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                required
-                value={minLeadHours}
-                onKeyDown={handleIntegerKeyDown}
-                onChange={(e) => setMinLeadHours(sanitizeIntegerInput(e.target.value))}
-                className="jp-input tabular-nums"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-1">
-                <label htmlFor="hub-reschedule-hours" className="text-xs font-medium">
-                  {t("booking.rescheduleMinHoursLabel")}
-                </label>
-                <HelpTooltip
-                  label={t("booking.rescheduleMinHoursLabel")}
-                  content={t("adminStudio.tooltips.rescheduleMinHours")}
-                />
-              </div>
-              <input
-                id="hub-reschedule-hours"
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                required
-                value={rescheduleMinHours}
-                onKeyDown={handleIntegerKeyDown}
-                onChange={(e) => setRescheduleMinHours(sanitizeIntegerInput(e.target.value))}
-                className="jp-input tabular-nums"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label htmlFor="hub-fallback-url" className="text-xs font-medium">
-              {t("adminStudio.hub.fallbackMeetingLabel")}
-            </label>
-            <input
-              id="hub-fallback-url"
-              type="url"
-              placeholder="https://zoom.us/j/..."
-              value={fallbackMeetingUrl}
-              onChange={(e) => setFallbackMeetingUrl(e.target.value)}
-              className="jp-input"
-            />
-            <p className="text-xs text-[var(--admin-text-muted)]">
-              {t("adminStudio.hub.fallbackMeetingHelp")}
-            </p>
-          </div>
-
-          <Button type="submit" disabled={savingPolicy} className="min-h-[44px]">
-            {t("adminStudio.hub.saveSchedulePrefsCta")}
-          </Button>
-
-          <Link
-            href="/admin/agenda"
-            className="inline-flex min-h-[40px] items-center justify-center rounded-[10px] border border-[var(--admin-border)] text-xs font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
-          >
-            {t("adminStudio.hub.openFullScheduleCta")} →
-          </Link>
-        </form>
-      </SideDrawer>
-
-      {/* DRAWER 5: Pagamentos Asaas */}
-      <SideDrawer
-        open={openModule === "asaas"}
-        onClose={() => setOpenModule(null)}
-        title={t("adminStudio.hub.moduleAsaasTitle")}
-        subtitle={t("adminStudio.hub.moduleAsaasDesc")}
-        icon={<CreditCard className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
-        closeLabel={t("adminStudio.hub.closeDrawerLabel")}
-      >
-        <div className="flex flex-col gap-4">
-          <div className="rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4 text-sm">
-            <p className="text-xs font-medium text-[var(--admin-text-muted)]">
-              {t("adminStudio.hub.asaasEnvLabel")}
-            </p>
-            <p className="mt-1 font-semibold text-[var(--admin-text)]">
-              {asaasSandbox
-                ? t("adminStudio.hub.asaasEnvSandbox")
-                : t("adminStudio.hub.asaasEnvProduction")}
-            </p>
-          </div>
-          <EditorialCallout tone="info">{t("adminStudio.hub.asaasNote")}</EditorialCallout>
-          <Link
-            href="/admin/comercial"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[var(--admin-accent)] px-4 text-sm font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
-          >
-            {t("adminStudio.hub.openCommercialCta")} →
-          </Link>
-        </div>
-      </SideDrawer>
-
-      {/* DRAWER 6: Envio de E-mails */}
-      <SideDrawer
-        open={openModule === "email"}
-        onClose={() => setOpenModule(null)}
-        title={t("adminStudio.hub.moduleEmailTitle")}
-        subtitle={t("adminStudio.hub.moduleEmailDesc")}
-        icon={<Mail className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
-        closeLabel={t("adminStudio.hub.closeDrawerLabel")}
-      >
-        <div className="flex flex-col gap-4">
-          <div className="space-y-3 rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4 text-sm">
-            <div>
-              <p className="text-xs font-medium text-[var(--admin-text-muted)]">
-                {t("adminStudio.hub.emailSenderLabel")}
-              </p>
-              <p className="mt-0.5 font-semibold text-[var(--admin-text)]">
-                {resendConfigured
-                  ? t("adminStudio.resendConnected")
-                  : t("adminStudio.resendDemo")}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-[var(--admin-text-muted)]">
-                {t("adminStudio.hub.emailContactLabel")}
-              </p>
-              <p className="mt-0.5 font-medium text-[var(--admin-text)]">{contactEmail}</p>
-            </div>
-          </div>
-          <EditorialCallout tone="info">{t("adminStudio.hub.emailNote")}</EditorialCallout>
-          <Link
-            href="/admin/configuracoes"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] bg-[var(--admin-accent)] px-4 text-sm font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
-          >
-            {t("adminStudio.hub.openSettingsCta")} →
-          </Link>
-        </div>
-      </SideDrawer>
+        mediaKeys={mediaKeys}
+        asaasSandbox={asaasSandbox}
+        resendConfigured={resendConfigured}
+        contactEmail={contactEmail}
+      />
     </div>
   );
 }

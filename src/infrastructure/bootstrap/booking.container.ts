@@ -12,6 +12,7 @@ import { GoogleCalendarAdapter } from "@/infrastructure/booking/google-calendar.
 import { PgBookingRepository } from "@/infrastructure/booking/pg-booking.repository";
 import { CompositeVideoMeetingAdapter } from "@/infrastructure/booking/zoom-meeting.adapter";
 import { PgCatalogBillingRepository } from "@/infrastructure/billing/pg-catalog-billing.repository";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 
@@ -74,7 +75,7 @@ export function createBookingContainer(
     isProductionHttps,
   });
 
-  const clock = { now: () => new Date() };
+  const clock = new SystemClockAdapter();
   const outboxProcessor = new OutboxProcessorService({
     repo,
     videoMeetingPort,

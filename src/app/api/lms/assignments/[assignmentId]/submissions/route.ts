@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createIdentityContainer } from "@/application/identity/container";
-import { createLmsContainer } from "@/application/lms/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
+import { createLmsContainer } from "@/infrastructure/bootstrap/lms.container";
 import { MAX_STUDENT_SUBMISSION_BYTES } from "@/domain/lms/file-validation";
 import { createAppError } from "@/domain/shared/result";
 import {

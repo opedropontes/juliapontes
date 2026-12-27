@@ -20,6 +20,12 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
     },
+    {
+      // Issue #52: scan axe também no viewport mobile (smoke + a11y), além do desktop.
+      name: "mobile",
+      testMatch: /(?:smoke|a11y)\.spec\.ts/,
+      use: { ...devices["Pixel 7"] },
+    },
   ],
   // Sobe o mesmo artefato `output: "standalone"` empacotado em produção (Docker/Coolify)
   // via `node .next/standalone/server.js` — não `next start`, que emite o aviso

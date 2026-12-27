@@ -8,6 +8,7 @@ import {
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { MultiProviderAiAdapter } from "@/infrastructure/ai-tutor/multi-provider-ai.adapter";
 import { PgAiTutorRepository } from "@/infrastructure/ai-tutor/pg-ai-tutor.repository";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 
 export interface AiTutorRuntimeContainer {
@@ -46,7 +47,7 @@ export function createAiTutorContainer(
     repo,
     aiPort,
     cipher,
-    clock: { now: () => new Date() },
+    clock: new SystemClockAdapter(),
     allowLocalDemoFallback,
     envApiKeys: {
       GEMINI: env.GEMINI_API_KEY,

@@ -100,6 +100,11 @@ flowchart TB
 | `PdfProcessorPort` | `PdfLibAdapter` (certificados verificáveis + marca d'água com limite de tamanho) | Worker dedicado |
 | `BotProtectionPort` | `CloudflareTurnstileAdapter` | HCaptcha / Mock em testes |
 | `StockMediaProviderPort` | `UnsplashAdapter` + `PexelsAdapter` + `PixabayAdapter` (busca unificada + ingestão para R2) | Wikimedia Commons / Europeana |
+| `ClockPort` | `SystemClockAdapter` (relógio UTC do processo) | Relógio fixo em testes |
+| `AssessmentsRepositoryPort` | `PgAssessmentsRepository` (Drizzle/PostgreSQL) | Outro storage relacional/NoSQL |
+| `TaxonomyRepositoryPort` | `PgTaxonomyRepository` (Drizzle/PostgreSQL) | Outro storage relacional/NoSQL |
+
+> **Composition root:** os containers (`create*Container`) vivem em `src/infrastructure/bootstrap/*.container.ts`; `src/application` só depende de portas (`src/domain/ports/`), nunca de adaptadores concretos de `src/infrastructure`.
 
 ---
 
@@ -126,7 +131,7 @@ src/
 │   ├── booking/
 │   └── ports/                   # Interfaces hexagonais
 ├── application/                 # Casos de uso + Políticas RBAC/Entitlement + Schemas Zod
-├── infrastructure/              # Adaptadores (Drizzle/PG, Asaas, R2, Gemini, Calendar, Zoom, Resend, Argon2id)
+├── infrastructure/              # Adaptadores (Drizzle/PG, Asaas, R2, Gemini, Calendar, Zoom, Resend, Argon2id) + bootstrap/ (composition root: *.container.ts)
 ├── components/                  # Design System reutilizável (mapeado ao FigCraft)
 │   ├── ui/                      # Primitivos acessíveis (Button, Input, Dialog, Table, Tabs, Toast)
 │   ├── editorial/               # Blocos públicos (Hero, CourseCard, BlogCard, LocaleSwitcher)

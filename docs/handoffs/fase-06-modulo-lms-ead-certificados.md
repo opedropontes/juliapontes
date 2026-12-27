@@ -45,3 +45,25 @@
 1. **Isolamento absoluto por `Entitlement` na query SQL (`STRIDE §1.3`):** toda busca vetorial em `rag_chunks` deve filtrar obrigatoriamente `scope_type = 'GLOBAL_PAID'` ou `product_id IN (entitlements ativos do usuário)` **dentro do SQL**, nunca pós-filtrando resultados em memória.
 2. **Separação de disciplinas (Italiano vs Português):** respeitar `discipline` também nos documentos RAG para que alunos de Português ou Italiano recebam contexto focado no idioma em estudo.
 3. **Revisão de Dívidas Técnicas (`docs/planning/dividas-tecnicas.md`):** `DT-01` (YouTube → Bunny/Cloudflare Stream via `VideoProviderPort`) e `DT-02` (Asaas BRL → Stripe EUR/USD) revisadas e permanecem `aberta`; nenhuma dívida nova aberta na Fase 6.
+
+---
+
+## 4. Como verificar
+
+Pré-requisitos: `docker compose up -d`, `npm run db:migrate` e `npm run db:seed` para os itens 3–5 (ver [`README.md`](../../README.md#como-rodar-localmente)).
+
+1. **Domínio e contratos:** `npx vitest run tests/unit/lms.test.ts tests/contract/lms-contracts.test.ts` → 2 arquivos / 6 testes verdes (correção de quiz, magic bytes, código de certificado, marca d'água `pdf-lib`, rejeição de injeção de nota).
+2. **Migração `0004`:** `grep -c 'CREATE TABLE' drizzle/0004_lms_module.sql` → `13` tabelas (total de 39 ao fim da Fase 6).
+3. **Integração PostgreSQL real:** `DATABASE_URL=$(grep '^DATABASE_URL=' .env.local | cut -d= -f2-) npm run test:integration -- tests/integration/lms.integration.test.ts` → 1 teste verde (bloqueio `403` sem matrícula, PDF com marca d'água, quiz, tarefa, correção com 2FA e certificado verificável).
+4. **E2E + `axe-core`:** `npm run test:e2e -- tests/e2e/lms.spec.ts` → 1 cenário verde (matrícula → sala de aula → PDF personalizado → quiz → dúvida/tarefa → certificado público).
+5. **Verificação pública sem PII:** `GET /api/certificates/verify/<codigo>` → `200` com nome do aluno, curso, carga horária, data e emissor (sem e-mail/CPF); código inexistente → `404` (`NOT_FOUND`); a página pública fica em `/pt/certificados/<codigo>`.
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` (YouTube não-listado via `VideoProviderPort`) e `DT-02` (BRL/Asaas): `aberta`, sem gatilho atingido; nenhuma dívida nova aberta na Fase 6.
+- **Pendências:** nenhuma aberta nesta fase.
+- **Próxima fase:** Fase 7 (`#8` — Módulo `ai-tutor`: Tutor de Idiomas RAG com Gemini + `pgvector`).

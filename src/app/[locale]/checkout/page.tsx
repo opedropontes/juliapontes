@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createCatalogBillingContainer } from "@/application/billing/container";
-import { createContentContainer } from "@/application/content/container";
+import { createCatalogBillingContainer } from "@/infrastructure/bootstrap/billing.container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { CheckoutForm } from "@/components/billing/CheckoutForm";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
@@ -81,13 +81,13 @@ export default async function CheckoutPage({
 
       <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col gap-8 px-6 py-12">
         <header className="max-w-[66ch]">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+          <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
             {t("eyebrow")}
           </p>
-          <h1 className="mt-2 font-[family-name:var(--font-serif)] text-4xl font-medium text-[var(--color-primary)]">
+          <h1 className="mt-2 font-serif text-display font-medium text-[var(--color-primary)]">
             {t("title")}
           </h1>
-          <p className="mt-3 text-sm leading-6 text-[var(--color-secondary)]">{t("subtitle")}</p>
+          <p className="mt-3 text-body leading-6 text-[var(--color-secondary)]">{t("subtitle")}</p>
         </header>
 
         {!previewRes.ok ? (
@@ -98,7 +98,7 @@ export default async function CheckoutPage({
             <div>
               <Link
                 href="/cursos"
-                className="text-sm font-medium text-[var(--color-brand-primary)] underline underline-offset-4"
+                className="inline-flex min-h-6 items-center text-body font-medium text-[var(--color-brand-primary)] underline underline-offset-4"
               >
                 ← {tCat("backToCatalog")}
               </Link>

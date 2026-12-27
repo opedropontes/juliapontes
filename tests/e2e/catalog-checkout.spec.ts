@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
 
 test.describe("Catálogo (5 Formatos), Checkout SAQ-A, Cupom e Acessos (Fase 5)", () => {
@@ -41,7 +42,7 @@ test.describe("Catálogo (5 Formatos), Checkout SAQ-A, Cupom e Acessos (Fase 5)"
 
     const catalogAudit = await new AxeBuilder({ page }).analyze();
     expect(
-      catalogAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      blockingAxeViolations(catalogAudit.violations),
     ).toEqual([]);
 
     // 2. Abre detalhe do Pacote 4 Aulas Particulares pela foto de capa clicável (redireciona para /entrar?next=...)
@@ -73,7 +74,7 @@ test.describe("Catálogo (5 Formatos), Checkout SAQ-A, Cupom e Acessos (Fase 5)"
       expect(await page.locator('input[autocomplete="cc-number"]').count()).toBe(0);
       const checkoutAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        checkoutAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(checkoutAudit.violations),
       ).toEqual([]);
 
       // 5. Aplica cupom ITALIA10 (10% de R$ 560,00 => R$ 504,00)

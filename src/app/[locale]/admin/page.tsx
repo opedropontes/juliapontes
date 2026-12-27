@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createAdminContainer } from "@/application/admin/container";
-import { createAiTutorContainer } from "@/application/ai-tutor/container";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
+import { createAiTutorContainer } from "@/infrastructure/bootstrap/ai-tutor.container";
 import { parseEnv } from "@/application/env";
 import {
   AdminDashboardClient,
@@ -52,9 +52,9 @@ export default async function AdminPage({
           </EditorialCallout>
           <Link
             href="/conta"
-            className="inline-flex w-fit rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium text-[var(--color-primary)]"
+            className="inline-flex w-fit rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-body font-medium text-[var(--color-primary)]"
           >
-            {locale === "it" ? "Torna al mio account" : "Voltar para minha conta"}
+            {tAdmin("goToAccount")}
           </Link>
         </div>
       </AuthPageShell>

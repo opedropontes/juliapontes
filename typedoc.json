@@ -2,12 +2,30 @@
   "$schema": "https://typedoc.org/schema.json",
   "entryPoints": [
     "src/domain/shared/result.ts",
+    "src/domain/shared/json-ld.ts",
+    "src/domain/shared/uuid.ts",
     "src/domain/ports/health-check.port.ts",
+    "src/domain/media/media-embed.ts",
     "src/application/env.ts",
     "src/application/health/check-health.ts"
   ],
   "out": "docs/api-generated",
   "readme": "none",
   "excludePrivate": true,
-  "excludeInternal": true
+  "excludeInternal": true,
+  "validation": {
+    "notDocumented": true
+  },
+  "intentionallyNotDocumented": [
+    "application/env.envSchema.__type.BOOKING_DEFAULT_MEETING_PROVIDER.__type.GOOGLE_MEET",
+    "application/env.envSchema.__type.BOOKING_DEFAULT_MEETING_PROVIDER.__type.ZOOM",
+    "application/env.envSchema.__type.LOG_LEVEL.__type.debug",
+    "application/env.envSchema.__type.LOG_LEVEL.__type.error",
+    "application/env.envSchema.__type.LOG_LEVEL.__type.info",
+    "application/env.envSchema.__type.LOG_LEVEL.__type.warn",
+    "application/env.envSchema.__type.NODE_ENV.__type.development",
+    "application/env.envSchema.__type.NODE_ENV.__type.production",
+    "application/env.envSchema.__type.NODE_ENV.__type.test"
+  ],
+  "treatWarningsAsErrors": true
 }

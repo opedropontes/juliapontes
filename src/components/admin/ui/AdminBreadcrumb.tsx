@@ -22,7 +22,7 @@ export function AdminBreadcrumb({
 }: AdminBreadcrumbProps) {
   return (
     <nav aria-label={ariaLabel} className={className}>
-      <ol className="flex flex-wrap items-center gap-1 text-xs font-medium text-[var(--admin-text-muted)]">
+      <ol className="flex flex-wrap items-center gap-1 text-meta font-medium text-[var(--admin-text-muted)]">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (
@@ -37,7 +37,7 @@ export function AdminBreadcrumb({
               {!isLast && item.href ? (
                 <Link
                   href={item.href}
-                  className="inline-flex min-h-[28px] items-center rounded-[6px] px-1 hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                  className="inline-flex min-h-[28px] items-center rounded-sm px-1 hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
                 >
                   {item.label}
                 </Link>

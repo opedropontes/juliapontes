@@ -1,8 +1,8 @@
 import Image from "next/image";
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createContentContainer } from "@/application/content/container";
-import { createLmsContainer } from "@/application/lms/container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
+import { createLmsContainer } from "@/infrastructure/bootstrap/lms.container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
@@ -61,20 +61,20 @@ export default async function StudentDashboardPage({
       <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-12 px-6 py-12">
         <header className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--color-hairline)] pb-8">
           <div className="max-w-[66ch]">
-            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+            <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
               {t("eyebrow")}
             </p>
-            <h1 className="mt-2 font-[family-name:var(--font-serif)] text-4xl font-medium text-[var(--color-primary)]">
+            <h1 className="mt-2 font-serif text-display font-medium text-[var(--color-primary)]">
               {t("dashboardTitle")}
             </h1>
-            <p className="mt-3 text-sm leading-6 text-[var(--color-secondary)]">
+            <p className="mt-3 text-body leading-6 text-[var(--color-secondary)]">
               {t("dashboardSubtitle")}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             {!dashboardFailed ? (
-              <span className="rounded-full bg-[var(--color-subtle)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-primary)] tabular-nums">
+              <span className="rounded-pill bg-[var(--color-subtle)] px-3.5 py-1.5 text-meta font-medium text-[var(--color-primary)] tabular-nums">
                 {tBilling("creditsBalanceLabel")}:{" "}
                 <strong className="text-[var(--color-brand-primary)]">
                   {tBilling("creditsCount", { count: dashboard.availableLessonCredits })}
@@ -83,19 +83,19 @@ export default async function StudentDashboardPage({
             ) : null}
             <Link
               href="/aluno/agenda"
-              className="rounded-[var(--radius-sm)] border border-[var(--color-brand-primary)]/40 bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-subtle)]"
+              className="rounded-sm border border-[var(--color-brand-primary)]/40 bg-[var(--color-surface)] px-3.5 py-2 text-meta font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-subtle)]"
             >
               {tBook("openScheduleCta")} →
             </Link>
             <Link
               href="/aluno/tutor"
-              className="rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--color-onbrand)] hover:opacity-95"
+              className="rounded-sm bg-[var(--color-brand-secondary)] px-3.5 py-2 text-meta font-medium text-[var(--color-onbrand)] hover:opacity-95"
             >
               {tAi("openTutorCta")} →
             </Link>
             <Link
               href="/conta"
-              className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+              className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-2 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
             >
               {t("accountSettingsLink")}
             </Link>
@@ -104,18 +104,18 @@ export default async function StudentDashboardPage({
 
         {/* Meus cursos matriculados */}
         <section className="flex flex-col gap-6">
-          <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+          <h2 className="font-serif text-section font-medium text-[var(--color-primary)]">
             {t("enrolledCoursesTitle")}
           </h2>
 
           {dashboardFailed ? (
             <ErrorRetryCallout />
           ) : dashboard.enrolledCourses.length === 0 ? (
-            <div className="flex flex-col items-start gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
-              <p className="text-sm text-[var(--color-secondary)]">{t("noCoursesYet")}</p>
+            <div className="flex flex-col items-start gap-4 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
+              <p className="text-body text-[var(--color-secondary)]">{t("noCoursesYet")}</p>
               <Link
                 href="/cursos"
-                className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+                className="rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
               >
                 {t("exploreCatalogCta")} →
               </Link>
@@ -125,7 +125,7 @@ export default async function StudentDashboardPage({
               {dashboard.enrolledCourses.map((course) => (
                 <article
                   key={course.courseId}
-                  className="flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)]"
+                  className="flex flex-col overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)]"
                 >
                   {course.coverImagePath ? (
                     <Link
@@ -143,8 +143,8 @@ export default async function StudentDashboardPage({
                   ) : null}
 
                   <div className="flex flex-1 flex-col gap-4 p-6">
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="rounded-full bg-[var(--color-brand-secondary)]/12 px-2.5 py-0.5 font-semibold text-[var(--color-brand-secondary)]">
+                    <div className="flex flex-wrap items-center gap-2 text-meta">
+                      <span className="rounded-pill bg-[var(--color-brand-secondary)]/12 px-2.5 py-0.5 font-semibold text-[var(--color-brand-secondary)]">
                         {course.discipline === "PORTUGUESE"
                           ? tCat("disciplinePortuguese")
                           : tCat("disciplineItalian")}
@@ -155,7 +155,7 @@ export default async function StudentDashboardPage({
                     </div>
 
                     <div>
-                      <h3 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+                      <h3 className="font-serif text-reading font-medium text-[var(--color-primary)]">
                         <Link
                           href={`/aluno/cursos/${course.courseId}`}
                           className="hover:text-[var(--color-brand-primary)]"
@@ -163,13 +163,13 @@ export default async function StudentDashboardPage({
                           {course.title}
                         </Link>
                       </h3>
-                      <p className="mt-1 text-xs leading-5 text-[var(--color-secondary)]">
+                      <p className="mt-1 text-meta leading-5 text-[var(--color-secondary)]">
                         {course.subtitle}
                       </p>
                     </div>
 
                     <div className="mt-auto flex flex-col gap-2 pt-2">
-                      <div className="flex items-center justify-between text-xs text-[var(--color-secondary)] tabular-nums">
+                      <div className="flex items-center justify-between text-meta text-[var(--color-secondary)] tabular-nums">
                         <span>
                           {t("progressLabel", {
                             completed: course.completedLessons,
@@ -182,7 +182,7 @@ export default async function StudentDashboardPage({
                         max={100}
                         value={course.progressPct}
                         aria-label={course.title}
-                        className="h-2 w-full overflow-hidden rounded-full accent-[var(--color-brand-primary)]"
+                        className="h-2 w-full overflow-hidden rounded-pill accent-[var(--color-brand-primary)]"
                       />
 
                       <div className="mt-2 flex flex-wrap gap-2">
@@ -192,7 +192,7 @@ export default async function StudentDashboardPage({
                               ? `/aluno/cursos/${course.courseId}?aula=${course.nextLessonId}`
                               : `/aluno/cursos/${course.courseId}`
                           }
-                          className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+                          className="rounded-sm bg-[var(--color-brand-primary)] px-4 py-2 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
                         >
                           {course.completedLessons > 0
                             ? t("continueCourseCta")
@@ -202,7 +202,7 @@ export default async function StudentDashboardPage({
                         {course.certificate ? (
                           <a
                             href={`/api/lms/certificates/${course.certificate.id}/pdf?locale=${resolvedLocale}`}
-                            className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                            className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-body font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                           >
                             {t("downloadCertificatePdf")}
                           </a>
@@ -219,37 +219,37 @@ export default async function StudentDashboardPage({
         {/* Certificados emitidos */}
         {!dashboardFailed ? (
           <section className="flex flex-col gap-5 border-t border-[var(--color-hairline)] pt-8">
-            <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+            <h2 className="font-serif text-section font-medium text-[var(--color-primary)]">
               {t("certificatesTitle")}
             </h2>
 
             {dashboard.certificates.length === 0 ? (
-              <p className="text-sm text-[var(--color-secondary)]">{t("noCertificatesYet")}</p>
+              <p className="text-body text-[var(--color-secondary)]">{t("noCertificatesYet")}</p>
             ) : (
-              <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
+              <ul className="divide-y divide-[var(--color-hairline)] rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)]">
                 {dashboard.certificates.map((cert) => (
                   <li
                     key={cert.id}
                     className="flex flex-wrap items-center justify-between gap-4 p-5"
                   >
                     <div>
-                      <p className="font-[family-name:var(--font-serif)] text-lg font-medium text-[var(--color-primary)]">
+                      <p className="font-serif text-reading font-medium text-[var(--color-primary)]">
                         {cert.courseTitleSnapshot}
                       </p>
-                      <p className="mt-0.5 text-xs text-[var(--color-secondary)] tabular-nums">
+                      <p className="mt-0.5 text-meta text-[var(--color-secondary)] tabular-nums">
                         {cert.verificationCode} · {t("workloadHours", { hours: cert.workloadHours })}
                       </p>
                     </div>
                     <div className="flex flex-wrap gap-3">
                       <Link
                         href={`/certificados/${cert.verificationCode}`}
-                        className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                        className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                       >
                         {t("verifyCertificateLink")}
                       </Link>
                       <a
                         href={`/api/lms/certificates/${cert.id}/pdf?locale=${resolvedLocale}`}
-                        className="rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--color-onbrand)]"
+                        className="rounded-sm bg-[var(--color-brand-secondary)] px-3.5 py-2 text-meta font-medium text-[var(--color-onbrand)]"
                       >
                         {t("downloadCertificatePdf")}
                       </a>

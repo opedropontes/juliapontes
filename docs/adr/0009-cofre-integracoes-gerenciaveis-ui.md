@@ -9,6 +9,8 @@ A plataforma integra provedores externos de Inteligência Artificial para o Tuto
 
 Ao mesmo tempo, armazenar chaves de API em texto plano no banco ou expô-las no navegador viola requisitos de segurança Tier 3 (STRIDE — *Information Disclosure* e *Elevation of Privilege*). Além disso, alternar entre provedores exige tratar corretamente a diferença entre **modelo de respostas (chat)** e **espaço vetorial de embeddings (`pgvector`)**.
 
+Esta ADR complementa a [ADR-0004](./0004-tutor-ia-rag-gemini-pgvector.md): o armazenamento em `pgvector`, o filtro ACL-first na query SQL, as cotas diárias e o grounding estrito continuam conforme a ADR-0004; aqui o provedor de LLM/embeddings deixa de ser exclusivamente Gemini e passa a ser multi-provedor, gerenciável via UI.
+
 ## Decisão
 
 1. **Cofre Criptografado em Repouso (`integration_secrets`):**

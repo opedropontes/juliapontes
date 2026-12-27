@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -34,13 +35,7 @@ export function TwoFactorClient({
   const [verifiedDone, setVerifiedDone] = useState(twoFactorVerified);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   async function handleStartSetup() {
     setLoadingSetup(true);
@@ -114,14 +109,14 @@ export function TwoFactorClient({
             {isAdmin ? (
               <Link
                 href="/admin"
-                className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)]"
+                className="rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)]"
               >
                 {t("auth.twoFactor.goToAdmin")}
               </Link>
             ) : null}
             <Link
               href="/conta"
-              className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-primary)]"
+              className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-body font-medium text-[var(--color-primary)]"
             >
               {t("auth.twoFactor.goToAccount")}
             </Link>
@@ -146,24 +141,24 @@ export function TwoFactorClient({
       {setupData ? (
         <div className="flex flex-col gap-5 border-b border-[var(--color-hairline)] pb-6">
           <div>
-            <h2 className="text-sm font-semibold text-[var(--color-primary)]">
+            <h2 className="text-body font-semibold text-[var(--color-primary)]">
               {t("auth.twoFactor.scanTitle")}
             </h2>
-            <p className="mt-1 text-xs leading-5 text-[var(--color-secondary)]">
+            <p className="mt-1 text-meta leading-5 text-[var(--color-secondary)]">
               {t("auth.twoFactor.scanBody")}
             </p>
-            <div className="mt-4 flex flex-col items-center gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+            <div className="mt-4 flex flex-col items-center gap-3 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setupData.qrSvg)}`}
                 alt={t("auth.twoFactor.scanTitle")}
                 width={220}
                 height={220}
-                className="h-[220px] w-[220px] rounded-[var(--radius-sm)]"
+                className="h-[220px] w-[220px] rounded-sm"
               />
-              <p className="text-xs text-[var(--color-secondary)]">
+              <p className="text-meta text-[var(--color-secondary)]">
                 {t("auth.twoFactor.manualKeyLabel")}:{" "}
-                <code className="rounded bg-[var(--color-subtle)] px-2 py-0.5 font-mono text-xs text-[var(--color-primary)]">
+                <code className="rounded-sm bg-[var(--color-subtle)] px-2 py-0.5 font-mono text-meta text-[var(--color-primary)]">
                   {setupData.manualKey}
                 </code>
               </p>
@@ -171,13 +166,13 @@ export function TwoFactorClient({
           </div>
 
           <div>
-            <h2 className="text-sm font-semibold text-[var(--color-primary)]">
+            <h2 className="text-body font-semibold text-[var(--color-primary)]">
               {t("auth.twoFactor.backupCodesTitle")}
             </h2>
-            <p className="mt-1 text-xs leading-5 text-[var(--color-secondary)]">
+            <p className="mt-1 text-meta leading-5 text-[var(--color-secondary)]">
               {t("auth.twoFactor.backupCodesBody")}
             </p>
-            <ul className="mt-3 grid grid-cols-2 gap-2 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3 font-mono text-xs text-[var(--color-primary)]">
+            <ul className="mt-3 grid grid-cols-2 gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-3 font-mono text-meta text-[var(--color-primary)]">
               {setupData.backupCodes.map((backup) => (
                 <li key={backup} className="text-center tracking-wider">
                   {backup}
@@ -191,10 +186,10 @@ export function TwoFactorClient({
       {(twoFactorEnabled || setupData) && !verifiedDone ? (
         <form onSubmit={(e) => void handleVerify(e)} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="two-factor-code" className="text-sm font-medium text-[var(--color-primary)]">
+            <label htmlFor="two-factor-code" className="text-body font-medium text-[var(--color-primary)]">
               {t("auth.twoFactor.codeLabel")}
             </label>
-            <span id="two-factor-hint" className="text-xs text-[var(--color-secondary)]">
+            <span id="two-factor-hint" className="text-meta text-[var(--color-secondary)]">
               {t("auth.twoFactor.codeHint")}
             </span>
             <input

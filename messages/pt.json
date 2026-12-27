@@ -15,7 +15,8 @@
     "studentArea": "Área do Aluno",
     "mainNavLabel": "Navegação principal",
     "switchLanguageLabel": "Alternar para Italiano",
-    "backToHome": "Voltar à página inicial"
+    "backToHome": "Voltar à página inicial",
+    "switchLanguageText": "PT / IT"
   },
   "theme": {
     "label": "Leitura",
@@ -36,7 +37,8 @@
     "credential2Period": "2007–2014 · USP",
     "credential2Title": "Bacharelado e Licenciatura em Letras — Português/Italiano",
     "credential3Period": "Atualmente · São Paulo e Online",
-    "credential3Title": "Professora no Circolo Italiano San Paolo e docente particular"
+    "credential3Title": "Professora no Circolo Italiano San Paolo e docente particular",
+    "jobTitle": "Professora de Italiano e Português"
   },
   "auth": {
     "login": {
@@ -171,7 +173,8 @@
       "colEvent": "Evento",
       "colResource": "Recurso",
       "colDate": "Data (UTC)",
-      "editorNotice": "Seu perfil editorial permite gerenciar conteúdos públicos, blog e materiais gratuitos nas próximas etapas."
+      "editorNotice": "Seu perfil editorial permite gerenciar conteúdos públicos, blog e materiais gratuitos nas próximas etapas.",
+      "goToAccount": "Voltar para minha conta"
     },
     "common": {
       "showPassword": "Mostrar",
@@ -314,7 +317,8 @@
     "empty": "Nenhum artigo publicado nesta categoria ainda.",
     "fallbackNoticeTitle": "Conteúdo exibido no idioma original",
     "fallbackNoticeBody": "Este artigo foi publicado originalmente em Português e ainda não possui versão traduzida para o Italiano.",
-    "backToBlog": "Voltar ao Blog"
+    "backToBlog": "Voltar ao Blog",
+    "tableCaption": "Tabela"
   },
   "freeArea": {
     "eyebrow": "Biblioteca Aberta",
@@ -330,7 +334,25 @@
     "downloadCta": "Baixar material (PDF)",
     "accountGateCta": "Entrar ou criar conta gratuita para baixar",
     "downloadsCount": "{count} downloads",
-    "empty": "Nenhum material gratuito disponível para este filtro."
+    "empty": "Nenhum material gratuito disponível para este filtro.",
+    "kindArticle": "Artigo",
+    "kindCourse": "Curso",
+    "kindExercise": "Exercícios e Quiz",
+    "kindMaterial": "Material",
+    "filterMaterial": "Materiais",
+    "filterArticle": "Artigos",
+    "filterCourse": "Cursos",
+    "filterExercise": "Exercícios e Quizzes",
+    "allDisciplines": "Todas as disciplinas",
+    "audioStudyLabel": "Áudio de estudo",
+    "externalLinkCta": "Abrir link externo ↗",
+    "startExerciseCta": "Praticar agora",
+    "openContentCta": "Acessar conteúdo",
+    "backToFreeArea": "Voltar para Área Gratuita",
+    "quizFreeLabel": "Quiz gratuito",
+    "exerciseListLabel": "Lista de exercícios",
+    "freeAccountRequired": "Crie uma conta gratuita para responder este exercício.",
+    "createAccountCta": "Criar conta"
   },
   "contact": {
     "eyebrow": "Fale com a Júlia",
@@ -362,9 +384,21 @@
     "cookieTablePurpose": "Finalidade",
     "cookieTableCategory": "Categoria",
     "cookieTableDuration": "Duração",
+    "cookieTableCaption": "Categorias de cookies utilizados",
     "termsTitle": "Termos de Uso",
     "termsIntro": "Estes termos regulam o uso do site público, da área gratuita, dos cursos e das aulas particulares oferecidas pela professora Júlia Pontes.",
-    "reopenCookiesCta": "Alterar minhas preferências de cookies"
+    "reopenCookiesCta": "Alterar minhas preferências de cookies",
+    "privacySection1Title": "1. Quais dados coletamos e para quê",
+    "privacySection1Body": "Coletamos apenas os dados estritamente necessários para criar sua conta, confirmar seu e-mail, responder às suas mensagens de contato, liberar cursos e aulas e cumprir obrigações fiscais em caso de compra.",
+    "privacySection2Title": "2. Seus direitos (LGPD e GDPR)",
+    "privacySection2Body": "A qualquer momento você pode baixar uma cópia estruturada dos seus dados pessoais, revogar consentimentos de cookies não essenciais ou solicitar o encerramento definitivo com anonimização da conta diretamente na sua área pessoal.",
+    "privacyAccountCta": "Acessar gestão da minha conta",
+    "termsSection1Title": "1. Propriedade intelectual",
+    "termsSection1Body": "Todos os textos, apostilas, exercícios e aulas publicados na plataforma constituem material didático autoral destinado ao estudo pessoal. É proibida a redistribuição comercial sem autorização.",
+    "termsSection2Title": "2. Uso responsável da conta",
+    "termsSection2Body": "O acesso é pessoal e intransferível. Mantenha sua senha protegida e utilize a verificação em duas etapas sempre que desejar proteção adicional.",
+    "termsSection3Title": "3. Idade mínima e consentimento de responsável legal",
+    "termsSection3Body": "A plataforma destina-se a pessoas com 13 anos ou mais. O cadastro de quem ainda não completou 18 anos exige o consentimento específico e em destaque de um responsável legal, que declara nome e e-mail no formulário de cadastro (LGPD, art. 14; GDPR, art. 8). Menores de 13 anos não podem criar conta."
   },
   "content": {
     "errors": {
@@ -610,7 +644,11 @@
       "certificateUnavailable": "Este curso não emite certificado.",
       "courseNotCompleted": "Conclua todas as aulas do curso para emitir o certificado.",
       "certificateNotFound": "Certificado não encontrado ou código inválido."
-    }
+    },
+    "exerciseListLabel": "Lista de exercícios",
+    "backToLessonCta": "Voltar para a aula",
+    "materialBadge": "Material",
+    "listBadge": "Lista"
   },
   "certificates": {
     "eyebrow": "Verificação Pública de Autenticidade",
@@ -1083,7 +1121,12 @@
         "MANUAL": "Seleção Manual",
         "RANDOM_FIXED": "Sorteio Fixo (revisável)",
         "RANDOM_PER_ATTEMPT": "Sorteio por Tentativa"
-      }
+      },
+      "mediaCount": "{count} mídia(s)",
+      "rulesQuantityUnit": "qtd",
+      "questionsCount": "{count} questões",
+      "randomQuestionsPerAttempt": "{count} questões sorteadas por tentativa",
+      "randomQuestionsPerAttemptShort": "{count} questões/tentativa"
     },
     "courseBuilder": {
       "backToCourses": "Voltar aos cursos",
@@ -1352,6 +1395,8 @@
     "confirmRemoveBlockMessage": "Remover este bloqueio da agenda?",
     "confirmRemoveKeyMessage": "Remover a chave salva de {provider}?",
     "backToArticlesCta": "Voltar aos artigos",
+    "editorPageTitle": "Editor de artigo",
+    "inspectorLabel": "Detalhes do artigo",
     "restoreLocalDraftCta": "Restaurar rascunho local",
     "noLocalDraftToast": "Nenhum rascunho local encontrado neste navegador.",
     "localDraftRestoredToast": "Rascunho local restaurado.",
@@ -1433,7 +1478,9 @@
       "unsavedBody": "O material aberto possui alterações pendentes. Deseja salvá-las ou descartá-las antes de continuar?",
       "saveAndContinueCta": "Salvar e continuar",
       "discardAndContinueCta": "Descartar alterações",
-      "keepEditingCta": "Continuar editando"
+      "keepEditingCta": "Continuar editando",
+      "coverPlaceholder": "/images/... ou /api/media/...",
+      "selectedMediaFallback": "Mídia selecionada"
     },
     "pagination": {
       "showing": "Mostrando {start}–{end} de {total}",
@@ -1662,6 +1709,74 @@
       "cannotDeleteDefaultRule": "Não é possível excluir a condição comercial padrão da escola. Defina outra regra como padrão antes de remover esta.",
       "cannotUnsetDefaultRule": "A condição padrão da escola não pode ser removida nem desativada. Para trocar, marque outra condição como padrão.",
       "courseHasRecordsArchiveInstead": "Este curso já possui pedidos, matrículas ou certificados vinculados e não pode ser excluído permanentemente. Use Arquivar para ocultá-lo preservando o histórico dos alunos."
+    },
+    "table": {
+      "discount": "Desconto",
+      "uses": "Usos",
+      "status": "Status",
+      "action": "Ação",
+      "student": "Aluno",
+      "nameEmail": "Nome / E-mail",
+      "profile": "Perfil",
+      "credits": "Créditos 1-a-1",
+      "activeAccesses": "Acessos ativos",
+      "product": "Produto",
+      "value": "Valor",
+      "date": "Data",
+      "timeSp": "Horário (SP)",
+      "responsible": "Responsável",
+      "type": "Tipo",
+      "provider": "Provedor",
+      "format": "Formato"
+    },
+    "activeBadge": "Ativo",
+    "inactiveBadge": "Inativo",
+    "accessLabel": "Acesso",
+    "moveUpCta": "Subir",
+    "moveDownCta": "Descer",
+    "loadMoreCta": "Mostrar mais",
+    "accessKeyLabel": "Chave de acesso",
+    "accessKeyPlaceholder": "Cole a chave de acesso...",
+    "systemActorLabel": "Sistema",
+    "courseForms": {
+      "moduleLabel": "Módulo",
+      "lessonVideoIdLabel": "ID do vídeo YouTube (opcional)",
+      "lessonNotesLabel": "Notas didáticas da aula",
+      "cohortNameLabel": "Nome da turma",
+      "cohortNamePlaceholder": "Ex.: Turma B1 Março",
+      "cohortMaxSeatsLabel": "Limite de vagas",
+      "cohortStartsAtLabel": "Início da turma",
+      "cohortEndsAtLabel": "Término da turma",
+      "cohortSchedulePtLabel": "Horários (PT)",
+      "cohortScheduleItLabel": "Horários (IT)"
+    },
+    "scheduleValidation": {
+      "rescheduleHours": "Informe um número entre 1 e 168.",
+      "minLeadHours": "Informe um número entre 1 e 72."
     }
+  },
+  "assessmentRunner": {
+    "authRequired": "Entre com uma conta gratuita para iniciar este exercício.",
+    "loadFailed": "Não foi possível carregar este exercício agora.",
+    "connectionError": "Erro de conexão. Tente novamente.",
+    "submitFailed": "Não foi possível enviar as respostas agora.",
+    "empty": "Nenhuma pergunta disponível nesta lista no momento.",
+    "objectiveScore": "Pontuação objetiva: {pct}% ({correct}/{total})",
+    "answersSubmitted": "Respostas enviadas",
+    "essaySentToTeacher": "As respostas dissertativas foram enviadas para a fila de correção da professora Júlia.",
+    "essayCompareModel": "Compare suas respostas dissertativas com a resposta modelo comentada abaixo.",
+    "excellentResult": "Excelente resultado!",
+    "reviewAndRetry": "Revise os comentários e tente novamente quando quiser.",
+    "newAttempt": "Nova tentativa",
+    "questionNumber": "Pergunta {number}",
+    "correct": "Correta",
+    "toReview": "Revisar",
+    "trueLabel": "Verdadeiro",
+    "falseLabel": "Falso",
+    "fillBlankPlaceholder": "Digite a palavra que completa a lacuna...",
+    "essayPlaceholder": "Escreva sua resposta aqui...",
+    "expectedAnswerLabel": "Resposta esperada / modelo:",
+    "submitCta": "Enviar respostas",
+    "imageAlt": "Imagem da pergunta"
   }
 }

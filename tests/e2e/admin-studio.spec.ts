@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
-import { expectAxeCleanInThemes } from "./a11y-themes";
+import { expectAxeCleanInThemes, blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
 
 test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #26)", () => {
@@ -82,7 +82,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
 
       const dashAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        dashAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(dashAudit.violations),
       ).toEqual([]);
 
       // Issue #43: contraste AA do Caderno Modular em Escuro e Sépia (sidebar, badge de alerta e cards)
@@ -105,9 +105,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       expect(blogSelectWidth).toBeLessThanOrEqual(240);
       const contentListAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        contentListAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(contentListAudit.violations),
       ).toEqual([]);
 
       await page.getByRole("button", { name: /Novo artigo/ }).click();
@@ -116,8 +114,8 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         page.getByRole("heading", { name: "Conteúdo Editorial, Área Gratuita e Mídia" }),
       ).toBeHidden();
       await expect(page.getByRole("button", { name: "Gerar automático" })).toBeVisible();
-      await expect(page.getByRole("tab", { name: "Português (BR)" })).toBeVisible();
-      await expect(page.getByRole("tab", { name: "Italiano (IT)" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Português (BR)" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Italiano (IT)" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Tabela de conjugação" })).toBeVisible();
       await expect(page.getByRole("button", { name: /Detalhes:/ })).toBeVisible();
       await expect(page.locator("footer").getByText(/palavras/)).toBeVisible();
@@ -145,9 +143,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.waitForTimeout(350);
       const contentEditorAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        contentEditorAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(contentEditorAudit.violations),
       ).toEqual([]);
 
       // Issue #43: SegmentedControl com acento secundário selecionado (Publicado) em Escuro/Sépia
@@ -177,8 +173,8 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.getByText(/Vinculado em:/).first()).toBeVisible();
       await page.getByRole("button", { name: /Novo material de apoio/ }).click();
       await expect(page.getByRole("group", { name: "Níveis CEFR" })).toBeVisible();
-      await expect(page.getByRole("tab", { name: "Português (BR)" })).toBeVisible();
-      await expect(page.getByRole("tab", { name: "Italiano (IT)" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Português (BR)" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Italiano (IT)" })).toBeVisible();
       // Tipo Vídeo -> URL completa + Imagem de capa
       await page.getByRole("radio", { name: /^Vídeo/ }).click();
       await expect(page.getByLabel(/Link completo do vídeo/)).toBeVisible();
@@ -222,9 +218,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       }
       const freeAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        freeAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(freeAudit.violations),
       ).toEqual([]);
 
       await page.getByRole("radio", { name: /Biblioteca de Mídia/ }).click();
@@ -236,18 +230,14 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.locator("dialog[open]").getByRole("button", { name: "Cancelar" }).click();
       const mediaAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        mediaAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(mediaAudit.violations),
       ).toEqual([]);
 
       await page.getByRole("radio", { name: /Taxonomia/ }).click();
       await page.waitForTimeout(300);
       const taxAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        taxAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(taxAudit.violations),
       ).toEqual([]);
 
       // 3b. Banco de Perguntas e Listas (/admin/exercicios)
@@ -258,18 +248,14 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.getByRole("radio", { name: /Banco de Perguntas/ })).toBeVisible();
       const exercisesBankAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        exercisesBankAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(exercisesBankAudit.violations),
       ).toEqual([]);
 
       await page.getByRole("radio", { name: /Listas & Quizzes/ }).click();
       await page.waitForTimeout(300);
       const exercisesListsAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        exercisesListsAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(exercisesListsAudit.violations),
       ).toEqual([]);
 
       // 4. Cursos, Construtor de Cursos, Correções (incl. dissertativas) e Moderação
@@ -360,7 +346,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(editedCard).toBeHidden();
       const coursesAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        coursesAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(coursesAudit.violations),
       ).toEqual([]);
 
       const manageCourseBtn = page.getByRole("button", { name: /Gerenciar grade e turmas/ }).first();
@@ -370,9 +356,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         await expect(page.getByRole("button", { name: /Fechar painel|Voltar/ }).first()).toBeVisible();
         const builderAudit = await new AxeBuilder({ page }).analyze();
         expect(
-          builderAudit.violations.filter(
-            (v) => v.impact === "critical" || v.impact === "serious",
-          ),
+          blockingAxeViolations(builderAudit.violations),
         ).toEqual([]);
         await page.getByRole("button", { name: /Fechar painel|Voltar/ }).first().click();
       }
@@ -386,13 +370,14 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       ).toBeVisible();
       const submissionsAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        submissionsAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(submissionsAudit.violations),
       ).toEqual([]);
 
       // 5. Comercial (Condições Comerciais, Campanhas, Cupons, Alunos, Pedidos, Mensagens)
       await page.goto("/pt/admin/comercial");
+      // O streaming do Next mantém o fallback + conteúdo em `<div hidden>` por instantes;
+      // aguarda o DOM estabilizar (1 <main>) antes de consultar textos (evita duplicata transitória).
+      await expect(page.locator("main")).toHaveCount(1);
       await expect(
         page.getByRole("heading", { name: "Comercial, Alunos e Matrículas" }),
       ).toBeVisible();
@@ -457,9 +442,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.locator("main").getByRole("button", { name: "Cancelar" }).click();
       const commercialAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        commercialAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(commercialAudit.violations),
       ).toEqual([]);
 
       // 6. Agenda 1-a-1
@@ -467,7 +450,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.locator("main h1, h1").first()).toBeVisible();
       const scheduleAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        scheduleAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(scheduleAudit.violations),
       ).toEqual([]);
 
       // 7. Hub Modular de Integrações (6 cards + SideDrawer)
@@ -483,9 +466,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
 
       const integrationsAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        integrationsAudit.violations.filter(
-          (v) => v.impact === "critical" || v.impact === "serious",
-        ),
+        blockingAxeViolations(integrationsAudit.violations),
       ).toEqual([]);
 
       await page.getByRole("heading", { name: "Tutor de Idiomas", exact: true }).click();
@@ -493,7 +474,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.waitForTimeout(350);
       const drawerAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        drawerAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(drawerAudit.violations),
       ).toEqual([]);
 
       // Issue #43: SegmentedControl do drawer com acento secundário ("Base de estudos do Tutor") em Escuro/Sépia
@@ -515,7 +496,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       ).toBeVisible();
       const settingsAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        settingsAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(settingsAudit.violations),
       ).toEqual([]);
 
       // 9. Área Gratuita unificada (/pt/gratis)
@@ -534,7 +515,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       expect(gratisOverflow).toBe(false);
       const gratisAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        gratisAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(gratisAudit.violations),
       ).toEqual([]);
 
       expect(consoleErrors).toEqual([]);

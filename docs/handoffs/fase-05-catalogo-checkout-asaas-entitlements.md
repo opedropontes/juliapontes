@@ -59,3 +59,25 @@
 1. **`Entitlements` já prontos como fonte única de autorização:** toda rota/API da Área do Aluno (aulas, downloads de anexos pagos, quizzes, tarefas e certificados) deve consultar exclusivamente `entitlements` (`status = 'ACTIVE'` e `expires_at IS NULL OR expires_at > NOW()`) na camada `src/application/lms/`, jamais no cliente ou apenas no middleware.
 2. **Revisão de Dívidas Técnicas (`docs/planning/dividas-tecnicas.md`):** `DT-01` (YouTube → Bunny/Cloudflare Stream, usada na Fase 6 via `VideoProviderPort`) e `DT-02` (Asaas BRL → Stripe EUR/USD) revisadas e permanecem `aberta`; nenhuma dívida nova precisou ser aberta na Fase 5.
 3. **Atenção crítica na Fase 6:** aplicar marca d'água dinâmica com `pdf-lib` apenas para PDFs pagos `<= 25 MB` (com fallback seguro ou streaming), validar `Content-Type` + magic bytes no envio de tarefas e gerar certificados verificáveis com código público único.
+
+---
+
+## 4. Como verificar
+
+Pré-requisitos: `docker compose up -d`, `npm run db:migrate` e `npm run db:seed` para os itens 3–5 (ver [`README.md`](../../README.md#como-rodar-localmente)).
+
+1. **Domínio e contratos SAQ-A:** `npx vitest run tests/unit/billing.test.ts tests/contract/billing-contracts.test.ts` → 2 arquivos / 19 testes verdes (centavos inteiros, CPF/CNPJ, máquina de estados, `timingSafeEqual`, rejeição de PAN/CVV e de preço injetado, condições comerciais/campanhas).
+2. **Migração `0003`:** `grep -c 'CREATE TABLE' drizzle/0003_catalog_billing_module.sql` → `10` tabelas (total de 26 ao fim da Fase 5).
+3. **Integração PostgreSQL real:** `DATABASE_URL=$(grep '^DATABASE_URL=' .env.local | cut -d= -f2-) npm run test:integration -- tests/integration/billing.integration.test.ts` → 3 testes verdes (overbooking sob 10 checkouts simultâneos, webhook forjado `401` + 3× replay idempotente + estorno, fila `SEND_EMAIL ORDER_PAID`).
+4. **E2E + `axe-core`:** `npm run test:e2e -- tests/e2e/catalog-checkout.spec.ts` → 1 cenário verde (catálogo bilíngue → login com `?next=` → cupom `ITALIA10` → Pix sandbox → créditos e pedido em `/conta`).
+5. **Seed idempotente:** `npm run db:seed` cria os 5 formatos comerciais, a turma `Turma 2027.1 · Terças 19h30` (12 vagas) e o cupom `ITALIA10` (10%) — executar duas vezes mantém o mesmo estado.
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` (`lms` / `VideoProviderPort` — consumida na Fase 6) e `DT-02` (`billing` / `PaymentGatewayPort` — BRL/Asaas exclusivo): `aberta`, sem gatilho atingido; nenhuma dívida nova aberta na Fase 5.
+- **Pendências:** nenhuma aberta nesta fase.
+- **Próxima fase:** Fase 6 (`#7` — Módulo `lms`: Área do Aluno, PDF com Marca d'Água, Certificados, Quizzes e Tarefas).

@@ -30,17 +30,17 @@ export function ModuleSwitch({
         event.stopPropagation();
         onChange(!checked);
       }}
-      className="group inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-full pr-1 text-xs font-medium text-[var(--admin-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+      className="group inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-pill pr-1 text-meta font-medium text-[var(--admin-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-60"
     >
       <span
-        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-pill border transition-colors ${
           checked
             ? "border-[var(--admin-positive)] bg-[var(--admin-positive)]"
             : "border-[var(--admin-border)] bg-[var(--admin-surface-muted)] group-hover:border-[var(--admin-text-muted)]"
         }`}
       >
         <span
-          className={`inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
+          className={`inline-block h-4 w-4 rounded-pill bg-white shadow-sm transition-transform ${
             checked ? "translate-x-5" : "translate-x-1"
           }`}
         />

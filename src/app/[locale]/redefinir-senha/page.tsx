@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { PasswordResetClient } from "@/components/auth/PasswordResetClient";
 

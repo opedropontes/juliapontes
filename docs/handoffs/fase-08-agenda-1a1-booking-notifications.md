@@ -64,3 +64,26 @@
    - `DT-02` (BRL/Asaas exclusivo na v1): `aberta` (gatilho não atingido).
    - `DT-03` (Moderação de conteúdo sensível/ilícito no Tutor IA + fila `FLAGGED` de comentários — Issue [#26](https://github.com/opedropontes/juliapontes/issues/26)): `aberta` e **programada para pagamento na Fase 9**.
    - **Nenhuma nova dívida técnica aberta na Fase 8.**
+
+---
+
+## 4. Como verificar
+
+Pré-requisitos: `docker compose up -d`, `npm run db:migrate` e `npm run db:seed` para os itens 2–4 (ver [`README.md`](../../README.md#como-rodar-localmente)).
+
+1. **Domínio e contratos:** `npx vitest run tests/unit/booking.test.ts tests/contract/booking-contracts.test.ts` → 2 arquivos / 5 testes verdes (fuso IANA/DST, cálculo de slots, janela de 24h, lembretes/backoff, payloads `.strict()`).
+2. **Migração `0006` e constraint física:** `grep -c 'CREATE TABLE' drizzle/0006_booking_and_notifications.sql` → `4` tabelas; após migrar, `docker compose exec -T postgres psql -U juliapontes -d juliapontes -tAc "SELECT conname FROM pg_constraint WHERE contype = 'x' AND conrelid = 'private_lesson_bookings'::regclass;"` → `private_lesson_bookings_no_overlap_active` (`EXCLUDE USING gist ("slot_range" WITH &&) WHERE ("status" IN ('HOLD', 'CONFIRMED'))`).
+3. **Integração PostgreSQL real:** `DATABASE_URL=$(grep '^DATABASE_URL=' .env.local | cut -d= -f2-) npm run test:integration -- tests/integration/booking.integration.test.ts` → 1 teste verde (double-booking `23P01`, crédito único, anti-IDOR, regra de 24h e outbox).
+4. **E2E + `axe-core`:** `npm run test:e2e -- tests/e2e/booking.spec.ts` → 1 cenário verde (compra de pacote de 4 aulas → agenda → reagendamento → cancelamento com estorno de crédito).
+5. **Telas:** com `npm run dev`, `/pt/aluno/agenda` lista horários por disciplina e fuso para aluno com créditos; `/pt/admin/agenda` exige `ADMIN`.
+
+---
+
+## 5. Pendências e Dívidas Técnicas
+
+Revisão de 2026-12-27 ([`dividas-tecnicas.md`](../planning/dividas-tecnicas.md)):
+
+- `DT-01` e `DT-02`: `aberta`, sem gatilho atingido.
+- `DT-03` (`ai-tutor` / `lms` — moderação e fila `FLAGGED`, Issue `#26`): `aberta`, programada para pagamento na Fase 9.
+- **Pendências:** nenhuma aberta nesta fase; chaves reais de Google Calendar, Zoom e Resend em produção entram no Go-Live (Fase 10).
+- **Próxima fase:** Fase 9 (`#10` + `#26` — Estúdio Administrativo e Moderação).

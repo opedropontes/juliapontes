@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -37,13 +38,7 @@ export function AccountPanelClient({
   const [deleting, setDeleting] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   const roleLabel =
     user.role === "ADMIN"
@@ -155,11 +150,11 @@ export function AccountPanelClient({
       {/* Acessos, cursos adquiridos e créditos de aulas particulares */}
       <section className="flex flex-col gap-5 border-b border-[var(--color-hairline)] pb-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-[var(--color-primary)]">
+          <h2 className="text-block font-semibold text-[var(--color-primary)]">
             {t("billing.accountSectionTitle")}
           </h2>
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="rounded-full bg-[var(--color-subtle)] px-3 py-1 text-xs font-medium text-[var(--color-primary)] tabular-nums">
+            <div className="rounded-pill bg-[var(--color-subtle)] px-3 py-1 text-meta font-medium text-[var(--color-primary)] tabular-nums">
               {t("billing.creditsBalanceLabel")}:{" "}
               <strong className="text-[var(--color-brand-primary)]">
                 {t("billing.creditsCount", { count: billingSummary.availableLessonCredits })}
@@ -167,13 +162,13 @@ export function AccountPanelClient({
             </div>
             <Link
               href="/aluno/agenda"
-              className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+              className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-1.5 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
             >
               {t("booking.openScheduleCta")} →
             </Link>
             <Link
               href="/aluno"
-              className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+              className="rounded-sm bg-[var(--color-brand-primary)] px-3.5 py-1.5 text-meta font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
             >
               {t("lms.openWorkspaceCta")} →
             </Link>
@@ -181,23 +176,23 @@ export function AccountPanelClient({
         </div>
 
         <div className="flex flex-col gap-3">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+          <h3 className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
             {t("billing.activeAccessesTitle")}
           </h3>
           {billingSummary.entitlements.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
-              <p className="text-sm text-[var(--color-secondary)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4">
+              <p className="text-body text-[var(--color-secondary)]">
                 {t("billing.noAccessesYet")}
               </p>
               <Link
                 href="/cursos"
-                className="text-sm font-medium text-[var(--color-brand-primary)] underline underline-offset-4"
+                className="text-body font-medium text-[var(--color-brand-primary)] underline underline-offset-4"
               >
                 {t("billing.exploreCatalogCta")} →
               </Link>
             </div>
           ) : (
-            <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)]">
+            <ul className="divide-y divide-[var(--color-hairline)] rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)]">
               {billingSummary.entitlements.map((ent) => (
                 <li
                   key={ent.id}
@@ -206,15 +201,15 @@ export function AccountPanelClient({
                   <div>
                     <Link
                       href={`/cursos/${ent.productSlug}`}
-                      className="text-sm font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+                      className="text-body font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
                     >
                       {ent.productTitle}
                     </Link>
                     {ent.cohortName ? (
-                      <p className="text-xs text-[var(--color-secondary)]">{ent.cohortName}</p>
+                      <p className="text-meta text-[var(--color-secondary)]">{ent.cohortName}</p>
                     ) : null}
                   </div>
-                  <span className="rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-success-text)]">
+                  <span className="rounded-pill bg-[var(--color-success-bg)] px-2.5 py-0.5 text-meta font-semibold text-[var(--color-success-text)]">
                     {t("billing.statusPaid")}
                   </span>
                 </li>
@@ -225,18 +220,18 @@ export function AccountPanelClient({
 
         {billingSummary.recentOrders.length > 0 ? (
           <div className="flex flex-col gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+            <h3 className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
               {t("billing.recentOrdersTitle")}
             </h3>
-            <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)]">
+            <ul className="divide-y divide-[var(--color-hairline)] rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)]">
               {billingSummary.recentOrders.map((ord) => (
                 <li
                   key={ord.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-body"
                 >
                   <div>
                     <p className="font-medium text-[var(--color-primary)]">{ord.productTitle}</p>
-                    <p className="text-xs text-[var(--color-secondary)] tabular-nums">
+                    <p className="text-meta text-[var(--color-secondary)] tabular-nums">
                       {formatBrlCents(ord.totalCents, locale)} ·{" "}
                       {ord.paymentMethod === "PIX"
                         ? t("billing.methodPix")
@@ -245,7 +240,7 @@ export function AccountPanelClient({
                           : t("billing.methodBoleto")}
                     </p>
                   </div>
-                  <span className="rounded-full bg-[var(--color-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-primary)]">
+                  <span className="rounded-pill bg-[var(--color-subtle)] px-2.5 py-0.5 text-meta font-semibold text-[var(--color-primary)]">
                     {orderStatusLabel(ord.status)}
                   </span>
                 </li>
@@ -256,38 +251,38 @@ export function AccountPanelClient({
       </section>
 
       <section className="flex flex-col gap-4 border-b border-[var(--color-hairline)] pb-6">
-        <h2 className="text-base font-semibold text-[var(--color-primary)]">
+        <h2 className="text-block font-semibold text-[var(--color-primary)]">
           {t("auth.account.profileSection")}
         </h2>
         <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+            <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
               {t("auth.register.nameLabel")}
             </dt>
-            <dd className="mt-1 text-sm font-medium text-[var(--color-primary)]">{user.name}</dd>
+            <dd className="mt-1 text-body font-medium text-[var(--color-primary)]">{user.name}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+            <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
               {t("auth.login.emailLabel")}
             </dt>
-            <dd className="mt-1 text-sm font-medium text-[var(--color-primary)]">{user.email}</dd>
+            <dd className="mt-1 text-body font-medium text-[var(--color-primary)]">{user.email}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+            <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
               {t("auth.account.roleLabel")}
             </dt>
-            <dd className="mt-1 text-sm text-[var(--color-primary)]">{roleLabel}</dd>
+            <dd className="mt-1 text-body text-[var(--color-primary)]">{roleLabel}</dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+            <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
               Status
             </dt>
             <dd className="mt-1">
               <span
                 className={
                   user.emailVerified
-                    ? "inline-flex rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-success-text)]"
-                    : "inline-flex rounded-full bg-[var(--color-warning-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-warning-text)]"
+                    ? "inline-flex rounded-pill bg-[var(--color-success-bg)] px-2.5 py-0.5 text-meta font-semibold text-[var(--color-success-text)]"
+                    : "inline-flex rounded-pill bg-[var(--color-warning-bg)] px-2.5 py-0.5 text-meta font-semibold text-[var(--color-warning-text)]"
                 }
               >
                 {user.emailVerified
@@ -300,10 +295,10 @@ export function AccountPanelClient({
       </section>
 
       <section className="flex flex-col gap-4 border-b border-[var(--color-hairline)] pb-6">
-        <h2 className="text-base font-semibold text-[var(--color-primary)]">
+        <h2 className="text-block font-semibold text-[var(--color-primary)]">
           {t("auth.account.securitySection")}
         </h2>
-        <p className="text-sm text-[var(--color-secondary)]">
+        <p className="text-body text-[var(--color-secondary)]">
           {user.twoFactorEnabled
             ? t("auth.account.twoFactorActive")
             : t("auth.account.twoFactorInactive")}
@@ -313,7 +308,7 @@ export function AccountPanelClient({
         <div className="flex flex-wrap gap-3">
           <Link
             href="/2fa"
-            className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+            className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-body font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
           >
             {t("auth.account.manageTwoFactor")}
           </Link>
@@ -321,7 +316,7 @@ export function AccountPanelClient({
           {user.role === "ADMIN" || user.role === "EDITOR" ? (
             <Link
               href="/admin"
-              className="rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-4 py-2 text-sm font-medium text-[var(--color-onbrand)]"
+              className="rounded-sm bg-[var(--color-brand-secondary)] px-4 py-2 text-body font-medium text-[var(--color-onbrand)]"
             >
               {t("auth.account.openAdminStudio")}
             </Link>
@@ -340,10 +335,10 @@ export function AccountPanelClient({
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-base font-semibold text-[var(--color-primary)]">
+        <h2 className="text-block font-semibold text-[var(--color-primary)]">
           {t("auth.account.privacySection")}
         </h2>
-        <p className="text-sm leading-6 text-[var(--color-secondary)]">
+        <p className="text-body leading-6 text-[var(--color-secondary)]">
           {t("auth.account.privacyBody")}
         </p>
 
@@ -374,19 +369,19 @@ export function AccountPanelClient({
         {confirmOpen ? (
           <form
             onSubmit={(e) => void handleDeleteAccount(e)}
-            className="mt-2 flex flex-col gap-4 rounded-[var(--radius-sm)] border border-[var(--color-danger-text)] bg-[var(--color-danger-bg)] p-5"
+            className="mt-2 flex flex-col gap-4 rounded-sm border border-[var(--color-danger-text)] bg-[var(--color-danger-bg)] p-5"
           >
-            <p className="text-sm font-semibold text-[var(--color-danger-text)]">
+            <p className="text-body font-semibold text-[var(--color-danger-text)]">
               {t("auth.account.deleteTitle")}
             </p>
-            <p className="text-xs leading-5 text-[var(--color-primary)]">
+            <p className="text-meta leading-5 text-[var(--color-primary)]">
               {t("auth.account.deleteBody")}
             </p>
 
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="delete-confirm-phrase"
-                className="text-xs font-semibold text-[var(--color-primary)]"
+                className="text-meta font-semibold text-[var(--color-primary)]"
               >
                 {t("auth.account.deleteConfirmLabel")}
               </label>
@@ -405,7 +400,7 @@ export function AccountPanelClient({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="delete-current-password"
-                  className="text-xs font-semibold text-[var(--color-primary)]"
+                  className="text-meta font-semibold text-[var(--color-primary)]"
                 >
                   {t("auth.account.deletePasswordLabel")}
                 </label>
@@ -428,7 +423,7 @@ export function AccountPanelClient({
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="delete-totp-code"
-                  className="text-xs font-semibold text-[var(--color-primary)]"
+                  className="text-meta font-semibold text-[var(--color-primary)]"
                 >
                   {t("auth.account.deleteCodeLabel")}
                 </label>

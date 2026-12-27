@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { toPublicUserProfile } from "@/domain/identity/types";
 import {
   errorToJsonResponse,

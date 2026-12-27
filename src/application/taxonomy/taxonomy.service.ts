@@ -1,6 +1,7 @@
 import { assertPermission } from "@/domain/identity/rbac";
 import type { AuthenticatedActor } from "@/domain/identity/types";
 import type { ClockPort } from "@/domain/ports/health-check.port";
+import type { TaxonomyRepositoryPort } from "@/domain/ports/taxonomy.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import type {
   CreateTagInput,
@@ -16,11 +17,10 @@ import type {
   TaxonomyEntityType,
   TaxonomySnapshot,
 } from "@/domain/taxonomy/types";
-import type { PgTaxonomyRepository } from "@/infrastructure/taxonomy/pg-taxonomy.repository";
 
 export class TaxonomyService {
   constructor(
-    private readonly repo: PgTaxonomyRepository,
+    private readonly repo: TaxonomyRepositoryPort,
     private readonly clock: ClockPort,
   ) {}
 

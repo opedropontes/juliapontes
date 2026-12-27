@@ -3,16 +3,25 @@
  * Zero HTML/iframe cru do usuário — apenas allowlist estrita de domínios HTTPS oficiais.
  */
 
-const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/u;
+/**
+ * Formato canônico de ID de vídeo do YouTube (11 caracteres base64url).
+ * Fonte única da regra: consumida pelo parser de entrada e pelo `YouTubeVideoAdapter`.
+ */
+export const YOUTUBE_ID_REGEX = /^[A-Za-z0-9_-]{11}$/u;
 
 const PRIVATE_OR_LOCAL_HOST_REGEX =
   /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\]|172\.(1[6-9]|2\d|3[01])\.)/iu;
 
+/** Provedor de áudio incorporado reconhecido pelo `parseAudioEmbedUrl`. */
 export type AudioEmbedProvider = "SPOTIFY" | "SOUNDCLOUD" | "DEEZER";
 
+/** Resultado canônico do parse de uma URL de áudio incorporado. */
 export interface ParsedAudioEmbed {
+  /** Provedor identificado pelo host da URL. */
   readonly provider: AudioEmbedProvider;
+  /** URL pública canônica da faixa/playlist no provedor. */
   readonly canonicalUrl: string;
+  /** URL oficial de player incorporado (iframe) do provedor. */
   readonly embedUrl: string;
 }
 

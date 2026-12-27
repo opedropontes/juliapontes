@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { submitQuizAttemptSchema } from "@/application/contracts/lms.contracts";
-import { createIdentityContainer } from "@/application/identity/container";
-import { createLmsContainer } from "@/application/lms/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
+import { createLmsContainer } from "@/infrastructure/bootstrap/lms.container";
 import { createAppError } from "@/domain/shared/result";
 import {
   enforceSameOriginMutation,

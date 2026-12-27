@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { sql } from "drizzle-orm";
-import { createAiTutorContainer } from "@/application/ai-tutor/container";
-import { createCatalogBillingContainer } from "@/application/billing/container";
-import { createBookingContainer } from "@/application/booking/container";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createAiTutorContainer } from "@/infrastructure/bootstrap/ai-tutor.container";
+import { createCatalogBillingContainer } from "@/infrastructure/bootstrap/billing.container";
+import { createBookingContainer } from "@/infrastructure/bootstrap/booking.container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { parseEnv } from "@/application/env";
 import { closeDb, getDb } from "@/infrastructure/db/client";
 import { systemHeartbeats } from "@/infrastructure/db/schema";

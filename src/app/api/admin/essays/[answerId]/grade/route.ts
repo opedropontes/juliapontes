@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createAssessmentsContainer } from "@/application/assessments/container";
+import { createAssessmentsContainer } from "@/infrastructure/bootstrap/assessments.container";
 import { gradeEssayAnswerSchema } from "@/domain/assessments/contracts";
 import {
   enforceSameOriginMutation,

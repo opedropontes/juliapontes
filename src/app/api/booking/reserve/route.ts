@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createBookingContainer } from "@/application/booking/container";
+import { createBookingContainer } from "@/infrastructure/bootstrap/booking.container";
 import { reserveBookingSchema } from "@/application/contracts/booking.contracts";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import {
   enforceSameOriginMutation,
   errorToJsonResponse,

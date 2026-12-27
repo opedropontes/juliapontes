@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createBookingContainer } from "@/application/booking/container";
+import { createBookingContainer } from "@/infrastructure/bootstrap/booking.container";
 import { AdminScheduleClient } from "@/components/admin/AdminScheduleClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
@@ -47,9 +47,9 @@ export default async function AdminSchedulePage({
           </EditorialCallout>
           <Link
             href="/conta"
-            className="inline-flex w-fit rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium text-[var(--color-primary)]"
+            className="inline-flex w-fit rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-body font-medium text-[var(--color-primary)]"
           >
-            {resolvedLocale === "it" ? "Torna al mio account" : "Voltar para minha conta"}
+            {tAdmin("goToAccount")}
           </Link>
         </div>
       </AuthPageShell>
@@ -57,6 +57,7 @@ export default async function AdminSchedulePage({
   }
 
   const tBook = await getTranslations("booking");
+  const tStudio = await getTranslations("adminStudio");
   const bookingContainer = createBookingContainer();
   if (!bookingContainer.ok) {
     return (
@@ -120,7 +121,7 @@ export default async function AdminSchedulePage({
         }))}
         initialBookings={data.bookings.map((b) => ({
           id: b.id,
-          studentName: b.studentName ?? "Aluno",
+          studentName: b.studentName ?? tStudio("enums.userRole.STUDENT"),
           studentEmail: b.studentEmail ?? "",
           discipline: b.discipline,
           startsAt: b.startsAt.toISOString(),

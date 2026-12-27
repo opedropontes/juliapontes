@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
 
 test.describe("Área do Aluno (EAD), PDF com Marca d'Água, Quiz, Tarefa, XSS e Certificado (Fase 6)", () => {
@@ -52,7 +53,7 @@ test.describe("Área do Aluno (EAD), PDF com Marca d'Água, Quiz, Tarefa, XSS e 
 
       const dashboardAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        dashboardAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(dashboardAudit.violations),
       ).toEqual([]);
 
       // 3. Entra na sala de aula do curso (Aula 1)
@@ -62,7 +63,7 @@ test.describe("Área do Aluno (EAD), PDF com Marca d'Água, Quiz, Tarefa, XSS e 
 
       const classroomAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        classroomAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(classroomAudit.violations),
       ).toEqual([]);
 
       // 4. Valida download de apostila PDF com marca d'água dinâmica (headers de segurança + %PDF-)
@@ -138,7 +139,7 @@ test.describe("Área do Aluno (EAD), PDF com Marca d'Água, Quiz, Tarefa, XSS e 
 
       const verifyAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        verifyAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(verifyAudit.violations),
       ).toEqual([]);
 
       expect(consoleErrors).toEqual([]);

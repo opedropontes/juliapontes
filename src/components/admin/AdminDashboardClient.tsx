@@ -102,11 +102,11 @@ export function AdminDashboardClient({
         {/* Card 1 — Agenda de Hoje / Próximas Aulas */}
         <section className="jp-bento-card flex flex-col p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--admin-text)]">
+            <h2 className="inline-flex items-center gap-2 text-body font-semibold text-[var(--admin-text)]">
               <Calendar className="h-4 w-4 text-[var(--admin-accent)]" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("dashboard.scheduleTitle")}</span>
             </h2>
-            <span className="rounded-full bg-[var(--admin-surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--admin-text-muted)] tabular-nums">
+            <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
               {snapshot.upcomingBookingsCount}
             </span>
           </div>
@@ -121,7 +121,7 @@ export function AdminDashboardClient({
                   isAdmin ? (
                     <Link
                       href="/admin/agenda"
-                      className="inline-flex min-h-[36px] items-center rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-xs font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
+                      className="inline-flex min-h-[36px] items-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                     >
                       {t("dashboard.scheduleManageCta")}
                     </Link>
@@ -134,10 +134,10 @@ export function AdminDashboardClient({
               {snapshot.upcomingBookings.map((booking) => (
                 <li key={booking.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-[var(--admin-text)]">
+                    <p className="truncate text-body font-semibold text-[var(--admin-text)]">
                       {formatLessonTime(booking.startsAt, locale)} · {booking.studentName}
                     </p>
-                    <p className="text-xs text-[var(--admin-text-muted)]">
+                    <p className="text-meta text-[var(--admin-text-muted)]">
                       {booking.discipline === "PORTUGUESE"
                         ? tCat("disciplinePortuguese")
                         : tCat("disciplineItalian")}
@@ -148,7 +148,7 @@ export function AdminDashboardClient({
                       href={booking.meetingJoinUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-[10px] bg-[var(--admin-accent)] px-3 text-xs font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
+                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-control bg-[var(--admin-accent)] px-3 text-meta font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
                     >
                       <span>{t("dashboard.scheduleOpenRoom")}</span>
                       <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
@@ -156,7 +156,7 @@ export function AdminDashboardClient({
                   ) : (
                     <Link
                       href="/admin/agenda"
-                      className="inline-flex min-h-[36px] shrink-0 items-center rounded-[10px] border border-[var(--admin-border)] px-3 text-xs font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
+                      className="inline-flex min-h-[36px] shrink-0 items-center rounded-control border border-[var(--admin-border)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                     >
                       {t("dashboard.scheduleManageCta")}
                     </Link>
@@ -171,7 +171,7 @@ export function AdminDashboardClient({
         <section className="jp-bento-card flex flex-col p-5">
           <div className="mb-4 flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-[var(--admin-alert)]" strokeWidth={1.75} aria-hidden="true" />
-            <h2 className="text-sm font-semibold text-[var(--admin-text)]">
+            <h2 className="text-body font-semibold text-[var(--admin-text)]">
               {t("dashboard.attentionTitle")}
             </h2>
           </div>
@@ -180,11 +180,11 @@ export function AdminDashboardClient({
             <li>
               <Link
                 href="/admin/cursos"
-                className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-sm transition-colors hover:text-[var(--admin-accent)]"
+                className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
               >
                 <span className="inline-flex items-center gap-2.5">
                   {snapshot.pendingSubmissionsCount > 0 ? (
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--admin-alert)]" aria-hidden="true" />
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-pill bg-[var(--admin-alert)]" aria-hidden="true" />
                   ) : (
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--admin-positive)]" strokeWidth={1.75} aria-hidden="true" />
                   )}
@@ -200,11 +200,11 @@ export function AdminDashboardClient({
             <li>
               <Link
                 href="/admin/cursos"
-                className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-sm transition-colors hover:text-[var(--admin-accent)]"
+                className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
               >
                 <span className="inline-flex items-center gap-2.5">
                   {snapshot.flaggedCommentsCount > 0 ? (
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--admin-alert)]" aria-hidden="true" />
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-pill bg-[var(--admin-alert)]" aria-hidden="true" />
                   ) : (
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--admin-positive)]" strokeWidth={1.75} aria-hidden="true" />
                   )}
@@ -221,11 +221,11 @@ export function AdminDashboardClient({
               <li>
                 <Link
                   href="/admin/comercial"
-                  className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-sm transition-colors hover:text-[var(--admin-accent)]"
+                  className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
                 >
                   <span className="inline-flex items-center gap-2.5">
                     {snapshot.contactMessagesCount > 0 ? (
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--admin-accent)]" aria-hidden="true" />
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-pill bg-[var(--admin-accent)]" aria-hidden="true" />
                     ) : (
                       <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--admin-positive)]" strokeWidth={1.75} aria-hidden="true" />
                     )}
@@ -247,7 +247,7 @@ export function AdminDashboardClient({
           {isAdmin ? (
             <>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--admin-text)]">
+                <h2 className="inline-flex items-center gap-2 text-body font-semibold text-[var(--admin-text)]">
                   <Wallet className="h-4 w-4 text-[var(--admin-accent)]" strokeWidth={1.75} aria-hidden="true" />
                   <span>{t("dashboard.summaryTitle")}</span>
                 </h2>
@@ -258,12 +258,12 @@ export function AdminDashboardClient({
               </div>
 
               <div className="my-4">
-                <p className="text-3xl font-semibold tracking-[-0.02em] text-[var(--admin-text)] tabular-nums sm:text-4xl">
+                <p className="text-section font-semibold tracking-[-0.02em] text-[var(--admin-text)] tabular-nums">
                   {formatBrl(snapshot.revenueMonthCents, locale)}
                 </p>
               </div>
 
-              <p className="text-xs text-[var(--admin-text-muted)] tabular-nums">
+              <p className="text-meta text-[var(--admin-text-muted)] tabular-nums">
                 {t("dashboard.summaryMeta", {
                   orders: snapshot.paidOrdersMonthCount,
                   students: snapshot.activeStudentsCount,
@@ -275,18 +275,18 @@ export function AdminDashboardClient({
             <>
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-[var(--admin-accent)]" strokeWidth={1.75} aria-hidden="true" />
-                <h2 className="text-sm font-semibold text-[var(--admin-text)]">
+                <h2 className="text-body font-semibold text-[var(--admin-text)]">
                   {t("dashboard.editorSummaryTitle")}
                 </h2>
               </div>
 
               <div className="my-4">
-                <p className="text-3xl font-semibold tracking-[-0.02em] text-[var(--admin-text)] tabular-nums sm:text-4xl">
+                <p className="text-section font-semibold tracking-[-0.02em] text-[var(--admin-text)] tabular-nums">
                   {snapshot.publishedPostsCount}
                 </p>
               </div>
 
-              <p className="text-xs text-[var(--admin-text-muted)] tabular-nums">
+              <p className="text-meta text-[var(--admin-text-muted)] tabular-nums">
                 {t("dashboard.editorSummaryMeta", {
                   posts: snapshot.publishedPostsCount,
                   resources: snapshot.freeResourcesCount,
@@ -303,11 +303,11 @@ export function AdminDashboardClient({
         <section className="jp-bento-card flex flex-col gap-4 p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="inline-flex items-center gap-2 text-base font-semibold text-[var(--admin-text)]">
+              <h2 className="inline-flex items-center gap-2 text-block font-semibold text-[var(--admin-text)]">
                 <Puzzle className="h-4 w-4 text-[var(--admin-accent)]" strokeWidth={1.75} aria-hidden="true" />
                 <span>{t("dashboard.modulesTitle")}</span>
               </h2>
-              <p className="mt-0.5 text-xs text-[var(--admin-text-muted)] tabular-nums">
+              <p className="mt-0.5 text-meta text-[var(--admin-text-muted)] tabular-nums">
                 {t("dashboard.modulesActiveCount", {
                   active: activeModulesCount,
                   total: modules.length,
@@ -334,30 +334,30 @@ export function AdminDashboardClient({
               <Link
                 key={mod.id}
                 href={`/admin/integracoes?modulo=${mod.id}`}
-                className="group flex flex-col justify-between gap-4 rounded-[14px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/45 p-4 transition-all hover:border-[var(--admin-accent)]/45 hover:bg-[var(--admin-surface)] hover:shadow-[var(--admin-shadow)]"
+                className="group flex flex-col justify-between gap-4 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/45 p-4 transition-all hover:border-[var(--admin-accent)]/45 hover:bg-[var(--admin-surface)] hover:shadow-[var(--admin-shadow)]"
               >
                 <div className="space-y-2.5">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[var(--admin-surface)] text-[var(--admin-accent)] shadow-xs ring-1 ring-[var(--admin-border)]">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-pill bg-[var(--admin-surface)] text-[var(--admin-accent)] shadow-xs ring-1 ring-[var(--admin-border)]">
                     <ModuleIcon id={mod.id} />
                   </span>
                   <div>
-                    <p className="text-sm font-semibold text-[var(--admin-text)]">{mod.title}</p>
-                    <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[var(--admin-text-muted)]">
+                    <p className="text-body font-semibold text-[var(--admin-text)]">{mod.title}</p>
+                    <p className="mt-0.5 line-clamp-2 text-meta leading-relaxed text-[var(--admin-text-muted)]">
                       {mod.description}
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-[var(--admin-border)]/70 pt-3 text-xs">
+                <div className="flex items-center justify-between border-t border-[var(--admin-border)]/70 pt-3 text-meta">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-semibold ${
+                    className={`inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 font-semibold ${
                       mod.active
                         ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                         : "bg-[var(--admin-surface)] text-[var(--admin-text-muted)] ring-1 ring-[var(--admin-border)]"
                     }`}
                   >
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
+                      className={`h-1.5 w-1.5 rounded-pill ${
                         mod.active ? "bg-[var(--admin-positive)]" : "bg-[var(--admin-text-muted)]"
                       }`}
                       aria-hidden="true"

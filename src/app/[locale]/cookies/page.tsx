@@ -96,23 +96,29 @@ export default async function CookiePolicyPage({
       <SiteHeader locale={resolvedLocale} currentPath="/cookies" />
 
       <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col gap-6 px-6 py-12">
-        <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+        <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
           {t("eyebrow")}
         </p>
-        <h1 className="font-[family-name:var(--font-serif)] text-4xl font-medium text-[var(--color-primary)]">
+        <h1 className="font-serif text-display font-medium text-[var(--color-primary)]">
           {t("cookiesTitle")}
         </h1>
-        <p className="text-xs text-[var(--color-secondary)]">{t("privacyUpdated")}</p>
+        <p className="text-meta text-[var(--color-secondary)]">{t("privacyUpdated")}</p>
         <p className="jp-reading-prose text-[var(--color-primary)]">{t("cookiesIntro")}</p>
 
-        <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b border-[var(--color-hairline)] bg-[var(--color-subtle)] text-xs uppercase tracking-wide text-[var(--color-secondary)]">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label={t("cookieTableCaption")}
+          className="overflow-x-auto rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)]"
+        >
+          <table className="w-full border-collapse text-left text-body">
+            <caption className="visually-hidden">{t("cookieTableCaption")}</caption>
+            <thead className="border-b border-[var(--color-hairline)] bg-[var(--color-subtle)] text-meta uppercase tracking-wide text-[var(--color-secondary)]">
               <tr>
-                <th className="px-4 py-3 font-semibold">{t("cookieTableName")}</th>
-                <th className="px-4 py-3 font-semibold">{t("cookieTablePurpose")}</th>
-                <th className="px-4 py-3 font-semibold">{t("cookieTableCategory")}</th>
-                <th className="px-4 py-3 font-semibold">{t("cookieTableDuration")}</th>
+                <th scope="col" className="px-4 py-3 font-semibold">{t("cookieTableName")}</th>
+                <th scope="col" className="px-4 py-3 font-semibold">{t("cookieTablePurpose")}</th>
+                <th scope="col" className="px-4 py-3 font-semibold">{t("cookieTableCategory")}</th>
+                <th scope="col" className="px-4 py-3 font-semibold">{t("cookieTableDuration")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-hairline)]">
@@ -131,7 +137,7 @@ export default async function CookiePolicyPage({
         <div>
           <CookiePreferencesTrigger
             label={t("reopenCookiesCta")}
-            className="inline-flex cursor-pointer rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+            className="inline-flex cursor-pointer rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
           />
         </div>
       </main>

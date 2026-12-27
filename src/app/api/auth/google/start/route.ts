@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { getOAuthStateCookieName } from "@/infrastructure/http/auth-http";
 import { withRouteHandler } from "@/infrastructure/http/route-handler";

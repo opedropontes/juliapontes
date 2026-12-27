@@ -1,7 +1,9 @@
 import { ContentService } from "@/application/content/content.service";
 import { parseEnv, resolveCryptoSecrets, type AppEnv } from "@/application/env";
+import type { VideoProviderPort } from "@/domain/ports/content.ports";
 import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { PgContentRepository } from "@/infrastructure/content/pg-content.repository";
 import { YouTubeVideoAdapter } from "@/infrastructure/content/youtube-video.adapter";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
@@ -12,7 +14,7 @@ import { CloudflareR2StorageAdapter } from "@/infrastructure/storage/r2-storage.
 export interface ContentRuntimeContainer {
   readonly env: AppEnv;
   readonly contentService: ContentService;
-  readonly videoProvider: YouTubeVideoAdapter;
+  readonly videoProvider: VideoProviderPort;
   readonly isProductionHttps: boolean;
   readonly rateLimiter: RateLimiterPort;
 }
@@ -61,7 +63,7 @@ export function createContentContainer(
     botProtection,
     rateLimiter,
     cipher,
-    clock: { now: () => new Date() },
+    clock: new SystemClockAdapter(),
   });
 
   return ok(

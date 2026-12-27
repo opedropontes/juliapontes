@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -47,13 +48,7 @@ export function LoginForm({
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(mapQueryErrorKey(initialErrorCode));
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -110,7 +105,7 @@ export function LoginForm({
         <>
           <a
             href={`/api/auth/google/start?locale=${locale}`}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-body font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none">
               <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" />
@@ -121,7 +116,7 @@ export function LoginForm({
 
           <div className="relative flex items-center justify-center">
             <span className="w-full border-t border-[var(--color-hairline)]" />
-            <span className="bg-[var(--color-surface)] px-3 text-xs text-[var(--color-secondary)]">
+            <span className="bg-[var(--color-surface)] px-3 text-meta text-[var(--color-secondary)]">
               {t("auth.login.divider")}
             </span>
             <span className="w-full border-t border-[var(--color-hairline)]" />
@@ -136,10 +131,10 @@ export function LoginForm({
         className="flex flex-col gap-5"
       >
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="login-email" className="text-sm font-medium text-[var(--color-primary)]">
+          <label htmlFor="login-email" className="text-body font-medium text-[var(--color-primary)]">
             {t("auth.login.emailLabel")}
           </label>
-          <span id="login-email-hint" className="text-xs text-[var(--color-secondary)]">
+          <span id="login-email-hint" className="text-meta text-[var(--color-secondary)]">
             {t("auth.login.emailHint")}
           </span>
           <input
@@ -168,13 +163,13 @@ export function LoginForm({
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor="login-password"
-              className="text-sm font-medium text-[var(--color-primary)]"
+              className="text-body font-medium text-[var(--color-primary)]"
             >
               {t("auth.login.passwordLabel")}
             </label>
             <Link
               href="/redefinir-senha"
-              className="text-xs font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
+              className="text-meta font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
             >
               {t("auth.login.forgotPassword")}
             </Link>
@@ -210,7 +205,7 @@ export function LoginForm({
         </Button>
       </form>
 
-      <p className="border-t border-[var(--color-hairline)] pt-4 text-center text-sm text-[var(--color-secondary)]">
+      <p className="border-t border-[var(--color-hairline)] pt-4 text-center text-body text-[var(--color-secondary)]">
         {t("auth.login.noAccount")}{" "}
         <Link
           href={nextPath ? `/cadastro?next=${encodeURIComponent(nextPath)}` : "/cadastro"}

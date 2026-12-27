@@ -4,6 +4,7 @@ import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { PgAdminRepository } from "@/infrastructure/admin/pg-admin.repository";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { SharpImageOptimizerAdapter } from "@/infrastructure/media/sharp-image-optimizer.adapter";
 import { StockMediaHttpAdapter } from "@/infrastructure/media/stock-media.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
@@ -44,7 +45,7 @@ export function createAdminContainer(): Result<AdminContainer, AppError> {
     optimizer: new SharpImageOptimizerAdapter(),
     stockMedia: new StockMediaHttpAdapter(isProductionHttps),
     cipher,
-    clock: { now: () => new Date() },
+    clock: new SystemClockAdapter(),
     envMediaKeys: {
       UNSPLASH: env.UNSPLASH_ACCESS_KEY,
       PEXELS: env.PEXELS_API_KEY,

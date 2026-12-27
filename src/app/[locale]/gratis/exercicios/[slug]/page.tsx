@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import { setRequestLocale } from "next-intl/server";
-import { createAssessmentsContainer } from "@/application/assessments/container";
-import { createContentContainer } from "@/application/content/container";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { createAssessmentsContainer } from "@/infrastructure/bootstrap/assessments.container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { AssessmentRunner } from "@/components/lms/AssessmentRunner";
@@ -21,6 +21,7 @@ export default async function FreeExercisePage({
   const resolvedLocale = locale === "it" ? "it" : "pt";
   setRequestLocale(resolvedLocale);
   const isIt = resolvedLocale === "it";
+  const t = await getTranslations("freeArea");
 
   const container = createAssessmentsContainer();
   if (!container.ok) notFound();
@@ -49,28 +50,22 @@ export default async function FreeExercisePage({
         <div>
           <Link
             href="/gratis"
-            className="text-xs font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
+            className="inline-flex min-h-6 items-center text-meta font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
           >
-            ← {isIt ? "Torna all'Area Gratuita" : "Voltar para Área Gratuita"}
+            ← {t("backToFreeArea")}
           </Link>
         </div>
 
         <header className="space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-brand-primary)]">
-            {assessment.kind === "QUIZ"
-              ? isIt
-                ? "Quiz gratuito"
-                : "Quiz gratuito"
-              : isIt
-                ? "Lista di esercizi"
-                : "Lista de exercícios"}
+          <p className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--color-brand-primary)]">
+            {assessment.kind === "QUIZ" ? t("quizFreeLabel") : t("exerciseListLabel")}
             {assessment.cefrLevel ? ` · ${assessment.cefrLevel}` : ""}
           </p>
-          <h1 className="font-[family-name:var(--font-serif)] text-3xl font-medium text-[var(--color-primary)]">
+          <h1 className="font-serif text-display font-medium text-[var(--color-primary)]">
             {title}
           </h1>
           {description ? (
-            <p className="text-sm leading-6 text-[var(--color-secondary)]">{description}</p>
+            <p className="text-body leading-6 text-[var(--color-secondary)]">{description}</p>
           ) : null}
         </header>
 
@@ -78,15 +73,13 @@ export default async function FreeExercisePage({
           <EditorialCallout tone="info">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span>
-                {isIt
-                  ? "Crea un account gratuito per iniziare questo esercizio."
-                  : "Crie uma conta gratuita para responder este exercício."}
+                {t("freeAccountRequired")}
               </span>
               <Link
                 href="/cadastro"
-                className="inline-flex rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-medium text-[var(--color-onbrand)]"
+                className="inline-flex rounded-sm bg-[var(--color-brand-primary)] px-4 py-2 text-meta font-medium text-[var(--color-onbrand)]"
               >
-                {isIt ? "Crea account" : "Criar conta"}
+                {t("createAccountCta")}
               </Link>
             </div>
           </EditorialCallout>

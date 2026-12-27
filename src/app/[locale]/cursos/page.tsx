@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createCatalogBillingContainer } from "@/application/billing/container";
-import { createContentContainer } from "@/application/content/container";
+import { createCatalogBillingContainer } from "@/infrastructure/bootstrap/billing.container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
@@ -171,13 +171,13 @@ export default async function CatalogPage({
 
       <main className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col gap-10 px-6 py-12">
         <header className="max-w-[68ch]">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+          <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
             {t("eyebrow")}
           </p>
-          <h1 className="mt-2 font-[family-name:var(--font-serif)] text-4xl font-medium text-[var(--color-primary)]">
+          <h1 className="mt-2 font-serif text-display font-medium text-[var(--color-primary)]">
             {t("title")}
           </h1>
-          <p className="mt-3 text-sm leading-6 text-[var(--color-secondary)]">{t("subtitle")}</p>
+          <p className="mt-3 text-body leading-6 text-[var(--color-secondary)]">{t("subtitle")}</p>
         </header>
 
         <div className="flex flex-col gap-3 border-b border-[var(--color-hairline)] pb-6">
@@ -190,8 +190,8 @@ export default async function CatalogPage({
                   href={buildFilterHref(selectedType, filter.key)}
                   className={
                     active
-                      ? "rounded-full bg-[var(--color-brand-secondary)] px-4 py-1.5 text-xs font-semibold text-[var(--color-onbrand)]"
-                      : "rounded-full border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                      ? "rounded-pill bg-[var(--color-brand-secondary)] px-4 py-1.5 text-meta font-semibold text-[var(--color-onbrand)]"
+                      : "rounded-pill border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-1.5 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                   }
                 >
                   {filter.label}
@@ -209,8 +209,8 @@ export default async function CatalogPage({
                   href={buildFilterHref(filter.key, selectedDiscipline)}
                   className={
                     active
-                      ? "rounded-full bg-[var(--color-brand-primary)] px-4 py-1.5 text-xs font-semibold text-[var(--color-onbrand)]"
-                      : "rounded-full border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                      ? "rounded-pill bg-[var(--color-brand-primary)] px-4 py-1.5 text-meta font-semibold text-[var(--color-onbrand)]"
+                      : "rounded-pill border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-1.5 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                   }
                 >
                   {filter.label}
@@ -223,7 +223,7 @@ export default async function CatalogPage({
         {loadFailed ? (
           <ErrorRetryCallout />
         ) : items.length === 0 ? (
-          <p className="text-sm text-[var(--color-secondary)]">{t("empty")}</p>
+          <p className="text-body text-[var(--color-secondary)]">{t("empty")}</p>
         ) : (
           <div className="divide-y divide-[var(--color-hairline)]">
             {items.map((item) => {
@@ -258,7 +258,7 @@ export default async function CatalogPage({
                   {item.coverImagePath ? (
                     <Link
                       href={`/cursos/${item.slug}`}
-                      className="group relative block aspect-[16/10] w-full overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] md:col-span-4"
+                      className="group relative block aspect-[16/10] w-full overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)] md:col-span-4"
                     >
                       <Image
                         src={item.coverImagePath}
@@ -271,11 +271,11 @@ export default async function CatalogPage({
                   ) : null}
 
                   <div className={item.coverImagePath ? "md:col-span-5" : "md:col-span-9"}>
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="rounded-full bg-[var(--color-brand-secondary)]/12 px-2.5 py-0.5 font-semibold text-[var(--color-brand-secondary)]">
+                    <div className="flex flex-wrap items-center gap-2 text-meta">
+                      <span className="rounded-pill bg-[var(--color-brand-secondary)]/12 px-2.5 py-0.5 font-semibold text-[var(--color-brand-secondary)]">
                         {disciplineLabel(item.discipline)}
                       </span>
-                      <span className="rounded-full bg-[var(--color-subtle)] px-2.5 py-0.5 font-semibold text-[var(--color-brand-primary)]">
+                      <span className="rounded-pill bg-[var(--color-subtle)] px-2.5 py-0.5 font-semibold text-[var(--color-brand-primary)]">
                         {formatLabel(item.productType)}
                       </span>
                       <span className="text-[var(--color-secondary)]">
@@ -284,18 +284,18 @@ export default async function CatalogPage({
                           : `${t("levelPrefix")} ${levelDisplay}`}
                       </span>
                       {item.includesAiTutor ? (
-                        <span className="rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 font-medium text-[var(--color-success-text)]">
+                        <span className="rounded-pill bg-[var(--color-success-bg)] px-2.5 py-0.5 font-medium text-[var(--color-success-text)]">
                           {t("includesTutor")}
                         </span>
                       ) : null}
                       {item.activeCampaign?.badge ? (
-                        <span className="rounded-full bg-[var(--color-brand-primary)]/12 px-2.5 py-0.5 font-semibold text-[var(--color-brand-primary)]">
+                        <span className="rounded-pill bg-[var(--color-brand-primary)]/12 px-2.5 py-0.5 font-semibold text-[var(--color-brand-primary)]">
                           {item.activeCampaign.badge}
                         </span>
                       ) : null}
                     </div>
 
-                    <h2 className="mt-2 font-[family-name:var(--font-serif)] text-2xl font-medium leading-snug text-[var(--color-primary)]">
+                    <h2 className="mt-2 font-serif text-section font-medium leading-snug text-[var(--color-primary)]">
                       <Link
                         href={`/cursos/${item.slug}`}
                         className="hover:text-[var(--color-brand-primary)]"
@@ -304,12 +304,12 @@ export default async function CatalogPage({
                       </Link>
                     </h2>
 
-                    <p className="mt-2 max-w-[56ch] text-sm leading-6 text-[var(--color-secondary)]">
+                    <p className="mt-2 max-w-[56ch] text-body leading-6 text-[var(--color-secondary)]">
                       {item.subtitle}
                     </p>
 
                     {firstCohort ? (
-                      <p className="mt-2 text-xs font-medium text-[var(--color-brand-secondary)]">
+                      <p className="mt-2 text-meta font-medium text-[var(--color-brand-secondary)]">
                         {firstCohort.remainingSeats > 0
                           ? t("seatsLeft", {
                               remaining: firstCohort.remainingSeats,
@@ -320,7 +320,7 @@ export default async function CatalogPage({
                     ) : null}
 
                     {item.creditsGranted > 0 ? (
-                      <p className="mt-2 text-xs font-medium text-[var(--color-brand-accent)]">
+                      <p className="mt-2 text-meta font-medium text-[var(--color-brand-accent)]">
                         {t("creditsIncluded", { count: item.creditsGranted })}
                       </p>
                     ) : null}
@@ -329,29 +329,29 @@ export default async function CatalogPage({
                   <div className="flex flex-col items-start gap-3 md:col-span-3 md:items-end">
                     <div className="md:text-right">
                       {item.activeCampaign && item.activeCampaign.discountCents > 0 ? (
-                        <p className="text-xs tabular-nums text-[var(--color-secondary)] line-through">
+                        <p className="text-meta tabular-nums text-[var(--color-secondary)] line-through">
                           {formatBrlCents(item.priceCents, resolvedLocale)}
                         </p>
                       ) : null}
-                      <p className="font-[family-name:var(--font-serif)] text-2xl font-medium tabular-nums text-[var(--color-primary)]">
+                      <p className="font-serif text-section font-medium tabular-nums text-[var(--color-primary)]">
                         {formatBrlCents(effectivePriceCents, resolvedLocale)}
                         {item.billingInterval === "MONTHLY" ? (
-                          <span className="ml-1 font-sans text-xs font-normal text-[var(--color-secondary)]">
+                          <span className="ml-1 font-sans text-meta font-normal text-[var(--color-secondary)]">
                             {t("perMonth")}
                           </span>
                         ) : item.billingInterval === "ANNUAL" ? (
-                          <span className="ml-1 font-sans text-xs font-normal text-[var(--color-secondary)]">
+                          <span className="ml-1 font-sans text-meta font-normal text-[var(--color-secondary)]">
                             {t("perYear")}
                           </span>
                         ) : null}
                       </p>
                       {item.billingInterval === "ONE_TIME" && effectiveMaxInstallments > 1 ? (
-                        <p className="mt-0.5 text-xs text-[var(--color-secondary)]">
+                        <p className="mt-0.5 text-meta text-[var(--color-secondary)]">
                           {t("installmentsHint", { count: effectiveMaxInstallments })}
                         </p>
                       ) : null}
                       {pixDiscountPct > 0 ? (
-                        <p className="mt-0.5 text-xs font-medium text-[var(--color-success-text)]">
+                        <p className="mt-0.5 text-meta font-medium text-[var(--color-success-text)]">
                           {t("pixDiscountHint", { pct: pixDiscountPct })}
                         </p>
                       ) : null}
@@ -359,7 +359,7 @@ export default async function CatalogPage({
 
                     <Link
                       href={`/cursos/${item.slug}`}
-                      className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+                      className="rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
                     >
                       {t("viewDetails")} →
                     </Link>

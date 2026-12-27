@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createContentContainer } from "@/application/content/container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { EditorialArticleBody } from "@/components/editorial/EditorialArticleBody";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
@@ -99,20 +99,20 @@ export default async function BlogPostPage({
         <div>
           <Link
             href="/blog"
-            className="text-xs font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
+            className="inline-flex min-h-6 items-center text-meta font-medium text-[var(--color-brand-accent)] underline underline-offset-4 hover:text-[var(--color-brand-primary)]"
           >
             ← {t("backToBlog")}
           </Link>
         </div>
 
         <header className="max-w-[72ch]">
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-brand-primary)]">
+          <p className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--color-brand-primary)]">
             {t("readingTime", { minutes: post.readingMinutes })}
           </p>
-          <h1 className="mt-2 font-[family-name:var(--font-serif)] text-4xl font-medium leading-[1.15] text-[var(--color-primary)]">
+          <h1 className="mt-2 font-serif text-display font-medium leading-[1.15] text-[var(--color-primary)]">
             {post.title}
           </h1>
-          <p className="mt-3 text-base leading-7 text-[var(--color-secondary)]">{post.excerpt}</p>
+          <p className="mt-3 text-reading leading-7 text-[var(--color-secondary)]">{post.excerpt}</p>
         </header>
 
         {post.isFallback ? (
@@ -124,7 +124,7 @@ export default async function BlogPostPage({
         ) : null}
 
         {post.coverImagePath ? (
-          <div className="relative aspect-[16/9] max-h-[440px] w-full max-w-[820px] overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
+          <div className="relative aspect-[16/9] max-h-[440px] w-full max-w-[820px] overflow-hidden rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
             <Image
               src={post.coverImagePath}
               alt={post.title}
@@ -138,7 +138,11 @@ export default async function BlogPostPage({
           </div>
         ) : null}
 
-        <EditorialArticleBody blocks={post.content} richContent={post.richContent} />
+        <EditorialArticleBody
+          blocks={post.content}
+          richContent={post.richContent}
+          richTableCaption={t("tableCaption")}
+        />
       </main>
 
       <SiteFooter locale={resolvedLocale} settings={settings} />

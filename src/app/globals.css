@@ -1,120 +1,15 @@
 @import "tailwindcss";
+@import "../../docs/design/tokens.css";
 
 /* ==========================================================================
- * Júlia Pontes — Tokens de Design (alinhados a docs/design/tokens.css)
- * Temas: Claro (padrão) · Sépia (leitura) · Escuro (noturno) — WCAG AA/AAA
+ * Júlia Pontes — Estilos base e componentes
+ * Os tokens (cores, tipografia --text-*, raios --radius-*, motion, elevação e
+ * a identidade "Caderno Modular" do Estúdio Admin) vivem em
+ * docs/design/tokens.css — fonte única importada acima (ver design-system.md).
  * ========================================================================== */
 
-@theme static {
-  --color-canvas: #F6F2EA;
-  --color-surface: #FCFBF7;
-  --color-subtle: #ECE5D8;
-  --color-hairline: #D9D0C1;
-  --color-primary: #1C1917;
-  --color-secondary: #595147;
-  --color-onbrand: #FCFBF7;
-
-  --color-brand-primary: #8E3524;
-  --color-brand-primary-hover: #72281A;
-  --color-brand-secondary: #2D4A3E;
-  --color-brand-accent: #233D58;
-
-  --color-success-text: #25593A;
-  --color-success-bg: #E8F2EC;
-  --color-warning-text: #865310;
-  --color-warning-bg: #FBF1DF;
-  --color-danger-text: #9A2626;
-  --color-danger-bg: #FAE9E9;
-  --color-info-bg: #E8EFF6;
-
-  --font-serif: var(--font-source-serif-4), Georgia, serif;
-  --font-sans: var(--font-ibm-plex-sans), system-ui, -apple-system, sans-serif;
-
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-pill: 999px;
-
-  --duration-instant: 100ms;
-  --duration-fast: 160ms;
-  --duration-surface: 200ms;
-  --duration-moderate: 240ms;
-}
-
 :root {
-  color-scheme: light dark;
   accent-color: var(--color-brand-primary);
-}
-
-/* Segue preferência do sistema operacional quando não há escolha explícita */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    --color-canvas: #161412;
-    --color-surface: #1E1B18;
-    --color-subtle: #27231F;
-    --color-hairline: #36302A;
-    --color-primary: #EAE3D7;
-    --color-secondary: #B5AA9C;
-    --color-onbrand: #161412;
-    --color-brand-primary: #DF7A63;
-    --color-brand-primary-hover: #EB917C;
-    --color-brand-secondary: #78A893;
-    --color-brand-accent: #7FA6CC;
-    --color-success-text: #7AC596;
-    --color-success-bg: #1A2D21;
-    --color-warning-text: #E3B261;
-    --color-warning-bg: #302311;
-    --color-danger-text: #EB8080;
-    --color-danger-bg: #351919;
-    --color-info-bg: #182534;
-  }
-}
-
-:root[data-theme="claro"] {
-  color-scheme: light;
-}
-
-:root[data-theme="sepia"] {
-  color-scheme: light;
-  --color-canvas: #EFE6D5;
-  --color-surface: #F6EFE0;
-  --color-subtle: #E4D8C1;
-  --color-hairline: #CFC0A6;
-  --color-primary: #241D15;
-  --color-secondary: #5E5142;
-  --color-onbrand: #FCFBF7;
-  --color-brand-primary: #842F1F;
-  --color-brand-primary-hover: #692316;
-  --color-brand-secondary: #274237;
-  --color-brand-accent: #1F364F;
-  --color-success-text: #25593A;
-  --color-success-bg: #E2ECE5;
-  --color-warning-text: #7D4D0E;
-  --color-warning-bg: #F5E7CE;
-  --color-danger-text: #8F2222;
-  --color-danger-bg: #F4DEDE;
-  --color-info-bg: #E1E9F0;
-}
-
-:root[data-theme="escuro"] {
-  color-scheme: dark;
-  --color-canvas: #161412;
-  --color-surface: #1E1B18;
-  --color-subtle: #27231F;
-  --color-hairline: #36302A;
-  --color-primary: #EAE3D7;
-  --color-secondary: #B5AA9C;
-  --color-onbrand: #161412;
-  --color-brand-primary: #DF7A63;
-  --color-brand-primary-hover: #EB917C;
-  --color-brand-secondary: #78A893;
-  --color-brand-accent: #7FA6CC;
-  --color-success-text: #7AC596;
-  --color-success-bg: #1A2D21;
-  --color-warning-text: #E3B261;
-  --color-warning-bg: #302311;
-  --color-danger-text: #EB8080;
-  --color-danger-bg: #351919;
-  --color-info-bg: #182534;
 }
 
 body {
@@ -130,6 +25,12 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-brand-primary);
   outline-offset: 2px;
+}
+
+/* Placeholder com contraste AA nos 3 temas (usa --color-secondary, nunca opacidade reduzida) */
+::placeholder {
+  color: var(--color-secondary);
+  opacity: 1;
 }
 
 /* Acessibilidade: oculta visualmente mantendo no leitor de tela */
@@ -153,12 +54,12 @@ body {
     border: 1px solid var(--color-hairline);
     background-color: var(--color-surface);
     padding: 0.625rem 0.75rem;
-    font-size: 0.875rem;
-    line-height: 1.375rem;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
     color: var(--color-primary);
     transition:
-      border-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1),
-      background-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1);
+      border-color var(--duration-instant) var(--ease-standard),
+      background-color var(--duration-instant) var(--ease-standard);
   }
 
   .jp-input:focus {
@@ -181,8 +82,8 @@ body {
     max-width: 220px;
     height: 38px;
     padding: 0 0.75rem;
-    font-size: 0.75rem;
-    line-height: 1.25rem;
+    font-size: var(--text-meta);
+    line-height: var(--text-meta--line-height);
   }
 }
 
@@ -192,8 +93,8 @@ body {
   padding: 0.5rem 0.625rem;
   margin-inline: -0.625rem;
   transition:
-    border-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1),
-    background-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1);
+    border-color var(--duration-instant) var(--ease-standard),
+    background-color var(--duration-instant) var(--ease-standard);
 }
 
 .jp-checkbox-field:has(input:is(:user-invalid, [aria-invalid="true"])),
@@ -206,8 +107,8 @@ form[data-submitted="true"] .jp-checkbox-field:has(input:invalid) {
   display: none;
   align-items: flex-start;
   gap: 0.375rem;
-  font-size: 0.75rem;
-  line-height: 1.125rem;
+  font-size: var(--text-meta);
+  line-height: var(--text-meta--line-height);
   font-weight: 500;
   color: var(--color-danger-text);
 }
@@ -232,7 +133,7 @@ dialog.jp-dialog:modal {
   background-color: var(--color-surface);
   color: var(--color-primary);
   padding: 0;
-  box-shadow: 0 12px 36px rgba(28, 25, 23, 0.22);
+  box-shadow: var(--shadow-dialog);
 }
 
 dialog.jp-dialog.jp-dialog-wide:modal {
@@ -242,7 +143,7 @@ dialog.jp-dialog.jp-dialog-wide:modal {
 dialog.jp-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(22, 20, 18, 0.52);
+  background-color: var(--overlay-backdrop);
 }
 
 /* Grade de calendário em colunas com subgrid (Modern Web Guidance: css-layout) */
@@ -276,7 +177,7 @@ dialog.jp-dialog::backdrop {
 /* Ergonomia de leitura longa (Design System §2) */
 .jp-reading-prose {
   font-family: var(--font-serif);
-  font-size: var(--jp-reading-size, 1.125rem);
+  font-size: var(--jp-reading-size, var(--text-reading));
   line-height: 1.72;
 }
 
@@ -285,7 +186,7 @@ dialog.jp-dialog::backdrop {
 }
 
 :root[data-reading-scale="md"] {
-  --jp-reading-size: 1.125rem;
+  --jp-reading-size: var(--text-reading);
 }
 
 :root[data-reading-scale="lg"] {
@@ -372,13 +273,13 @@ dialog.jp-dialog::backdrop {
   overflow-wrap: anywhere;
   word-break: break-word;
   font-family: var(--font-serif);
-  font-size: 1.0625rem;
+  font-size: var(--text-reading);
   line-height: 1.72;
   color: var(--color-primary);
 }
 
 .jp-tiptap-editor .ProseMirror h4 {
-  font-size: 1rem;
+  font-size: var(--text-block);
   font-weight: 600;
   margin-block: 0.75rem 0.25rem;
 }
@@ -390,18 +291,18 @@ dialog.jp-dialog::backdrop {
 }
 
 .jp-tiptap-editor .ProseMirror mark {
-  background-color: #FBF1DF;
-  color: #1C1917;
+  background-color: var(--color-warning-bg);
+  color: var(--color-primary);
   padding-inline: 0.15em;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
 }
 
 .jp-tiptap-editor .ProseMirror code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.9em;
+  font-size: var(--text-body);
   background-color: var(--color-subtle);
   padding: 0.1em 0.35em;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .jp-tiptap-editor .ProseMirror a {
@@ -411,13 +312,13 @@ dialog.jp-dialog::backdrop {
 }
 
 .jp-tiptap-editor .ProseMirror h2 {
-  font-size: 1.375rem;
+  font-size: var(--text-section);
   font-weight: 600;
   margin-block: 1rem 0.5rem;
 }
 
 .jp-tiptap-editor .ProseMirror h3 {
-  font-size: 1.125rem;
+  font-size: var(--text-reading);
   font-weight: 600;
   margin-block: 0.875rem 0.375rem;
 }
@@ -435,7 +336,7 @@ dialog.jp-dialog::backdrop {
   inline-size: 100%;
   margin-block: 0.875rem;
   font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-size: var(--text-body);
 }
 
 .jp-tiptap-editor .ProseMirror th,
@@ -507,7 +408,7 @@ dialog.jp-dialog::backdrop {
   justify-content: space-between;
   gap: 0.75rem;
   inline-size: 100%;
-  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.14);
+  box-shadow: var(--shadow-toast);
 }
 
 .jp-admin-toast-item[data-tone="success"] {
@@ -559,7 +460,7 @@ dialog.jp-mobile-drawer[open] {
 dialog.jp-mobile-drawer::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(22, 20, 18, 0.55);
+  background-color: var(--overlay-drawer);
 }
 
 .jp-mobile-drawer-sheet {
@@ -577,105 +478,10 @@ dialog.jp-mobile-drawer::backdrop {
 }
 
 /* ==========================================================================
- * Estúdio Administrativo — Identidade Própria "Caderno Modular" (Opção 4)
- * Escopada em .jp-admin-studio para preservar 100% do site público e EAD.
+ * Estúdio Administrativo — "Caderno Modular"
+ * Paleta e identidade vivem em docs/design/tokens.css (.jp-admin-studio);
+ * aqui ficam apenas os ajustes de componentes que herdam o tema.
  * ========================================================================== */
-
-.jp-admin-studio {
-  --admin-bg: #F1F0EC;
-  --admin-surface: #FFFFFF;
-  --admin-surface-muted: #F7F6F2;
-  --admin-border: #E5E3DC;
-  --admin-text: #1A1D21;
-  --admin-text-muted: #545B64;
-  --admin-accent: #213A57;
-  --admin-accent-hover: #182B42;
-  --admin-on-accent: #FFFFFF;
-  --admin-accent-soft: #EBF0F6;
-  --admin-alert: #A63D26;
-  --admin-alert-soft: #FBF0ED;
-  --admin-positive: #265D43;
-  --admin-positive-soft: #EAF4EF;
-  --admin-shadow: 0 1px 3px rgba(20, 24, 31, 0.05), 0 1px 2px rgba(20, 24, 31, 0.03);
-  --admin-shadow-elevated: 0 10px 28px rgba(20, 24, 31, 0.12);
-
-  /* Aliases semânticos para que componentes compartilhados herdem o tema Caderno Modular */
-  --color-canvas: var(--admin-bg);
-  --color-surface: var(--admin-surface);
-  --color-subtle: var(--admin-surface-muted);
-  --color-hairline: var(--admin-border);
-  --color-primary: var(--admin-text);
-  --color-secondary: var(--admin-text-muted);
-  --color-onbrand: var(--admin-on-accent);
-  --color-brand-primary: var(--admin-accent);
-  --color-brand-primary-hover: var(--admin-accent-hover);
-  --color-brand-secondary: var(--admin-positive);
-  --color-brand-accent: var(--admin-accent);
-  --color-success-text: var(--admin-positive);
-  --color-success-bg: var(--admin-positive-soft);
-  --color-danger-text: var(--admin-alert);
-  --color-danger-bg: var(--admin-alert-soft);
-  --color-info-bg: var(--admin-accent-soft);
-  --radius-sm: 10px;
-  --radius-md: 12px;
-}
-
-:root[data-theme="sepia"] .jp-admin-studio {
-  --admin-bg: #ECE4D5;
-  --admin-surface: #FAF6EC;
-  --admin-surface-muted: #F2E9D8;
-  --admin-border: #D9CCB6;
-  --admin-text: #241D15;
-  --admin-text-muted: #5E5142;
-  --admin-accent: #213A57;
-  --admin-accent-hover: #172A40;
-  --admin-on-accent: #FAF6EC;
-  --admin-accent-soft: #E4E9EE;
-  --admin-alert: #9A3822;
-  --admin-alert-soft: #F7E6E0;
-  --admin-positive: #24573F;
-  --admin-positive-soft: #E4EFE9;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) .jp-admin-studio {
-    --admin-bg: #13161A;
-    --admin-surface: #1B1F25;
-    --admin-surface-muted: #232830;
-    --admin-border: #2E343F;
-    --admin-text: #ECEFF4;
-    --admin-text-muted: #A8B0BC;
-    --admin-accent: #8BB4E3;
-    --admin-accent-hover: #A5C6EC;
-    --admin-on-accent: #11161D;
-    --admin-accent-soft: #1F2B3A;
-    --admin-alert: #EC927A;
-    --admin-alert-soft: #311F1B;
-    --admin-positive: #6DC496;
-    --admin-positive-soft: #182D23;
-    --admin-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-    --admin-shadow-elevated: 0 14px 34px rgba(0, 0, 0, 0.48);
-  }
-}
-
-:root[data-theme="escuro"] .jp-admin-studio {
-  --admin-bg: #13161A;
-  --admin-surface: #1B1F25;
-  --admin-surface-muted: #232830;
-  --admin-border: #2E343F;
-  --admin-text: #ECEFF4;
-  --admin-text-muted: #A8B0BC;
-  --admin-accent: #8BB4E3;
-  --admin-accent-hover: #A5C6EC;
-  --admin-on-accent: #11161D;
-  --admin-accent-soft: #1F2B3A;
-  --admin-alert: #EC927A;
-  --admin-alert-soft: #311F1B;
-  --admin-positive: #6DC496;
-  --admin-positive-soft: #182D23;
-  --admin-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-  --admin-shadow-elevated: 0 14px 34px rgba(0, 0, 0, 0.48);
-}
 
 .jp-admin-studio :focus-visible {
   outline: 2px solid var(--admin-accent);
@@ -688,14 +494,23 @@ dialog.jp-mobile-drawer::backdrop {
 }
 
 .jp-bento-card {
-  border-radius: 16px;
+  border-radius: var(--radius-bento);
   border: 1px solid var(--admin-border);
   background-color: var(--admin-surface);
   box-shadow: var(--admin-shadow);
 }
 
+/* Componentes compartilhados renderizados dentro do Estúdio herdam os raios do Caderno Modular */
+.jp-admin-studio .jp-checkbox-field {
+  border-radius: var(--radius-control);
+}
+
+.jp-admin-studio dialog.jp-dialog:modal {
+  border-radius: var(--radius-card);
+}
+
 .jp-admin-studio .jp-table-wrap {
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   border-color: var(--admin-border);
   background-color: var(--admin-surface);
 }
@@ -708,7 +523,7 @@ dialog.jp-mobile-drawer::backdrop {
 
 @layer components {
   .jp-admin-studio .jp-input {
-    border-radius: 10px;
+    border-radius: var(--radius-control);
     border-color: var(--admin-border);
     background-color: var(--admin-surface);
     color: var(--admin-text);
@@ -726,7 +541,7 @@ dialog.jp-mobile-drawer::backdrop {
 }
 
 .jp-admin-studio .jp-admin-toast-item {
-  border-radius: 12px;
+  border-radius: var(--radius-card);
   border-color: var(--admin-border);
   background-color: var(--admin-surface);
   color: var(--admin-text);
@@ -775,12 +590,12 @@ dialog.jp-side-drawer[open] {
 dialog.jp-side-drawer::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(19, 22, 26, 0.42);
+  background-color: var(--admin-overlay);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   dialog.jp-side-drawer[open] {
-    animation: jp-drawer-in var(--duration-surface) cubic-bezier(0.2, 0, 0, 1);
+    animation: jp-drawer-in var(--duration-surface) var(--ease-standard);
   }
 }
 

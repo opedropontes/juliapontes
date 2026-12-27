@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -26,13 +27,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
   const [sent, setSent] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,7 +90,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
       ) : null}
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="contact-name" className="text-sm font-medium text-[var(--color-primary)]">
+        <label htmlFor="contact-name" className="text-body font-medium text-[var(--color-primary)]">
           {t("contact.nameLabel")}
         </label>
         <input
@@ -116,7 +111,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="contact-email" className="text-sm font-medium text-[var(--color-primary)]">
+        <label htmlFor="contact-email" className="text-body font-medium text-[var(--color-primary)]">
           {t("contact.emailLabel")}
         </label>
         <input
@@ -139,7 +134,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor="contact-subject"
-          className="text-sm font-medium text-[var(--color-primary)]"
+          className="text-body font-medium text-[var(--color-primary)]"
         >
           {t("contact.subjectLabel")}
         </label>
@@ -163,11 +158,11 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
       <div className="flex flex-col gap-1.5">
         <label
           htmlFor="contact-message"
-          className="text-sm font-medium text-[var(--color-primary)]"
+          className="text-body font-medium text-[var(--color-primary)]"
         >
           {t("contact.messageLabel")}
         </label>
-        <span id="contact-message-hint" className="text-xs text-[var(--color-secondary)]">
+        <span id="contact-message-hint" className="text-meta text-[var(--color-secondary)]">
           {t("contact.messageHint")}
         </span>
         <textarea

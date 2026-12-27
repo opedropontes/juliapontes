@@ -88,7 +88,7 @@ export function ReadingComfortBar({ onFocusModeChange }: ReadingComfortBarProps)
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5">
       <ReadingThemeControl
         label={tTheme("label")}
         lightLabel={tTheme("light")}
@@ -101,7 +101,7 @@ export function ReadingComfortBar({ onFocusModeChange }: ReadingComfortBarProps)
         <div
           role="group"
           aria-label={tComfort("textSizeLabel")}
-          className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-0.5 text-xs"
+          className="inline-flex items-center gap-1 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-0.5 text-meta"
         >
           {(
             [
@@ -117,8 +117,8 @@ export function ReadingComfortBar({ onFocusModeChange }: ReadingComfortBarProps)
               onClick={() => applyScale(item.value)}
               className={
                 scale === item.value
-                  ? "rounded-[var(--radius-sm)] bg-[var(--color-surface)] px-2 py-1 font-semibold text-[var(--color-primary)]"
-                  : "rounded-[var(--radius-sm)] px-2 py-1 text-[var(--color-secondary)] hover:text-[var(--color-primary)]"
+                  ? "inline-flex min-h-6 items-center rounded-sm bg-[var(--color-surface)] px-2 py-1 font-semibold text-[var(--color-primary)]"
+                  : "inline-flex min-h-6 items-center rounded-sm px-2 py-1 text-[var(--color-secondary)] hover:text-[var(--color-primary)]"
               }
             >
               {item.label}
@@ -135,7 +135,7 @@ export function ReadingComfortBar({ onFocusModeChange }: ReadingComfortBarProps)
               setFocusMode(next);
               onFocusModeChange(next);
             }}
-            className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+            className="inline-flex min-h-6 items-center rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 py-1.5 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
           >
             {focusMode ? tComfort("exitFocusMode") : tComfort("focusMode")}
           </button>

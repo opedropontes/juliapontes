@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createBookingContainer } from "@/application/booking/container";
-import { createContentContainer } from "@/application/content/container";
+import { createBookingContainer } from "@/infrastructure/bootstrap/booking.container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { StudentBookingClient } from "@/components/booking/StudentBookingClient";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
@@ -52,18 +52,18 @@ export default async function StudentBookingPage({
           <p>
             <Link
               href="/aluno"
-              className="text-xs font-medium text-[var(--color-secondary)] hover:text-[var(--color-brand-primary)]"
+              className="inline-flex min-h-6 items-center text-meta font-medium text-[var(--color-secondary)] hover:text-[var(--color-brand-primary)]"
             >
               ← {t("backToStudentArea")}
             </Link>
           </p>
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+          <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
             {t("eyebrow")}
           </p>
-          <h1 className="font-[family-name:var(--font-serif)] text-4xl font-medium text-[var(--color-primary)]">
+          <h1 className="font-serif text-display font-medium text-[var(--color-primary)]">
             {t("title")}
           </h1>
-          <p className="max-w-[66ch] text-sm leading-6 text-[var(--color-secondary)]">
+          <p className="max-w-[66ch] text-body leading-6 text-[var(--color-secondary)]">
             {t("subtitle")}
           </p>
         </header>

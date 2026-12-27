@@ -15,7 +15,8 @@
     "studentArea": "Area Studenti",
     "mainNavLabel": "Navigazione principale",
     "switchLanguageLabel": "Passa al Portoghese",
-    "backToHome": "Torna alla pagina iniziale"
+    "backToHome": "Torna alla pagina iniziale",
+    "switchLanguageText": "IT / PT"
   },
   "theme": {
     "label": "Lettura",
@@ -36,7 +37,8 @@
     "credential2Period": "2007–2014 · USP",
     "credential2Title": "Laurea e Abilitazione in Lettere — Portoghese/Italiano",
     "credential3Period": "Attualmente · San Paolo e Online",
-    "credential3Title": "Docente al Circolo Italiano San Paolo e insegnante privata"
+    "credential3Title": "Docente al Circolo Italiano San Paolo e insegnante privata",
+    "jobTitle": "Docente di Italiano e Portoghese"
   },
   "auth": {
     "login": {
@@ -171,7 +173,8 @@
       "colEvent": "Evento",
       "colResource": "Risorsa",
       "colDate": "Data (UTC)",
-      "editorNotice": "Il tuo profilo editoriale consente di gestire i contenuti pubblici, il blog e i materiali gratuiti nelle prossime fasi."
+      "editorNotice": "Il tuo profilo editoriale consente di gestire i contenuti pubblici, il blog e i materiali gratuiti nelle prossime fasi.",
+      "goToAccount": "Torna al mio account"
     },
     "common": {
       "showPassword": "Mostra",
@@ -314,7 +317,8 @@
     "empty": "Nessun articolo pubblicato in questa categoria al momento.",
     "fallbackNoticeTitle": "Contenuto mostrato nella lingua originale",
     "fallbackNoticeBody": "Questo articolo è stato pubblicato originariamente in Portoghese e non ha ancora una traduzione in Italiano.",
-    "backToBlog": "Torna al Blog"
+    "backToBlog": "Torna al Blog",
+    "tableCaption": "Tabella"
   },
   "freeArea": {
     "eyebrow": "Biblioteca Aperta",
@@ -330,7 +334,25 @@
     "downloadCta": "Scarica materiale (PDF)",
     "accountGateCta": "Accedi o crea un account gratuito per scaricare",
     "downloadsCount": "{count} download",
-    "empty": "Nessun materiale gratuito disponibile per questo filtro."
+    "empty": "Nessun materiale gratuito disponibile per questo filtro.",
+    "kindArticle": "Articolo",
+    "kindCourse": "Corso",
+    "kindExercise": "Esercizi e Quiz",
+    "kindMaterial": "Materiale",
+    "filterMaterial": "Materiali",
+    "filterArticle": "Articoli",
+    "filterCourse": "Corsi",
+    "filterExercise": "Esercizi e Quiz",
+    "allDisciplines": "Tutte le discipline",
+    "audioStudyLabel": "Audio di studio",
+    "externalLinkCta": "Apri link esterno ↗",
+    "startExerciseCta": "Inizia esercizio",
+    "openContentCta": "Apri contenuto",
+    "backToFreeArea": "Torna all'Area Gratuita",
+    "quizFreeLabel": "Quiz gratuito",
+    "exerciseListLabel": "Lista di esercizi",
+    "freeAccountRequired": "Crea un account gratuito per iniziare questo esercizio.",
+    "createAccountCta": "Crea account"
   },
   "contact": {
     "eyebrow": "Scrivi a Júlia",
@@ -362,9 +384,21 @@
     "cookieTablePurpose": "Finalità",
     "cookieTableCategory": "Categoria",
     "cookieTableDuration": "Durata",
+    "cookieTableCaption": "Categorie di cookie utilizzati",
     "termsTitle": "Termini di Utilizzo",
     "termsIntro": "Questi termini regolano l'utilizzo del sito pubblico, dell'area gratuita, dei corsi e delle lezioni private offerte dalla professoressa Júlia Pontes.",
-    "reopenCookiesCta": "Modifica le mie preferenze sui cookie"
+    "reopenCookiesCta": "Modifica le mie preferenze sui cookie",
+    "privacySection1Title": "1. Quali dati raccogliamo e perché",
+    "privacySection1Body": "Raccogliamo solo i dati strettamente necessari per creare il tuo account, confermare il tuo indirizzo e-mail, rispondere alle tue richieste di contatto, erogare corsi e lezioni e adempiere agli obblighi fiscali in caso di acquisto.",
+    "privacySection2Title": "2. I tuoi diritti (LGPD e GDPR)",
+    "privacySection2Body": "In qualsiasi momento puoi scaricare una copia completa dei tuoi dati personali, revocare il consenso ai cookie non essenziali oppure richiedere la chiusura definitiva con anonimizzazione del tuo account direttamente dalla tua area personale.",
+    "privacyAccountCta": "Accedi alla gestione del mio account",
+    "termsSection1Title": "1. Proprietà intellettuale",
+    "termsSection1Body": "Tutti i testi, le dispense, gli esercizi e le lezioni pubblicati sulla piattaforma sono materiale didattico autoriale destinato allo studio personale. La riproduzione commerciale non autorizzata è vietata.",
+    "termsSection2Title": "2. Uso responsabile dell'account",
+    "termsSection2Body": "L'accesso è personale e non trasferibile. Mantieni riservata la tua password e utilizza la verifica in due passaggi per maggiore protezione.",
+    "termsSection3Title": "3. Età minima e consenso del responsabile legale",
+    "termsSection3Body": "La piattaforma è destinata a persone di almeno 13 anni. La registrazione di chi non ha ancora compiuto 18 anni richiede il consenso specifico ed evidenziato di un responsabile legale, che dichiara nome ed e-mail nel modulo di registrazione (LGPD, art. 14; GDPR, art. 8). I minori di 13 anni non possono creare un account."
   },
   "content": {
     "errors": {
@@ -610,7 +644,11 @@
       "certificateUnavailable": "Questo corso non prevede un attestato.",
       "courseNotCompleted": "Completa tutte le lezioni del corso per ottenere l'attestato.",
       "certificateNotFound": "Attestato non trovato o codice non valido."
-    }
+    },
+    "exerciseListLabel": "Lista di esercizi",
+    "backToLessonCta": "Torna alla lezione",
+    "materialBadge": "Materiale",
+    "listBadge": "Lista"
   },
   "certificates": {
     "eyebrow": "Verifica Pubblica di Autenticità",
@@ -1083,7 +1121,12 @@
         "MANUAL": "Selezione Manuale",
         "RANDOM_FIXED": "Sorteggio Fisso (modificabile)",
         "RANDOM_PER_ATTEMPT": "Sorteggio per Tentativo"
-      }
+      },
+      "mediaCount": "{count} media",
+      "rulesQuantityUnit": "qtà",
+      "questionsCount": "{count} domande",
+      "randomQuestionsPerAttempt": "{count} domande estratte per tentativo",
+      "randomQuestionsPerAttemptShort": "{count} domande/tentativo"
     },
     "courseBuilder": {
       "backToCourses": "Torna ai corsi",
@@ -1352,6 +1395,8 @@
     "confirmRemoveBlockMessage": "Rimuovere questo blocco dall'agenda?",
     "confirmRemoveKeyMessage": "Rimuovere la chiave salvata di {provider}?",
     "backToArticlesCta": "Torna agli articoli",
+    "editorPageTitle": "Editor di articolo",
+    "inspectorLabel": "Dettagli dell'articolo",
     "restoreLocalDraftCta": "Ripristina bozza locale",
     "noLocalDraftToast": "Nessuna bozza locale trovata in questo browser.",
     "localDraftRestoredToast": "Bozza locale ripristinata.",
@@ -1433,7 +1478,9 @@
       "unsavedBody": "Il materiale aperto contiene modifiche in sospeso. Vuoi salvarle o scartarle prima di continuare?",
       "saveAndContinueCta": "Salva e continua",
       "discardAndContinueCta": "Scarta modifiche",
-      "keepEditingCta": "Continua a modificare"
+      "keepEditingCta": "Continua a modificare",
+      "coverPlaceholder": "/images/... o /api/media/...",
+      "selectedMediaFallback": "Media selezionato"
     },
     "pagination": {
       "showing": "Mostrando {start}–{end} di {total}",
@@ -1662,6 +1709,74 @@
       "cannotDeleteDefaultRule": "Non è possibile eliminare la condizione commerciale predefinita della scuola. Imposta prima un'altra regola come predefinita.",
       "cannotUnsetDefaultRule": "La condizione predefinita della scuola non può essere rimossa né disattivata. Per cambiarla, imposta un'altra condizione come predefinita.",
       "courseHasRecordsArchiveInstead": "Questo corso ha già ordini, iscrizioni o attestati collegati e non può essere eliminato definitivamente. Usa Archivia per nasconderlo preservando lo storico degli studenti."
+    },
+    "table": {
+      "discount": "Sconto",
+      "uses": "Utilizzi",
+      "status": "Stato",
+      "action": "Azione",
+      "student": "Studente",
+      "nameEmail": "Nome / E-mail",
+      "profile": "Profilo",
+      "credits": "Crediti 1-a-1",
+      "activeAccesses": "Accessi attivi",
+      "product": "Prodotto",
+      "value": "Valore",
+      "date": "Data",
+      "timeSp": "Orario (SP)",
+      "responsible": "Responsabile",
+      "type": "Tipo",
+      "provider": "Provider",
+      "format": "Formato"
+    },
+    "activeBadge": "Attivo",
+    "inactiveBadge": "Inattivo",
+    "accessLabel": "Accesso",
+    "moveUpCta": "Sposta su",
+    "moveDownCta": "Sposta giù",
+    "loadMoreCta": "Mostra di più",
+    "accessKeyLabel": "Chiave di accesso",
+    "accessKeyPlaceholder": "Incolla la chiave di accesso...",
+    "systemActorLabel": "Sistema",
+    "courseForms": {
+      "moduleLabel": "Modulo",
+      "lessonVideoIdLabel": "ID video YouTube (opzionale)",
+      "lessonNotesLabel": "Note didattiche della lezione",
+      "cohortNameLabel": "Nome della classe",
+      "cohortNamePlaceholder": "Es.: Classe B1 Marzo",
+      "cohortMaxSeatsLabel": "Posti disponibili",
+      "cohortStartsAtLabel": "Inizio classe",
+      "cohortEndsAtLabel": "Fine classe",
+      "cohortSchedulePtLabel": "Orari (PT)",
+      "cohortScheduleItLabel": "Orari (IT)"
+    },
+    "scheduleValidation": {
+      "rescheduleHours": "Inserisci un numero compreso tra 1 e 168.",
+      "minLeadHours": "Inserisci un numero compreso tra 1 e 72."
     }
+  },
+  "assessmentRunner": {
+    "authRequired": "Accedi con un account gratuito per iniziare questo esercizio.",
+    "loadFailed": "Impossibile caricare questo esercizio al momento.",
+    "connectionError": "Errore di connessione. Riprova.",
+    "submitFailed": "Impossibile inviare le risposte ora.",
+    "empty": "Nessuna domanda disponibile in questa lista al momento.",
+    "objectiveScore": "Punteggio oggettivo: {pct}% ({correct}/{total})",
+    "answersSubmitted": "Risposte inviate",
+    "essaySentToTeacher": "Le risposte aperte sono state inviate alla professoressa Júlia per la correzione.",
+    "essayCompareModel": "Confronta le tue risposte aperte con il modello commentato qui sotto.",
+    "excellentResult": "Ottimo lavoro!",
+    "reviewAndRetry": "Rivedi i commenti e riprova quando vuoi.",
+    "newAttempt": "Nuovo tentativo",
+    "questionNumber": "Domanda {number}",
+    "correct": "Corretta",
+    "toReview": "Da rivedere",
+    "trueLabel": "Vero",
+    "falseLabel": "Falso",
+    "fillBlankPlaceholder": "Scrivi la parola mancante...",
+    "essayPlaceholder": "Scrivi qui la tua risposta...",
+    "expectedAnswerLabel": "Risposta attesa / modello:",
+    "submitCta": "Invia risposte",
+    "imageAlt": "Immagine della domanda"
   }
 }

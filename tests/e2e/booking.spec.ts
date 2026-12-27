@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
 
 test.describe("Agenda 1-a-1, Créditos, Reagendamento e Cancelamento (Fase 8)", () => {
@@ -57,7 +58,7 @@ test.describe("Agenda 1-a-1, Créditos, Reagendamento e Cancelamento (Fase 8)", 
 
       const bookingAudit = await new AxeBuilder({ page }).analyze();
       expect(
-        bookingAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        blockingAxeViolations(bookingAudit.violations),
       ).toEqual([]);
 
       await slotButtons.nth(count - 1).click();

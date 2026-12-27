@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createAdminContainer } from "@/application/admin/container";
-import { createAiTutorContainer } from "@/application/ai-tutor/container";
-import { createBookingContainer } from "@/application/booking/container";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
+import { createAiTutorContainer } from "@/infrastructure/bootstrap/ai-tutor.container";
+import { createBookingContainer } from "@/infrastructure/bootstrap/booking.container";
 import { integrationHubQuerySchema } from "@/application/contracts/admin.contracts";
 import { parseEnv } from "@/application/env";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
@@ -58,9 +58,9 @@ export default async function AdminIntegrationsPage({
           </EditorialCallout>
           <Link
             href="/conta"
-            className="inline-flex w-fit rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium text-[var(--color-primary)]"
+            className="inline-flex w-fit rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2 text-body font-medium text-[var(--color-primary)]"
           >
-            {resolvedLocale === "it" ? "Torna al mio account" : "Voltar para minha conta"}
+            {tAdmin("goToAccount")}
           </Link>
         </div>
       </AuthPageShell>
@@ -68,6 +68,7 @@ export default async function AdminIntegrationsPage({
   }
 
   const tInt = await getTranslations("integrations");
+  const tErrors = await getTranslations("errors");
   const aiContainer = createAiTutorContainer();
   if (!aiContainer.ok) {
     return (
@@ -80,9 +81,7 @@ export default async function AdminIntegrationsPage({
         title={tInt("title")}
       >
         <EditorialCallout tone="danger" role="alert">
-          {resolvedLocale === "it"
-            ? "Servizio temporaneamente non disponibile."
-            : "Serviço temporariamente indisponível."}
+          {tErrors("unavailable")}
         </EditorialCallout>
       </AdminStudioShell>
     );

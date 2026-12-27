@@ -298,10 +298,10 @@ export function TaxonomyPanel({
         {/* Disciplinas */}
         <section className="jp-bento-card flex flex-col overflow-hidden">
           <div className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4">
-            <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
+            <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
               {t("disciplinesTitle")}
             </h2>
-            <p className="mt-0.5 text-xs text-[var(--admin-text-muted)]">{t("disciplinesSubtitle")}</p>
+            <p className="mt-0.5 text-meta text-[var(--admin-text-muted)]">{t("disciplinesSubtitle")}</p>
           </div>
 
           {!showTrash ? (
@@ -316,7 +316,7 @@ export function TaxonomyPanel({
                 placeholder={t("namePtPlaceholder")}
                 value={discNamePt}
                 onChange={(e) => setDiscNamePt(e.target.value)}
-                className="jp-input text-xs"
+                className="jp-input text-meta"
               />
               <input
                 type="text"
@@ -324,7 +324,7 @@ export function TaxonomyPanel({
                 placeholder={t("nameItPlaceholder")}
                 value={discNameIt}
                 onChange={(e) => setDiscNameIt(e.target.value)}
-                className="jp-input text-xs"
+                className="jp-input text-meta"
               />
               <div className="flex gap-2">
                 <AdminActionButton
@@ -350,14 +350,14 @@ export function TaxonomyPanel({
 
           <ul className="divide-y divide-[var(--admin-border)]/70">
             {visibleDisciplines.length === 0 ? (
-              <li className="px-4 py-6 text-center text-xs text-[var(--admin-text-muted)]">
+              <li className="px-4 py-6 text-center text-meta text-[var(--admin-text-muted)]">
                 {showTrash ? tStudio("trash.emptyTrashTitle") : t("disciplinesSubtitle")}
               </li>
             ) : (
               visibleDisciplines.map((d) => (
                 <li
                   key={d.id}
-                  className={`flex items-center justify-between gap-2 px-4 py-3 text-xs ${
+                  className={`flex items-center justify-between gap-2 px-4 py-3 text-meta ${
                     editingDiscId === d.id ? "bg-[var(--admin-accent-soft)]/35" : ""
                   }`}
                 >
@@ -384,7 +384,7 @@ export function TaxonomyPanel({
                         label={tStudio("editCta")}
                         tooltip={`${tStudio("editCta")}: ${d.namePt}`}
                         onClick={() => openEditDiscipline(d)}
-                        className="min-h-[32px] px-2.5 text-[11px]"
+                        className="min-h-[32px] px-2.5 text-meta"
                       />
                       {!d.legacyCode ? (
                         <ConfirmInlineAction
@@ -393,10 +393,10 @@ export function TaxonomyPanel({
                           confirmLabel={tStudio("confirmDeleteCta")}
                           cancelLabel={tStudio("cancelCta")}
                           onConfirm={() => handleDeleteDiscipline(d.id)}
-                          className="min-h-[32px] px-2.5 text-[11px]"
+                          className="min-h-[32px] px-2.5 text-meta"
                         />
                       ) : (
-                        <span className="rounded-full bg-[var(--admin-surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[var(--admin-text-muted)]">
+                        <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-medium text-[var(--admin-text-muted)]">
                           {t("defaultBadge")}
                         </span>
                       )}
@@ -411,10 +411,10 @@ export function TaxonomyPanel({
         {/* Categorias */}
         <section className="jp-bento-card flex flex-col overflow-hidden">
           <div className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4">
-            <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
+            <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
               {t("categoriesLabel")}
             </h2>
-            <p className="mt-0.5 text-xs text-[var(--admin-text-muted)]">{t("categoriesSubtitle")}</p>
+            <p className="mt-0.5 text-meta text-[var(--admin-text-muted)]">{t("categoriesSubtitle")}</p>
           </div>
 
           {!showTrash ? (
@@ -429,7 +429,7 @@ export function TaxonomyPanel({
                 placeholder={t("namePtPlaceholder")}
                 value={catNamePt}
                 onChange={(e) => setCatNamePt(e.target.value)}
-                className="jp-input text-xs"
+                className="jp-input text-meta"
               />
               <input
                 type="text"
@@ -437,13 +437,13 @@ export function TaxonomyPanel({
                 placeholder={t("nameItPlaceholder")}
                 value={catNameIt}
                 onChange={(e) => setCatNameIt(e.target.value)}
-                className="jp-input text-xs"
+                className="jp-input text-meta"
               />
               <select
                 aria-label={t("disciplineLabel")}
                 value={catDiscId}
                 onChange={(e) => setCatDiscId(e.target.value)}
-                className="jp-input text-xs"
+                className="jp-input text-meta"
               >
                 <option value="">{t("globalScope")}</option>
                 {disciplines.map((d) => (
@@ -476,14 +476,14 @@ export function TaxonomyPanel({
 
           <ul className="divide-y divide-[var(--admin-border)]/70">
             {visibleCategories.length === 0 ? (
-              <li className="px-4 py-6 text-center text-xs text-[var(--admin-text-muted)]">
+              <li className="px-4 py-6 text-center text-meta text-[var(--admin-text-muted)]">
                 {showTrash ? tStudio("trash.emptyTrashTitle") : t("emptyCategories")}
               </li>
             ) : (
               visibleCategories.map((cat) => (
                 <li
                   key={cat.id}
-                  className={`flex items-center justify-between gap-2 px-4 py-3 text-xs ${
+                  className={`flex items-center justify-between gap-2 px-4 py-3 text-meta ${
                     editingCatId === cat.id ? "bg-[var(--admin-accent-soft)]/35" : ""
                   }`}
                 >
@@ -512,7 +512,7 @@ export function TaxonomyPanel({
                         label={tStudio("editCta")}
                         tooltip={`${tStudio("editCta")}: ${cat.namePt}`}
                         onClick={() => openEditCategory(cat)}
-                        className="min-h-[32px] px-2.5 text-[11px]"
+                        className="min-h-[32px] px-2.5 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={tStudio("deleteCta")}
@@ -520,7 +520,7 @@ export function TaxonomyPanel({
                         confirmLabel={tStudio("confirmDeleteCta")}
                         cancelLabel={tStudio("cancelCta")}
                         onConfirm={() => handleDeleteCategory(cat.id)}
-                        className="min-h-[32px] px-2.5 text-[11px]"
+                        className="min-h-[32px] px-2.5 text-meta"
                       />
                     </div>
                   )}
@@ -533,10 +533,10 @@ export function TaxonomyPanel({
         {/* Palavras-chave */}
         <section className="jp-bento-card flex flex-col overflow-hidden">
           <div className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4">
-            <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
+            <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
               {t("tagsLabel")}
             </h2>
-            <p className="mt-0.5 text-xs text-[var(--admin-text-muted)]">{t("tagsSubtitle")}</p>
+            <p className="mt-0.5 text-meta text-[var(--admin-text-muted)]">{t("tagsSubtitle")}</p>
           </div>
 
           {!showTrash ? (
@@ -551,7 +551,7 @@ export function TaxonomyPanel({
                 placeholder={t("quickTagPlaceholder")}
                 value={tagNamePt}
                 onChange={(e) => setTagNamePt(e.target.value)}
-                className="jp-input text-xs"
+                className="jp-input text-meta"
               />
               <input
                 type="text"
@@ -559,7 +559,7 @@ export function TaxonomyPanel({
                 placeholder={t("nameItPlaceholder")}
                 value={tagNameIt}
                 onChange={(e) => setTagNameIt(e.target.value)}
-                className="jp-input text-xs"
+                className="jp-input text-meta"
               />
               <div className="flex gap-2">
                 <AdminActionButton
@@ -585,14 +585,14 @@ export function TaxonomyPanel({
 
           <ul className="divide-y divide-[var(--admin-border)]/70">
             {visibleTags.length === 0 ? (
-              <li className="px-4 py-6 text-center text-xs text-[var(--admin-text-muted)]">
+              <li className="px-4 py-6 text-center text-meta text-[var(--admin-text-muted)]">
                 {showTrash ? tStudio("trash.emptyTrashTitle") : t("emptyTags")}
               </li>
             ) : (
               visibleTags.map((tag) => (
                 <li
                   key={tag.id}
-                  className={`flex items-center justify-between gap-2 px-4 py-3 text-xs ${
+                  className={`flex items-center justify-between gap-2 px-4 py-3 text-meta ${
                     editingTagId === tag.id ? "bg-[var(--admin-accent-soft)]/35" : ""
                   }`}
                 >
@@ -619,7 +619,7 @@ export function TaxonomyPanel({
                         label={tStudio("editCta")}
                         tooltip={`${tStudio("editCta")}: #${tag.namePt}`}
                         onClick={() => openEditTag(tag)}
-                        className="min-h-[32px] px-2.5 text-[11px]"
+                        className="min-h-[32px] px-2.5 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={tStudio("deleteCta")}
@@ -627,7 +627,7 @@ export function TaxonomyPanel({
                         confirmLabel={tStudio("confirmDeleteCta")}
                         cancelLabel={tStudio("cancelCta")}
                         onConfirm={() => handleDeleteTag(tag.id)}
-                        className="min-h-[32px] px-2.5 text-[11px]"
+                        className="min-h-[32px] px-2.5 text-meta"
                       />
                     </div>
                   )}

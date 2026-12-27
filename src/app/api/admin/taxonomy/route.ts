@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createTaxonomyContainer } from "@/application/taxonomy/container";
+import { createTaxonomyContainer } from "@/infrastructure/bootstrap/taxonomy.container";
 import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";
 import { withRouteHandler } from "@/infrastructure/http/route-handler";
 

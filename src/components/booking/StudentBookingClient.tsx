@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -90,18 +91,17 @@ export function StudentBookingClient({
   const [cancelReason, setCancelReason] = useState("");
   const [submittingCancel, setSubmittingCancel] = useState(false);
 
-  const translateKey = useCallback(
-    (key: string): string => {
-      try {
-        if (key === "booking.errors.windowClosed") {
-          return t(key as never, { minHours: policy.rescheduleMinHours } as never);
-        }
-        return t(key as never);
-      } catch {
-        return t("errors.generic");
-      }
-    },
-    [policy.rescheduleMinHours, t],
+  const translateKeyBase = useTranslateKey();
+  // `booking.errors.windowClosed` interpola as horas mínimas da política vigente.
+  const translateBookingKey = useCallback(
+    (key: string): string =>
+      translateKeyBase(
+        key,
+        key === "booking.errors.windowClosed"
+          ? { minHours: policy.rescheduleMinHours }
+          : undefined,
+      ),
+    [policy.rescheduleMinHours, translateKeyBase],
   );
 
   const fetchSlots = useCallback(
@@ -125,7 +125,7 @@ export function StudentBookingClient({
           setSlots([]);
           setFeedback({
             tone: "danger",
-            text: translateKey(data.error?.messageKey ?? "booking.errors.calendarUnavailable"),
+            text: translateBookingKey(data.error?.messageKey ?? "booking.errors.calendarUnavailable"),
           });
           return;
         }
@@ -137,7 +137,7 @@ export function StudentBookingClient({
         setLoadingSlots(false);
       }
     },
-    [locale, t, translateKey],
+    [locale, t, translateBookingKey],
   );
 
   // Carregamento inicial assíncrono no fuso detectado (sem setState síncrono em effect)
@@ -175,7 +175,7 @@ export function StudentBookingClient({
           setSlots([]);
           setFeedback({
             tone: "danger",
-            text: translateKey(data.error?.messageKey ?? "booking.errors.calendarUnavailable"),
+            text: translateBookingKey(data.error?.messageKey ?? "booking.errors.calendarUnavailable"),
           });
           return;
         }
@@ -193,7 +193,7 @@ export function StudentBookingClient({
     return () => {
       active = false;
     };
-  }, [locale, t, translateKey]);
+  }, [locale, t, translateBookingKey]);
 
   const timezoneOptions = useMemo(() => {
     const base = [...COMMON_TIMEZONES] as string[];
@@ -298,7 +298,7 @@ export function StudentBookingClient({
       if (!response.ok || !data.booking) {
         setFeedback({
           tone: "danger",
-          text: translateKey(data.error?.messageKey ?? "errors.generic"),
+          text: translateBookingKey(data.error?.messageKey ?? "errors.generic"),
         });
         await fetchSlots(timezone);
         return;
@@ -343,7 +343,7 @@ export function StudentBookingClient({
         setRescheduleTarget(null);
         setFeedback({
           tone: "danger",
-          text: translateKey(data.error?.messageKey ?? "errors.generic"),
+          text: translateBookingKey(data.error?.messageKey ?? "errors.generic"),
         });
         return;
       }
@@ -385,7 +385,7 @@ export function StudentBookingClient({
         setCancelTarget(null);
         setFeedback({
           tone: "danger",
-          text: translateKey(data.error?.messageKey ?? "errors.generic"),
+          text: translateBookingKey(data.error?.messageKey ?? "errors.generic"),
         });
         return;
       }
@@ -403,12 +403,12 @@ export function StudentBookingClient({
   return (
     <div className="flex flex-col gap-8">
       {/* Faixa de saldo e controles de disciplina/fuso */}
-      <div className="flex flex-wrap items-end justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
         <div className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1">
             <label
               htmlFor="booking-discipline-select"
-              className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]"
+              className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]"
             >
               {t("booking.disciplineLabel")}
             </label>
@@ -426,7 +426,7 @@ export function StudentBookingClient({
           <div className="flex flex-col gap-1">
             <label
               htmlFor="booking-timezone-select"
-              className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]"
+              className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]"
             >
               {t("booking.timezoneLabel")}
             </label>
@@ -452,7 +452,7 @@ export function StudentBookingClient({
         <div className="flex flex-wrap items-center gap-3">
           <span
             data-testid="booking-credits-badge"
-            className="rounded-full bg-[var(--color-subtle)] px-4 py-1.5 text-xs font-medium text-[var(--color-primary)] tabular-nums"
+            className="rounded-pill bg-[var(--color-subtle)] px-4 py-1.5 text-meta font-medium text-[var(--color-primary)] tabular-nums"
           >
             {t("booking.creditsBalance")}:{" "}
             <strong className="text-[var(--color-brand-primary)]">
@@ -462,7 +462,7 @@ export function StudentBookingClient({
           {creditBalance <= 0 ? (
             <Link
               href="/cursos?formato=PRIVATE_LESSON_PACK"
-              className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-3.5 py-2 text-xs font-medium text-[var(--color-onbrand)]"
+              className="rounded-sm bg-[var(--color-brand-primary)] px-3.5 py-2 text-meta font-medium text-[var(--color-onbrand)]"
             >
               {t("booking.buyCreditsCta")} →
             </Link>
@@ -481,26 +481,26 @@ export function StudentBookingClient({
       ) : null}
 
       {/* Grade de horários livres */}
-      <section className="flex flex-col gap-5 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
+      <section className="flex flex-col gap-5 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+          <h2 className="font-serif text-section font-medium text-[var(--color-primary)]">
             {t("booking.availableSlotsTitle")}
           </h2>
-          <p className="text-xs text-[var(--color-secondary)]">
+          <p className="text-meta text-[var(--color-secondary)]">
             {t("booking.policyHint", { hours: policy.rescheduleMinHours })}
           </p>
         </div>
 
         {loadingSlots ? (
           <div className="jp-calendar-columns" aria-busy="true">
-            <div className="jp-skeleton h-40 rounded-[var(--radius-sm)]" />
-            <div className="jp-skeleton h-40 rounded-[var(--radius-sm)]" />
-            <div className="jp-skeleton h-40 rounded-[var(--radius-sm)]" />
-            <div className="jp-skeleton h-40 rounded-[var(--radius-sm)]" />
-            <div className="jp-skeleton h-40 rounded-[var(--radius-sm)]" />
+            <div className="jp-skeleton h-40 rounded-sm" />
+            <div className="jp-skeleton h-40 rounded-sm" />
+            <div className="jp-skeleton h-40 rounded-sm" />
+            <div className="jp-skeleton h-40 rounded-sm" />
+            <div className="jp-skeleton h-40 rounded-sm" />
           </div>
         ) : slotsByDay.length === 0 ? (
-          <p className="text-sm text-[var(--color-secondary)]">{t("booking.noSlotsFound")}</p>
+          <p className="text-body text-[var(--color-secondary)]">{t("booking.noSlotsFound")}</p>
         ) : (
           <div className="jp-calendar-columns">
             {slotsByDay.map(([dateKey, group]) => {
@@ -510,7 +510,7 @@ export function StudentBookingClient({
                   key={dateKey}
                   role="group"
                   aria-labelledby={`day-col-${dateKey}`}
-                  className={`jp-calendar-day-col overflow-clip rounded-[var(--radius-sm)] border bg-[var(--color-canvas)] ${
+                  className={`jp-calendar-day-col overflow-clip rounded-sm border bg-[var(--color-canvas)] ${
                     hasSelected
                       ? "border-[var(--color-brand-primary)]/60"
                       : "border-[var(--color-hairline)]"
@@ -518,10 +518,10 @@ export function StudentBookingClient({
                 >
                   <div className="border-b border-[var(--color-hairline)] bg-[var(--color-subtle)]/55 px-3 py-2.5">
                     <h3 id={`day-col-${dateKey}`} className="flex flex-col gap-0.5">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
+                      <span className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
                         {group.weekdayLabel}
                       </span>
-                      <span className="font-[family-name:var(--font-serif)] text-lg font-medium leading-tight text-[var(--color-primary)] tabular-nums">
+                      <span className="font-serif text-reading font-medium leading-tight text-[var(--color-primary)] tabular-nums">
                         {group.dayMonthLabel}
                       </span>
                     </h3>
@@ -536,7 +536,7 @@ export function StudentBookingClient({
                           disabled={creditBalance <= 0}
                           aria-pressed={isSelected}
                           onClick={() => setSelectedSlotStartUtc(slot.startAtUtc)}
-                          className={`w-full rounded-[var(--radius-sm)] border px-2.5 py-2 text-center text-xs font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                          className={`w-full rounded-sm border px-2.5 py-2 text-center text-meta font-medium tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                             isSelected
                               ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-[var(--color-onbrand)]"
                               : "border-[var(--color-hairline)] bg-[var(--color-surface)] text-[var(--color-primary)] hover:border-[var(--color-brand-primary)]"
@@ -556,16 +556,16 @@ export function StudentBookingClient({
         {selectedSlot ? (
           <form
             onSubmit={(event) => void handleConfirmReserve(event)}
-            className="mt-2 flex flex-col gap-4 rounded-[var(--radius-sm)] border border-[var(--color-brand-primary)]/30 bg-[var(--color-canvas)] p-5"
+            className="mt-2 flex flex-col gap-4 rounded-sm border border-[var(--color-brand-primary)]/30 bg-[var(--color-canvas)] p-5"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-body">
               <span className="font-medium text-[var(--color-primary)]">
                 {t("booking.selectedSlotLabel")}:{" "}
                 <strong className="text-[var(--color-brand-primary)]">
                   {selectedSlot.dayLabelLocal}, {selectedSlot.timeRangeLocal} ({timezone})
                 </strong>
               </span>
-              <span className="text-xs text-[var(--color-secondary)]">
+              <span className="text-meta text-[var(--color-secondary)]">
                 {discipline === "PORTUGUESE"
                   ? t("booking.disciplinePortuguese")
                   : t("booking.disciplineItalian")}
@@ -573,7 +573,7 @@ export function StudentBookingClient({
             </div>
 
             <div className="flex flex-col gap-1">
-              <label htmlFor="booking-notes-input" className="text-xs font-medium text-[var(--color-primary)]">
+              <label htmlFor="booking-notes-input" className="text-meta font-medium text-[var(--color-primary)]">
                 {t("booking.notesLabel")}
               </label>
               <textarea
@@ -598,14 +598,14 @@ export function StudentBookingClient({
 
       {/* Lista de aulas agendadas */}
       <section className="flex flex-col gap-4 border-t border-[var(--color-hairline)] pt-8">
-        <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+        <h2 className="font-serif text-section font-medium text-[var(--color-primary)]">
           {t("booking.myBookingsTitle")}
         </h2>
 
         {bookings.length === 0 ? (
-          <p className="text-sm text-[var(--color-secondary)]">{t("booking.myBookingsEmpty")}</p>
+          <p className="text-body text-[var(--color-secondary)]">{t("booking.myBookingsEmpty")}</p>
         ) : (
-          <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
+          <ul className="divide-y divide-[var(--color-hairline)] rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)]">
             {bookings.map((item) => {
               const formatted = formatBookingDateTime(
                 new Date(item.startsAt),
@@ -624,11 +624,11 @@ export function StudentBookingClient({
                 >
                   <div className="flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-[family-name:var(--font-serif)] text-lg font-medium text-[var(--color-primary)]">
+                      <span className="font-serif text-reading font-medium text-[var(--color-primary)]">
                         {formatted.dayLabelLocal}, {formatted.timeRangeLocal}
                       </span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
                           isConfirmed
                             ? "bg-[var(--color-success-bg)] text-[var(--color-success-text)]"
                             : "bg-[var(--color-subtle)] text-[var(--color-secondary)]"
@@ -637,7 +637,7 @@ export function StudentBookingClient({
                         {statusLabel(item.status)}
                       </span>
                     </div>
-                    <p className="text-xs text-[var(--color-secondary)]">
+                    <p className="text-meta text-[var(--color-secondary)]">
                       {item.discipline === "PORTUGUESE"
                         ? t("catalog.disciplinePortuguese")
                         : t("catalog.disciplineItalian")}{" "}
@@ -645,7 +645,7 @@ export function StudentBookingClient({
                       {timezone}
                     </p>
                     {item.studentNotes ? (
-                      <p className="mt-0.5 text-xs text-[var(--color-secondary)]">
+                      <p className="mt-0.5 text-meta text-[var(--color-secondary)]">
                         {item.studentNotes}
                       </p>
                     ) : null}
@@ -658,12 +658,12 @@ export function StudentBookingClient({
                           href={item.meetingJoinUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--color-onbrand)]"
+                          className="rounded-sm bg-[var(--color-brand-secondary)] px-3.5 py-2 text-meta font-medium text-[var(--color-onbrand)]"
                         >
                           {t("booking.joinMeetingCta")}
                         </a>
                       ) : (
-                        <span className="text-xs text-[var(--color-secondary)]">
+                        <span className="text-meta text-[var(--color-secondary)]">
                           {t("booking.meetingPending")}
                         </span>
                       )
@@ -690,7 +690,7 @@ export function StudentBookingClient({
                         </Button>
                       </>
                     ) : isConfirmed ? (
-                      <span className="text-xs text-[var(--color-warning-text)]">
+                      <span className="text-meta text-[var(--color-warning-text)]">
                         {t("booking.windowClosedBadge", { hours: policy.rescheduleMinHours })}
                       </span>
                     ) : null}
@@ -709,13 +709,13 @@ export function StudentBookingClient({
         className="jp-dialog jp-dialog-wide"
       >
         <div className="flex flex-col gap-4 p-6">
-          <h1
+          <h2
             id="reschedule-title"
-            className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]"
+            className="font-serif text-reading font-medium text-[var(--color-primary)]"
           >
             {t("booking.rescheduleDialogTitle")}
-          </h1>
-          <p className="text-sm text-[var(--color-secondary)]">
+          </h2>
+          <p className="text-body text-[var(--color-secondary)]">
             {t("booking.rescheduleDialogSubtitle")}
           </p>
 
@@ -726,7 +726,7 @@ export function StudentBookingClient({
                 return (
                   <div
                     key={dateKey}
-                    className={`jp-calendar-day-col overflow-clip rounded-[var(--radius-sm)] border bg-[var(--color-canvas)] ${
+                    className={`jp-calendar-day-col overflow-clip rounded-sm border bg-[var(--color-canvas)] ${
                       hasSelected
                         ? "border-[var(--color-brand-primary)]/60"
                         : "border-[var(--color-hairline)]"
@@ -734,10 +734,10 @@ export function StudentBookingClient({
                   >
                     <div className="border-b border-[var(--color-hairline)] bg-[var(--color-subtle)]/55 px-2.5 py-2">
                       <p className="flex flex-col gap-0.5">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
+                        <span className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
                           {group.weekdayLabel}
                         </span>
-                        <span className="font-[family-name:var(--font-serif)] text-base font-medium leading-tight text-[var(--color-primary)] tabular-nums">
+                        <span className="font-serif text-block font-medium leading-tight text-[var(--color-primary)] tabular-nums">
                           {group.dayMonthLabel}
                         </span>
                       </p>
@@ -748,7 +748,7 @@ export function StudentBookingClient({
                           key={slot.startAtUtc}
                           type="button"
                           onClick={() => setRescheduleNewStartUtc(slot.startAtUtc)}
-                          className={`w-full rounded-[var(--radius-sm)] border px-2 py-1.5 text-center text-xs font-medium tabular-nums transition-colors ${
+                          className={`w-full rounded-sm border px-2 py-1.5 text-center text-meta font-medium tabular-nums transition-colors ${
                             rescheduleNewStartUtc === slot.startAtUtc
                               ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-[var(--color-onbrand)]"
                               : "border-[var(--color-hairline)] bg-[var(--color-surface)] text-[var(--color-primary)] hover:border-[var(--color-brand-primary)]"
@@ -792,18 +792,18 @@ export function StudentBookingClient({
       {/* Modal nativo <dialog>: Cancelar aula */}
       <dialog ref={cancelDialogRef} aria-labelledby="cancel-booking-title" className="jp-dialog">
         <div className="flex flex-col gap-4 p-6">
-          <h1
+          <h2
             id="cancel-booking-title"
-            className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]"
+            className="font-serif text-reading font-medium text-[var(--color-primary)]"
           >
             {t("booking.cancelDialogTitle")}
-          </h1>
-          <p className="text-sm leading-6 text-[var(--color-secondary)]">
+          </h2>
+          <p className="text-body leading-6 text-[var(--color-secondary)]">
             {t("booking.cancelDialogBody")}
           </p>
 
           <div className="flex flex-col gap-1">
-            <label htmlFor="cancel-reason" className="text-xs font-medium text-[var(--color-primary)]">
+            <label htmlFor="cancel-reason" className="text-meta font-medium text-[var(--color-primary)]">
               {t("booking.cancelReasonLabel")}
             </label>
             <input

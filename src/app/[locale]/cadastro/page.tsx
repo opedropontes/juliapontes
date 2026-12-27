@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { RegisterForm } from "@/components/auth/RegisterForm";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";

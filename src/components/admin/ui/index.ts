@@ -1,4 +1,12 @@
 export {
+  adminApiErrorKey,
+  adminApiFetch,
+  useAdminApi,
+  type AdminApi,
+  type AdminApiRequestOptions,
+  type AdminApiResult,
+} from "./admin-api";
+export {
   AdminActionButton,
   AdminActionLink,
   type AdminActionButtonProps,

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { blockingAxeViolations } from "./a11y-themes";
 
 test.describe("Fluxos E2E de Identidade, Sessão HttpOnly, RBAC e LGPD (Fase 3)", () => {
   test.use({
@@ -31,7 +32,7 @@ test.describe("Fluxos E2E de Identidade, Sessão HttpOnly, RBAC e LGPD (Fase 3)"
 
     const registerAudit = await new AxeBuilder({ page }).analyze();
     expect(
-      registerAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      blockingAxeViolations(registerAudit.violations),
     ).toEqual([]);
 
     // 2. Cria conta pelo formulário real (valida feedback integrado ao tentar enviar sem aceitar termos)
@@ -70,7 +71,7 @@ test.describe("Fluxos E2E de Identidade, Sessão HttpOnly, RBAC e LGPD (Fase 3)"
     await page.goto("/pt/conta");
     const accountAudit = await new AxeBuilder({ page }).analyze();
     expect(
-      accountAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      blockingAxeViolations(accountAudit.violations),
     ).toEqual([]);
 
     const downloadPromise = page.waitForEvent("download");
@@ -120,7 +121,7 @@ test.describe("Fluxos E2E de Identidade, Sessão HttpOnly, RBAC e LGPD (Fase 3)"
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Accedi al tuo account");
     const itLoginAudit = await new AxeBuilder({ page }).analyze();
     expect(
-      itLoginAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+      blockingAxeViolations(itLoginAudit.violations),
     ).toEqual([]);
 
     expect(consoleErrors).toEqual([]);

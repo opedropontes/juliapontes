@@ -85,7 +85,7 @@ export function HelpTooltip({
             setPinned(true);
           }
         }}
-        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-accent)]"
+        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-pill text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-accent)]"
       >
         <HelpCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
       </button>
@@ -94,7 +94,7 @@ export function HelpTooltip({
         <span
           id={id}
           role="tooltip"
-          className={`absolute top-full z-50 mt-2 w-64 max-w-[min(16rem,calc(100vw-2rem))] rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3 text-left text-xs font-normal normal-case leading-relaxed tracking-normal text-[var(--admin-text)] shadow-[var(--admin-shadow-elevated)] ${alignClass}`}
+          className={`absolute top-full z-50 mt-2 w-64 max-w-[min(16rem,calc(100vw-2rem))] rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3 text-left text-meta font-normal normal-case leading-relaxed tracking-normal text-[var(--admin-text)] shadow-[var(--admin-shadow-elevated)] ${alignClass}`}
         >
           {content}
         </span>

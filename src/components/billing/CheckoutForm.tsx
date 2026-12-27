@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -87,13 +88,7 @@ export function CheckoutForm({
     product.billingInterval === "ONE_TIME" &&
     pricing.maxInstallments > 1;
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   async function refreshPreview(next: {
     readonly method: PaymentMethod;
@@ -272,7 +267,7 @@ export function CheckoutForm({
 
   if (paidConfirmed) {
     return (
-      <div className="flex flex-col gap-6 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8">
+      <div className="flex flex-col gap-6 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8">
         <EditorialCallout tone="success" role="status">
           <p className="font-semibold">{t("billing.paidTitle")}</p>
           <p className="mt-1">{t("billing.paidBody")}</p>
@@ -281,7 +276,7 @@ export function CheckoutForm({
         <div>
           <Link
             href="/conta"
-            className="inline-flex rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-5 py-3 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+            className="inline-flex rounded-sm bg-[var(--color-brand-primary)] px-5 py-3 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
           >
             {t("billing.goToAccount")} →
           </Link>
@@ -292,7 +287,7 @@ export function CheckoutForm({
 
   if (createdOrder) {
     return (
-      <div className="flex flex-col gap-6 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8">
+      <div className="flex flex-col gap-6 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8">
         <EditorialCallout tone="info" role="status">
           <p className="font-semibold">{t("billing.pendingTitle")}</p>
           <p className="mt-1">{t("billing.pendingBody")}</p>
@@ -306,18 +301,18 @@ export function CheckoutForm({
 
         <dl className="grid grid-cols-1 gap-4 border-y border-[var(--color-hairline)] py-4 sm:grid-cols-2">
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+            <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
               {t("billing.totalLabel")}
             </dt>
-            <dd className="mt-1 font-[family-name:var(--font-serif)] text-2xl font-medium tabular-nums text-[var(--color-primary)]">
+            <dd className="mt-1 font-serif text-section font-medium tabular-nums text-[var(--color-primary)]">
               {formatBrlCents(createdOrder.totalCents, locale)}
             </dd>
           </div>
           <div>
-            <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+            <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
               {t("billing.paymentMethodLegend")}
             </dt>
-            <dd className="mt-1 text-sm font-medium text-[var(--color-primary)]">
+            <dd className="mt-1 text-body font-medium text-[var(--color-primary)]">
               {createdOrder.paymentMethod === "PIX"
                 ? t("billing.methodPix")
                 : createdOrder.paymentMethod === "CREDIT_CARD"
@@ -331,7 +326,7 @@ export function CheckoutForm({
           <div className="flex flex-col gap-2">
             <label
               htmlFor="pix-copy-paste"
-              className="text-sm font-medium text-[var(--color-primary)]"
+              className="text-body font-medium text-[var(--color-primary)]"
             >
               {t("billing.pixCodeLabel")}
             </label>
@@ -340,7 +335,7 @@ export function CheckoutForm({
               readOnly
               rows={3}
               value={createdOrder.pixCopyPaste}
-              className="jp-input font-mono text-xs"
+              className="jp-input font-mono text-meta"
             />
             <div>
               <Button type="button" variant="outline" onClick={() => void handleCopyPix()}>
@@ -356,7 +351,7 @@ export function CheckoutForm({
               href={createdOrder.checkoutUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-5 py-3 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+              className="inline-flex rounded-sm bg-[var(--color-brand-primary)] px-5 py-3 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
             >
               {t("billing.openPaymentLink")} →
             </a>
@@ -364,8 +359,8 @@ export function CheckoutForm({
         ) : null}
 
         {sandboxFlag ? (
-          <div className="flex flex-col gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-4">
-            <p className="text-xs leading-5 text-[var(--color-primary)]">
+          <div className="flex flex-col gap-3 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-4">
+            <p className="text-meta leading-5 text-[var(--color-primary)]">
               {t("billing.sandboxNotice")}
             </p>
             <div>
@@ -391,7 +386,7 @@ export function CheckoutForm({
         {...validation.formProps}
         noValidate
         onSubmit={(e) => void handleSubmit(e)}
-        className="flex flex-col gap-8 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8 lg:col-span-7"
+        className="flex flex-col gap-8 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8 lg:col-span-7"
       >
         {errorKey ? (
           <EditorialCallout tone="danger" role="alert">
@@ -407,11 +402,11 @@ export function CheckoutForm({
 
         {/* Cupom promocional */}
         <fieldset className="flex flex-col gap-3 border-b border-[var(--color-hairline)] pb-6">
-          <legend className="text-sm font-semibold text-[var(--color-primary)]">
+          <legend className="text-body font-semibold text-[var(--color-primary)]">
             {t("billing.couponLegend")}
           </legend>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="checkout-coupon" className="text-xs text-[var(--color-secondary)]">
+            <label htmlFor="checkout-coupon" className="text-meta text-[var(--color-secondary)]">
               {t("billing.couponLabel")}
             </label>
             <div className="flex flex-wrap gap-2">
@@ -448,7 +443,7 @@ export function CheckoutForm({
 
         {/* Forma de pagamento (apenas métodos aceitos pela condição comercial ativa) */}
         <fieldset className="flex flex-col gap-3 border-b border-[var(--color-hairline)] pb-6">
-          <legend className="text-sm font-semibold text-[var(--color-primary)]">
+          <legend className="text-body font-semibold text-[var(--color-primary)]">
             {t("billing.paymentMethodLegend")}
           </legend>
 
@@ -464,7 +459,7 @@ export function CheckoutForm({
               .map((option) => (
                 <label
                   key={option.value}
-                  className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-4 py-3 text-sm font-medium text-[var(--color-primary)] has-[:checked]:border-[var(--color-brand-primary)]"
+                  className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-4 py-3 text-body font-medium text-[var(--color-primary)] has-[:checked]:border-[var(--color-brand-primary)]"
                 >
                   <span className="flex items-center gap-3">
                     <input
@@ -478,7 +473,7 @@ export function CheckoutForm({
                     <span>{option.label}</span>
                   </span>
                   {option.value === "PIX" && pricing.pixDiscountPct > 0 ? (
-                    <span className="rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-success-text)]">
+                    <span className="rounded-pill bg-[var(--color-success-bg)] px-2.5 py-0.5 text-meta font-semibold text-[var(--color-success-text)]">
                       −{pricing.pixDiscountPct}%
                     </span>
                   ) : null}
@@ -492,7 +487,7 @@ export function CheckoutForm({
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="checkout-installments"
-                    className="text-xs font-medium text-[var(--color-primary)]"
+                    className="text-meta font-medium text-[var(--color-primary)]"
                   >
                     {t("billing.installmentsLabel")}
                   </label>
@@ -520,7 +515,7 @@ export function CheckoutForm({
                 </div>
               ) : null}
 
-              <p className="rounded-[var(--radius-sm)] bg-[var(--color-subtle)] p-3 text-xs leading-5 text-[var(--color-secondary)]">
+              <p className="rounded-sm bg-[var(--color-subtle)] p-3 text-meta leading-5 text-[var(--color-secondary)]">
                 {t("billing.cardSecurityNote")}
               </p>
             </div>
@@ -529,18 +524,18 @@ export function CheckoutForm({
 
         {/* Dados do pagador (sem PAN/CVV!) */}
         <fieldset className="flex flex-col gap-4">
-          <legend className="text-sm font-semibold text-[var(--color-primary)]">
+          <legend className="text-body font-semibold text-[var(--color-primary)]">
             {t("billing.customerLegend")}
           </legend>
 
           <div className="flex flex-col gap-1.5 pt-1">
             <label
               htmlFor="checkout-cpf"
-              className="text-sm font-medium text-[var(--color-primary)]"
+              className="text-body font-medium text-[var(--color-primary)]"
             >
               {t("billing.cpfCnpjLabel")}
             </label>
-            <span id="checkout-cpf-hint" className="text-xs text-[var(--color-secondary)]">
+            <span id="checkout-cpf-hint" className="text-meta text-[var(--color-secondary)]">
               {t("billing.cpfCnpjHint")}
             </span>
             <input
@@ -577,11 +572,11 @@ export function CheckoutForm({
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="checkout-phone"
-              className="text-sm font-medium text-[var(--color-primary)]"
+              className="text-body font-medium text-[var(--color-primary)]"
             >
               {t("billing.phoneLabel")}
             </label>
-            <span id="checkout-phone-hint" className="text-xs text-[var(--color-secondary)]">
+            <span id="checkout-phone-hint" className="text-meta text-[var(--color-secondary)]">
               {t("billing.phoneHint")}
             </span>
             <input
@@ -609,11 +604,11 @@ export function CheckoutForm({
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor="checkout-postal"
-              className="text-sm font-medium text-[var(--color-primary)]"
+              className="text-body font-medium text-[var(--color-primary)]"
             >
               {t("billing.postalCodeLabel")}
             </label>
-            <span id="checkout-postal-hint" className="text-xs text-[var(--color-secondary)]">
+            <span id="checkout-postal-hint" className="text-meta text-[var(--color-secondary)]">
               {t("billing.postalCodeHint")}
             </span>
             <input
@@ -646,24 +641,24 @@ export function CheckoutForm({
       </form>
 
       {/* Resumo editorial do pedido */}
-      <aside className="flex h-fit flex-col gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 lg:col-span-5">
-        <h2 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+      <aside className="flex h-fit flex-col gap-4 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 lg:col-span-5">
+        <h2 className="font-serif text-reading font-medium text-[var(--color-primary)]">
           {t("billing.orderSummaryTitle")}
         </h2>
 
         <div className="border-b border-[var(--color-hairline)] pb-4">
           <p className="font-medium text-[var(--color-primary)]">{product.title}</p>
-          <p className="mt-1 text-xs leading-5 text-[var(--color-secondary)]">
+          <p className="mt-1 text-meta leading-5 text-[var(--color-secondary)]">
             {product.subtitle}
           </p>
           {selectedCohort ? (
-            <p className="mt-2 text-xs font-medium text-[var(--color-brand-secondary)]">
+            <p className="mt-2 text-meta font-medium text-[var(--color-brand-secondary)]">
               {selectedCohort.name} · {selectedCohort.scheduleDescription}
             </p>
           ) : null}
         </div>
 
-        <dl className="flex flex-col gap-2 text-sm">
+        <dl className="flex flex-col gap-2 text-body">
           <div className="flex items-center justify-between gap-2">
             <dt className="text-[var(--color-secondary)]">{t("billing.subtotalLabel")}</dt>
             <dd className="tabular-nums text-[var(--color-primary)]">
@@ -708,10 +703,10 @@ export function CheckoutForm({
             <dt className="font-semibold text-[var(--color-primary)]">
               {t("billing.totalLabel")}
             </dt>
-            <dd className="font-[family-name:var(--font-serif)] text-2xl font-medium tabular-nums text-[var(--color-primary)]">
+            <dd className="font-serif text-section font-medium tabular-nums text-[var(--color-primary)]">
               {formatBrlCents(pricing.totalCents, locale)}
               {product.billingInterval === "MONTHLY" ? (
-                <span className="ml-1 font-sans text-xs font-normal text-[var(--color-secondary)]">
+                <span className="ml-1 font-sans text-meta font-normal text-[var(--color-secondary)]">
                   {t("catalog.perMonth")}
                 </span>
               ) : null}

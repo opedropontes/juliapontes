@@ -5,6 +5,7 @@ import { getDb } from "@/infrastructure/db/client";
 import { writeAuditLog } from "@/infrastructure/db/audit-log";
 import type * as schemaTables from "@/infrastructure/db/schema";
 import { slugifyEditorialText } from "@/domain/media/media-security";
+import type { TaxonomyRepositoryPort } from "@/domain/ports/taxonomy.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { restoreSlugCandidate, tombstoneSlug } from "@/domain/shared/soft-delete";
 import { generateUuidV7 } from "@/domain/shared/uuid";
@@ -50,7 +51,10 @@ type TaxonomyTx = Parameters<
   Parameters<NodePgDatabase<typeof schemaTables>["transaction"]>[0]
 >[0];
 
-export class PgTaxonomyRepository {
+/**
+ * Adaptador Drizzle/PostgreSQL da porta `TaxonomyRepositoryPort`.
+ */
+export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
   private readonly db;
 
   constructor(databaseUrl: string) {

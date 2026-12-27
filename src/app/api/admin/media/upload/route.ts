@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminContainer } from "@/application/admin/container";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { MAX_VIDEO_CLIP_BYTES } from "@/domain/media/media-security";
 import { createAppError } from "@/domain/shared/result";
 import {

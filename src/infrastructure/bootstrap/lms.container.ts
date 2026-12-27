@@ -2,6 +2,7 @@ import { parseEnv, resolveCryptoSecrets, resolveEffectiveAppUrl, type AppEnv } f
 import { LmsService } from "@/application/lms/lms.service";
 import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { PgLmsRepository } from "@/infrastructure/lms/pg-lms.repository";
 import { PdfLibAdapter } from "@/infrastructure/pdf/pdf-lib.adapter";
@@ -51,7 +52,7 @@ export function createLmsContainer(
     repo,
     storage,
     pdfProcessor,
-    clock: { now: () => new Date() },
+    clock: new SystemClockAdapter(),
     appUrl: effectiveAppUrl,
   });
 

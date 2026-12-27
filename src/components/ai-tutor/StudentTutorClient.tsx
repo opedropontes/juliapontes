@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -86,26 +87,20 @@ export function StudentTutorClient({
     }
   }, [messages.length]);
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   if (!initialOverview.eligible) {
     return (
-      <section className="flex flex-col items-start gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-8">
-        <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+      <section className="flex flex-col items-start gap-4 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-8">
+        <h2 className="font-serif text-section font-medium text-[var(--color-primary)]">
           {t("aiTutor.notEligibleTitle")}
         </h2>
-        <p className="max-w-[60ch] text-sm leading-6 text-[var(--color-secondary)]">
+        <p className="max-w-[60ch] text-body leading-6 text-[var(--color-secondary)]">
           {t("aiTutor.notEligibleBody")}
         </p>
         <Link
           href="/cursos"
-          className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+          className="rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
         >
           {t("aiTutor.exploreCoursesCta")} →
         </Link>
@@ -231,11 +226,11 @@ export function StudentTutorClient({
   return (
     <div className="flex flex-col gap-6">
       {/* Faixa de status, contexto de curso e cota */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
         <div className="flex flex-wrap items-center gap-3">
           <label
             htmlFor="tutor-course-filter"
-            className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]"
+            className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]"
           >
             {t("aiTutor.filterLabel")}
           </label>
@@ -243,7 +238,7 @@ export function StudentTutorClient({
             id="tutor-course-filter"
             value={selectedProductId}
             onChange={(e) => setSelectedProductId(e.target.value)}
-            className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--color-primary)]"
+            className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 py-1.5 text-meta font-medium text-[var(--color-primary)]"
           >
             <option value="">{t("aiTutor.allMyCourses")}</option>
             {initialOverview.eligibleProducts.map((prod) => (
@@ -256,13 +251,13 @@ export function StudentTutorClient({
 
         <div className="flex flex-wrap items-center gap-2.5">
           {localDemoMode ? (
-            <span className="rounded-full bg-[var(--color-warning-bg)] px-3 py-1 text-xs font-medium text-[var(--color-warning-text)]">
+            <span className="rounded-pill bg-[var(--color-warning-bg)] px-3 py-1 text-meta font-medium text-[var(--color-warning-text)]">
               {t("aiTutor.localDemoBadge")}
             </span>
           ) : null}
           <span
             data-testid="tutor-quota-badge"
-            className="rounded-full bg-[var(--color-subtle)] px-3.5 py-1 text-xs font-medium text-[var(--color-primary)] tabular-nums"
+            className="rounded-pill bg-[var(--color-subtle)] px-3.5 py-1 text-meta font-medium text-[var(--color-primary)] tabular-nums"
           >
             {t("aiTutor.quotaRemaining", { remaining: remainingToday, limit: dailyLimit })}
           </span>
@@ -275,22 +270,22 @@ export function StudentTutorClient({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         {/* Coluna lateral: Conversas */}
-        <aside className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
+        <aside className="flex flex-col gap-3 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-secondary)]">
+            <h2 className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--color-secondary)]">
               {t("aiTutor.conversationsTitle")}
             </h2>
             <button
               type="button"
               onClick={handleStartNewConversation}
-              className="rounded-[var(--radius-sm)] bg-[var(--color-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-hairline)]"
+              className="rounded-sm bg-[var(--color-subtle)] px-2.5 py-1 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-hairline)]"
             >
               + {t("aiTutor.newConversation")}
             </button>
           </div>
 
           {conversations.length === 0 ? (
-            <p className="text-xs text-[var(--color-secondary)]">{t("aiTutor.noConversationsYet")}</p>
+            <p className="text-meta text-[var(--color-secondary)]">{t("aiTutor.noConversationsYet")}</p>
           ) : (
             <ul className="flex flex-col gap-1.5">
               {conversations.map((conv) => (
@@ -298,7 +293,7 @@ export function StudentTutorClient({
                   <button
                     type="button"
                     onClick={() => void handleSelectConversation(conv)}
-                    className={`w-full rounded-[var(--radius-sm)] px-3 py-2 text-left text-xs transition-colors ${
+                    className={`w-full rounded-sm px-3 py-2 text-left text-meta transition-colors ${
                       activeConversationId === conv.id
                         ? "bg-[var(--color-subtle)] font-semibold text-[var(--color-brand-primary)]"
                         : "text-[var(--color-primary)] hover:bg-[var(--color-canvas)]"
@@ -313,30 +308,30 @@ export function StudentTutorClient({
         </aside>
 
         {/* Área principal da conversa */}
-        <section className="flex min-h-[520px] flex-col justify-between gap-6 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
+        <section className="flex min-h-[520px] flex-col justify-between gap-6 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
           <div
             aria-live="polite"
             className="flex max-h-[540px] flex-1 flex-col gap-5 overflow-y-auto pr-1"
           >
             {loadingConversation ? (
               <div className="flex flex-col gap-4 py-4" aria-busy="true">
-                <div className="jp-skeleton h-16 w-3/4 rounded-[var(--radius-md)]" />
-                <div className="jp-skeleton h-28 w-11/12 rounded-[var(--radius-md)]" />
+                <div className="jp-skeleton h-16 w-3/4 rounded-md" />
+                <div className="jp-skeleton h-28 w-11/12 rounded-md" />
               </div>
             ) : messages.length === 0 ? (
               <div className="flex flex-col gap-5 py-4">
                 <div>
-                  <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+                  <h2 className="font-serif text-section font-medium text-[var(--color-primary)]">
                     {t("aiTutor.emptyTitle")}
                   </h2>
-                  <p className="mt-2 max-w-[64ch] text-sm leading-6 text-[var(--color-secondary)]">
+                  <p className="mt-2 max-w-[64ch] text-body leading-6 text-[var(--color-secondary)]">
                     {t("aiTutor.emptyBody")}
                   </p>
                 </div>
 
                 {suggestions.length > 0 ? (
                   <div className="flex flex-col gap-2">
-                    <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
+                    <p className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
                       {t("aiTutor.suggestionsLabel")}
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -346,7 +341,7 @@ export function StudentTutorClient({
                           type="button"
                           disabled={sending || !initialOverview.tutorAvailable}
                           onClick={() => void submitQuestionText(suggestion)}
-                          className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 py-2 text-left text-xs leading-5 text-[var(--color-primary)] hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] disabled:opacity-50"
+                          className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 py-2 text-left text-meta leading-5 text-[var(--color-primary)] hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] disabled:opacity-50"
                         >
                           {suggestion}
                         </button>
@@ -369,12 +364,12 @@ export function StudentTutorClient({
                         isUser ? "items-end" : "items-start"
                       }`}
                     >
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
+                      <span className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
                         {isUser ? t("aiTutor.studentSpeaker") : t("aiTutor.tutorSpeaker")}
                       </span>
 
                       <div
-                        className={`max-w-[70ch] whitespace-pre-wrap rounded-[var(--radius-md)] px-4 py-3 text-sm leading-6 ${
+                        className={`max-w-[70ch] whitespace-pre-wrap rounded-md px-4 py-3 text-body leading-6 ${
                           isUser
                             ? "bg-[var(--color-brand-primary)] text-[var(--color-onbrand)]"
                             : "border border-[var(--color-hairline)] bg-[var(--color-canvas)] text-[var(--color-primary)]"
@@ -384,11 +379,11 @@ export function StudentTutorClient({
                       </div>
 
                       {!isUser && msg.citations.length > 0 ? (
-                        <div className="mt-1 flex max-w-[70ch] flex-col gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-subtle)]/50 px-3.5 py-2.5">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-secondary)]">
+                        <div className="mt-1 flex max-w-[70ch] flex-col gap-1.5 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-subtle)]/50 px-3.5 py-2.5">
+                          <p className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-secondary)]">
                             {t("aiTutor.sourcesTitle")}
                           </p>
-                          <ul className="flex flex-col gap-1 text-xs text-[var(--color-secondary)]">
+                          <ul className="flex flex-col gap-1 text-meta text-[var(--color-secondary)]">
                             {msg.citations.map((cit, idx) => (
                               <li key={`${cit.documentId}-${cit.sectionLabel}-${idx}`}>
                                 <strong className="font-medium text-[var(--color-primary)]">
@@ -402,7 +397,7 @@ export function StudentTutorClient({
                       ) : null}
 
                       {!isUser && !msg.grounded ? (
-                        <p className="max-w-[70ch] text-xs text-[var(--color-secondary)]">
+                        <p className="max-w-[70ch] text-meta text-[var(--color-secondary)]">
                           {t("aiTutor.outsideBaseHint")}
                         </p>
                       ) : null}
@@ -415,13 +410,13 @@ export function StudentTutorClient({
             {sending ? (
               <div
                 aria-busy="true"
-                className="flex max-w-[70ch] flex-col gap-2 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4"
+                className="flex max-w-[70ch] flex-col gap-2 rounded-md border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4"
               >
-                <p className="text-xs font-medium text-[var(--color-secondary)]">
+                <p className="text-meta font-medium text-[var(--color-secondary)]">
                   {t("aiTutor.thinkingLabel")}
                 </p>
-                <div className="jp-skeleton h-3.5 w-11/12 rounded" />
-                <div className="jp-skeleton h-3.5 w-4/5 rounded" />
+                <div className="jp-skeleton h-3.5 w-11/12 rounded-sm" />
+                <div className="jp-skeleton h-3.5 w-4/5 rounded-sm" />
               </div>
             ) : null}
           </div>
@@ -442,11 +437,11 @@ export function StudentTutorClient({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="tutor-question-input"
-                className="text-xs font-semibold text-[var(--color-primary)]"
+                className="text-meta font-semibold text-[var(--color-primary)]"
               >
                 {t("aiTutor.inputLabel")}
               </label>
-              <span className="text-[11px] text-[var(--color-secondary)] tabular-nums">
+              <span className="text-meta text-[var(--color-secondary)] tabular-nums">
                 {question.length} / 1500
               </span>
             </div>

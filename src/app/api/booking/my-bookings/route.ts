@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createBookingContainer } from "@/application/booking/container";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createBookingContainer } from "@/infrastructure/bootstrap/booking.container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import {
   errorToJsonResponse,
   resolveAuthenticatedActorFromCookies,

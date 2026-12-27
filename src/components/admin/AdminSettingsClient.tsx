@@ -1,24 +1,25 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useMemo, useState, type FormEvent } from "react";
 import {
   AdminListToolbar,
   AdminPagination,
   buildPagedListUrl,
-  ConfirmInlineAction,
   HelpTooltip,
   useAdminPagedList,
   useAdminToast,
   useDebouncedValue,
 } from "@/components/admin/ui";
+import { MediaProvidersManager } from "@/components/admin/media/MediaProvidersManager";
+import { useMediaProviderKeys } from "@/components/admin/media/useMediaProviderKeys";
 import { Button } from "@/components/ui/Button";
 import type {
   AdminAuditLogRecord,
   AdminPagedResult,
   AdminSiteSettingsView,
   MediaProviderKeyStatus,
-  StockMediaProvider,
 } from "@/domain/admin/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 
@@ -64,12 +65,7 @@ export function AdminSettingsClient({
   const [channels, setChannels] = useState<ChannelsDraft>(savedChannels);
   const [saving, setSaving] = useState(false);
 
-  const [mediaProviders, setMediaProviders] =
-    useState<readonly MediaProviderKeyStatus[]>(initialMediaProviders);
-  const [selectedMediaProvider, setSelectedMediaProvider] =
-    useState<StockMediaProvider>("UNSPLASH");
-  const [mediaApiKey, setMediaApiKey] = useState("");
-  const [savingMediaKey, setSavingMediaKey] = useState(false);
+  const mediaKeys = useMediaProviderKeys(initialMediaProviders);
 
   const [auditFilter, setAuditFilter] = useState("");
   const [auditPage, setAuditPage] = useState(1);
@@ -91,13 +87,7 @@ export function AdminSettingsClient({
     [channels, savedChannels],
   );
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   async function handleSaveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,46 +124,6 @@ export function AdminSettingsClient({
   function handleDiscard() {
     setChannels(savedChannels);
     pushToast({ tone: "info", title: t("adminStudio.discardedChangesToast") });
-  }
-
-  async function handleSaveMediaKey(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (mediaApiKey.trim().length < 8) return;
-    setSavingMediaKey(true);
-    try {
-      const res = await fetch(`/api/admin/integrations/media/${selectedMediaProvider}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiKey: mediaApiKey.trim() }),
-      });
-      const data = (await res.json()) as {
-        readonly providers?: readonly MediaProviderKeyStatus[];
-        readonly error?: { readonly messageKey?: string };
-      };
-      if (!res.ok || !data.providers) {
-        pushToast({
-          tone: "error",
-          title: translateKey(data.error?.messageKey ?? "errors.generic"),
-        });
-        return;
-      }
-      setMediaProviders(data.providers);
-      setMediaApiKey("");
-      pushToast({ tone: "success", title: t("adminStudio.savedSuccess") });
-    } finally {
-      setSavingMediaKey(false);
-    }
-  }
-
-  async function handleDeleteMediaKey(provider: StockMediaProvider) {
-    const res = await fetch(`/api/admin/integrations/media/${provider}`, { method: "DELETE" });
-    const data = (await res.json()) as { readonly providers?: readonly MediaProviderKeyStatus[] };
-    if (res.ok && data.providers) {
-      setMediaProviders(data.providers);
-      pushToast({ tone: "success", title: t("adminStudio.deletedSuccess") });
-    } else {
-      pushToast({ tone: "error", title: t("errors.generic") });
-    }
   }
 
   const navClusters: ReadonlyArray<{
@@ -239,7 +189,7 @@ export function AdminSettingsClient({
       >
         {navClusters.map((cluster) => (
           <div key={cluster.group} className="space-y-1 p-3.5">
-            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-secondary)]">
+            <p className="px-3 pb-1 text-meta font-semibold uppercase tracking-[0.08em] text-[var(--color-secondary)]">
               {cluster.group}
             </p>
             <ul className="space-y-0.5">
@@ -252,7 +202,7 @@ export function AdminSettingsClient({
                       type="button"
                       aria-current={active ? "page" : undefined}
                       onClick={() => setSection(item.id)}
-                      className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between border-l-[3px] px-3 text-left text-sm transition-colors ${
+                      className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between border-l-[3px] px-3 text-left text-body transition-colors ${
                         active
                           ? "border-[var(--color-brand-primary)] bg-[var(--color-surface)] font-semibold text-[var(--color-brand-primary)]"
                           : "border-transparent text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
@@ -262,7 +212,7 @@ export function AdminSettingsClient({
                       {showDirtyDot ? (
                         <span
                           aria-label={t("adminStudio.unsavedChangesLabel")}
-                          className="text-xs text-[var(--color-brand-primary)]"
+                          className="text-meta text-[var(--color-brand-primary)]"
                         >
                           ●
                         </span>
@@ -282,11 +232,11 @@ export function AdminSettingsClient({
           <form onSubmit={(e) => void handleSaveSettings(e)} className="flex flex-1 flex-col justify-between">
             <div className="space-y-5 p-5 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-hairline)] pb-4">
-                <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
+                <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
                   {t("adminStudio.settingsNavChannels")}
                 </h2>
                 <span
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                  className={`rounded-pill px-3 py-1 text-meta font-medium ${
                     initialSettings.resendConfigured
                       ? "bg-[var(--color-success-bg)] text-[var(--color-success-text)]"
                       : "bg-[var(--color-subtle)] text-[var(--color-secondary)]"
@@ -299,7 +249,7 @@ export function AdminSettingsClient({
                 </span>
               </div>
 
-              <label className="flex items-center gap-2.5 text-sm font-medium text-[var(--admin-text)]">
+              <label className="flex items-center gap-2.5 text-body font-medium text-[var(--admin-text)]">
                 <input
                   type="checkbox"
                   checked={channels.whatsappEnabled}
@@ -317,7 +267,7 @@ export function AdminSettingsClient({
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="cfg-wa-number" className="text-xs font-medium text-[var(--color-primary)]">
+                  <label htmlFor="cfg-wa-number" className="text-meta font-medium text-[var(--color-primary)]">
                     {t("adminStudio.whatsappNumberLabel")}
                   </label>
                   <input
@@ -331,7 +281,7 @@ export function AdminSettingsClient({
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="cfg-contact-email" className="text-xs font-medium text-[var(--color-primary)]">
+                  <label htmlFor="cfg-contact-email" className="text-meta font-medium text-[var(--color-primary)]">
                     {t("adminStudio.contactEmailLabel")}
                   </label>
                   <input
@@ -346,7 +296,7 @@ export function AdminSettingsClient({
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="cfg-wa-pt" className="text-xs font-medium text-[var(--color-primary)]">
+                  <label htmlFor="cfg-wa-pt" className="text-meta font-medium text-[var(--color-primary)]">
                     {t("adminStudio.whatsappMsgPtLabel")}
                   </label>
                   <input
@@ -361,7 +311,7 @@ export function AdminSettingsClient({
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="cfg-wa-it" className="text-xs font-medium text-[var(--color-primary)]">
+                  <label htmlFor="cfg-wa-it" className="text-meta font-medium text-[var(--color-primary)]">
                     {t("adminStudio.whatsappMsgItLabel")}
                   </label>
                   <input
@@ -381,7 +331,7 @@ export function AdminSettingsClient({
             {/* Barra contextual fixa de alterações não salvas */}
             <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] bg-[var(--color-canvas)] px-5 py-3.5 sm:px-7">
               <p
-                className={`text-xs font-semibold ${
+                className={`text-meta font-semibold ${
                   isDirty
                     ? "text-[var(--color-brand-primary)]"
                     : "text-[var(--color-success-text)]"
@@ -414,83 +364,7 @@ export function AdminSettingsClient({
         ) : null}
 
         {section === "stock" ? (
-          <div className="flex flex-col gap-5 p-5 sm:p-7">
-            <div className="border-b border-[var(--color-hairline)] pb-4">
-              <h2 className="text-base font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
-                {t("adminStudio.mediaProvidersTitle")}
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-[var(--color-secondary)]">
-                {t("adminStudio.mediaProvidersSubtitle")}
-              </p>
-            </div>
-
-            <form
-              onSubmit={(e) => void handleSaveMediaKey(e)}
-              className="flex flex-wrap items-end gap-3 rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/55 p-4"
-            >
-              <div className="flex flex-col gap-1">
-                <label htmlFor="stock-provider-select" className="text-xs font-medium">
-                  Provedor
-                </label>
-                <select
-                  id="stock-provider-select"
-                  value={selectedMediaProvider}
-                  onChange={(e) => setSelectedMediaProvider(e.target.value as StockMediaProvider)}
-                  className="jp-input w-auto min-w-[160px]"
-                >
-                  <option value="UNSPLASH">Unsplash</option>
-                  <option value="PEXELS">Pexels</option>
-                  <option value="PIXABAY">Pixabay</option>
-                </select>
-              </div>
-              <div className="flex min-w-[240px] flex-1 flex-col gap-1">
-                <label htmlFor="stock-provider-key" className="text-xs font-medium">
-                  Chave de acesso
-                </label>
-                <input
-                  id="stock-provider-key"
-                  type="password"
-                  placeholder="Cole a chave de acesso..."
-                  value={mediaApiKey}
-                  onChange={(e) => setMediaApiKey(e.target.value)}
-                  className="jp-input"
-                />
-              </div>
-              <Button type="submit" disabled={savingMediaKey} className="min-h-[44px]">
-                {t("adminStudio.saveCta")}
-              </Button>
-            </form>
-
-            <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)]">
-              {mediaProviders.map((item) => (
-                <li
-                  key={item.provider}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-sm"
-                >
-                  <div>
-                    <span className="font-medium text-[var(--color-primary)]">
-                      {item.displayName}
-                    </span>
-                    <span className="ms-2 text-xs text-[var(--color-secondary)]">
-                      {item.configured ? `${item.keyHint ?? "✓"} (${item.source})` : "Não configurado"}
-                    </span>
-                  </div>
-                  {item.configured && item.source === "DATABASE" ? (
-                    <ConfirmInlineAction
-                      triggerLabel={t("adminStudio.deleteCta")}
-                      triggerSrSuffix={item.displayName}
-                      confirmMessage={t("adminStudio.confirmRemoveKeyMessage", {
-                        provider: item.displayName,
-                      })}
-                      confirmLabel={t("adminStudio.confirmDeleteCta")}
-                      cancelLabel={t("adminStudio.cancelCta")}
-                      onConfirm={() => handleDeleteMediaKey(item.provider)}
-                    />
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
+          <MediaProvidersManager variant="settings" {...mediaKeys} />
         ) : null}
 
         {section === "audit" ? (
@@ -505,7 +379,7 @@ export function AdminSettingsClient({
               totalCount={auditLogs.data.total}
               filters={
                 <div className="flex items-center gap-1.5">
-                  <h2 className="text-sm font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
+                  <h2 className="text-body font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
                     {t("auth.admin.activityTitle")}
                   </h2>
                   <HelpTooltip
@@ -520,7 +394,7 @@ export function AdminSettingsClient({
             {auditLogs.error ? (
               <p
                 role="alert"
-                className="border-b border-[var(--admin-border)] px-4 py-2 text-xs text-[var(--admin-alert)]"
+                className="border-b border-[var(--admin-border)] px-4 py-2 text-meta text-[var(--admin-alert)]"
               >
                 {t("errors.generic")}
               </p>
@@ -533,13 +407,14 @@ export function AdminSettingsClient({
               aria-busy={auditLogs.loading}
               className="jp-table-wrap rounded-none border-0"
             >
-              <table className="text-left text-xs">
+              <table className="text-left text-meta">
+                <caption className="visually-hidden">{t("auth.admin.activityTitle")}</caption>
                 <thead className="text-[var(--color-secondary)]">
                   <tr>
-                    <th className="px-4 py-2.5 font-semibold">{t("auth.admin.colEvent")}</th>
-                    <th className="px-4 py-2.5 font-semibold">{t("auth.admin.colResource")}</th>
-                    <th className="px-4 py-2.5 font-semibold">Responsável</th>
-                    <th className="px-4 py-2.5 font-semibold">{t("auth.admin.colDate")}</th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("auth.admin.colEvent")}</th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("auth.admin.colResource")}</th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.responsible")}</th>
+                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("auth.admin.colDate")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-hairline)]">
@@ -552,7 +427,7 @@ export function AdminSettingsClient({
                         {auditResourceLabel(log.resourceType)}
                       </td>
                       <td className="px-4 py-2.5 text-[var(--color-secondary)]">
-                        {log.actorEmail ?? "Sistema"}
+                        {log.actorEmail ?? t("adminStudio.systemActorLabel")}
                       </td>
                       <td className="px-4 py-2.5 text-[var(--color-secondary)] tabular-nums">
                         {new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "pt-BR", {

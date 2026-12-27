@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createCatalogBillingContainer } from "@/application/billing/container";
+import { createCatalogBillingContainer } from "@/infrastructure/bootstrap/billing.container";
 import { sandboxConfirmSchema } from "@/application/contracts/billing.contracts";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { createAppError } from "@/domain/shared/result";
 import {
   enforceSameOriginMutation,

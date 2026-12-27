@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useTranslateKey } from "@/i18n/translate-key";
 import { useState, type FormEvent } from "react";
 import { VideoPlayerFrame } from "@/components/editorial/VideoPlayerFrame";
 import { AssessmentRunner } from "@/components/lms/AssessmentRunner";
@@ -25,12 +26,15 @@ export interface CourseWorkspaceClientProps {
   readonly locale: SupportedLocale;
   readonly workspace: CourseWorkspaceView;
   readonly moduleItems?: Readonly<Record<string, readonly HydratedModuleItem[]>>;
+  /** URL de embed da aula ativa, resolvida no servidor pela porta `VideoProviderPort`. */
+  readonly activeLessonEmbedUrl?: string | null;
 }
 
 export function CourseWorkspaceClient({
   locale,
   workspace,
   moduleItems = {},
+  activeLessonEmbedUrl = null,
 }: CourseWorkspaceClientProps) {
   const t = useTranslations();
   const router = useRouter();
@@ -71,13 +75,7 @@ export function CourseWorkspaceClient({
 
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
-  const translateKey = (key: string): string => {
-    try {
-      return t(key as never);
-    } catch {
-      return t("errors.generic");
-    }
-  };
+  const translateKey = useTranslateKey();
 
   const assignmentStatusLabel = (status: AssignmentSubmissionStatus): string => {
     switch (status) {
@@ -278,13 +276,13 @@ export function CourseWorkspaceClient({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Link
             href="/aluno"
-            className="text-xs font-medium text-[var(--color-secondary)] hover:text-[var(--color-brand-primary)]"
+            className="text-meta font-medium text-[var(--color-secondary)] hover:text-[var(--color-brand-primary)]"
           >
             ← {t("lms.backToDashboard")}
           </Link>
           <Link
             href={`/aluno/tutor?produto=${workspace.productId}`}
-            className="rounded-[var(--radius-sm)] border border-[var(--color-brand-secondary)]/30 bg-[var(--color-brand-secondary)]/10 px-3 py-1.5 text-xs font-medium text-[var(--color-brand-secondary)] hover:bg-[var(--color-brand-secondary)]/15"
+            className="rounded-sm border border-[var(--color-brand-secondary)]/30 bg-[var(--color-brand-secondary)]/10 px-3 py-1.5 text-meta font-medium text-[var(--color-brand-secondary)] hover:bg-[var(--color-brand-secondary)]/15"
           >
             {t("aiTutor.askTutorFromLesson")} →
           </Link>
@@ -292,10 +290,10 @@ export function CourseWorkspaceClient({
 
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-[family-name:var(--font-serif)] text-3xl font-medium text-[var(--color-primary)]">
+            <h1 className="font-serif text-display font-medium text-[var(--color-primary)]">
               {workspace.title}
             </h1>
-            <p className="mt-1 text-xs text-[var(--color-secondary)] tabular-nums">
+            <p className="mt-1 text-meta text-[var(--color-secondary)] tabular-nums">
               {t("lms.progressLabel", {
                 completed: completedLessons,
                 total: totalLessons,
@@ -308,7 +306,7 @@ export function CourseWorkspaceClient({
               max={100}
               value={progressPct}
               aria-label={workspace.title}
-              className="h-2.5 w-full overflow-hidden rounded-full accent-[var(--color-brand-primary)]"
+              className="h-2.5 w-full overflow-hidden rounded-pill accent-[var(--color-brand-primary)]"
             />
           </div>
         </div>
@@ -318,20 +316,20 @@ export function CourseWorkspaceClient({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-semibold">{t("lms.certificateReadyTitle")}</p>
-                <p className="mt-0.5 text-xs">{t("lms.certificateReadyBody")}</p>
+                <p className="mt-0.5 text-meta">{t("lms.certificateReadyBody")}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {certificate ? (
                   <>
                     <a
                       href={`/api/lms/certificates/${certificate.id}/pdf?locale=${locale}`}
-                      className="rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--color-onbrand)]"
+                      className="rounded-sm bg-[var(--color-brand-secondary)] px-3.5 py-2 text-meta font-medium text-[var(--color-onbrand)]"
                     >
                       {t("lms.downloadCertificatePdf")}
                     </a>
                     <Link
                       href={`/certificados/${certificate.verificationCode}`}
-                      className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-primary)]"
+                      className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3.5 py-2 text-meta font-medium text-[var(--color-primary)]"
                     >
                       {t("lms.verifyCertificateLink")}
                     </Link>
@@ -366,14 +364,12 @@ export function CourseWorkspaceClient({
             <section className="flex flex-col gap-5">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-hairline)] pb-4">
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-primary)]">
+                  <p className="text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-primary)]">
                     {activeAssessmentItem.itemType === "QUIZ"
                       ? "Quiz"
-                      : locale === "it"
-                        ? "Lista di esercizi"
-                        : "Lista de exercícios"}
+                      : t("lms.exerciseListLabel")}
                   </p>
-                  <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+                  <h2 className="font-serif text-section font-medium text-[var(--color-primary)]">
                     {locale === "it" ? activeAssessmentItem.titleIt : activeAssessmentItem.titlePt}
                   </h2>
                 </div>
@@ -383,7 +379,7 @@ export function CourseWorkspaceClient({
                   size="sm"
                   onClick={() => setActiveAssessmentItem(null)}
                 >
-                  ← {locale === "it" ? "Torna alla lezione" : "Voltar para a aula"}
+                  ← {t("lms.backToLessonCta")}
                 </Button>
               </div>
               <AssessmentRunner
@@ -396,7 +392,7 @@ export function CourseWorkspaceClient({
             <>
               {lesson.videoExternalId ? (
                 <VideoPlayerFrame
-                  videoExternalId={lesson.videoExternalId}
+                  embedUrl={activeLessonEmbedUrl}
                   title={lesson.title}
                   coverImagePath="/images/editorial/study-corner.jpg"
                   durationLabel={t("lms.durationMinutes", { minutes: durationMinutes })}
@@ -405,10 +401,10 @@ export function CourseWorkspaceClient({
 
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-hairline)] pb-6">
                 <div>
-                  <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+                  <h2 className="font-serif text-section font-medium text-[var(--color-primary)]">
                     {lesson.title}
                   </h2>
-                  <p className="mt-2 text-sm leading-6 text-[var(--color-secondary)]">
+                  <p className="mt-2 text-body leading-6 text-[var(--color-secondary)]">
                     {lesson.summary}
                   </p>
                 </div>
@@ -426,18 +422,18 @@ export function CourseWorkspaceClient({
 
               {/* Notas de estudo */}
               <section className="flex flex-col gap-2">
-                <h3 className="font-[family-name:var(--font-serif)] text-lg font-medium text-[var(--color-primary)]">
+                <h3 className="font-serif text-reading font-medium text-[var(--color-primary)]">
                   {t("lms.lessonNotesTitle")}
                 </h3>
-                <p className="text-sm leading-7 text-[var(--color-primary)]">
+                <p className="text-body leading-7 text-[var(--color-primary)]">
                   {lesson.contentNotes}
                 </p>
               </section>
 
               {/* Materiais de apoio (PDFs personalizados) */}
               {lesson.attachments.length > 0 ? (
-                <section className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
-                  <h3 className="font-[family-name:var(--font-serif)] text-lg font-medium text-[var(--color-primary)]">
+                <section className="flex flex-col gap-3 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
+                  <h3 className="font-serif text-reading font-medium text-[var(--color-primary)]">
                     {t("lms.attachmentsTitle")}
                   </h3>
                   <ul className="divide-y divide-[var(--color-hairline)]">
@@ -447,18 +443,18 @@ export function CourseWorkspaceClient({
                         className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                       >
                         <div>
-                          <p className="text-sm font-medium text-[var(--color-primary)]">
+                          <p className="text-body font-medium text-[var(--color-primary)]">
                             {att.title}
                           </p>
                           {att.applyWatermark ? (
-                            <p className="text-xs text-[var(--color-secondary)]">
+                            <p className="text-meta text-[var(--color-secondary)]">
                               {t("lms.watermarkNotice")}
                             </p>
                           ) : null}
                         </div>
                         <a
                           href={`/api/lms/attachments/${att.id}/download?locale=${locale}`}
-                          className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                          className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                         >
                           {t("lms.downloadAttachment")} ↓
                         </a>
@@ -470,18 +466,18 @@ export function CourseWorkspaceClient({
 
               {/* Quiz interativo */}
               {lesson.quiz ? (
-                <section className="flex flex-col gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
+                <section className="flex flex-col gap-4 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+                    <h3 className="font-serif text-reading font-medium text-[var(--color-primary)]">
                       {lesson.quiz.title}
                     </h3>
-                    <span className="text-xs text-[var(--color-secondary)]">
+                    <span className="text-meta text-[var(--color-secondary)]">
                       {t("lms.quizPassingHint", { pct: lesson.quiz.passingScorePct })}
                     </span>
                   </div>
 
                   {lesson.quiz.latestAttempt && !quizOutcome ? (
-                    <p className="text-xs font-medium text-[var(--color-brand-secondary)] tabular-nums">
+                    <p className="text-meta font-medium text-[var(--color-brand-secondary)] tabular-nums">
                       {t("lms.quizLastScore", { score: lesson.quiz.latestAttempt.scorePct })}
                     </p>
                   ) : null}
@@ -498,7 +494,7 @@ export function CourseWorkspaceClient({
                           key={q.id}
                           className="flex flex-col gap-2.5 border-b border-[var(--color-hairline)] pb-4 last:border-b-0"
                         >
-                          <legend className="text-sm font-medium text-[var(--color-primary)]">
+                          <legend className="text-body font-medium text-[var(--color-primary)]">
                             {q.position}. {q.prompt}
                           </legend>
 
@@ -507,7 +503,7 @@ export function CourseWorkspaceClient({
                               {q.options.map((opt) => (
                                 <label
                                   key={opt.key}
-                                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-sm text-[var(--color-primary)] has-[:checked]:border-[var(--color-brand-primary)]"
+                                  className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-body text-[var(--color-primary)] has-[:checked]:border-[var(--color-brand-primary)]"
                                 >
                                   <input
                                     type="radio"
@@ -542,8 +538,8 @@ export function CourseWorkspaceClient({
                             <p
                               className={
                                 feedback.correct
-                                  ? "text-xs font-medium text-[var(--color-success-text)]"
-                                  : "text-xs font-medium text-[var(--color-danger-text)]"
+                                  ? "text-meta font-medium text-[var(--color-success-text)]"
+                                  : "text-meta font-medium text-[var(--color-danger-text)]"
                               }
                             >
                               {feedback.correct ? "✓ " : "× "}
@@ -588,11 +584,11 @@ export function CourseWorkspaceClient({
 
               {/* Tarefa prática (redação / PDF / áudio) */}
               {lesson.assignment ? (
-                <section className="flex flex-col gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
-                  <h3 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+                <section className="flex flex-col gap-4 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
+                  <h3 className="font-serif text-reading font-medium text-[var(--color-primary)]">
                     {lesson.assignment.title}
                   </h3>
-                  <p className="text-sm leading-6 text-[var(--color-secondary)]">
+                  <p className="text-body leading-6 text-[var(--color-secondary)]">
                     {lesson.assignment.instructions}
                   </p>
 
@@ -603,8 +599,8 @@ export function CourseWorkspaceClient({
                   ) : null}
 
                   {latestSubmission ? (
-                    <div className="flex flex-col gap-2 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 text-sm">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-brand-secondary)]">
+                    <div className="flex flex-col gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 text-body">
+                      <p className="text-meta font-semibold uppercase tracking-wide text-[var(--color-brand-secondary)]">
                         {assignmentStatusLabel(latestSubmission.status)}
                       </p>
                       {latestSubmission.submissionText ? (
@@ -613,17 +609,17 @@ export function CourseWorkspaceClient({
                         </p>
                       ) : null}
                       {latestSubmission.attachmentFileName ? (
-                        <p className="text-xs text-[var(--color-secondary)]">
+                        <p className="text-meta text-[var(--color-secondary)]">
                           {latestSubmission.attachmentFileName}
                         </p>
                       ) : null}
                       {latestSubmission.teacherFeedbackText ? (
                         <div className="mt-2 border-t border-[var(--color-hairline)] pt-3">
-                          <p className="text-xs font-semibold text-[var(--color-brand-primary)]">
+                          <p className="text-meta font-semibold text-[var(--color-brand-primary)]">
                             {t("lms.teacherFeedbackTitle")}
                             {latestSubmission.grade ? ` · ${t("lms.gradeLabel")}: ${latestSubmission.grade}` : ""}
                           </p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-primary)]">
+                          <p className="mt-1 whitespace-pre-wrap text-body text-[var(--color-primary)]">
                             {latestSubmission.teacherFeedbackText}
                           </p>
                         </div>
@@ -639,7 +635,7 @@ export function CourseWorkspaceClient({
                     <div className="flex flex-col gap-1.5">
                       <label
                         htmlFor="assignment-text"
-                        className="text-sm font-medium text-[var(--color-primary)]"
+                        className="text-body font-medium text-[var(--color-primary)]"
                       >
                         {t("lms.assignmentTextLabel")}
                       </label>
@@ -658,7 +654,7 @@ export function CourseWorkspaceClient({
                       <div className="flex flex-col gap-1.5">
                         <label
                           htmlFor="assignment-file"
-                          className="text-xs font-medium text-[var(--color-secondary)]"
+                          className="text-meta font-medium text-[var(--color-secondary)]"
                         >
                           {t("lms.assignmentFileLabel")}
                         </label>
@@ -668,7 +664,7 @@ export function CourseWorkspaceClient({
                           type="file"
                           accept=".pdf,audio/*"
                           onChange={(e) => setSubmissionFile(e.target.files?.[0] ?? null)}
-                          className="text-xs text-[var(--color-primary)]"
+                          className="text-meta text-[var(--color-primary)]"
                         />
                       </div>
                     ) : null}
@@ -688,7 +684,7 @@ export function CourseWorkspaceClient({
 
               {/* Dúvidas da aula (renderização em texto plano segura contra XSS) */}
               <section className="flex flex-col gap-4 border-t border-[var(--color-hairline)] pt-6">
-                <h3 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+                <h3 className="font-serif text-reading font-medium text-[var(--color-primary)]">
                   {t("lms.commentsTitle")}
                 </h3>
 
@@ -711,7 +707,7 @@ export function CourseWorkspaceClient({
                   <div className="flex flex-col gap-1.5">
                     <label
                       htmlFor="lesson-comment-body"
-                      className="text-sm font-medium text-[var(--color-primary)]"
+                      className="text-body font-medium text-[var(--color-primary)]"
                     >
                       {t("lms.commentLabel")}
                     </label>
@@ -753,22 +749,22 @@ export function CourseWorkspaceClient({
                 </form>
 
                 {comments.length === 0 ? (
-                  <p className="text-xs text-[var(--color-secondary)]">{t("lms.commentsEmpty")}</p>
+                  <p className="text-meta text-[var(--color-secondary)]">{t("lms.commentsEmpty")}</p>
                 ) : (
-                  <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
+                  <ul className="divide-y divide-[var(--color-hairline)] rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)]">
                     {comments.map((c) => (
                       <li key={c.id} className="flex flex-col gap-1 p-4">
-                        <div className="flex items-center gap-2 text-xs">
+                        <div className="flex items-center gap-2 text-meta">
                           <span className="font-semibold text-[var(--color-primary)]">
                             {c.authorName}
                           </span>
                           {c.authorRole === "ADMIN" || c.authorRole === "EDITOR" ? (
-                            <span className="rounded-full bg-[var(--color-brand-primary)]/12 px-2 py-0.5 font-semibold text-[var(--color-brand-primary)]">
+                            <span className="rounded-pill bg-[var(--color-brand-primary)]/12 px-2 py-0.5 font-semibold text-[var(--color-brand-primary)]">
                               {t("lms.teacherBadge")}
                             </span>
                           ) : null}
                         </div>
-                        <p className="whitespace-pre-wrap text-sm leading-6 text-[var(--color-primary)]">
+                        <p className="whitespace-pre-wrap text-body leading-6 text-[var(--color-primary)]">
                           {c.body}
                         </p>
                       </li>
@@ -782,15 +778,15 @@ export function CourseWorkspaceClient({
 
         {/* Barra lateral de módulos e aulas */}
         <aside className="flex flex-col gap-4 lg:col-span-4">
-          <div className="rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
-            <h2 className="font-[family-name:var(--font-serif)] text-lg font-medium text-[var(--color-primary)]">
+          <div className="rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
+            <h2 className="font-serif text-reading font-medium text-[var(--color-primary)]">
               {t("lms.modulesTitle")}
             </h2>
 
             <div className="mt-4 flex flex-col gap-5">
               {workspace.modules.map((mod) => (
                 <div key={mod.id} className="flex flex-col gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                  <h3 className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
                     {mod.title}
                   </h3>
                   <ul className="flex flex-col gap-1">
@@ -805,8 +801,8 @@ export function CourseWorkspaceClient({
                             aria-current={isActive ? "page" : undefined}
                             className={
                               isActive
-                                ? "flex items-start justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--color-subtle)] px-3 py-2.5 text-xs font-semibold text-[var(--color-brand-primary)]"
-                                : "flex items-start justify-between gap-2 rounded-[var(--radius-sm)] px-3 py-2.5 text-xs text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                                ? "flex items-start justify-between gap-2 rounded-sm bg-[var(--color-subtle)] px-3 py-2.5 text-meta font-semibold text-[var(--color-brand-primary)]"
+                                : "flex items-start justify-between gap-2 rounded-sm px-3 py-2.5 text-meta text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                             }
                           >
                             <span>{item.title}</span>
@@ -826,11 +822,11 @@ export function CourseWorkspaceClient({
                             <li key={mi.id}>
                               <a
                                 href={`/api/free-resources/${mi.materialId}/download?locale=${locale}`}
-                                className="flex items-start justify-between gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-xs text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                                className="flex items-start justify-between gap-2 rounded-sm px-3 py-2 text-meta text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                               >
                                 <span>{title}</span>
-                                <span className="shrink-0 rounded bg-[var(--color-subtle)] px-1.5 py-0.5 text-[10px] font-medium">
-                                  {locale === "it" ? "Materiale" : "Material"}
+                                <span className="shrink-0 rounded-sm bg-[var(--color-subtle)] px-1.5 py-0.5 text-meta font-medium">
+                                  {t("lms.materialBadge")}
                                 </span>
                               </a>
                             </li>
@@ -844,13 +840,13 @@ export function CourseWorkspaceClient({
                               onClick={() => setActiveAssessmentItem(mi)}
                               className={
                                 isSelected
-                                  ? "flex w-full cursor-pointer items-start justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--color-subtle)] px-3 py-2 text-left text-xs font-semibold text-[var(--color-brand-primary)]"
-                                  : "flex w-full cursor-pointer items-start justify-between gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-left text-xs text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                                  ? "flex w-full cursor-pointer items-start justify-between gap-2 rounded-sm bg-[var(--color-subtle)] px-3 py-2 text-left text-meta font-semibold text-[var(--color-brand-primary)]"
+                                  : "flex w-full cursor-pointer items-start justify-between gap-2 rounded-sm px-3 py-2 text-left text-meta text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
                               }
                             >
                               <span>{title}</span>
-                              <span className="shrink-0 rounded bg-[var(--color-info-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-brand-accent)]">
-                                {mi.itemType === "QUIZ" ? "Quiz" : locale === "it" ? "Lista" : "Lista"}
+                              <span className="shrink-0 rounded-sm bg-[var(--color-info-bg)] px-1.5 py-0.5 text-meta font-semibold text-[var(--color-brand-accent)]">
+                                {mi.itemType === "QUIZ" ? "Quiz" : t("lms.listBadge")}
                               </span>
                             </button>
                           </li>

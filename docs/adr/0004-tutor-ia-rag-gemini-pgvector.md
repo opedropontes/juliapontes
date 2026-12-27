@@ -1,6 +1,6 @@
 # ADR-0004 — Tutor de Idiomas com IA (RAG via Gemini API + `pgvector`)
 
-- **Status:** Aceita
+- **Status:** Aceita (provedor de LLM/embeddings ampliado para multi-provedor pelo [ADR-0009](./0009-cofre-integracoes-gerenciaveis-ui.md))
 - **Data:** 2026-12-25
 
 ## Contexto
@@ -12,7 +12,7 @@ Como a Júlia possui forte credibilidade acadêmica (Mestrado USP / Circolo Ital
 ## Decisão
 
 1. **Armazenamento Vetorial:** utilizar a extensão **`pgvector`** no próprio **PostgreSQL LTS** da aplicação (mesma transação, mesmo backup off-site no R2, zero serviço externo extra).
-2. **Provedor LLM & Embeddings:** adotar **Google Gemini API** (modelos Flash para resposta bilíngue `PT-BR`/`IT` de baixa latência e baixo custo + modelo de embedding compatível), isolado atrás de `AiTutorPort`.
+2. **Provedor LLM & Embeddings:** adotar **Google Gemini API** (modelos Flash para resposta bilíngue `PT-BR`/`IT` de baixa latência e baixo custo + modelo de embedding compatível), isolado atrás de `AiTutorPort`. O provedor deixou de ser exclusivo com o [ADR-0009](./0009-cofre-integracoes-gerenciaveis-ui.md) (cofre criptografado multi-provedor gerenciável via UI); `pgvector`, ACL-first no SQL, cotas e grounding estrito permanecem definidos aqui.
 3. **Controle de Acesso na Query SQL (ACL-first):** toda busca vetorial (`ORDER BY embedding <=> $queryEmbedding`) **DEVE** filtrar previamente no SQL pelos `entitlements` ativos do aluno autenticado (materiais da base geral do curso/plano em que ele tem acesso ativo). Um aluno nunca recupera chunks de produtos que não adquiriu.
 4. **Política de Acesso e Cotas:**
    - Restrito a **alunos pagantes / assinantes ativos** (configurável por produto/curso no Admin);

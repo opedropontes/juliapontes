@@ -159,7 +159,7 @@ export function EditorialTiptapEditor({
   const isInTable = editor?.isActive("table") ?? false;
 
   const btnCls = (active: boolean) =>
-    `inline-flex h-8 min-w-[32px] cursor-pointer items-center justify-center gap-1 rounded-[7px] border px-2 text-xs font-medium transition-colors ${
+    `inline-flex h-8 min-w-[32px] cursor-pointer items-center justify-center gap-1 rounded-md border px-2 text-meta font-medium transition-colors ${
       active
         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
         : "border-transparent bg-transparent text-[var(--admin-text)] hover:border-[var(--admin-border)] hover:bg-[var(--admin-surface)]"
@@ -169,7 +169,7 @@ export function EditorialTiptapEditor({
 
   return (
     <div
-      className={`flex flex-col overflow-hidden rounded-[12px] border bg-[var(--admin-surface)] transition-colors ${
+      className={`flex flex-col overflow-hidden rounded-card border bg-[var(--admin-surface)] transition-colors ${
         invalid
           ? "border-[var(--admin-alert)] ring-2 ring-[var(--admin-alert)]/20"
           : "border-[var(--admin-border)] focus-within:border-[var(--admin-accent)] focus-within:ring-2 focus-within:ring-[var(--admin-accent)]/20"
@@ -439,7 +439,7 @@ export function EditorialTiptapEditor({
               className={btnCls(false)}
             >
               <Rows2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-              <span className="text-[11px]">+</span>
+              <span className="text-meta">+</span>
             </button>
             <button
               type="button"
@@ -448,13 +448,13 @@ export function EditorialTiptapEditor({
               className={btnCls(false)}
             >
               <Columns2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-              <span className="text-[11px]">+</span>
+              <span className="text-meta">+</span>
             </button>
             <button
               type="button"
               title={t("editorDeleteTable")}
               onClick={() => editor?.chain().focus().deleteTable().run()}
-              className="inline-flex h-8 cursor-pointer items-center justify-center rounded-[7px] px-2 text-xs text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
+              className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md px-2 text-meta text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
             >
               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -465,7 +465,7 @@ export function EditorialTiptapEditor({
           <button
             type="button"
             onClick={() => onRequestMedia(insertMediaAsset)}
-            className="ms-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-[7px] border border-[var(--admin-positive)]/35 bg-[var(--admin-positive-soft)] px-2.5 text-xs font-semibold text-[var(--admin-positive)] hover:opacity-90"
+            className="ms-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-positive)]/35 bg-[var(--admin-positive-soft)] px-2.5 text-meta font-semibold text-[var(--admin-positive)] hover:opacity-90"
           >
             <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
             <span>{t("editorMedia")}</span>
@@ -512,12 +512,12 @@ export function EditorialTiptapEditor({
                 setLinkError(null);
               }
             }}
-            className="jp-input max-w-[320px] py-1.5 text-xs"
+            className="jp-input max-w-[320px] py-1.5 text-meta"
           />
           <button
             type="button"
             onClick={applyLink}
-            className="inline-flex h-8 cursor-pointer items-center rounded-[8px] bg-[var(--admin-accent)] px-3 text-xs font-medium text-[var(--admin-on-accent)]"
+            className="inline-flex h-8 cursor-pointer items-center rounded-md bg-[var(--admin-accent)] px-3 text-meta font-medium text-[var(--admin-on-accent)]"
           >
             {t("editorLinkApply")}
           </button>
@@ -527,12 +527,12 @@ export function EditorialTiptapEditor({
               setLinkOpen(false);
               setLinkError(null);
             }}
-            className="inline-flex h-8 cursor-pointer items-center rounded-[8px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-xs font-medium text-[var(--admin-text)]"
+            className="inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)]"
           >
             {t("cancelCta")}
           </button>
           {linkError ? (
-            <span className="text-xs font-medium text-[var(--admin-alert)]">{linkError}</span>
+            <span className="text-meta font-medium text-[var(--admin-alert)]">{linkError}</span>
           ) : null}
         </div>
       ) : null}
@@ -549,7 +549,7 @@ export function EditorialTiptapEditor({
 
       {/* Rodapé fixo de métricas em tempo real */}
       {showFooterMetrics ? (
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-4 py-2 text-xs text-[var(--admin-text-muted)] tabular-nums">
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-4 py-2 text-meta text-[var(--admin-text-muted)] tabular-nums">
           <div className="flex flex-wrap items-center gap-4">
             <span>
               <strong className="font-semibold text-[var(--admin-text)]">{metrics.words}</strong>{" "}

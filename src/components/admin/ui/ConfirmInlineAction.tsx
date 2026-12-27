@@ -58,7 +58,7 @@ export function ConfirmInlineAction({
         type="button"
         title={tooltipText}
         onClick={() => setConfirming(true)}
-        className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[var(--admin-alert)]/40 bg-[var(--admin-surface)] px-3 py-1.5 text-xs font-medium text-[var(--admin-alert)] transition-colors hover:bg-[var(--admin-alert-soft)] ${className}`}
+        className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-alert)]/40 bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-alert)] transition-colors hover:bg-[var(--admin-alert-soft)] ${className}`}
       >
         <span className="inline-flex shrink-0 items-center" aria-hidden="true">
           {triggerIcon ?? <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />}
@@ -81,9 +81,9 @@ export function ConfirmInlineAction({
           handleCancel();
         }
       }}
-      className={`flex flex-wrap items-center gap-3 rounded-[12px] border border-[var(--admin-alert)] bg-[var(--admin-alert-soft)] px-3 py-2 ${className}`}
+      className={`flex flex-wrap items-center gap-3 rounded-card border border-[var(--admin-alert)] bg-[var(--admin-alert-soft)] px-3 py-2 ${className}`}
     >
-      <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--admin-alert)]">
+      <p className="inline-flex items-center gap-1.5 text-meta font-medium text-[var(--admin-alert)]">
         <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <span>{confirmMessage}</span>
       </p>
@@ -94,7 +94,7 @@ export function ConfirmInlineAction({
           size="sm"
           title={confirmLabel}
           disabled={loading}
-          className="min-h-[38px] gap-1.5 rounded-[10px]"
+          className="min-h-[38px] gap-1.5 rounded-control"
           onClick={() => {
             void Promise.resolve(onConfirm()).then(
               () => setConfirming(false),
@@ -116,7 +116,7 @@ export function ConfirmInlineAction({
           title={cancelLabel}
           disabled={loading}
           onClick={handleCancel}
-          className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-xs font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{cancelLabel}</span>

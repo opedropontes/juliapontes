@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createContentContainer } from "@/application/content/container";
-import { createIdentityContainer } from "@/application/identity/container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
+import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import {
   enforcePublicRateLimit,
   PUBLIC_RATE_LIMITS,

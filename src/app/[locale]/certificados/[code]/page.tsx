@@ -1,6 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { createContentContainer } from "@/application/content/container";
-import { createLmsContainer } from "@/application/lms/container";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
+import { createLmsContainer } from "@/infrastructure/bootstrap/lms.container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -41,59 +41,59 @@ export default async function CertificateVerificationPage({
       <SiteHeader locale={resolvedLocale} currentPath={`/certificados/${code}`} />
 
       <main className="mx-auto flex w-full max-w-[780px] flex-1 flex-col justify-center gap-6 px-6 py-14">
-        <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+        <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
           {t("eyebrow")}
         </p>
 
         {!verifyRes || !verifyRes.ok ? (
-          <div className="flex flex-col gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-8">
-            <h1 className="font-[family-name:var(--font-serif)] text-3xl font-medium text-[var(--color-primary)]">
+          <div className="flex flex-col gap-4 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-8">
+            <h1 className="font-serif text-display font-medium text-[var(--color-primary)]">
               {t("notFoundTitle")}
             </h1>
-            <p className="text-sm leading-6 text-[var(--color-secondary)]">{t("notFoundBody")}</p>
+            <p className="text-body leading-6 text-[var(--color-secondary)]">{t("notFoundBody")}</p>
           </div>
         ) : (
-          <article className="flex flex-col gap-6 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-8">
+          <article className="flex flex-col gap-6 rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] p-8">
             <EditorialCallout tone={verifyRes.data.valid ? "success" : "danger"} role="status">
               <p className="font-semibold">
                 {verifyRes.data.valid ? t("validTitle") : t("revokedTitle")}
               </p>
             </EditorialCallout>
 
-            <h1 className="font-[family-name:var(--font-serif)] text-3xl font-medium text-[var(--color-primary)]">
+            <h1 className="font-serif text-display font-medium text-[var(--color-primary)]">
               {verifyRes.data.courseTitle}
             </h1>
 
             <dl className="grid grid-cols-1 gap-5 border-t border-[var(--color-hairline)] pt-6 sm:grid-cols-2">
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
                   {t("studentLabel")}
                 </dt>
-                <dd className="mt-1 text-base font-medium text-[var(--color-primary)]">
+                <dd className="mt-1 text-block font-medium text-[var(--color-primary)]">
                   {verifyRes.data.studentName}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
                   {t("codeLabel")}
                 </dt>
-                <dd className="mt-1 font-mono text-sm font-semibold text-[var(--color-brand-primary)]">
+                <dd className="mt-1 font-mono text-body font-semibold text-[var(--color-brand-primary)]">
                   {verifyRes.data.verificationCode}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
                   {t("workloadLabel")}
                 </dt>
-                <dd className="mt-1 text-sm text-[var(--color-primary)]">
+                <dd className="mt-1 text-body text-[var(--color-primary)]">
                   {tLms("workloadHours", { hours: verifyRes.data.workloadHours })}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
                   {t("issuedAtLabel")}
                 </dt>
-                <dd className="mt-1 text-sm text-[var(--color-primary)] tabular-nums">
+                <dd className="mt-1 text-body text-[var(--color-primary)] tabular-nums">
                   {new Intl.DateTimeFormat(resolvedLocale === "it" ? "it-IT" : "pt-BR", {
                     day: "2-digit",
                     month: "long",
@@ -102,10 +102,10 @@ export default async function CertificateVerificationPage({
                 </dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
                   {t("issuerLabel")}
                 </dt>
-                <dd className="mt-1 text-sm font-medium text-[var(--color-primary)]">
+                <dd className="mt-1 text-body font-medium text-[var(--color-primary)]">
                   {verifyRes.data.issuer} · USP / Circolo Italiano San Paolo
                 </dd>
               </div>

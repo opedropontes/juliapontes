@@ -19,7 +19,7 @@ const ibmPlexSans = IBM_Plex_Sans({
 });
 
 const SECONDARY_LINK_CLASS =
-  "rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-sm font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]";
+  "rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-4 py-2.5 text-body font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]";
 
 export const metadata: Metadata = {
   title: "404 — Júlia Pontes",
@@ -48,6 +48,7 @@ export default async function GlobalNotFound() {
   const otherLocale = locale === "it" ? "pt" : "it";
   const nonce = requestHeaders.get("x-nonce") ?? undefined;
   const t = await getTranslations({ locale, namespace: "notFound" });
+  const tNav = await getTranslations({ locale, namespace: "nav" });
   const base = `/${locale}`;
 
   return (
@@ -64,30 +65,30 @@ export default async function GlobalNotFound() {
         <div className="flex min-h-screen flex-col">
           <header className="border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]">
             <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4 px-6 py-4">
-              <a href={base} className="group focus-visible:rounded-[var(--radius-sm)]">
-                <p className="font-[family-name:var(--font-serif)] text-lg font-semibold leading-6 text-[var(--color-primary)] group-hover:text-[var(--color-brand-primary)]">
+              <a href={base} className="group focus-visible:rounded-sm">
+                <p className="font-serif text-reading font-semibold leading-6 text-[var(--color-primary)] group-hover:text-[var(--color-brand-primary)]">
                   Júlia Pontes
                 </p>
               </a>
               <a
                 href={`/${otherLocale}`}
                 hrefLang={otherLocale === "it" ? "it" : "pt-BR"}
-                className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                className="rounded-sm border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 py-1.5 text-meta font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
               >
-                {locale === "it" ? "IT / PT" : "PT / IT"}
+                {tNav("switchLanguageText")}
               </a>
             </div>
           </header>
 
           <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col justify-center gap-8 px-6 py-16">
             <div className="max-w-[64ch]">
-              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
+              <p className="text-meta font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
                 {t("eyebrow")}
               </p>
-              <h1 className="mt-3 font-[family-name:var(--font-serif)] text-5xl font-medium leading-tight text-[var(--color-primary)]">
+              <h1 className="mt-3 font-serif text-display font-medium leading-tight text-[var(--color-primary)]">
                 {t("title")}
               </h1>
-              <p className="mt-4 text-base leading-7 text-[var(--color-secondary)]">
+              <p className="mt-4 text-reading leading-7 text-[var(--color-secondary)]">
                 {t("body")}
               </p>
             </div>
@@ -95,7 +96,7 @@ export default async function GlobalNotFound() {
             <nav aria-label={t("eyebrow")} className="flex flex-wrap gap-3">
               <a
                 href={base}
-                className="rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
+                className="rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
               >
                 {t("homeCta")}
               </a>

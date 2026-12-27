@@ -42,14 +42,14 @@ vi.mock("@/i18n/navigation", () => ({
   Link: ({ children }: { readonly children?: ReactNode }) => children ?? null,
 }));
 
-vi.mock("@/application/content/container", () => ({
+vi.mock("@/infrastructure/bootstrap/content.container", () => ({
   createContentContainer: () => ({
     ok: true,
     data: { contentService: mocks.contentService },
   }),
 }));
 
-vi.mock("@/application/billing/container", () => ({
+vi.mock("@/infrastructure/bootstrap/billing.container", () => ({
   createCatalogBillingContainer: () => ({
     ok: true,
     data: { catalogBillingService: mocks.catalogBillingService },

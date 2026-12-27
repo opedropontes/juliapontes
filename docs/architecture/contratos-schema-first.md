@@ -38,6 +38,7 @@ export interface AppError {
 | `COUPON_INVALID` | `422` | Cupom expirado, esgotado ou não aplicável ao produto. |
 | `AI_QUOTA_EXCEEDED` | `429` | Aluno atingiu a cota diária do Tutor IA ou teto global atingido. |
 | `RATE_LIMITED` | `429` | Limite de requisições atingido no endpoint. |
+| `PAYLOAD_TOO_LARGE` | `413` | Corpo da requisição acima do teto permitido (JSON 1 MB; uploads conforme o limite do domínio), recusado antes do parse. |
 | `EXTERNAL_PROVIDER_ERROR` | `502` | Falha transitória em Asaas, Gemini, Google Calendar, Zoom ou Resend. |
 | `INTERNAL_ERROR` | `500` | Erro inesperado (logado com `correlationId` estruturado; cliente recebe apenas código genérico). |
 

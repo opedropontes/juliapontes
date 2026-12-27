@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { computeMaxInstallmentsForPrice, formatBrlCents } from "@/domain/billing/pricing";
 import type { PublicSiteSettings } from "@/domain/content/types";
+import { serializeJsonLd } from "@/domain/shared/json-ld";
 import { formatCourseCefrLevelsLabel } from "@/domain/shared/soft-delete";
 import { Link } from "@/i18n/navigation";
 
@@ -125,7 +126,7 @@ export default async function ProductDetailPage({
     <div className="flex min-h-screen flex-col">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <SiteHeader

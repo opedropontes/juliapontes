@@ -4,6 +4,7 @@ import { createContentContainer } from "@/application/content/container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import type { BlogPostSummary, PublicSiteSettings } from "@/domain/content/types";
+import { serializeJsonLd } from "@/domain/shared/json-ld";
 import { Link } from "@/i18n/navigation";
 
 export const dynamic = "force-dynamic";
@@ -68,7 +69,7 @@ export default async function HomePage({
     <div className="flex min-h-screen flex-col">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
 
       <SiteHeader locale={resolvedLocale} currentPath="/" />

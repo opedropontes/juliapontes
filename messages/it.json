@@ -189,6 +189,7 @@
       "invalidTwoFactorCode": "Codice non valido o scaduto. Prova con il codice successivo dell'app.",
       "invalidOrExpiredToken": "Questo link è scaduto o è già stato utilizzato. Richiedine uno nuovo.",
       "rateLimited": "Troppi tentativi in poco tempo. Attendi qualche minuto e riprova.",
+      "payloadTooLarge": "Il contenuto inviato è troppo grande. Riduci il file o i dati e riprova.",
       "botCheckFailed": "Non è stato possibile completare il controllo di sicurezza. Ricarica e riprova.",
       "googleUnavailable": "L'accesso con Google non è ancora abilitato in questo ambiente.",
       "googleFailed": "Impossibile completare l'accesso con Google ora. Riprova.",

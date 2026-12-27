@@ -50,6 +50,56 @@ test.describe("Smoke E2E & Acessibilidade (Fase 2)", () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test("CSP usa nonce único por requisição, sem 'unsafe-inline' em scripts, inclusive em página legal antes estática", async ({
+    request,
+  }) => {
+    /**
+     * Extrai a diretiva `script-src` e o nonce do cabeçalho CSP de uma resposta.
+     *
+     * @param headers Mapa de cabeçalhos da resposta Playwright.
+     * @returns Cabeçalho completo, diretiva `script-src` e nonce.
+     * @throws Nunca lança.
+     *
+     * @example
+     * readCsp({ "content-security-policy": "script-src 'self' 'nonce-abc'" }).nonce; // => "abc"
+     */
+    const readCsp = (headers: Record<string, string>) => {
+      const header = headers["content-security-policy"] ?? "";
+      const scriptSrc =
+        header
+          .split(";")
+          .map((part) => part.trim())
+          .find((part) => part.startsWith("script-src ")) ?? "";
+      return { header, scriptSrc, nonce: /'nonce-([^']+)'/.exec(scriptSrc)?.[1] ?? "" };
+    };
+
+    const first = await request.get("/pt");
+    expect(first.status()).toBe(200);
+    const firstCsp = readCsp(first.headers());
+    expect(firstCsp.scriptSrc).toContain("'strict-dynamic'");
+    expect(firstCsp.scriptSrc).not.toContain("'unsafe-inline'");
+    expect(firstCsp.scriptSrc).not.toContain("'unsafe-eval'");
+    expect(firstCsp.nonce).toBeTruthy();
+
+    const html = await first.text();
+    expect(html).toContain(`nonce="${firstCsp.nonce}"`);
+    expect(html).not.toContain("nonce=\"\"");
+
+    const second = await request.get("/pt");
+    const secondCsp = readCsp(second.headers());
+    expect(secondCsp.nonce).toBeTruthy();
+    expect(secondCsp.nonce).not.toBe(firstCsp.nonce);
+
+    // Páginas legais não têm `force-dynamic` próprio: o layout lê headers() para
+    // manter o render dinâmico e aplicar o nonce correto em todas as rotas.
+    const legal = await request.get("/pt/cookies");
+    expect(legal.status()).toBe(200);
+    const legalCsp = readCsp(legal.headers());
+    expect(legalCsp.nonce).toBeTruthy();
+    expect(legalCsp.scriptSrc).not.toContain("'unsafe-inline'");
+    expect(await legal.text()).toContain(`nonce="${legalCsp.nonce}"`);
+  });
+
   test("expõe /api/health com Cache-Control no-store e formato canônico", async ({ request }) => {
     const res = await request.get("/api/health");
     expect([200, 503]).toContain(res.status());

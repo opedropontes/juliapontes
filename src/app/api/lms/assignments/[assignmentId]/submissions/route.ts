@@ -8,6 +8,13 @@ import {
   errorToJsonResponse,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import {
+  MAX_JSON_BODY_BYTES,
+  MAX_MULTIPART_OVERHEAD_BYTES,
+  checkContentLength,
+  readJsonWithLimit,
+  readMultipartFormDataWithLimit,
+} from "@/infrastructure/http/body-limit";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -15,6 +22,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * `POST /api/lms/assignments/[assignmentId]/submissions`
  * Aceita `multipart/form-data` (texto + anexo PDF/áudio validado por magic bytes <= 15 MB)
  * ou JSON somente texto.
+ * Ordem defensiva: CSRF → UUID → autenticação → `Content-Length` → leitura com teto → parse.
  */
 export async function POST(
   request: NextRequest,
@@ -31,41 +39,58 @@ export async function POST(
   const idRes = createIdentityContainer();
   if (!idRes.ok) return errorToJsonResponse(idRes.error);
   const { actor } = await resolveAuthenticatedActorFromCookies(idRes.data);
+  // Autenticação ANTES de ler o corpo: POST anônimo gigante é recusado sem parse do multipart/JSON.
+  if (!actor) {
+    return errorToJsonResponse(createAppError("UNAUTHORIZED", 401, "auth.errors.unauthenticated"));
+  }
+
+  const contentType = request.headers.get("content-type") ?? "";
+  const isMultipart = contentType.toLowerCase().includes("multipart/form-data");
+  const bodyLimitBytes = isMultipart
+    ? MAX_STUDENT_SUBMISSION_BYTES + MAX_MULTIPART_OVERHEAD_BYTES
+    : MAX_JSON_BODY_BYTES;
+
+  const lengthCheck = checkContentLength(request, bodyLimitBytes);
+  if (!lengthCheck.ok) return errorToJsonResponse(lengthCheck.error);
 
   const lmsRes = createLmsContainer();
   if (!lmsRes.ok) return errorToJsonResponse(lmsRes.error);
 
-  const contentType = request.headers.get("content-type") ?? "";
   let submissionText: string | null = null;
   let fileBytes: Uint8Array | null = null;
   let originalFileName: string | null = null;
 
-  try {
-    if (contentType.includes("multipart/form-data")) {
-      const formData = await request.formData();
-      const rawText = formData.get("submissionText");
-      if (typeof rawText === "string") {
-        submissionText = rawText;
-      }
+  if (isMultipart) {
+    const formRes = await readMultipartFormDataWithLimit(request, bodyLimitBytes);
+    if (!formRes.ok) return errorToJsonResponse(formRes.error);
+    const formData = formRes.data;
 
-      const rawFile = formData.get("file");
-      if (rawFile instanceof File && rawFile.size > 0) {
-        if (rawFile.size > MAX_STUDENT_SUBMISSION_BYTES) {
-          return errorToJsonResponse(
-            createAppError("VALIDATION_ERROR", 400, "lms.errors.attachmentTooLarge"),
-          );
-        }
-        fileBytes = new Uint8Array(await rawFile.arrayBuffer());
-        originalFileName = rawFile.name;
-      }
-    } else {
-      const body = (await request.json()) as { readonly submissionText?: unknown };
-      if (typeof body.submissionText === "string") {
-        submissionText = body.submissionText;
-      }
+    const rawText = formData.get("submissionText");
+    if (typeof rawText === "string") {
+      submissionText = rawText;
     }
-  } catch {
-    return errorToJsonResponse(createAppError("VALIDATION_ERROR", 400, "auth.errors.invalidRequest"));
+
+    const rawFile = formData.get("file");
+    if (rawFile instanceof File && rawFile.size > 0) {
+      if (rawFile.size > MAX_STUDENT_SUBMISSION_BYTES) {
+        return errorToJsonResponse(
+          createAppError("VALIDATION_ERROR", 400, "lms.errors.attachmentTooLarge"),
+        );
+      }
+      fileBytes = new Uint8Array(await rawFile.arrayBuffer());
+      originalFileName = rawFile.name;
+    }
+  } else {
+    const bodyRes = await readJsonWithLimit(request, bodyLimitBytes);
+    if (!bodyRes.ok) return errorToJsonResponse(bodyRes.error);
+    const body = bodyRes.data;
+    if (body === null || typeof body !== "object" || Array.isArray(body)) {
+      return errorToJsonResponse(createAppError("VALIDATION_ERROR", 400, "auth.errors.invalidRequest"));
+    }
+    const rawText = (body as { readonly submissionText?: unknown }).submissionText;
+    if (typeof rawText === "string") {
+      submissionText = rawText;
+    }
   }
 
   const result = await lmsRes.data.lmsService.submitAssignment(actor, assignmentId, {

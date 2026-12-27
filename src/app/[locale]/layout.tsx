@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans, Source_Serif_4 } from "next/font/google";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
@@ -64,6 +65,9 @@ export default async function LocaleLayout({
 
   setRequestLocale(locale);
   const messages = await getMessages();
+  // Ler headers() torna o layout dinâmico por requisição e entrega o nonce da CSP
+  // gerada no proxy (`src/proxy.ts`) ao único script inline do layout.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   const htmlLang = locale === "it" ? "it" : "pt-BR";
 
   return (
@@ -74,7 +78,7 @@ export default async function LocaleLayout({
     >
       <head>
         <meta name="color-scheme" content="light dark" />
-        <ThemeInitScript />
+        <ThemeInitScript nonce={nonce} />
       </head>
       <body className="min-h-screen antialiased">
         <NextIntlClientProvider messages={messages}>

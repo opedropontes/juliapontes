@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import type { PublicSiteSettings } from "@/domain/content/types";
+import { serializeJsonLd } from "@/domain/shared/json-ld";
 import { Link } from "@/i18n/navigation";
 
 export const dynamic = "force-dynamic";
@@ -84,7 +85,7 @@ export default async function BlogPostPage({
     <div className="flex min-h-screen flex-col">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(articleJsonLd) }}
       />
 
       <SiteHeader

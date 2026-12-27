@@ -3,14 +3,13 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
-const isDev = process.env.NODE_ENV === "development";
-
 /**
- * Cabeçalhos HTTP de segurança obrigatórios (docs/security/threat-model-stride.md).
+ * Cabeçalhos HTTP de segurança estáticos (docs/security/threat-model-stride.md).
  * Reforçados em produção pela borda Cloudflare WAF.
  *
- * Em desenvolvimento, o React 19 / Next.js exige `'unsafe-eval'` para reconstruir
- * stack traces de depuração e `ws:`/`wss:` para HMR; ambos são removidos em produção.
+ * A `Content-Security-Policy` não vive aqui: é gerada por requisição (nonce +
+ * `'strict-dynamic'`, com exceções de desenvolvimento) em `src/proxy.ts` via
+ * `src/infrastructure/security/csp.ts`.
  */
 const securityHeaders = [
   {
@@ -41,30 +40,30 @@ const securityHeaders = [
     key: "Cross-Origin-Resource-Policy",
     value: "same-origin",
   },
-  {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "frame-ancestors 'none'",
-      "form-action 'self'",
-      "img-src 'self' data: blob:",
-      "font-src 'self'",
-      "style-src 'self' 'unsafe-inline'",
-      `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
-      "frame-src https://www.youtube-nocookie.com https://open.spotify.com https://w.soundcloud.com https://widget.deezer.com https://challenges.cloudflare.com",
-      `connect-src 'self' https://challenges.cloudflare.com${isDev ? " ws: wss:" : ""}`,
-    ].join("; "),
-  },
 ];
 
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  // Teto global de buffer de corpo para requisições que passam pelo proxy (rotas de página).
+  // As rotas de API aplicam o teto próprio com 413 em `src/infrastructure/http/body-limit.ts`.
+  experimental: {
+    proxyClientMaxBodySize: "1mb",
+  },
   images: {
     formats: ["image/avif", "image/webp"],
+    // Whitelist estrita dos CDNs de imagem realmente referenciados no código
+    // (`ALLOWED_STOCK_MEDIA_HOSTS`, ADR-0008). O bucket R2 é privado e servido
+    // same-origin por `/api/media/[assetId]`, então não precisa (e não deve) abrir
+    // host remoto. APIs (`api.unsplash.com`, `pixabay.com`) e vídeos
+    // (`videos.pexels.com`) ficam fora: não são fontes de imagem para `next/image`.
+    remotePatterns: [
+      { protocol: "https", hostname: "images.unsplash.com", port: "", pathname: "/**" },
+      { protocol: "https", hostname: "plus.unsplash.com", port: "", pathname: "/**" },
+      { protocol: "https", hostname: "images.pexels.com", port: "", pathname: "/**" },
+      { protocol: "https", hostname: "cdn.pixabay.com", port: "", pathname: "/**" },
+    ],
   },
   async headers() {
     return [

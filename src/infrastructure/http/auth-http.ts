@@ -8,6 +8,7 @@ import {
 import type { RequestContext } from "@/application/identity/identity.service";
 import type { AuthenticatedActor } from "@/domain/identity/types";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { MAX_JSON_BODY_BYTES, readJsonWithLimit } from "@/infrastructure/http/body-limit";
 
 /**
  * Prefixo `__Host-` obrigatório em produção HTTPS (Modern Web Guidance §1.3):
@@ -121,19 +122,28 @@ export function errorToJsonResponse(error: AppError): NextResponse {
 
 /**
  * Lê e valida JSON de corpo de requisição com Zod na fronteira HTTP.
+ * O teto de bytes (`options.maxBytes`, padrão 1 MB) é checado ANTES do parse/leitura:
+ * `Content-Length` acima do limite → `413 PAYLOAD_TOO_LARGE` sem consumir o corpo.
+ *
+ * @param request Requisição HTTP de entrada.
+ * @param schema Schema Zod do contrato do endpoint.
+ * @param options Opcional: `maxBytes` para endpoints com teto próprio.
+ * @returns Dados validados, `413 PAYLOAD_TOO_LARGE` acima do teto ou `400 VALIDATION_ERROR` (JSON inválido/schema).
+ * @example
+ * const body = await parseJsonBody(request, contactFormSchema);
+ * if (!body.ok) return errorToJsonResponse(body.error);
  */
 export async function parseJsonBody<T>(
   request: NextRequest,
   schema: z.ZodType<T>,
+  options?: { readonly maxBytes?: number },
 ): Promise<Result<T, AppError>> {
-  let raw: unknown;
-  try {
-    raw = await request.json();
-  } catch {
-    return err(createAppError("VALIDATION_ERROR", 400, "auth.errors.invalidRequest"));
+  const rawRes = await readJsonWithLimit(request, options?.maxBytes ?? MAX_JSON_BODY_BYTES);
+  if (!rawRes.ok) {
+    return err(rawRes.error);
   }
 
-  const parsed = schema.safeParse(raw);
+  const parsed = schema.safeParse(rawRes.data);
   if (!parsed.success) {
     return err(
       createAppError("VALIDATION_ERROR", 400, "auth.errors.validationFailed", {

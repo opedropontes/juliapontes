@@ -8,11 +8,12 @@ import {
   getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function PATCH(
+export const PATCH = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ userId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -33,4 +34,4 @@ export async function PATCH(
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-}
+});

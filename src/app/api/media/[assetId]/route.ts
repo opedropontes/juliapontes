@@ -1,13 +1,29 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminContainer } from "@/application/admin/container";
-import { errorToJsonResponse } from "@/infrastructure/http/auth-http";
+import {
+  enforcePublicRateLimit,
+  PUBLIC_RATE_LIMITS,
+} from "@/application/security/public-rate-limits";
+import {
+  errorToJsonResponse,
+  extractRequestContext,
+  getServerSessionActor,
+} from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const SESSION_COOKIE_NAMES = ["jp_session", "__Host-jp_session"] as const;
+// Cache curto e privado (issue #40): permite revogar/publicar sem esperar 1 ano de cache imutável.
+const PUBLIC_MEDIA_CACHE_CONTROL = "private, max-age=300";
 
-export async function GET(
+function hasSessionCookie(request: NextRequest): boolean {
+  return SESSION_COOKIE_NAMES.some((name) => request.cookies.get(name) !== undefined);
+}
+
+export const GET = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ assetId: string }> },
-) {
+) => {
   const { assetId } = await context.params;
   if (!UUID_REGEX.test(assetId)) {
     return NextResponse.json({ error: { code: "NOT_FOUND" } }, { status: 404 });
@@ -16,7 +32,22 @@ export async function GET(
   const container = createAdminContainer();
   if (!container.ok) return errorToJsonResponse(container.error);
 
-  const res = await container.data.adminService.getPublicMediaAssetBytes(assetId);
+  const rateLimit = await enforcePublicRateLimit(container.data.rateLimiter, {
+    rule: PUBLIC_RATE_LIMITS.publicMedia,
+    subject: { clientIp: extractRequestContext(request).clientIp },
+  });
+  if (!rateLimit.ok) return errorToJsonResponse(rateLimit.error);
+
+  let res = await container.data.adminService.getPublicMediaAssetBytes(assetId);
+  // Preview do Estúdio Administrativo: gestor de mídia autenticado pode ler asset ainda não publicado.
+  // Asset soft-deleted continua 404 dentro de getMediaAssetBytesForManager.
+  if (!res.ok && res.error.httpStatus === 404 && hasSessionCookie(request)) {
+    const { actor } = await getServerSessionActor();
+    if (actor) {
+      const managerRes = await container.data.adminService.getMediaAssetBytesForManager(actor, assetId);
+      if (managerRes.ok) res = managerRes;
+    }
+  }
   if (!res.ok) return errorToJsonResponse(res.error);
 
   const totalLength = res.data.bytes.byteLength;
@@ -24,7 +55,7 @@ export async function GET(
   const baseHeaders: Record<string, string> = {
     "Content-Type": res.data.mimeType,
     "Content-Disposition": `inline; filename="${safeFileName}"`,
-    "Cache-Control": "public, max-age=31536000, immutable",
+    "Cache-Control": PUBLIC_MEDIA_CACHE_CONTROL,
     "Accept-Ranges": "bytes",
     "X-Content-Type-Options": "nosniff",
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -55,7 +86,7 @@ export async function GET(
       ) {
         return new NextResponse(null, {
           status: 416,
-          headers: { "Content-Range": `bytes */${totalLength}` },
+          headers: { "Content-Range": `bytes */${totalLength}`, "Cache-Control": "no-store" },
         });
       }
 
@@ -79,4 +110,4 @@ export async function GET(
       "Content-Length": String(totalLength),
     },
   });
-}
+});

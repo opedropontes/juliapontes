@@ -5,6 +5,7 @@ import { AdminCommercialClient } from "@/components/admin/AdminCommercialClient"
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { assertPermission } from "@/domain/identity/rbac";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
@@ -62,15 +63,13 @@ export default async function AdminCommercialPage({
           initialCommercialRules={overviewRes.data.commercialRules}
           initialCampaigns={overviewRes.data.offerCampaigns}
           initialCoupons={overviewRes.data.coupons}
-          initialStudents={overviewRes.data.students}
-          initialOrders={overviewRes.data.orders}
-          initialContacts={overviewRes.data.contacts}
+          initialStudentsPage={overviewRes.data.students}
+          initialOrdersPage={overviewRes.data.orders}
+          initialContactsPage={overviewRes.data.contacts}
           products={overviewRes.data.products}
         />
       ) : (
-        <EditorialCallout tone="danger" role="alert">
-          Erro ao carregar painel comercial.
-        </EditorialCallout>
+        <ErrorRetryCallout />
       )}
     </AdminStudioShell>
   );

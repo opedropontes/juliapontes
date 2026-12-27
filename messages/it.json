@@ -67,6 +67,14 @@
       "passwordRuleLength": "Almeno 12 caratteri",
       "passwordRuleCase": "Lettere maiuscole e minuscole",
       "passwordRuleNumber": "Almeno un numero",
+      "birthDateLabel": "Data di nascita",
+      "birthDateHint": "Usiamo la tua età solo per rispettare i requisiti legali di protezione dei minori (GDPR).",
+      "minimumAgeNotice": "Devi avere almeno 13 anni per creare un account. I minori di 18 anni necessitano del consenso di un responsabile legale.",
+      "guardianLegend": "Consenso del responsabile legale",
+      "guardianHint": "Poiché hai meno di 18 anni, indica il nome e l'e-mail del responsabile legale che acconsente alla registrazione (GDPR, art. 8).",
+      "guardianNameLabel": "Nome e cognome del responsabile",
+      "guardianEmailLabel": "E-mail del responsabile",
+      "guardianConsentLabel": "Dichiaro di essere il responsabile legale e autorizzo la registrazione di questa persona sulla piattaforma.",
       "termsLabel": "Ho letto e accetto i Termini di Utilizzo e l'Informativa sulla Privacy.",
       "marketingLabel": "Desidero ricevere novità, articoli e avvisi di nuovi corsi via e-mail (facoltativo).",
       "submit": "Crea account",
@@ -195,7 +203,10 @@
       "googleFailed": "Impossibile completare l'accesso con Google ora. Riprova.",
       "googleEmailUnverified": "Il tuo account Google deve avere un indirizzo e-mail verificato.",
       "reauthRequired": "Inserisci la tua password attuale per confermare questa operazione.",
-      "invalidDeleteConfirmation": "Digita ELIMINA nel campo di conferma per procedere."
+      "invalidDeleteConfirmation": "Digita ELIMINA nel campo di conferma per procedere.",
+      "invalidBirthDate": "Inserisci una data di nascita valida.",
+      "minimumAgeRequired": "Devi avere almeno 13 anni per creare un account.",
+      "guardianConsentRequired": "Per i minori di 18 anni, la registrazione richiede il consenso di un responsabile legale."
     }
   },
   "footer": {
@@ -470,7 +481,30 @@
   "errors": {
     "generic": "Non è stato possibile completare la richiesta in questo momento. Riprova tra poco.",
     "invalidEnv": "Configurazione di sistema incompleta.",
-    "unavailable": "Servizio temporaneamente non disponibile."
+    "unavailable": "Servizio temporaneamente non disponibile.",
+    "retry": "Riprova",
+    "retrying": "Nuovo tentativo…",
+    "loadFailedTitle": "Impossibile caricare i dati",
+    "loadFailedBody": "Riprova tra qualche istante. Nulla di ciò che hai salvato è andato perso."
+  },
+  "errorPage": {
+    "eyebrow": "Errore imprevisto",
+    "title": "Qualcosa non è andato come previsto",
+    "body": "Non è stato possibile mostrare questa pagina ora. Riprova; se il problema persiste, torna alla pagina iniziale.",
+    "homeCta": "Torna alla pagina iniziale",
+    "digestLabel": "Riferimento tecnico: {code}"
+  },
+  "notFound": {
+    "eyebrow": "Errore 404",
+    "title": "Pagina non trovata",
+    "body": "L'indirizzo che hai aperto non esiste o è stato spostato. Scegli uno dei percorsi qui sotto per continuare.",
+    "homeCta": "Vai alla pagina iniziale",
+    "blogCta": "Leggi il blog",
+    "catalogCta": "Vedi corsi e materiali",
+    "contactCta": "Scrivere a Júlia"
+  },
+  "loading": {
+    "label": "Caricamento contenuti…"
   },
   "forms": {
     "validation": {
@@ -483,7 +517,11 @@
       "cpfCnpjInvalid": "Inserisci un CPF (11 cifre) o CNPJ (14 cifre) valido.",
       "phoneInvalid": "Inserisci un numero di telefono valido con prefisso (es.: (11) 98888-7777).",
       "commentInvalid": "Scrivi la tua domanda con almeno 2 caratteri.",
-      "termsRequired": "Per creare l'account, seleziona la casella qui sopra confermando di accettare i Termini di Utilizzo e l'Informativa sulla Privacy."
+      "termsRequired": "Per creare l'account, seleziona la casella qui sopra confermando di accettare i Termini di Utilizzo e l'Informativa sulla Privacy.",
+      "birthDateInvalid": "Inserisci una data di nascita valida (giorno, mese e anno).",
+      "guardianNameInvalid": "Inserisci il nome completo del responsabile legale.",
+      "guardianEmailInvalid": "Inserisci un'e-mail valida del responsabile legale.",
+      "guardianConsentRequired": "Seleziona la dichiarazione di consenso del responsabile legale per continuare."
     }
   },
   "lms": {
@@ -1559,8 +1597,11 @@
       "orderStatus": {
         "PAID": "Pagato",
         "PENDING": "In attesa",
+        "FAILED": "Fallito",
         "OVERDUE": "Scaduto",
         "REFUNDED": "Rimborsato",
+        "CHARGEBACK": "Chargeback",
+        "CANCELED": "Annullato",
         "CANCELLED": "Annullato"
       },
       "entitlementStatus": {

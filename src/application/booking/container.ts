@@ -11,6 +11,7 @@ import { createAppError, err, ok, type AppError, type Result } from "@/domain/sh
 import { GoogleCalendarAdapter } from "@/infrastructure/booking/google-calendar.adapter";
 import { PgBookingRepository } from "@/infrastructure/booking/pg-booking.repository";
 import { CompositeVideoMeetingAdapter } from "@/infrastructure/booking/zoom-meeting.adapter";
+import { PgCatalogBillingRepository } from "@/infrastructure/billing/pg-catalog-billing.repository";
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 
@@ -78,6 +79,8 @@ export function createBookingContainer(
     repo,
     videoMeetingPort,
     emailPort,
+    billingEmailPort: emailPort,
+    orderPaidNotifications: new PgCatalogBillingRepository(env.DATABASE_URL),
     clock,
     appUrl: effectiveAppUrl,
     defaultPolicy,

@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { CatalogBillingService } from "@/application/billing/catalog-billing.service";
+import { OutboxProcessorService } from "@/application/notifications/outbox-processor.service";
+import type { OutboxJobRecord } from "@/domain/booking/types";
 import { isValidCpfOrCnpj, stripDocumentDigits } from "@/domain/billing/cpf-cnpj";
+import {
+  buildOrderPaidEmailDedupeKey,
+  buildOrderPaidEmailPayload,
+  ORDER_PAID_EMAIL_KIND,
+} from "@/domain/billing/order-paid-email";
 import {
   canTransitionOrder,
   canTransitionSubscription,
@@ -23,12 +30,17 @@ import type {
   OrderRecord,
 } from "@/domain/catalog/types";
 import type { AuthenticatedActor } from "@/domain/identity/types";
+import type { BookingRepositoryPort, VideoMeetingPort } from "@/domain/ports/booking.ports";
 import type {
+  BillingNotificationEmailPort,
   CatalogBillingRepositoryPort,
+  OrderPaidNotificationContext,
+  OrderPaidNotificationPort,
   PaymentGatewayPort,
 } from "@/domain/ports/billing.ports";
 import { createAppError, err, ok } from "@/domain/shared/result";
 import { AsaasPaymentAdapter } from "@/infrastructure/billing/asaas-payment.adapter";
+import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
 
 const BASE_NOW = new Date("2026-12-26T12:00:00.000Z");
 
@@ -83,6 +95,10 @@ const SAMPLE_ACTOR: AuthenticatedActor = {
     role: "STUDENT",
     preferredLocale: "pt",
     phone: null,
+    birthDate: null,
+    guardianName: null,
+    guardianEmail: null,
+    guardianConsentAt: null,
     acceptedTermsAt: BASE_NOW,
     marketingConsentAt: null,
     anonymizedAt: null,
@@ -503,6 +519,223 @@ describe("CatalogBillingService — rollback em falha de gateway e reconciliaç�
     if (!blockedMethod.ok) {
       expect(blockedMethod.error.httpStatus).toBe(422);
       expect(blockedMethod.error.messageKey).toBe("billing.errors.paymentMethodNotAllowed");
+    }
+  });
+});
+
+describe("E-mail pós-pagamento no outbox (ORDER_PAID)", () => {
+  const ORDER_ID = "01950500-0000-7000-8000-0000000000bb";
+  const JOB_ID = "01950500-0000-7000-8000-0000000000aa";
+
+  const CONTEXT: OrderPaidNotificationContext = {
+    orderId: ORDER_ID,
+    userId: SAMPLE_ACTOR.user.id,
+    toEmail: SAMPLE_ACTOR.user.email,
+    recipientName: SAMPLE_ACTOR.user.name,
+    locale: "pt",
+    productTitle: SAMPLE_PRODUCT.title,
+    productType: SAMPLE_PRODUCT.productType,
+    totalCents: 49_700,
+    paymentMethod: "PIX",
+    installments: 1,
+    paidAt: BASE_NOW,
+  };
+
+  function createOutboxStack(
+    options: {
+      readonly context?: OrderPaidNotificationContext | null;
+      readonly emailFails?: boolean;
+      readonly payloadJson?: Readonly<Record<string, unknown>>;
+    } = {},
+  ) {
+    const job: OutboxJobRecord = {
+      id: JOB_ID,
+      jobType: "SEND_EMAIL",
+      dedupeKey: buildOrderPaidEmailDedupeKey(ORDER_ID),
+      payloadJson:
+        options.payloadJson ?? buildOrderPaidEmailPayload({ orderId: ORDER_ID, locale: "pt" }),
+      status: "RUNNING",
+      attempts: 1,
+      maxAttempts: 5,
+      nextRunAt: BASE_NOW,
+      lastError: null,
+      lockedAt: BASE_NOW,
+      completedAt: null,
+      createdAt: BASE_NOW,
+      updatedAt: BASE_NOW,
+    };
+    const repo = {
+      claimDueOutboxJobs: vi.fn().mockResolvedValue([job]),
+      markOutboxJobCompleted: vi.fn().mockResolvedValue(undefined),
+      markOutboxJobFailed: vi.fn().mockResolvedValue(undefined),
+    };
+    const sendOrderPaidEmail = vi.fn().mockResolvedValue(
+      options.emailFails
+        ? err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"))
+        : ok(undefined),
+    );
+    const orderPaidNotifications: OrderPaidNotificationPort = {
+      findOrderPaidNotificationContext: vi
+        .fn()
+        .mockResolvedValue(options.context === undefined ? CONTEXT : options.context),
+    };
+    const billingEmailPort: BillingNotificationEmailPort = { sendOrderPaidEmail };
+
+    const processor = new OutboxProcessorService({
+      repo: repo as unknown as BookingRepositoryPort,
+      videoMeetingPort: {} as unknown as VideoMeetingPort,
+      emailPort: { sendBookingEmail: vi.fn() },
+      billingEmailPort,
+      orderPaidNotifications,
+      clock: { now: () => BASE_NOW },
+      appUrl: "http://localhost:3001",
+      defaultPolicy: {
+        defaultMeetingProvider: "ZOOM",
+        rescheduleMinHours: 24,
+        minLeadHours: 6,
+        fallbackMeetingUrl: null,
+      },
+    });
+
+    return { processor, repo, sendOrderPaidEmail, orderPaidNotifications };
+  }
+
+  it("gera dedupe_key determinística por pedido e payload ORDER_PAID canônico", () => {
+    expect(ORDER_PAID_EMAIL_KIND).toBe("ORDER_PAID");
+    expect(buildOrderPaidEmailDedupeKey(ORDER_ID)).toBe(`email:ORDER_PAID:${ORDER_ID}`);
+    expect(buildOrderPaidEmailDedupeKey(ORDER_ID)).toBe(buildOrderPaidEmailDedupeKey(ORDER_ID));
+    expect(buildOrderPaidEmailDedupeKey("outro-pedido")).not.toBe(
+      buildOrderPaidEmailDedupeKey(ORDER_ID),
+    );
+    expect(buildOrderPaidEmailPayload({ orderId: ORDER_ID, locale: "it" })).toEqual({
+      kind: "ORDER_PAID",
+      orderId: ORDER_ID,
+      locale: "it",
+    });
+  });
+
+  it("processa SEND_EMAIL ORDER_PAID enviando o e-mail de acesso e conclui o job", async () => {
+    const { processor, repo, sendOrderPaidEmail } = createOutboxStack();
+
+    const summary = await processor.processPendingJobs(5);
+
+    expect(summary).toEqual({ claimed: 1, completed: 1, failed: 0 });
+    expect(sendOrderPaidEmail).toHaveBeenCalledTimes(1);
+    expect(sendOrderPaidEmail).toHaveBeenCalledWith({
+      toEmail: CONTEXT.toEmail,
+      recipientName: CONTEXT.recipientName,
+      locale: "pt",
+      productTitle: SAMPLE_PRODUCT.title,
+      totalCents: 49_700,
+      paymentMethod: "PIX",
+      installments: 1,
+      accessUrl: "http://localhost:3001/pt/conta",
+    });
+    expect(repo.markOutboxJobCompleted).toHaveBeenCalledWith(JOB_ID, BASE_NOW);
+    expect(repo.markOutboxJobFailed).not.toHaveBeenCalled();
+  });
+
+  it("não envia e conclui sem erro quando o pedido já não está PAID (contexto ausente)", async () => {
+    const { processor, repo, sendOrderPaidEmail } = createOutboxStack({ context: null });
+
+    const summary = await processor.processPendingJobs(5);
+
+    expect(summary).toEqual({ claimed: 1, completed: 1, failed: 0 });
+    expect(sendOrderPaidEmail).not.toHaveBeenCalled();
+    expect(repo.markOutboxJobCompleted).toHaveBeenCalledWith(JOB_ID, BASE_NOW);
+    expect(repo.markOutboxJobFailed).not.toHaveBeenCalled();
+  });
+
+  it("mantém o job para retry com backoff quando o provedor de e-mail falha", async () => {
+    const { processor, repo, sendOrderPaidEmail } = createOutboxStack({ emailFails: true });
+
+    const summary = await processor.processPendingJobs(5);
+
+    expect(summary).toEqual({ claimed: 1, completed: 0, failed: 1 });
+    expect(sendOrderPaidEmail).toHaveBeenCalledTimes(1);
+    expect(repo.markOutboxJobCompleted).not.toHaveBeenCalled();
+    expect(repo.markOutboxJobFailed).toHaveBeenCalledWith({
+      jobId: JOB_ID,
+      attempts: 1,
+      maxAttempts: 5,
+      errorMessage: expect.stringContaining("ORDER_PAID"),
+      nextRunAt: expect.any(Date),
+    });
+  });
+
+  it("marca como falha job ORDER_PAID sem orderId no payload", async () => {
+    const { processor, repo, sendOrderPaidEmail } = createOutboxStack({
+      payloadJson: { kind: "ORDER_PAID" },
+    });
+
+    const summary = await processor.processPendingJobs(5);
+
+    expect(summary).toEqual({ claimed: 1, completed: 0, failed: 1 });
+    expect(sendOrderPaidEmail).not.toHaveBeenCalled();
+    expect(repo.markOutboxJobCompleted).not.toHaveBeenCalled();
+    expect(repo.markOutboxJobFailed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        jobId: JOB_ID,
+        errorMessage: expect.stringContaining("orderId"),
+      }),
+    );
+  });
+
+  it("monta o e-mail bilíngue de pagamento confirmado no ResendEmailAdapter (dev ok, produção fail-closed)", async () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    try {
+      const devAdapter = new ResendEmailAdapter({
+        apiKey: undefined,
+        fromAddress: "Júlia Pontes <noreply@juliapontes.test>",
+        isProductionHttps: false,
+      });
+      const emailInput = {
+        toEmail: CONTEXT.toEmail,
+        recipientName: CONTEXT.recipientName,
+        productTitle: CONTEXT.productTitle,
+        totalCents: 56_000,
+      };
+
+      const ptRes = await devAdapter.sendOrderPaidEmail({
+        ...emailInput,
+        locale: "pt",
+        paymentMethod: "PIX",
+        installments: 1,
+        accessUrl: "http://localhost:3001/pt/conta",
+      });
+      const itRes = await devAdapter.sendOrderPaidEmail({
+        ...emailInput,
+        locale: "it",
+        paymentMethod: "CREDIT_CARD",
+        installments: 3,
+        accessUrl: "http://localhost:3001/it/conta",
+      });
+
+      expect(ptRes.ok).toBe(true);
+      expect(itRes.ok).toBe(true);
+      expect(infoSpy).toHaveBeenCalledWith(
+        "[email:dev:billing] Link gerado: http://localhost:3001/pt/conta",
+      );
+      expect(infoSpy).toHaveBeenCalledWith(
+        "[email:dev:billing] Link gerado: http://localhost:3001/it/conta",
+      );
+
+      const prodAdapter = new ResendEmailAdapter({
+        apiKey: undefined,
+        fromAddress: "Júlia Pontes <noreply@juliapontes.test>",
+        isProductionHttps: true,
+      });
+      const prodRes = await prodAdapter.sendOrderPaidEmail({
+        ...emailInput,
+        locale: "pt",
+        paymentMethod: "PIX",
+        installments: 1,
+        accessUrl: "https://app.juliapontes.com.br/pt/conta",
+      });
+      expect(prodRes.ok).toBe(false);
+      if (!prodRes.ok) expect(prodRes.error.code).toBe("EXTERNAL_PROVIDER_ERROR");
+    } finally {
+      infoSpy.mockRestore();
     }
   });
 });

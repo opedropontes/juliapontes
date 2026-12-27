@@ -1,14 +1,18 @@
-import { parseEnv, resolveEffectiveAppUrl, type AppEnv } from "@/application/env";
+import { parseEnv, resolveCryptoSecrets, resolveEffectiveAppUrl, type AppEnv } from "@/application/env";
 import { LmsService } from "@/application/lms/lms.service";
+import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { PgLmsRepository } from "@/infrastructure/lms/pg-lms.repository";
 import { PdfLibAdapter } from "@/infrastructure/pdf/pdf-lib.adapter";
+import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 import { CloudflareR2StorageAdapter } from "@/infrastructure/storage/r2-storage.adapter";
 
 export interface LmsRuntimeContainer {
   readonly env: AppEnv;
   readonly lmsService: LmsService;
   readonly isProductionHttps: boolean;
+  readonly rateLimiter: RateLimiterPort;
 }
 
 /**
@@ -28,8 +32,12 @@ export function createLmsContainer(
 
   const isProductionHttps = env.NODE_ENV === "production" && env.APP_URL.startsWith("https://");
   const effectiveAppUrl = resolveEffectiveAppUrl(env.APP_URL, options?.requestOrigin);
+  const secretsResult = resolveCryptoSecrets(env);
+  if (!secretsResult.ok) return secretsResult;
 
   const repo = new PgLmsRepository(env.DATABASE_URL);
+  const cipher = new AesSecretCipherAdapter(secretsResult.data);
+  const rateLimiter = new PgRateLimiterAdapter(env.DATABASE_URL, cipher);
   const storage = new CloudflareR2StorageAdapter({
     accountId: env.R2_ACCOUNT_ID,
     accessKeyId: env.R2_ACCESS_KEY_ID,
@@ -52,6 +60,7 @@ export function createLmsContainer(
       env,
       lmsService,
       isProductionHttps,
+      rateLimiter,
     }),
   );
 }

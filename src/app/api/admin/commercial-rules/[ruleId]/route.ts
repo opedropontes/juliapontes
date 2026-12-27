@@ -10,13 +10,14 @@ import {
   getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 const ruleIdSchema = z.string().uuid();
 
-export async function PUT(
+export const PUT = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ ruleId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -40,12 +41,12 @@ export async function PUT(
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json({ rule: res.data }, { headers: { "Cache-Control": "no-store" } });
-}
+});
 
-export async function DELETE(
+export const DELETE = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ ruleId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -66,4 +67,4 @@ export async function DELETE(
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-}
+});

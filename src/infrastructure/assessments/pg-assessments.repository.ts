@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import type {
   UpsertAssessmentInput,
   UpsertQuestionInput,
@@ -23,6 +23,7 @@ import { restoreSlugCandidate, tombstoneSlug } from "@/domain/shared/soft-delete
 import { generateUuidV7 } from "@/domain/shared/uuid";
 import type { CefrLevel, QuestionDifficulty } from "@/domain/taxonomy/types";
 import { getDb } from "@/infrastructure/db/client";
+import { writeAuditLog } from "@/infrastructure/db/audit-log";
 import {
   assessmentAttempts,
   assessmentEssayAnswers,
@@ -30,6 +31,7 @@ import {
   assessmentRandomRules,
   assessments,
   courses,
+  entitlements,
   entityCategories,
   entityTags,
   moduleItems,
@@ -47,6 +49,31 @@ function isUniqueViolation(error: unknown): boolean {
     (error as { code?: string; cause?: { code?: string } }).code ??
     (error as { cause?: { code?: string } }).cause?.code;
   return code === "23505";
+}
+
+/**
+ * Dissertativa pronta para gravação atômica junto com a conclusão da tentativa.
+ */
+export interface EssayAnswerRowInput {
+  readonly id: string;
+  readonly attemptId: string;
+  readonly questionId: string;
+  readonly userId: string;
+  readonly answerText: string;
+  readonly status: EssayReviewStatus;
+  readonly now: Date;
+}
+
+/**
+ * Entrada da conclusão transacional de tentativa (`completeAttemptWithEssayAnswers`).
+ */
+export interface CompleteAttemptWithEssayAnswersInput {
+  readonly attemptId: string;
+  readonly answers: Readonly<Record<string, string>>;
+  readonly objectiveScorePct: number | null;
+  readonly passed: boolean | null;
+  readonly essayRows: readonly EssayAnswerRowInput[];
+  readonly now: Date;
 }
 
 export class PgAssessmentsRepository {
@@ -203,6 +230,7 @@ export class PgAssessmentsRepository {
         .from(questionBankItems)
         .where(eq(questionBankItems.id, id))
         .limit(1);
+      const isUpdate = Boolean(existing);
 
       if (existing) {
         await tx
@@ -281,6 +309,15 @@ export class PgAssessmentsRepository {
           .values(uniqueTags.map((tagId) => ({ entityType: "QUESTION" as const, entityId: id, tagId })))
           .onConflictDoNothing();
       }
+
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: isUpdate ? "QUESTION_BANK_ITEM_UPDATED" : "QUESTION_BANK_ITEM_CREATED",
+        resourceType: "question_bank_item",
+        resourceId: id,
+        metadataSafe: { questionType: input.questionType, isActive: input.isActive },
+        now,
+      });
     });
 
     const found = await this.findQuestionsByIds([id]);
@@ -288,24 +325,46 @@ export class PgAssessmentsRepository {
     return ok(found[0]);
   }
 
-  async deleteQuestion(id: string): Promise<boolean> {
-    const now = new Date();
-    const [deleted] = await this.db
-      .update(questionBankItems)
-      .set({ deletedAt: now, isActive: false, updatedAt: now })
-      .where(and(eq(questionBankItems.id, id), isNull(questionBankItems.deletedAt)))
-      .returning({ id: questionBankItems.id });
-    return Boolean(deleted);
+  async deleteQuestion(id: string, actorUserId: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const now = new Date();
+      const [deleted] = await tx
+        .update(questionBankItems)
+        .set({ deletedAt: now, isActive: false, updatedAt: now })
+        .where(and(eq(questionBankItems.id, id), isNull(questionBankItems.deletedAt)))
+        .returning({ id: questionBankItems.id });
+      if (!deleted) return false;
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "QUESTION_BANK_ITEM_DELETED",
+        resourceType: "question_bank_item",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
+      return true;
+    });
   }
 
-  async restoreQuestion(id: string): Promise<boolean> {
-    const now = new Date();
-    const [restored] = await this.db
-      .update(questionBankItems)
-      .set({ deletedAt: null, isActive: true, updatedAt: now })
-      .where(eq(questionBankItems.id, id))
-      .returning({ id: questionBankItems.id });
-    return Boolean(restored);
+  async restoreQuestion(id: string, actorUserId: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const now = new Date();
+      const [restored] = await tx
+        .update(questionBankItems)
+        .set({ deletedAt: null, isActive: true, updatedAt: now })
+        .where(eq(questionBankItems.id, id))
+        .returning({ id: questionBankItems.id });
+      if (!restored) return false;
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "QUESTION_BANK_ITEM_RESTORED",
+        resourceType: "question_bank_item",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
+      return true;
+    });
   }
 
   // ==========================================================================
@@ -499,6 +558,7 @@ export class PgAssessmentsRepository {
   async upsertAssessment(
     input: UpsertAssessmentInput,
     now: Date,
+    actorUserId: string,
   ): Promise<Result<AssessmentRecord, AppError>> {
     const id = input.id ?? generateUuidV7(now.getTime());
     const baseTitle = input.titlePt?.trim() || input.titleIt?.trim() || "lista";
@@ -511,6 +571,7 @@ export class PgAssessmentsRepository {
           .from(assessments)
           .where(eq(assessments.id, id))
           .limit(1);
+        const isUpdate = Boolean(existing);
 
         if (existing) {
           await tx
@@ -629,6 +690,15 @@ export class PgAssessmentsRepository {
             )
             .onConflictDoNothing();
         }
+
+        await writeAuditLog(tx, {
+          actorUserId,
+          action: isUpdate ? "ASSESSMENT_UPDATED" : "ASSESSMENT_CREATED",
+          resourceType: "assessment",
+          resourceId: id,
+          metadataSafe: { kind: input.kind, status: input.status },
+          now,
+        });
       });
 
       const saved = await this.findAssessmentById(id);
@@ -642,7 +712,7 @@ export class PgAssessmentsRepository {
     }
   }
 
-  async deleteAssessment(id: string): Promise<boolean> {
+  async deleteAssessment(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: assessments.id, slug: assessments.slug })
@@ -655,11 +725,19 @@ export class PgAssessmentsRepository {
         .update(assessments)
         .set({ slug: tombstoneSlug(row.slug, id), deletedAt: now, updatedAt: now })
         .where(eq(assessments.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "ASSESSMENT_DELETED",
+        resourceType: "assessment",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
       return true;
     });
   }
 
-  async restoreAssessment(id: string): Promise<boolean> {
+  async restoreAssessment(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: assessments.id, slug: assessments.slug })
@@ -679,6 +757,14 @@ export class PgAssessmentsRepository {
         .update(assessments)
         .set({ slug: finalSlug, deletedAt: null, updatedAt: now })
         .where(eq(assessments.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "ASSESSMENT_RESTORED",
+        resourceType: "assessment",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
       return true;
     });
   }
@@ -686,6 +772,52 @@ export class PgAssessmentsRepository {
   // ==========================================================================
   // Execução, Tentativas & Fila de Correção de Dissertativas
   // ==========================================================================
+
+  /**
+   * Resolve o produto do curso informado (relação 1:1 `courses.product_id`).
+   *
+   * @param courseId UUID do curso vindo do cliente.
+   * @returns `productId` do produto não soft-deleted ou `null` se o curso não existir.
+   *
+   * @example
+   * const productId = await repo.findCourseProductId("01950900-0000-7000-8000-000000000120");
+   */
+  async findCourseProductId(courseId: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ productId: courses.productId })
+      .from(courses)
+      .innerJoin(products, eq(courses.productId, products.id))
+      .where(and(eq(courses.id, courseId), isNull(products.deletedAt)))
+      .limit(1);
+    return row?.productId ?? null;
+  }
+
+  /**
+   * Verifica se o usuário tem `Entitlement` ativo para o produto (fonte única de autorização).
+   *
+   * @param userId UUID do usuário autenticado.
+   * @param productId UUID do produto do curso.
+   * @param now Instante da verificação (comparado com `expires_at`).
+   * @returns `true` se existir entitlement `ACTIVE` sem expiração ou com `expires_at > now`.
+   *
+   * @example
+   * const entitled = await repo.hasActiveProductEntitlement(userId, productId, new Date());
+   */
+  async hasActiveProductEntitlement(userId: string, productId: string, now: Date): Promise<boolean> {
+    const rows = await this.db
+      .select({ id: entitlements.id })
+      .from(entitlements)
+      .where(
+        and(
+          eq(entitlements.userId, userId),
+          eq(entitlements.productId, productId),
+          eq(entitlements.status, "ACTIVE"),
+          or(isNull(entitlements.expiresAt), gt(entitlements.expiresAt, now)),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
 
   async createAttempt(input: {
     readonly id: string;
@@ -717,50 +849,46 @@ export class PgAssessmentsRepository {
     return row ?? null;
   }
 
-  async completeAttempt(input: {
-    readonly attemptId: string;
-    readonly answers: Readonly<Record<string, string>>;
-    readonly objectiveScorePct: number | null;
-    readonly passed: boolean | null;
-    readonly now: Date;
-  }): Promise<void> {
-    await this.db
-      .update(assessmentAttempts)
-      .set({
-        answersJson: input.answers,
-        objectiveScorePct: input.objectiveScorePct,
-        passed: input.passed,
-        submittedAt: input.now,
-      })
-      .where(eq(assessmentAttempts.id, input.attemptId));
-  }
+  /**
+   * Conclui a tentativa (nota, aprovação, respostas) e grava as dissertativas na MESMA
+   * transação PostgreSQL: falha na 2ª escrita reverte a conclusão (juliapontes#35).
+   *
+   * @param input Dados da conclusão + linhas de dissertativas (`CompleteAttemptWithEssayAnswersInput`).
+   * @returns Nada — a operação é atômica (tudo ou nada).
+   * @throws Propaga o erro do PostgreSQL após o rollback automático da transação.
+   *
+   * @example
+   * await repo.completeAttemptWithEssayAnswers({ attemptId, answers, objectiveScorePct, passed, essayRows, now });
+   */
+  async completeAttemptWithEssayAnswers(input: CompleteAttemptWithEssayAnswersInput): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(assessmentAttempts)
+        .set({
+          answersJson: input.answers,
+          objectiveScorePct: input.objectiveScorePct,
+          passed: input.passed,
+          submittedAt: input.now,
+        })
+        .where(eq(assessmentAttempts.id, input.attemptId));
 
-  async insertEssayAnswers(
-    rows: readonly {
-      readonly id: string;
-      readonly attemptId: string;
-      readonly questionId: string;
-      readonly userId: string;
-      readonly answerText: string;
-      readonly status: EssayReviewStatus;
-      readonly now: Date;
-    }[],
-  ): Promise<void> {
-    if (rows.length === 0) return;
-    await this.db
-      .insert(assessmentEssayAnswers)
-      .values(
-        rows.map((r) => ({
-          id: r.id,
-          attemptId: r.attemptId,
-          questionId: r.questionId,
-          userId: r.userId,
-          answerText: r.answerText,
-          status: r.status,
-          createdAt: r.now,
-        })),
-      )
-      .onConflictDoNothing();
+      if (input.essayRows.length === 0) return;
+
+      await tx
+        .insert(assessmentEssayAnswers)
+        .values(
+          input.essayRows.map((r) => ({
+            id: r.id,
+            attemptId: r.attemptId,
+            questionId: r.questionId,
+            userId: r.userId,
+            answerText: r.answerText,
+            status: r.status,
+            createdAt: r.now,
+          })),
+        )
+        .onConflictDoNothing();
+    });
   }
 
   async listEssayQueue(): Promise<readonly AdminEssayQueueItem[]> {
@@ -812,17 +940,28 @@ export class PgAssessmentsRepository {
     readonly graderUserId: string;
     readonly now: Date;
   }): Promise<boolean> {
-    const [updated] = await this.db
-      .update(assessmentEssayAnswers)
-      .set({
-        status: "GRADED",
-        grade: input.grade,
-        teacherFeedbackText: input.teacherFeedbackText,
-        gradedByUserId: input.graderUserId,
-        gradedAt: input.now,
-      })
-      .where(eq(assessmentEssayAnswers.id, input.answerId))
-      .returning({ id: assessmentEssayAnswers.id });
-    return Boolean(updated);
+    return this.db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(assessmentEssayAnswers)
+        .set({
+          status: "GRADED",
+          grade: input.grade,
+          teacherFeedbackText: input.teacherFeedbackText,
+          gradedByUserId: input.graderUserId,
+          gradedAt: input.now,
+        })
+        .where(eq(assessmentEssayAnswers.id, input.answerId))
+        .returning({ id: assessmentEssayAnswers.id });
+      if (!updated) return false;
+      await writeAuditLog(tx, {
+        actorUserId: input.graderUserId,
+        action: "ASSESSMENT_ESSAY_GRADED",
+        resourceType: "assessment_essay_answer",
+        resourceId: input.answerId,
+        metadataSafe: { hasGrade: Boolean(input.grade) },
+        now: input.now,
+      });
+      return true;
+    });
   }
 }

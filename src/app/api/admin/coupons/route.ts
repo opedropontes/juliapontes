@@ -8,20 +8,21 @@ import {
   getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function GET(request: NextRequest) {
+export const GET = withRouteHandler(async (request: NextRequest) => {
   const { actor } = await getServerSessionActor();
-  const locale = request.nextUrl.searchParams.get("locale") === "it" ? "it" : "pt";
+  const includeDeleted = request.nextUrl.searchParams.get("includeDeleted") === "1";
   const container = createAdminContainer();
   if (!container.ok) return errorToJsonResponse(container.error);
 
-  const res = await container.data.adminService.getCommercialOverview(actor, locale);
+  const res = await container.data.adminService.listCoupons(actor, includeDeleted);
   if (!res.ok) return errorToJsonResponse(res.error);
 
-  return NextResponse.json({ coupons: res.data.coupons }, { headers: { "Cache-Control": "no-store" } });
-}
+  return NextResponse.json({ coupons: res.data }, { headers: { "Cache-Control": "no-store" } });
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -43,4 +44,4 @@ export async function POST(request: NextRequest) {
     { coupon: res.data },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

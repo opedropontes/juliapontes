@@ -67,6 +67,14 @@
       "passwordRuleLength": "Pelo menos 12 caracteres",
       "passwordRuleCase": "Letras maiúsculas e minúsculas",
       "passwordRuleNumber": "Pelo menos um número",
+      "birthDateLabel": "Data de nascimento",
+      "birthDateHint": "Usamos sua idade apenas para cumprir os requisitos legais de proteção de menores (LGPD).",
+      "minimumAgeNotice": "É necessário ter pelo menos 13 anos para criar uma conta. Menores de 18 anos precisam do consentimento de um responsável legal.",
+      "guardianLegend": "Consentimento de responsável legal",
+      "guardianHint": "Como você tem menos de 18 anos, informe o nome e o e-mail do responsável legal que concorda com o cadastro (LGPD, art. 14).",
+      "guardianNameLabel": "Nome completo do responsável",
+      "guardianEmailLabel": "E-mail do responsável",
+      "guardianConsentLabel": "Declaro que sou o responsável legal e autorizo o cadastro desta pessoa na plataforma.",
       "termsLabel": "Li e concordo com os Termos de Uso e a Política de Privacidade.",
       "marketingLabel": "Quero receber novidades, artigos e avisos de novas turmas por e-mail (opcional).",
       "submit": "Criar conta",
@@ -195,7 +203,10 @@
       "googleFailed": "Não foi possível concluir o acesso com Google agora. Tente novamente.",
       "googleEmailUnverified": "Sua conta Google precisa ter um endereço de e-mail confirmado.",
       "reauthRequired": "Informe sua senha atual para confirmar esta operação.",
-      "invalidDeleteConfirmation": "Digite EXCLUIR no campo de confirmação para prosseguir."
+      "invalidDeleteConfirmation": "Digite EXCLUIR no campo de confirmação para prosseguir.",
+      "invalidBirthDate": "Informe uma data de nascimento válida.",
+      "minimumAgeRequired": "É necessário ter pelo menos 13 anos para criar uma conta.",
+      "guardianConsentRequired": "Para menores de 18 anos, o cadastro exige o consentimento de um responsável legal."
     }
   },
   "footer": {
@@ -470,7 +481,30 @@
   "errors": {
     "generic": "Não foi possível concluir sua solicitação agora. Tente novamente em instantes.",
     "invalidEnv": "Configuração do sistema incompleta.",
-    "unavailable": "Serviço temporariamente indisponível."
+    "unavailable": "Serviço temporariamente indisponível.",
+    "retry": "Tentar novamente",
+    "retrying": "Tentando novamente…",
+    "loadFailedTitle": "Não foi possível carregar os dados",
+    "loadFailedBody": "Tente novamente em instantes. Nada do que você já salvou foi perdido."
+  },
+  "errorPage": {
+    "eyebrow": "Erro inesperado",
+    "title": "Algo não saiu como esperado",
+    "body": "Não foi possível exibir esta página agora. Tente novamente; se o problema continuar, volte à página inicial.",
+    "homeCta": "Voltar à página inicial",
+    "digestLabel": "Referência técnica: {code}"
+  },
+  "notFound": {
+    "eyebrow": "Erro 404",
+    "title": "Página não encontrada",
+    "body": "O endereço que você abriu não existe ou foi movido. Escolha um dos caminhos abaixo para continuar.",
+    "homeCta": "Ir para a página inicial",
+    "blogCta": "Ler o blog",
+    "catalogCta": "Ver cursos e materiais",
+    "contactCta": "Falar com a Júlia"
+  },
+  "loading": {
+    "label": "Carregando conteúdo…"
   },
   "forms": {
     "validation": {
@@ -483,7 +517,11 @@
       "cpfCnpjInvalid": "Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.",
       "phoneInvalid": "Informe um telefone válido com DDD (ex.: (11) 98888-7777).",
       "commentInvalid": "Escreva sua dúvida com pelo menos 2 caracteres.",
-      "termsRequired": "Para criar sua conta, marque a opção acima confirmando que concorda com os Termos de Uso e a Política de Privacidade."
+      "termsRequired": "Para criar sua conta, marque a opção acima confirmando que concorda com os Termos de Uso e a Política de Privacidade.",
+      "birthDateInvalid": "Informe uma data de nascimento válida (dia, mês e ano).",
+      "guardianNameInvalid": "Informe o nome completo do responsável legal.",
+      "guardianEmailInvalid": "Informe um e-mail válido do responsável legal.",
+      "guardianConsentRequired": "Marque a declaração de consentimento do responsável legal para continuar."
     }
   },
   "lms": {
@@ -1559,8 +1597,11 @@
       "orderStatus": {
         "PAID": "Pago",
         "PENDING": "Pendente",
+        "FAILED": "Falhou",
         "OVERDUE": "Vencido",
         "REFUNDED": "Estornado",
+        "CHARGEBACK": "Chargeback",
+        "CANCELED": "Cancelado",
         "CANCELLED": "Cancelado"
       },
       "entitlementStatus": {

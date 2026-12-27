@@ -3,12 +3,13 @@ import { assertPermission } from "@/domain/identity/rbac";
 import { validateStockMediaUrl } from "@/domain/media/media-security";
 import { createAppError } from "@/domain/shared/result";
 import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 /**
  * Proxy autenticado de miniatura para o modal de bancos royalty-free, mantendo a CSP
  * estrita (`img-src 'self'`) mesmo durante a busca administrativa (ADR-0008).
  */
-export async function GET(request: NextRequest) {
+export const GET = withRouteHandler(async (request: NextRequest) => {
   const { actor } = await getServerSessionActor();
   const auth = assertPermission(actor, "content:manage_media");
   if (!auth.ok) return errorToJsonResponse(auth.error);
@@ -48,4 +49,4 @@ export async function GET(request: NextRequest) {
       createAppError("EXTERNAL_PROVIDER_ERROR", 502, "adminStudio.errors.mediaDownloadFailed"),
     );
   }
-}
+});

@@ -1,17 +1,22 @@
 import type {
   AdminAuditLogRecord,
+  AdminAuditLogsQuery,
   AdminBlogPostRecord,
   AdminCohortSummary,
   AdminCommentModerationItem,
   AdminCommercialRuleRecord,
   AdminContactMessageRecord,
+  AdminContactMessagesQuery,
   AdminCouponRecord,
   AdminDashboardSnapshot,
   AdminFreeResourceRecord,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
+  AdminOrdersQuery,
+  AdminPagedResult,
   AdminProductCourseSummary,
   AdminStudentRecord,
+  AdminStudentsQuery,
   AdminSubmissionQueueItem,
   CommentModerationStatus,
   MediaAssetKind,
@@ -212,6 +217,11 @@ export interface AdminRepositoryPort {
   // Biblioteca de mídia
   listMediaAssets(limit?: number, includeDeleted?: boolean): Promise<readonly MediaAssetRecord[]>;
   findMediaAssetById(assetId: string): Promise<MediaAssetRecord | null>;
+  /**
+   * Indica se o asset está referenciado por conteúdo publicado (capa/corpo de blog,
+   * material de apoio/área gratuita, capa de produto ou mídia de questão de avaliação publicada).
+   */
+  isMediaAssetReferencedByPublishedContent(assetId: string): Promise<boolean>;
   createMediaAsset(input: {
     readonly id: string;
     readonly kind: MediaAssetKind;
@@ -331,9 +341,14 @@ export interface AdminRepositoryPort {
   deleteCoupon(couponId: string, now: Date): Promise<boolean>;
   restoreCoupon(couponId: string, now: Date): Promise<boolean>;
 
-  listStudents(locale: SupportedLocale, search?: string): Promise<readonly AdminStudentRecord[]>;
-  listOrders(): Promise<readonly AdminOrderSummary[]>;
-  listContactMessages(): Promise<readonly AdminContactMessageRecord[]>;
+  listStudents(
+    locale: SupportedLocale,
+    query?: AdminStudentsQuery,
+  ): Promise<AdminPagedResult<AdminStudentRecord>>;
+  listOrders(query?: AdminOrdersQuery): Promise<AdminPagedResult<AdminOrderSummary>>;
+  listContactMessages(
+    query?: AdminContactMessagesQuery,
+  ): Promise<AdminPagedResult<AdminContactMessageRecord>>;
   grantManualEnrollment(input: {
     readonly id: string;
     readonly userId: string;
@@ -352,7 +367,7 @@ export interface AdminRepositoryPort {
   // Configurações & Auditoria
   getSiteSettings(): Promise<PublicSiteSettings>;
   saveSiteSettings(settings: PublicSiteSettings, adminUserId: string, now: Date): Promise<void>;
-  listAuditLogs(limit: number, actionFilter?: string): Promise<readonly AdminAuditLogRecord[]>;
+  listAuditLogs(query?: AdminAuditLogsQuery): Promise<AdminPagedResult<AdminAuditLogRecord>>;
 
   // Chaves de mídia em integration_secrets
   listMediaIntegrationSecrets(): Promise<readonly { readonly provider: string; readonly apiKeyEncrypted: string | null; readonly keyHint: string | null }[]>;

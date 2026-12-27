@@ -5,12 +5,10 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { FieldError } from "@/components/ui/FieldError";
-import {
-  STRICT_EMAIL_HTML_PATTERN,
-  validateFormOnSubmit,
-} from "@/components/ui/form-validation";
+import { STRICT_EMAIL_HTML_PATTERN } from "@/components/ui/form-validation";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TurnstileField } from "@/components/ui/TurnstileField";
+import { useFieldValidation } from "@/components/ui/use-field-validation";
 import { Link, useRouter } from "@/i18n/navigation";
 
 export interface LoginFormProps {
@@ -42,6 +40,7 @@ export function LoginForm({
 }: LoginFormProps) {
   const t = useTranslations();
   const router = useRouter();
+  const validation = useFieldValidation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -58,7 +57,7 @@ export function LoginForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!validateFormOnSubmit(event.currentTarget)) {
+    if (!validation.validateSubmit(event.currentTarget)) {
       return;
     }
     setSubmitting(true);
@@ -130,7 +129,12 @@ export function LoginForm({
         </>
       ) : null}
 
-      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
+      <form
+        {...validation.formProps}
+        noValidate
+        onSubmit={(e) => void handleSubmit(e)}
+        className="flex flex-col gap-5"
+      >
         <div className="flex flex-col gap-1.5">
           <label htmlFor="login-email" className="text-sm font-medium text-[var(--color-primary)]">
             {t("auth.login.emailLabel")}
@@ -147,7 +151,12 @@ export function LoginForm({
             spellCheck={false}
             enterKeyHint="next"
             required
-            aria-describedby="login-email-hint"
+            aria-invalid={validation.ariaInvalid("login-email")}
+            aria-describedby={validation.describedBy(
+              "login-email",
+              "login-email-error",
+              "login-email-hint",
+            )}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="jp-input"
@@ -176,6 +185,8 @@ export function LoginForm({
             autoComplete="current-password"
             enterKeyHint="done"
             required
+            aria-invalid={validation.ariaInvalid("login-password")}
+            aria-describedby={validation.describedBy("login-password", "login-password-error")}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             showLabel={t("auth.common.showPassword")}

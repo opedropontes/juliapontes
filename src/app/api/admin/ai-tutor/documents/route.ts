@@ -9,10 +9,11 @@ import {
   parseJsonBody,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest) {
+export const GET = withRouteHandler(async (request: NextRequest) => {
   const idContainer = createIdentityContainer();
   if (!idContainer.ok) return errorToJsonResponse(idContainer.error);
 
@@ -31,9 +32,9 @@ export async function GET(request: NextRequest) {
     status: 200,
     headers: { "Cache-Control": "no-store" },
   });
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const csrfCheck = enforceSameOriginMutation(request);
   if (!csrfCheck.ok) return errorToJsonResponse(csrfCheck.error);
 
@@ -62,4 +63,4 @@ export async function POST(request: NextRequest) {
     status: 201,
     headers: { "Cache-Control": "no-store" },
   });
-}
+});

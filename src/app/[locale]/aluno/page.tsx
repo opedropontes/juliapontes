@@ -5,6 +5,7 @@ import { createContentContainer } from "@/application/content/container";
 import { createLmsContainer } from "@/application/lms/container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import type { PublicSiteSettings } from "@/domain/content/types";
 import { Link } from "@/i18n/navigation";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
@@ -46,6 +47,8 @@ export default async function StudentDashboardPage({
   const dashRes = lmsContainer.ok
     ? await lmsContainer.data.lmsService.getStudentDashboard(actor, resolvedLocale)
     : null;
+  // Falha de dados ≠ curso vazio: erro com retry em vez de "Nenhum curso" (issue #42).
+  const dashboardFailed = !dashRes || !dashRes.ok;
 
   const dashboard = dashRes && dashRes.ok
     ? dashRes.data
@@ -70,12 +73,14 @@ export default async function StudentDashboardPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full bg-[var(--color-subtle)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-primary)] tabular-nums">
-              {tBilling("creditsBalanceLabel")}:{" "}
-              <strong className="text-[var(--color-brand-primary)]">
-                {tBilling("creditsCount", { count: dashboard.availableLessonCredits })}
-              </strong>
-            </span>
+            {!dashboardFailed ? (
+              <span className="rounded-full bg-[var(--color-subtle)] px-3.5 py-1.5 text-xs font-medium text-[var(--color-primary)] tabular-nums">
+                {tBilling("creditsBalanceLabel")}:{" "}
+                <strong className="text-[var(--color-brand-primary)]">
+                  {tBilling("creditsCount", { count: dashboard.availableLessonCredits })}
+                </strong>
+              </span>
+            ) : null}
             <Link
               href="/aluno/agenda"
               className="rounded-[var(--radius-sm)] border border-[var(--color-brand-primary)]/40 bg-[var(--color-surface)] px-3.5 py-2 text-xs font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-subtle)]"
@@ -103,7 +108,9 @@ export default async function StudentDashboardPage({
             {t("enrolledCoursesTitle")}
           </h2>
 
-          {dashboard.enrolledCourses.length === 0 ? (
+          {dashboardFailed ? (
+            <ErrorRetryCallout />
+          ) : dashboard.enrolledCourses.length === 0 ? (
             <div className="flex flex-col items-start gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
               <p className="text-sm text-[var(--color-secondary)]">{t("noCoursesYet")}</p>
               <Link
@@ -210,47 +217,49 @@ export default async function StudentDashboardPage({
         </section>
 
         {/* Certificados emitidos */}
-        <section className="flex flex-col gap-5 border-t border-[var(--color-hairline)] pt-8">
-          <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
-            {t("certificatesTitle")}
-          </h2>
+        {!dashboardFailed ? (
+          <section className="flex flex-col gap-5 border-t border-[var(--color-hairline)] pt-8">
+            <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+              {t("certificatesTitle")}
+            </h2>
 
-          {dashboard.certificates.length === 0 ? (
-            <p className="text-sm text-[var(--color-secondary)]">{t("noCertificatesYet")}</p>
-          ) : (
-            <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
-              {dashboard.certificates.map((cert) => (
-                <li
-                  key={cert.id}
-                  className="flex flex-wrap items-center justify-between gap-4 p-5"
-                >
-                  <div>
-                    <p className="font-[family-name:var(--font-serif)] text-lg font-medium text-[var(--color-primary)]">
-                      {cert.courseTitleSnapshot}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[var(--color-secondary)] tabular-nums">
-                      {cert.verificationCode} · {t("workloadHours", { hours: cert.workloadHours })}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-3">
-                    <Link
-                      href={`/certificados/${cert.verificationCode}`}
-                      className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
-                    >
-                      {t("verifyCertificateLink")}
-                    </Link>
-                    <a
-                      href={`/api/lms/certificates/${cert.id}/pdf?locale=${resolvedLocale}`}
-                      className="rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--color-onbrand)]"
-                    >
-                      {t("downloadCertificatePdf")}
-                    </a>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+            {dashboard.certificates.length === 0 ? (
+              <p className="text-sm text-[var(--color-secondary)]">{t("noCertificatesYet")}</p>
+            ) : (
+              <ul className="divide-y divide-[var(--color-hairline)] rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
+                {dashboard.certificates.map((cert) => (
+                  <li
+                    key={cert.id}
+                    className="flex flex-wrap items-center justify-between gap-4 p-5"
+                  >
+                    <div>
+                      <p className="font-[family-name:var(--font-serif)] text-lg font-medium text-[var(--color-primary)]">
+                        {cert.courseTitleSnapshot}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[var(--color-secondary)] tabular-nums">
+                        {cert.verificationCode} · {t("workloadHours", { hours: cert.workloadHours })}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      <Link
+                        href={`/certificados/${cert.verificationCode}`}
+                        className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                      >
+                        {t("verifyCertificateLink")}
+                      </Link>
+                      <a
+                        href={`/api/lms/certificates/${cert.id}/pdf?locale=${resolvedLocale}`}
+                        className="rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-3.5 py-2 text-xs font-medium text-[var(--color-onbrand)]"
+                      >
+                        {t("downloadCertificatePdf")}
+                      </a>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
       </main>
 
       <SiteFooter locale={resolvedLocale} settings={settings} />

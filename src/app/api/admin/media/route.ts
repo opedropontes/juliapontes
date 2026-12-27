@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAdminContainer } from "@/application/admin/container";
 import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function GET(request: NextRequest) {
+export const GET = withRouteHandler(async (request: NextRequest) => {
   const { actor } = await getServerSessionActor();
   const includeDeleted = request.nextUrl.searchParams.get("includeDeleted") === "1";
   const container = createAdminContainer();
@@ -21,4 +22,4 @@ export async function GET(request: NextRequest) {
     },
     { headers: { "Cache-Control": "no-store" } },
   );
-}
+});

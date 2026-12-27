@@ -19,6 +19,10 @@ export interface CreateUserInput {
   readonly emailVerifiedAt: Date | null;
   readonly acceptedTermsAt: Date | null;
   readonly marketingConsentAt: Date | null;
+  readonly birthDate: string | null;
+  readonly guardianName: string | null;
+  readonly guardianEmail: string | null;
+  readonly guardianConsentAt: Date | null;
 }
 
 export interface CreateSessionInput {
@@ -97,7 +101,26 @@ export interface IdentityRepositoryPort {
     readonly email: string;
   }): Promise<OAuthAccountRecord>;
 
-  createEmailVerificationToken(input: CreateTokenInput): Promise<void>;
+  /**
+   * Cria o usuário e o token de verificação de e-mail na MESMA transação atômica:
+   * se a gravação do token falhar, a criação do usuário é revertida (juliapontes#35).
+   *
+   * @param input.user Dados do usuário a criar (`CreateUserInput`).
+   * @param input.token Token de verificação com hash; `token.userId` deve ser `user.id`.
+   * @returns Usuário persistido.
+   * @throws Propaga o erro do banco quando qualquer escrita falha — nenhuma fica parcial.
+   *
+   * @example
+   * const user = await repo.createUserWithEmailVerificationToken({
+   *   user: { id, email, name, passwordHash, role: "STUDENT", preferredLocale: "pt", ... },
+   *   token: { id: tokenId, userId: id, tokenHash, expiresAt },
+   * });
+   */
+  createUserWithEmailVerificationToken(input: {
+    readonly user: CreateUserInput;
+    readonly token: CreateTokenInput;
+  }): Promise<UserRecord>;
+
   consumeEmailVerificationToken(tokenHash: string, now: Date): Promise<TokenRecord | null>;
 
   createPasswordResetToken(input: CreateTokenInput): Promise<void>;
@@ -124,4 +147,57 @@ export interface IdentityRepositoryPort {
     readonly anonymizedName: string;
     readonly now: Date;
   }): Promise<void>;
+}
+
+export interface PurgedAuthTokens {
+  readonly emailVerificationTokens: number;
+  readonly passwordResetTokens: number;
+}
+
+/**
+ * Porta hexagonal do expurgo físico de retenção (LGPD — `RETENTION_POLICY`), implementada pelo
+ * worker sem acoplar o caso de uso ao Drizzle/PostgreSQL. Cada método remove somente linhas
+ * estritamente anteriores ao cutoff recebido e retorna a contagem removida.
+ */
+export interface RetentionRepositoryPort {
+  /**
+   * Remove sessões expiradas OU revogadas antes do cutoff.
+   *
+   * @param cutoff Data-limite (exclusiva).
+   * @returns Quantidade de sessões removidas.
+   *
+   * @example
+   * const deleted = await repo.purgeSessions(new Date("2026-11-27T12:00:00Z"));
+   */
+  purgeSessions(cutoff: Date): Promise<number>;
+  /**
+   * Remove tokens de verificação de e-mail e de redefinição de senha expirados/usados antes do cutoff.
+   *
+   * @param cutoff Data-limite (exclusiva).
+   * @returns Contagens por tipo de token.
+   *
+   * @example
+   * const { emailVerificationTokens } = await repo.purgeAuthTokens(cutoff);
+   */
+  purgeAuthTokens(cutoff: Date): Promise<PurgedAuthTokens>;
+  /**
+   * Remove chaves de rate limit (`auth_rate_limits`) cuja janela começou antes do cutoff.
+   *
+   * @param cutoff Data-limite (exclusiva).
+   * @returns Quantidade de chaves removidas.
+   *
+   * @example
+   * const deleted = await repo.purgeRateLimits(cutoff);
+   */
+  purgeRateLimits(cutoff: Date): Promise<number>;
+  /**
+   * Remove registros de `audit_logs` criados antes do cutoff (retenção de 6 meses).
+   *
+   * @param cutoff Data-limite (exclusiva).
+   * @returns Quantidade de registros removidos.
+   *
+   * @example
+   * const deleted = await repo.purgeAuditLogs(cutoff);
+   */
+  purgeAuditLogs(cutoff: Date): Promise<number>;
 }

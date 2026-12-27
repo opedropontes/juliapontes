@@ -3,8 +3,9 @@ import { createAdminContainer } from "@/application/admin/container";
 import { stockMediaSearchQuerySchema } from "@/application/contracts/admin.contracts";
 import { createAppError } from "@/domain/shared/result";
 import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function GET(request: NextRequest) {
+export const GET = withRouteHandler(async (request: NextRequest) => {
   const { actor } = await getServerSessionActor();
   const sp = request.nextUrl.searchParams;
   const parsed = stockMediaSearchQuerySchema.safeParse({
@@ -27,4 +28,4 @@ export async function GET(request: NextRequest) {
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json(res.data, { headers: { "Cache-Control": "no-store" } });
-}
+});

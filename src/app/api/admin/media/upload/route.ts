@@ -14,6 +14,7 @@ import {
   checkContentLength,
   readMultipartFormDataWithLimit,
 } from "@/infrastructure/http/body-limit";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 /**
  * Teto do corpo multipart do upload: maior arquivo aceito pelo domínio (vídeo curto 20 MB)
@@ -25,7 +26,7 @@ const MAX_MEDIA_UPLOAD_REQUEST_BYTES = MAX_VIDEO_CLIP_BYTES + MAX_MULTIPART_OVER
  * `POST /api/admin/media/upload` — Upload de mídia (imagem 10 MB / áudio 15 MB / vídeo curto 20 MB).
  * Ordem defensiva: CSRF → autenticação → `Content-Length` → leitura com teto → parse do multipart.
  */
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -74,4 +75,4 @@ export async function POST(request: NextRequest) {
     { asset: res.data },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

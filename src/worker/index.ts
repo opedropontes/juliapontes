@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import { createAiTutorContainer } from "@/application/ai-tutor/container";
 import { createCatalogBillingContainer } from "@/application/billing/container";
 import { createBookingContainer } from "@/application/booking/container";
+import { createIdentityContainer } from "@/application/identity/container";
 import { parseEnv } from "@/application/env";
 import { closeDb, getDb } from "@/infrastructure/db/client";
 import { systemHeartbeats } from "@/infrastructure/db/schema";
@@ -50,7 +51,8 @@ async function pulseHeartbeat(databaseUrl: string): Promise<void> {
 
 /**
  * Ponto de entrada do processo worker de background (Docker / Coolify ARM64).
- * Executa heartbeat operacional e reconciliação periódica de pedidos pendentes no Asaas.
+ * Executa heartbeat operacional, reconciliação periódica de pedidos pendentes no Asaas,
+ * indexação RAG, fila outbox e job de retenção/expurgo LGPD.
  */
 async function main(): Promise<void> {
   loadLocalEnvFiles();
@@ -68,6 +70,7 @@ async function main(): Promise<void> {
     WORKER_RECONCILIATION_INTERVAL_MS,
     WORKER_RAG_INDEX_INTERVAL_MS,
     WORKER_OUTBOX_INTERVAL_MS,
+    WORKER_RETENTION_INTERVAL_MS,
   } = envResult.data;
   if (!DATABASE_URL) {
     console.error("[worker] DATABASE_URL obrigatória para executar o worker.");
@@ -76,7 +79,7 @@ async function main(): Promise<void> {
   }
 
   console.info(
-    `[worker] Iniciado (heartbeat=${WORKER_HEARTBEAT_INTERVAL_MS}ms, reconciliacao=${WORKER_RECONCILIATION_INTERVAL_MS}ms, ragIndex=${WORKER_RAG_INDEX_INTERVAL_MS}ms, outbox=${WORKER_OUTBOX_INTERVAL_MS}ms)`,
+    `[worker] Iniciado (heartbeat=${WORKER_HEARTBEAT_INTERVAL_MS}ms, reconciliacao=${WORKER_RECONCILIATION_INTERVAL_MS}ms, ragIndex=${WORKER_RAG_INDEX_INTERVAL_MS}ms, outbox=${WORKER_OUTBOX_INTERVAL_MS}ms, retencao=${WORKER_RETENTION_INTERVAL_MS}ms)`,
   );
 
   let stopping = false;
@@ -155,10 +158,37 @@ async function main(): Promise<void> {
     }
   };
 
+  /**
+   * Job de retenção/expurgo LGPD (juliapontes#41): remove sessões expiradas/revogadas, tokens
+   * descartáveis, chaves de rate limit (30 dias) e `audit_logs` além de 6 meses (180 dias),
+   * conforme `RETENTION_POLICY`. Idempotente: falha em um ciclo é reprocessada no próximo.
+   */
+  const runRetentionPurge = async (): Promise<void> => {
+    if (stopping) return;
+    const identityContainerRes = createIdentityContainer(process.env);
+    if (!identityContainerRes.ok) {
+      return;
+    }
+    try {
+      const summary = await identityContainerRes.data.retentionService.purgeExpiredData();
+      if (summary.totalDeleted > 0) {
+        console.info(
+          `[worker] Expurgo de retenção concluído (sessoes=${summary.sessionsDeleted}, tokensEmail=${summary.emailVerificationTokensDeleted}, tokensSenha=${summary.passwordResetTokensDeleted}, rateLimits=${summary.rateLimitsDeleted}, auditoria=${summary.auditLogsDeleted})`,
+        );
+      }
+    } catch (error) {
+      console.error(
+        "[worker] Falha no expurgo de retenção:",
+        error instanceof Error ? error.message : "erro desconhecido",
+      );
+    }
+  };
+
   await runPulse();
   await runBillingReconciliation();
   await runRagIndexing();
   await runOutboxJobs();
+  await runRetentionPurge();
 
   const heartbeatTimer = setInterval(() => {
     void runPulse();
@@ -176,6 +206,10 @@ async function main(): Promise<void> {
     void runOutboxJobs();
   }, WORKER_OUTBOX_INTERVAL_MS);
 
+  const retentionTimer = setInterval(() => {
+    void runRetentionPurge();
+  }, WORKER_RETENTION_INTERVAL_MS);
+
   const shutdown = async (signal: string): Promise<void> => {
     if (stopping) return;
     stopping = true;
@@ -183,6 +217,7 @@ async function main(): Promise<void> {
     clearInterval(reconciliationTimer);
     clearInterval(ragIndexTimer);
     clearInterval(outboxTimer);
+    clearInterval(retentionTimer);
     console.info(`[worker] Encerrando graciosamente (${signal})...`);
     await closeDb();
     process.exit(0);

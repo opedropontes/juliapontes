@@ -5,6 +5,7 @@ import { AdminScheduleClient } from "@/components/admin/AdminScheduleClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { assertPermission } from "@/domain/identity/rbac";
 import { Link } from "@/i18n/navigation";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
@@ -66,9 +67,7 @@ export default async function AdminSchedulePage({
         eyebrow={tBook("eyebrow")}
         title={tBook("adminTitle")}
       >
-        <EditorialCallout tone="danger" role="alert">
-          {tBook("errors.calendarUnavailable")}
-        </EditorialCallout>
+        <ErrorRetryCallout message={tBook("errors.calendarUnavailable")} />
       </AdminStudioShell>
     );
   }
@@ -84,9 +83,7 @@ export default async function AdminSchedulePage({
         eyebrow={tBook("eyebrow")}
         title={tBook("adminTitle")}
       >
-        <EditorialCallout tone="danger" role="alert">
-          {tBook("errors.calendarUnavailable")}
-        </EditorialCallout>
+        <ErrorRetryCallout message={tBook("errors.calendarUnavailable")} />
       </AdminStudioShell>
     );
   }

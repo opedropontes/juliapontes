@@ -4,6 +4,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createContentContainer } from "@/application/content/container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import type {
   BlogPostSummary,
   ContentDiscipline,
@@ -59,18 +60,24 @@ export default async function BlogIndexPage({
 
   let posts: readonly BlogPostSummary[] = [];
   let settings: PublicSiteSettings | null = null;
+  let loadFailed = false;
   const container = createContentContainer();
-  if (container.ok) {
+  if (!container.ok) {
+    loadFailed = true;
+  } else {
     try {
       [posts, settings] = await Promise.all([
         container.data.contentService.listBlogPosts({
           locale: resolvedLocale,
           discipline,
         }),
-        container.data.contentService.getPublicSettings(),
+        container.data.contentService
+          .getPublicSettings()
+          .catch((): PublicSiteSettings | null => null),
       ]);
     } catch {
-      // fallback vazio
+      // Falha de dados ≠ lista vazia: a UI mostra erro com retry (issue #42).
+      loadFailed = true;
     }
   }
 
@@ -116,7 +123,9 @@ export default async function BlogIndexPage({
           })}
         </div>
 
-        {posts.length === 0 ? (
+        {loadFailed ? (
+          <ErrorRetryCallout />
+        ) : posts.length === 0 ? (
           <p className="text-sm text-[var(--color-secondary)]">{t("empty")}</p>
         ) : (
           <div className="divide-y divide-[var(--color-hairline)]">

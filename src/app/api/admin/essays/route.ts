@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { createAssessmentsContainer } from "@/application/assessments/container";
 import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function GET() {
+export const GET = withRouteHandler(async () => {
   const { actor } = await getServerSessionActor();
   const container = createAssessmentsContainer();
   if (!container.ok) return errorToJsonResponse(container.error);
@@ -11,4 +12,4 @@ export async function GET() {
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json({ essays: res.data }, { headers: { "Cache-Control": "no-store" } });
-}
+});

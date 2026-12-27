@@ -7,15 +7,16 @@ import {
   errorToJsonResponse,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
 const uuidSchema = z.string().uuid();
 
-export async function GET(
+export const GET = withRouteHandler(async (
   request: NextRequest,
   context: { params: Promise<{ conversationId: string }> },
-) {
+) => {
   const { conversationId } = await context.params;
   if (!uuidSchema.safeParse(conversationId).success) {
     return errorToJsonResponse(
@@ -42,4 +43,4 @@ export async function GET(
     { messages: result.data },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

@@ -78,6 +78,20 @@
       "when": 1798330000000,
       "tag": "0010_commercial_rules_campaigns_levels_and_soft_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798348500000,
+      "tag": "0011_admin_listing_pagination_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798353317452,
+      "tag": "0012_lgpd_age_gate_and_retention_purge",
+      "breakpoints": true
     }
   ]
 }

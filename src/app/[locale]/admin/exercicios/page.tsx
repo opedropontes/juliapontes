@@ -6,6 +6,7 @@ import { AdminExercisesClient } from "@/components/admin/AdminExercisesClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { assertPermission } from "@/domain/identity/rbac";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
@@ -56,6 +57,16 @@ export default async function AdminExercisesPage({
       : Promise.resolve({ ok: false as const }),
   ]);
 
+  // Falha de qualquer listagem ≠ lista vazia: callout único com retry (issue #42).
+  const exercisesData =
+    questionsRes.ok && assessmentsRes.ok && taxRes.ok
+      ? {
+          questions: questionsRes.data,
+          assessments: assessmentsRes.data,
+          taxonomy: taxRes.data,
+        }
+      : null;
+
   return (
     <AdminStudioShell
       locale={resolvedLocale}
@@ -66,11 +77,15 @@ export default async function AdminExercisesPage({
       title={tStudio("exercises.title")}
       subtitle={tStudio("exercises.subtitle")}
     >
-      <AdminExercisesClient
-        initialQuestions={questionsRes.ok ? questionsRes.data : []}
-        initialAssessments={assessmentsRes.ok ? assessmentsRes.data : []}
-        initialTaxonomy={taxRes.ok ? taxRes.data : { disciplines: [], categories: [], tags: [] }}
-      />
+      {exercisesData ? (
+        <AdminExercisesClient
+          initialQuestions={exercisesData.questions}
+          initialAssessments={exercisesData.assessments}
+          initialTaxonomy={exercisesData.taxonomy}
+        />
+      ) : (
+        <ErrorRetryCallout />
+      )}
     </AdminStudioShell>
   );
 }

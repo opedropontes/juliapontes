@@ -9,10 +9,11 @@ import {
   parseJsonBody,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
-export async function PUT(request: NextRequest) {
+export const PUT = withRouteHandler(async (request: NextRequest) => {
   const csrfCheck = enforceSameOriginMutation(request);
   if (!csrfCheck.ok) return errorToJsonResponse(csrfCheck.error);
 
@@ -41,4 +42,4 @@ export async function PUT(request: NextRequest) {
     status: 200,
     headers: { "Cache-Control": "no-store" },
   });
-}
+});

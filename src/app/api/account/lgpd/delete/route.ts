@@ -9,10 +9,11 @@ import {
   parseJsonBody,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+export const POST = withRouteHandler(async (request: NextRequest): Promise<NextResponse> => {
   const originCheck = enforceSameOriginMutation(request);
   if (!originCheck.ok) {
     return errorToJsonResponse(originCheck.error);
@@ -48,4 +49,4 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   });
   clearSessionCookie(response, container.isProductionHttps);
   return response;
-}
+});

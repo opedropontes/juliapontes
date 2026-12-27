@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AdminActionButton,
   AdminActionLink,
@@ -11,6 +11,7 @@ import {
   AdminRestoreButton,
   AdminTitleEditButton,
   AdminTrashToggle,
+  buildPagedListUrl,
   ConfirmInlineAction,
   EmptyStateCard,
   handleBrlDecimalKeyDown,
@@ -18,7 +19,9 @@ import {
   sanitizeBrlDecimalInput,
   sanitizeIntegerInput,
   SegmentedControl,
+  useAdminPagedList,
   useAdminToast,
+  useDebouncedValue,
 } from "@/components/admin/ui";
 import {
   CreditCard,
@@ -37,6 +40,7 @@ import type {
   AdminCouponRecord,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
+  AdminPagedResult,
   AdminProductCourseSummary,
   AdminStudentRecord,
 } from "@/domain/admin/types";
@@ -53,9 +57,9 @@ export interface AdminCommercialClientProps {
   readonly initialCommercialRules?: readonly AdminCommercialRuleRecord[];
   readonly initialCampaigns?: readonly AdminOfferCampaignRecord[];
   readonly initialCoupons: readonly AdminCouponRecord[];
-  readonly initialStudents: readonly AdminStudentRecord[];
-  readonly initialOrders: readonly AdminOrderSummary[];
-  readonly initialContacts: readonly AdminContactMessageRecord[];
+  readonly initialStudentsPage: AdminPagedResult<AdminStudentRecord>;
+  readonly initialOrdersPage: AdminPagedResult<AdminOrderSummary>;
+  readonly initialContactsPage: AdminPagedResult<AdminContactMessageRecord>;
   readonly products: readonly AdminProductCourseSummary[];
 }
 
@@ -84,9 +88,9 @@ export function AdminCommercialClient({
   initialCommercialRules = [],
   initialCampaigns = [],
   initialCoupons,
-  initialStudents,
-  initialOrders,
-  initialContacts,
+  initialStudentsPage,
+  initialOrdersPage,
+  initialContactsPage,
   products,
 }: AdminCommercialClientProps) {
   const t = useTranslations();
@@ -149,20 +153,58 @@ export function AdminCommercialClient({
   const [showTrashCoupons, setShowTrashCoupons] = useState(false);
   const [loadingTrashCoupons, setLoadingTrashCoupons] = useState(false);
   const [busyCouponId, setBusyCouponId] = useState<string | null>(null);
-  const [students, setStudents] = useState<readonly AdminStudentRecord[]>(initialStudents);
-  const [searchStudents, setSearchStudents] = useState("");
   const [couponSearch, setCouponSearch] = useState("");
   const [couponPage, setCouponPage] = useState(1);
   const [couponPageSize, setCouponPageSize] = useState(10);
+
+  // Listagens paginadas no servidor (alunos, pedidos e mensagens): filtros rodam no SQL.
+  const [searchStudents, setSearchStudents] = useState("");
   const [studentPage, setStudentPage] = useState(1);
-  const [studentPageSize, setStudentPageSize] = useState(10);
+  const [studentPageSize, setStudentPageSize] = useState(initialStudentsPage.pageSize);
+  const studentsQuery = useDebouncedValue(searchStudents.trim(), 250);
+  const studentsUrl = useMemo(
+    () =>
+      buildPagedListUrl("/api/admin/students", {
+        locale,
+        q: studentsQuery,
+        page: studentPage,
+        pageSize: studentPageSize,
+      }),
+    [locale, studentsQuery, studentPage, studentPageSize],
+  );
+  const studentsList = useAdminPagedList(initialStudentsPage, studentsUrl);
+
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("");
   const [orderPage, setOrderPage] = useState(1);
-  const [orderPageSize, setOrderPageSize] = useState(10);
+  const [orderPageSize, setOrderPageSize] = useState(initialOrdersPage.pageSize);
+  const ordersQuery = useDebouncedValue(orderSearch.trim(), 250);
+  const ordersUrl = useMemo(
+    () =>
+      buildPagedListUrl("/api/admin/orders", {
+        q: ordersQuery,
+        status: orderStatusFilter,
+        page: orderPage,
+        pageSize: orderPageSize,
+      }),
+    [ordersQuery, orderStatusFilter, orderPage, orderPageSize],
+  );
+  const ordersList = useAdminPagedList(initialOrdersPage, ordersUrl);
+
   const [contactSearch, setContactSearch] = useState("");
   const [contactPage, setContactPage] = useState(1);
-  const [contactPageSize, setContactPageSize] = useState(10);
+  const [contactPageSize, setContactPageSize] = useState(initialContactsPage.pageSize);
+  const contactsQuery = useDebouncedValue(contactSearch.trim(), 250);
+  const contactsUrl = useMemo(
+    () =>
+      buildPagedListUrl("/api/admin/contacts", {
+        q: contactsQuery,
+        page: contactPage,
+        pageSize: contactPageSize,
+      }),
+    [contactsQuery, contactPage, contactPageSize],
+  );
+  const contactsList = useAdminPagedList(initialContactsPage, contactsUrl);
 
   // Coupon form (collapsible + create/edit)
   const [showCouponForm, setShowCouponForm] = useState(false);
@@ -181,9 +223,47 @@ export function AdminCommercialClient({
 
   // Manual enrollment form (collapsible)
   const [showEnrollForm, setShowEnrollForm] = useState(false);
-  const [enrollUserId, setEnrollUserId] = useState(initialStudents[0]?.id ?? "");
+  const [enrollUserId, setEnrollUserId] = useState(initialStudentsPage.items[0]?.id ?? "");
   const [enrollProductId, setEnrollProductId] = useState(products[0]?.id ?? "");
   const [enrollCredits, setEnrollCredits] = useState("0");
+  const [enrollStudentSearch, setEnrollStudentSearch] = useState("");
+  const enrollStudentQuery = useDebouncedValue(enrollStudentSearch.trim(), 250);
+  const [enrollStudentOptions, setEnrollStudentOptions] = useState<readonly AdminStudentRecord[]>(
+    initialStudentsPage.items,
+  );
+  const [enrollStudentsFetchedQuery, setEnrollStudentsFetchedQuery] = useState<string | null>(null);
+  const enrollStudentsLoading =
+    showEnrollForm && enrollStudentsFetchedQuery !== enrollStudentQuery;
+
+  useEffect(() => {
+    if (!showEnrollForm) return;
+    const controller = new AbortController();
+    fetch(
+      buildPagedListUrl("/api/admin/students", {
+        locale,
+        q: enrollStudentQuery,
+        page: 1,
+        pageSize: 20,
+      }),
+      { cache: "no-store", signal: controller.signal },
+    )
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const payload = (await res.json()) as AdminPagedResult<AdminStudentRecord>;
+        if (!Array.isArray(payload.items)) throw new Error("Contrato de paginação inválido");
+        setEnrollStudentOptions(payload.items);
+        setEnrollUserId((current) =>
+          payload.items.some((s) => s.id === current) ? current : (payload.items[0]?.id ?? ""),
+        );
+        setEnrollStudentsFetchedQuery(enrollStudentQuery);
+      })
+      .catch((cause: unknown) => {
+        if (cause instanceof DOMException && cause.name === "AbortError") return;
+        setEnrollStudentOptions([]);
+        setEnrollStudentsFetchedQuery(enrollStudentQuery);
+      });
+    return () => controller.abort();
+  }, [showEnrollForm, enrollStudentQuery, locale]);
 
   const activeRulesForSelect = useMemo(
     () => rules.filter((r) => !r.deletedAt && r.isActive),
@@ -621,17 +701,14 @@ export function AdminCommercialClient({
   // ---------- Coupons & Students API ----------
   async function refreshCommercial(includeDeletedCoupons = showTrashCoupons) {
     const res = await fetch(
-      `/api/admin/students?locale=${locale}${includeDeletedCoupons ? "&includeDeleted=1" : ""}`,
+      `/api/admin/coupons?includeDeleted=${includeDeletedCoupons ? "1" : "0"}`,
       { cache: "no-store" },
     );
     if (res.ok) {
-      const data = (await res.json()) as {
-        readonly coupons: readonly AdminCouponRecord[];
-        readonly students: readonly AdminStudentRecord[];
-      };
-      setCoupons(data.coupons);
-      setStudents(data.students);
+      const data = (await res.json()) as { readonly coupons?: readonly AdminCouponRecord[] };
+      setCoupons(data.coupons ?? []);
     }
+    studentsList.reload();
   }
 
   async function handleToggleCouponsTrash() {
@@ -880,13 +957,9 @@ export function AdminCommercialClient({
     });
   }, [campaigns, campaignSearch, showTrashCampaigns]);
 
-  const visibleStudents = searchStudents.trim()
-    ? students.filter(
-        (s) =>
-          s.name.toLowerCase().includes(searchStudents.toLowerCase()) ||
-          s.email.toLowerCase().includes(searchStudents.toLowerCase()),
-      )
-    : students;
+  const visibleStudents = studentsList.data.items;
+  const filteredOrders = ordersList.data.items;
+  const filteredContacts = contactsList.data.items;
 
   const filteredCoupons = useMemo(() => {
     const q = couponSearch.trim().toLowerCase();
@@ -901,42 +974,6 @@ export function AdminCommercialClient({
     const safe = Math.min(couponPage, Math.max(1, Math.ceil(filteredCoupons.length / couponPageSize)));
     return filteredCoupons.slice((safe - 1) * couponPageSize, safe * couponPageSize);
   }, [filteredCoupons, couponPage, couponPageSize]);
-
-  const pagedStudents = useMemo(() => {
-    const safe = Math.min(studentPage, Math.max(1, Math.ceil(visibleStudents.length / studentPageSize)));
-    return visibleStudents.slice((safe - 1) * studentPageSize, safe * studentPageSize);
-  }, [visibleStudents, studentPage, studentPageSize]);
-
-  const filteredOrders = useMemo(() => {
-    const q = orderSearch.trim().toLowerCase();
-    return initialOrders.filter((ord) => {
-      if (orderStatusFilter && ord.status !== orderStatusFilter) return false;
-      if (q) {
-        const hay = `${ord.studentName} ${ord.studentEmail} ${ord.productTitles}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-  }, [initialOrders, orderSearch, orderStatusFilter]);
-
-  const pagedOrders = useMemo(() => {
-    const safe = Math.min(orderPage, Math.max(1, Math.ceil(filteredOrders.length / orderPageSize)));
-    return filteredOrders.slice((safe - 1) * orderPageSize, safe * orderPageSize);
-  }, [filteredOrders, orderPage, orderPageSize]);
-
-  const filteredContacts = useMemo(() => {
-    const q = contactSearch.trim().toLowerCase();
-    return q
-      ? initialContacts.filter((m) =>
-          `${m.name} ${m.email} ${m.subject} ${m.message}`.toLowerCase().includes(q),
-        )
-      : initialContacts;
-  }, [initialContacts, contactSearch]);
-
-  const pagedContacts = useMemo(() => {
-    const safe = Math.min(contactPage, Math.max(1, Math.ceil(filteredContacts.length / contactPageSize)));
-    return filteredContacts.slice((safe - 1) * contactPageSize, safe * contactPageSize);
-  }, [filteredContacts, contactPage, contactPageSize]);
 
   function roleLabel(role: string): string {
     switch (role) {
@@ -970,12 +1007,14 @@ export function AdminCommercialClient({
         return t("adminStudio.enums.orderStatus.PAID");
       case "PENDING":
         return t("adminStudio.enums.orderStatus.PENDING");
-      case "OVERDUE":
-        return t("adminStudio.enums.orderStatus.OVERDUE");
+      case "FAILED":
+        return t("adminStudio.enums.orderStatus.FAILED");
       case "REFUNDED":
         return t("adminStudio.enums.orderStatus.REFUNDED");
-      case "CANCELLED":
-        return t("adminStudio.enums.orderStatus.CANCELLED");
+      case "CHARGEBACK":
+        return t("adminStudio.enums.orderStatus.CHARGEBACK");
+      case "CANCELED":
+        return t("adminStudio.enums.orderStatus.CANCELED");
       default:
         return status;
     }
@@ -1014,13 +1053,13 @@ export function AdminCommercialClient({
             {
               value: "students",
               label: t("adminStudio.tabStudents"),
-              badge: students.length,
+              badge: studentsList.data.total,
             },
-            { value: "orders", label: t("adminStudio.tabOrders"), badge: initialOrders.length },
+            { value: "orders", label: t("adminStudio.tabOrders"), badge: ordersList.data.total },
             {
               value: "contacts",
               label: t("adminStudio.tabContacts"),
-              badge: initialContacts.length,
+              badge: contactsList.data.total,
             },
           ]}
         />
@@ -2187,7 +2226,7 @@ export function AdminCommercialClient({
               setStudentPage(1);
             }}
             searchPlaceholder={t("adminStudio.searchStudentsPlaceholder")}
-            totalCount={visibleStudents.length}
+            totalCount={studentsList.data.total}
             actions={
               !showEnrollForm ? (
                 <AdminActionButton
@@ -2201,6 +2240,15 @@ export function AdminCommercialClient({
             }
           />
 
+          {studentsList.error ? (
+            <p
+              role="alert"
+              className="border-b border-[var(--admin-border)] px-4 py-2 text-xs text-[var(--admin-alert)]"
+            >
+              {t("errors.generic")}
+            </p>
+          ) : null}
+
           {showEnrollForm ? (
             <AdminInlineFormPanel
               title={t("adminStudio.manualEnrollTitle")}
@@ -2211,20 +2259,37 @@ export function AdminCommercialClient({
             >
               <div className="grid grid-cols-1 gap-4 rounded-[12px] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4 md:grid-cols-3">
                 <div className="flex flex-col gap-1">
-                  <label htmlFor="enroll-student" className="text-xs font-medium">
+                  <label htmlFor="enroll-student-search" className="text-xs font-medium">
+                    {t("adminStudio.searchStudentsPlaceholder")}
+                  </label>
+                  <input
+                    id="enroll-student-search"
+                    type="search"
+                    value={enrollStudentSearch}
+                    onChange={(e) => setEnrollStudentSearch(e.target.value)}
+                    placeholder={t("adminStudio.searchStudentsPlaceholder")}
+                    className="jp-input"
+                  />
+                  <label htmlFor="enroll-student" className="mt-1 text-xs font-medium">
                     {t("adminStudio.studentSelectLabel")}
                   </label>
                   <select
                     id="enroll-student"
                     value={enrollUserId}
                     onChange={(e) => setEnrollUserId(e.target.value)}
+                    aria-busy={enrollStudentsLoading}
+                    disabled={enrollStudentsLoading || enrollStudentOptions.length === 0}
                     className="jp-input"
                   >
-                    {students.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name} ({s.email})
-                      </option>
-                    ))}
+                    {enrollStudentOptions.length === 0 ? (
+                      <option value="">{t("adminStudio.emptyStudents")}</option>
+                    ) : (
+                      enrollStudentOptions.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.email})
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -2271,7 +2336,13 @@ export function AdminCommercialClient({
             />
           ) : (
             <>
-              <div tabIndex={0} role="region" aria-label={t("adminStudio.tabStudents")} className="jp-table-wrap rounded-none border-0">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label={t("adminStudio.tabStudents")}
+                aria-busy={studentsList.loading}
+                className="jp-table-wrap rounded-none border-0"
+              >
                 <table className="text-left text-xs">
                   <thead className="text-[var(--color-secondary)]">
                     <tr>
@@ -2282,7 +2353,7 @@ export function AdminCommercialClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-hairline)]">
-                    {pagedStudents.map((s) => (
+                    {visibleStudents.map((s) => (
                       <tr key={s.id}>
                         <td className="px-4 py-3">
                           <p className="font-medium text-[var(--color-primary)]">{s.name}</p>
@@ -2326,7 +2397,7 @@ export function AdminCommercialClient({
                 </table>
               </div>
               <AdminPagination
-                totalItems={visibleStudents.length}
+                totalItems={studentsList.data.total}
                 page={studentPage}
                 pageSize={studentPageSize}
                 onPageChange={setStudentPage}
@@ -2347,7 +2418,7 @@ export function AdminCommercialClient({
               setOrderPage(1);
             }}
             searchPlaceholder={t("adminStudio.toolbar.searchPlaceholder")}
-            totalCount={filteredOrders.length}
+            totalCount={ordersList.data.total}
             filters={
               <select
                 aria-label="Status"
@@ -2362,12 +2433,21 @@ export function AdminCommercialClient({
                 <option value="">{t("adminStudio.filterAll")}</option>
                 <option value="PAID">{orderStatusLabel("PAID")}</option>
                 <option value="PENDING">{orderStatusLabel("PENDING")}</option>
-                <option value="OVERDUE">{orderStatusLabel("OVERDUE")}</option>
+                <option value="FAILED">{orderStatusLabel("FAILED")}</option>
                 <option value="REFUNDED">{orderStatusLabel("REFUNDED")}</option>
-                <option value="CANCELLED">{orderStatusLabel("CANCELLED")}</option>
+                <option value="CHARGEBACK">{orderStatusLabel("CHARGEBACK")}</option>
+                <option value="CANCELED">{orderStatusLabel("CANCELED")}</option>
               </select>
             }
           />
+          {ordersList.error ? (
+            <p
+              role="alert"
+              className="border-b border-[var(--admin-border)] px-4 py-2 text-xs text-[var(--admin-alert)]"
+            >
+              {t("errors.generic")}
+            </p>
+          ) : null}
           {filteredOrders.length === 0 ? (
             <EmptyStateCard
               icon={<Receipt className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
@@ -2376,7 +2456,13 @@ export function AdminCommercialClient({
             />
           ) : (
             <>
-              <div tabIndex={0} role="region" aria-label={t("adminStudio.tabOrders")} className="jp-table-wrap rounded-none border-0">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label={t("adminStudio.tabOrders")}
+                aria-busy={ordersList.loading}
+                className="jp-table-wrap rounded-none border-0"
+              >
                 <table className="text-left text-xs">
                   <thead className="text-[var(--color-secondary)]">
                     <tr>
@@ -2388,7 +2474,7 @@ export function AdminCommercialClient({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-hairline)]">
-                    {pagedOrders.map((ord) => (
+                    {filteredOrders.map((ord) => (
                       <tr key={ord.id}>
                         <td className="px-4 py-3">
                           <p className="font-medium text-[var(--color-primary)]">{ord.studentName}</p>
@@ -2423,7 +2509,7 @@ export function AdminCommercialClient({
                 </table>
               </div>
               <AdminPagination
-                totalItems={filteredOrders.length}
+                totalItems={ordersList.data.total}
                 page={orderPage}
                 pageSize={orderPageSize}
                 onPageChange={setOrderPage}
@@ -2444,8 +2530,16 @@ export function AdminCommercialClient({
               setContactPage(1);
             }}
             searchPlaceholder={t("adminStudio.toolbar.searchPlaceholder")}
-            totalCount={filteredContacts.length}
+            totalCount={contactsList.data.total}
           />
+          {contactsList.error ? (
+            <p
+              role="alert"
+              className="border-b border-[var(--admin-border)] px-4 py-2 text-xs text-[var(--admin-alert)]"
+            >
+              {t("errors.generic")}
+            </p>
+          ) : null}
           {filteredContacts.length === 0 ? (
             <EmptyStateCard
               icon={<Mail className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
@@ -2454,8 +2548,11 @@ export function AdminCommercialClient({
             />
           ) : (
             <>
-              <ul className="divide-y divide-[var(--color-hairline)]">
-                {pagedContacts.map((msg) => (
+              <ul
+                className="divide-y divide-[var(--color-hairline)]"
+                aria-busy={contactsList.loading}
+              >
+                {filteredContacts.map((msg) => (
                   <li key={msg.id} className="flex flex-col gap-3 p-5 sm:p-6">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-0.5">
@@ -2484,7 +2581,7 @@ export function AdminCommercialClient({
                 ))}
               </ul>
               <AdminPagination
-                totalItems={filteredContacts.length}
+                totalItems={contactsList.data.total}
                 page={contactPage}
                 pageSize={contactPageSize}
                 onPageChange={setContactPage}

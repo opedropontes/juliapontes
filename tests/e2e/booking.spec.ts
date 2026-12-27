@@ -32,6 +32,7 @@ test.describe("Agenda 1-a-1, Créditos, Reagendamento e Cancelamento (Fase 8)", 
       await page.getByLabel("Nome completo").fill("Sofia Moretti");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
       await page.getByLabel("Criar senha").fill("EstudoItaliano2026!");
+      await page.getByLabel("Data de nascimento").fill("1990-05-20");
       await page.getByRole("checkbox", { name: /Termos de Uso/ }).check();
       await page.getByRole("button", { name: "Criar conta" }).click();
 

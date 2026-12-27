@@ -16,6 +16,7 @@ import {
   reorderModuleItem,
   updateCourseProductTaxonomyAndFree,
 } from "@/infrastructure/lms/module-items.repository";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 const postBodySchema = z.discriminatedUnion("action", [
   z
@@ -55,10 +56,10 @@ function getDatabaseUrl(): string | null {
   return envRes.data.DATABASE_URL;
 }
 
-export async function GET(
+export const GET = withRouteHandler(async (
   _request: NextRequest,
   context: { readonly params: Promise<{ courseId: string }> },
-) {
+) => {
   const { actor } = await getServerSessionActor();
   const auth = assertPermission(actor, "lms:manage_courses");
   if (!auth.ok) return errorToJsonResponse(auth.error);
@@ -69,12 +70,12 @@ export async function GET(
   const { courseId } = await context.params;
   const itemsByModule = await listCourseModuleItems(dbUrl, courseId);
   return NextResponse.json({ itemsByModule }, { headers: { "Cache-Control": "no-store" } });
-}
+});
 
-export async function POST(
+export const POST = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ courseId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -98,6 +99,7 @@ export async function POST(
       freeAccessGate: parsed.data.freeAccessGate,
       categoryIds: parsed.data.categoryIds,
       tagIds: parsed.data.tagIds,
+      actorUserId: auth.data.user.id,
     });
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -108,6 +110,7 @@ export async function POST(
     lessonId: parsed.data.lessonId,
     assessmentId: parsed.data.assessmentId,
     materialId: parsed.data.materialId,
+    actorUserId: auth.data.user.id,
   });
 
   const itemsByModule = await listCourseModuleItems(dbUrl, courseId);
@@ -115,12 +118,12 @@ export async function POST(
     { itemsByModule },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
-}
+});
 
-export async function PATCH(
+export const PATCH = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ courseId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -135,15 +138,15 @@ export async function PATCH(
   if (!dbUrl) return errorToJsonResponse(createAppError("INTERNAL_ERROR", 500, "errors.invalidEnv"));
 
   const { courseId } = await context.params;
-  await reorderModuleItem(dbUrl, parsed.data);
+  await reorderModuleItem(dbUrl, { ...parsed.data, actorUserId: auth.data.user.id });
   const itemsByModule = await listCourseModuleItems(dbUrl, courseId);
   return NextResponse.json({ itemsByModule }, { headers: { "Cache-Control": "no-store" } });
-}
+});
 
-export async function DELETE(
+export const DELETE = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ courseId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -160,7 +163,7 @@ export async function DELETE(
   if (!dbUrl) return errorToJsonResponse(createAppError("INTERNAL_ERROR", 500, "errors.invalidEnv"));
 
   const { courseId } = await context.params;
-  await removeModuleItem(dbUrl, itemId);
+  await removeModuleItem(dbUrl, itemId, auth.data.user.id);
   const itemsByModule = await listCourseModuleItems(dbUrl, courseId);
   return NextResponse.json({ itemsByModule }, { headers: { "Cache-Control": "no-store" } });
-}
+});

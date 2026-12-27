@@ -71,7 +71,7 @@ export class AssessmentsService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const deleted = await this.repo.deleteQuestion(id);
+    const deleted = await this.repo.deleteQuestion(id, auth.data.user.id);
     if (!deleted) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -82,7 +82,7 @@ export class AssessmentsService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const restored = await this.repo.restoreQuestion(id);
+    const restored = await this.repo.restoreQuestion(id, auth.data.user.id);
     if (!restored) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -102,7 +102,7 @@ export class AssessmentsService {
   ): Promise<Result<AssessmentRecord, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    return this.repo.upsertAssessment(input, this.clock.now());
+    return this.repo.upsertAssessment(input, this.clock.now(), auth.data.user.id);
   }
 
   async deleteAssessment(
@@ -111,7 +111,7 @@ export class AssessmentsService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const deleted = await this.repo.deleteAssessment(id);
+    const deleted = await this.repo.deleteAssessment(id, auth.data.user.id);
     if (!deleted) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -122,7 +122,7 @@ export class AssessmentsService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const restored = await this.repo.restoreAssessment(id);
+    const restored = await this.repo.restoreAssessment(id, auth.data.user.id);
     if (!restored) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -169,6 +169,87 @@ export class AssessmentsService {
   // Runner (Área do Aluno e Área Gratuita)
   // ==========================================================================
 
+  /**
+   * Autoriza o contexto `ENROLLED`: o curso existe, a avaliação pertence ao produto do curso e o
+   * ator tem `Entitlement` ativo (ou é ADMIN com 2FA verificado, como no LMS).
+   *
+   * @param assessment Avaliação hidratada com `linkedReferences` (produtos vinculados).
+   * @param actor Ator autenticado (ou `null`).
+   * @param courseId Curso vindo do cliente ou da tentativa.
+   * @param now Instante da checagem de entitlement.
+   * @returns `ok` quando o contexto ENROLLED é legítimo; `403` sem entitlement/vínculo; `404` se o curso não existir.
+   *
+   * @example
+   * const access = await this.ensureEnrolledAccess(assessment, actor, courseId, now);
+   * if (!access.ok) return access;
+   */
+  private async ensureEnrolledAccess(
+    assessment: AssessmentRecord,
+    actor: AuthenticatedActor | null,
+    courseId: string | null | undefined,
+    now: Date,
+  ): Promise<Result<void, AppError>> {
+    if (!actor || !courseId) {
+      return err(createAppError("FORBIDDEN", 403, "lms.errors.enrollmentRequired"));
+    }
+    const productId = await this.repo.findCourseProductId(courseId);
+    if (!productId) {
+      return err(createAppError("NOT_FOUND", 404, "lms.errors.courseNotFound"));
+    }
+    const linkedToCourseProduct =
+      assessment.linkedReferences?.some((ref) => ref.id === productId) ?? false;
+    if (!linkedToCourseProduct) {
+      return err(createAppError("FORBIDDEN", 403, "auth.errors.forbidden"));
+    }
+    if (actor.user.role === "ADMIN" && actor.twoFactorVerifiedAt !== null) {
+      return ok(undefined);
+    }
+    const entitled = await this.repo.hasActiveProductEntitlement(actor.user.id, productId, now);
+    if (!entitled) {
+      return err(createAppError("FORBIDDEN", 403, "lms.errors.enrollmentRequired"));
+    }
+    return ok(undefined);
+  }
+
+  /**
+   * Valida o acesso à Área Gratuita: avaliação marcada `isFreeArea` e gate de conta respeitado.
+   *
+   * @param assessment Avaliação publicada.
+   * @param actor Ator autenticado (ou `null`).
+   * @returns `ok` quando liberado; `403` se não for da Área Gratuita; `401` se exigir conta e não houver ator.
+   *
+   * @example
+   * const access = this.ensureFreeAreaAccess(assessment, actor);
+   * if (!access.ok) return access;
+   */
+  private ensureFreeAreaAccess(
+    assessment: AssessmentRecord,
+    actor: AuthenticatedActor | null,
+  ): Result<void, AppError> {
+    if (!assessment.isFreeArea) {
+      return err(createAppError("FORBIDDEN", 403, "auth.errors.forbidden"));
+    }
+    if (assessment.freeAccessGate === "FREE_ACCOUNT" && !actor) {
+      return err(createAppError("UNAUTHORIZED", 401, "auth.errors.unauthorized"));
+    }
+    return ok(undefined);
+  }
+
+  /**
+   * Inicia a execução de uma avaliação publicada.
+   *
+   * O contexto `ENROLLED` só é derivado de `hasActiveProductEntitlement` para o produto do curso
+   * informado: o `courseId` do cliente, sozinho, nunca libera avaliação de produto pago.
+   *
+   * @param assessmentId UUID da avaliação.
+   * @param actor Ator autenticado (ou `null` na Área Gratuita pública).
+   * @param opts Curso do contexto da Área do Aluno (`courseId`).
+   * @returns Payload do runner com perguntas ativas (sem gabarito) e `attemptId` quando autenticado.
+   * @throws Nada — falhas de banco propagam como exceção para o envelope da rota.
+   *
+   * @example
+   * const res = await service.startAssessment(assessmentId, actor, { courseId });
+   */
   async startAssessment(
     assessmentId: string,
     actor: AuthenticatedActor | null,
@@ -179,17 +260,17 @@ export class AssessmentsService {
       return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     }
 
-    const isEnrolledContext = Boolean(opts.courseId && actor);
-    if (!isEnrolledContext) {
-      if (!assessment.isFreeArea) {
-        return err(createAppError("FORBIDDEN", 403, "auth.errors.forbidden"));
-      }
-      if (assessment.freeAccessGate === "FREE_ACCOUNT" && !actor) {
-        return err(createAppError("UNAUTHORIZED", 401, "auth.errors.unauthorized"));
-      }
+    const now = this.clock.now();
+    let contextMode: "ENROLLED" | "FREE_AREA" = "FREE_AREA";
+    if (opts.courseId) {
+      const access = await this.ensureEnrolledAccess(assessment, actor, opts.courseId, now);
+      if (!access.ok) return access;
+      contextMode = "ENROLLED";
+    } else {
+      const freeAccess = this.ensureFreeAreaAccess(assessment, actor);
+      if (!freeAccess.ok) return freeAccess;
     }
 
-    const contextMode: "ENROLLED" | "FREE_AREA" = isEnrolledContext ? "ENROLLED" : "FREE_AREA";
     let selectedQuestions: readonly QuestionBankItemRecord[] = [];
 
     if (assessment.selectionMode === "RANDOM_PER_ATTEMPT" && assessment.randomRules.length > 0) {
@@ -212,7 +293,6 @@ export class AssessmentsService {
 
     let attemptId: string | null = null;
     if (actor) {
-      const now = this.clock.now();
       attemptId = generateUuidV7(now.getTime());
       await this.repo.createAttempt({
         id: attemptId,
@@ -239,6 +319,25 @@ export class AssessmentsService {
     });
   }
 
+  /**
+   * Corrige e conclui o envio das respostas.
+   *
+   * Regras de escopo (juliapontes#37):
+   * - sem `attemptId`, a fonte de questões é SOMENTE `assessment.items` (o `questionIds` do body é ignorado);
+   * - com `attemptId`, o snapshot da tentativa é a autoridade e qualquer `questionIds` fora dele é
+   *   rejeitado com `400 VALIDATION_ERROR`;
+   * - o contexto `ENROLLED` é revalidado via `hasActiveProductEntitlement` (inclusive em tentativas
+   *   antigas com entitlement revogado);
+   * - apenas perguntas `isActive` são corrigidas/exibidas.
+   *
+   * @param assessmentId UUID da avaliação.
+   * @param actor Ator autenticado (ou `null`).
+   * @param input Tentativa (opcional), respostas e `questionIds` a validar.
+   * @returns Resultado da correção (nota objetiva, aprovação, modo de dissertativa e resultados).
+   *
+   * @example
+   * const res = await service.submitAssessment(assessmentId, actor, { attemptId, answers });
+   */
   async submitAssessment(
     assessmentId: string,
     actor: AuthenticatedActor | null,
@@ -250,35 +349,51 @@ export class AssessmentsService {
     }
 
     const now = this.clock.now();
-    let contextMode: "ENROLLED" | "FREE_AREA" =
-      input.courseId && actor ? "ENROLLED" : "FREE_AREA";
-    let questionIds: readonly string[] =
-      input.questionIds && input.questionIds.length > 0
-        ? input.questionIds
-        : assessment.items.map((i) => i.questionId);
+    let contextMode: "ENROLLED" | "FREE_AREA" = "FREE_AREA";
+    let questionIds: readonly string[] = assessment.items.map((i) => i.questionId);
 
     if (input.attemptId) {
       const attempt = await this.repo.findAttemptById(input.attemptId);
-      if (attempt && attempt.assessmentId === assessment.id) {
-        if (attempt.userId && attempt.userId !== actor?.user.id) {
-          return err(createAppError("FORBIDDEN", 403, "auth.errors.forbidden"));
-        }
-        contextMode = attempt.contextMode === "ENROLLED" ? "ENROLLED" : "FREE_AREA";
-        const snapIds = attempt.questionSnapshotJson
-          .map((item) => String((item as { id?: string }).id ?? ""))
-          .filter(Boolean);
-        if (snapIds.length > 0) questionIds = snapIds;
+      if (!attempt || attempt.assessmentId !== assessment.id) {
+        return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
       }
-    } else if (contextMode === "FREE_AREA") {
-      if (!assessment.isFreeArea) {
+      if (attempt.userId && attempt.userId !== actor?.user.id) {
         return err(createAppError("FORBIDDEN", 403, "auth.errors.forbidden"));
       }
-      if (assessment.freeAccessGate === "FREE_ACCOUNT" && !actor) {
-        return err(createAppError("UNAUTHORIZED", 401, "auth.errors.unauthorized"));
+
+      if (attempt.contextMode === "ENROLLED") {
+        const access = await this.ensureEnrolledAccess(assessment, actor, attempt.courseId, now);
+        if (!access.ok) return access;
+        contextMode = "ENROLLED";
+      } else {
+        const freeAccess = this.ensureFreeAreaAccess(assessment, actor);
+        if (!freeAccess.ok) return freeAccess;
       }
+
+      const snapIds = attempt.questionSnapshotJson
+        .map((item) => String((item as { id?: string }).id ?? ""))
+        .filter(Boolean);
+      if (input.questionIds && input.questionIds.length > 0) {
+        const snapshotSet = new Set(snapIds);
+        if (input.questionIds.some((id) => !snapshotSet.has(id))) {
+          return err(
+            createAppError("VALIDATION_ERROR", 400, "auth.errors.validationFailed", {
+              field: "questionIds",
+            }),
+          );
+        }
+      }
+      questionIds = snapIds;
+    } else if (input.courseId && actor) {
+      const access = await this.ensureEnrolledAccess(assessment, actor, input.courseId, now);
+      if (!access.ok) return access;
+      contextMode = "ENROLLED";
+    } else {
+      const freeAccess = this.ensureFreeAreaAccess(assessment, actor);
+      if (!freeAccess.ok) return freeAccess;
     }
 
-    const questions = await this.repo.findQuestionsByIds(questionIds);
+    const questions = (await this.repo.findQuestionsByIds(questionIds)).filter((q) => q.isActive);
     const essayMode: "TEACHER_QUEUE" | "SELF_ASSESSMENT" =
       contextMode === "ENROLLED" ? "TEACHER_QUEUE" : "SELF_ASSESSMENT";
     const includeModelAnswers =
@@ -292,19 +407,12 @@ export class AssessmentsService {
     );
 
     if (input.attemptId && actor) {
-      await this.repo.completeAttempt({
-        attemptId: input.attemptId,
-        answers: input.answers,
-        objectiveScorePct: graded.objectiveScorePct,
-        passed: graded.passed,
-        now,
-      });
-
+      const attemptId = input.attemptId;
       const essayRows = questions
         .filter((q) => q.questionType === "ESSAY" && (input.answers[q.id] ?? "").trim().length > 0)
         .map((q, idx) => ({
           id: generateUuidV7(now.getTime() + idx),
-          attemptId: input.attemptId!,
+          attemptId,
           questionId: q.id,
           userId: actor.user.id,
           answerText: (input.answers[q.id] ?? "").trim(),
@@ -314,7 +422,15 @@ export class AssessmentsService {
               : ("SELF_ASSESSED" as const),
           now,
         }));
-      await this.repo.insertEssayAnswers(essayRows);
+
+      await this.repo.completeAttemptWithEssayAnswers({
+        attemptId,
+        answers: input.answers,
+        objectiveScorePct: graded.objectiveScorePct,
+        passed: graded.passed,
+        essayRows,
+        now,
+      });
     }
 
     return ok({

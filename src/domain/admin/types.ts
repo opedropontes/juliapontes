@@ -311,6 +311,36 @@ export interface AdminAuditLogRecord {
   readonly createdAt: string;
 }
 
+/** Contrato de resposta de listagens administrativas paginadas no servidor. */
+export interface AdminPagedResult<T> {
+  readonly items: readonly T[];
+  readonly total: number;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+export interface AdminPaginationQuery {
+  readonly page?: number;
+  readonly pageSize?: number;
+}
+
+export interface AdminStudentsQuery extends AdminPaginationQuery {
+  readonly search?: string;
+}
+
+export interface AdminOrdersQuery extends AdminPaginationQuery {
+  readonly search?: string;
+  readonly status?: OrderStatus;
+}
+
+export interface AdminContactMessagesQuery extends AdminPaginationQuery {
+  readonly search?: string;
+}
+
+export interface AdminAuditLogsQuery extends AdminPaginationQuery {
+  readonly search?: string;
+}
+
 export interface AdminUpcomingBookingItem {
   readonly id: string;
   readonly studentName: string;

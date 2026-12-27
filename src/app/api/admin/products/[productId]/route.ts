@@ -13,6 +13,7 @@ import {
   getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 const productIdSchema = z.string().uuid();
 
@@ -20,10 +21,10 @@ const productIdSchema = z.string().uuid();
  * Atualiza um curso/produto existente (`PUT`), altera seu ciclo de vida — pausar, reativar ou arquivar (`PATCH`) —
  * ou exclui permanentemente quando não há pedidos, matrículas ou certificados vinculados (`DELETE`).
  */
-export async function PUT(
+export const PUT = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ productId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -47,12 +48,12 @@ export async function PUT(
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json({ productId: res.data }, { headers: { "Cache-Control": "no-store" } });
-}
+});
 
-export async function PATCH(
+export const PATCH = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ productId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -77,12 +78,12 @@ export async function PATCH(
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-}
+});
 
-export async function DELETE(
+export const DELETE = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ productId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -103,4 +104,4 @@ export async function DELETE(
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-}
+});

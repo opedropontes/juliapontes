@@ -5,6 +5,7 @@ import { createCatalogBillingContainer } from "@/application/billing/container";
 import { createContentContainer } from "@/application/content/container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { computeMaxInstallmentsForPrice, formatBrlCents } from "@/domain/billing/pricing";
 import type {
   CatalogProductSummary,
@@ -77,27 +78,33 @@ export default async function CatalogPage({
 
   let items: readonly CatalogProductSummary[] = [];
   let settings: PublicSiteSettings | null = null;
+  let loadFailed = false;
 
   const billingContainer = createCatalogBillingContainer();
   const contentContainer = createContentContainer();
 
-  try {
-    const [productsRes, settingsRes] = await Promise.all([
-      billingContainer.ok
-        ? billingContainer.data.catalogBillingService.listCatalogProducts({
-            locale: resolvedLocale,
-            productType: selectedType,
-            discipline: selectedDiscipline,
-          })
-        : Promise.resolve([]),
-      contentContainer.ok
-        ? contentContainer.data.contentService.getPublicSettings()
-        : Promise.resolve(null),
-    ]);
-    items = productsRes;
-    settings = settingsRes;
-  } catch {
-    // Mantém página segura mesmo sem banco disponível
+  if (!billingContainer.ok) {
+    loadFailed = true;
+  } else {
+    try {
+      const [products, settingsRes] = await Promise.all([
+        billingContainer.data.catalogBillingService.listCatalogProducts({
+          locale: resolvedLocale,
+          productType: selectedType,
+          discipline: selectedDiscipline,
+        }),
+        contentContainer.ok
+          ? contentContainer.data.contentService
+              .getPublicSettings()
+              .catch((): PublicSiteSettings | null => null)
+          : Promise.resolve(null),
+      ]);
+      items = products;
+      settings = settingsRes;
+    } catch {
+      // Falha de dados ≠ lista vazia: a UI mostra erro com retry (issue #42).
+      loadFailed = true;
+    }
   }
 
   const formatLabel = (type: ProductType): string => {
@@ -213,7 +220,9 @@ export default async function CatalogPage({
           </div>
         </div>
 
-        {items.length === 0 ? (
+        {loadFailed ? (
+          <ErrorRetryCallout />
+        ) : items.length === 0 ? (
           <p className="text-sm text-[var(--color-secondary)]">{t("empty")}</p>
         ) : (
           <div className="divide-y divide-[var(--color-hairline)]">

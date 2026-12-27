@@ -1,5 +1,9 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import {
+  buildOrderPaidEmailDedupeKey,
+  buildOrderPaidEmailPayload,
+} from "@/domain/billing/order-paid-email";
+import {
   canTransitionOrder,
   mapAsaasEventToDirective,
 } from "@/domain/billing/order-state-machine";
@@ -21,6 +25,8 @@ import { selectTranslationWithFallback } from "@/domain/content/locale-fallback"
 import type { SupportedLocale } from "@/domain/identity/types";
 import type {
   CatalogBillingRepositoryPort,
+  OrderPaidNotificationContext,
+  OrderPaidNotificationPort,
   ReserveOrderTransactionInput,
   StalePendingOrderRecord,
   WebhookApplyResult,
@@ -39,6 +45,7 @@ import {
   offerCampaigns,
   orderItems,
   orders,
+  outboxJobs,
   paymentWebhookEvents,
   products,
   productTranslations,
@@ -124,9 +131,12 @@ function mapOrder(row: typeof orders.$inferSelect): OrderRecord {
 /**
  * Adaptador Drizzle/PostgreSQL para `catalog` e `billing`.
  * Garante locks transacionais (`SELECT ... FOR UPDATE`) contra overbooking de turmas
- * e idempotência absoluta no processamento de webhooks.
+ * e idempotência absoluta no processamento de webhooks, inclusive no enfileiramento
+ * do e-mail pós-pagamento em `outbox_jobs` (`dedupe_key` única por pedido).
  */
-export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort {
+export class PgCatalogBillingRepository
+  implements CatalogBillingRepositoryPort, OrderPaidNotificationPort
+{
   constructor(private readonly databaseUrl: string) {}
 
   private db() {
@@ -821,6 +831,29 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
             }
           }
         }
+
+        // Contrato §2.3 / fluxo crítico §2: enfileira o e-mail pós-pagamento na MESMA transação
+        // da transição PENDING→PAID. A `dedupe_key` única por pedido garante no máximo um e-mail
+        // mesmo sob replay do webhook ou concorrência de eventos distintos do provedor.
+        const payerRows = await tx
+          .select({ preferredLocale: users.preferredLocale })
+          .from(users)
+          .where(eq(users.id, order.userId))
+          .limit(1);
+        const payerLocale: SupportedLocale = payerRows[0]?.preferredLocale ?? "pt";
+
+        await tx
+          .insert(outboxJobs)
+          .values({
+            id: generateUuidV7(input.now.getTime()),
+            jobType: "SEND_EMAIL",
+            dedupeKey: buildOrderPaidEmailDedupeKey(order.id),
+            payloadJson: buildOrderPaidEmailPayload({ orderId: order.id, locale: payerLocale }),
+            nextRunAt: input.now,
+            createdAt: input.now,
+            updatedAt: input.now,
+          })
+          .onConflictDoNothing();
       } else {
         // Estorno, chargeback, falha ou cancelamento: revoga acessos e libera vaga na turma
         await tx
@@ -938,6 +971,63 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
         )
         .map((r) => Object.freeze(r)),
     );
+  }
+
+  /**
+   * Lê o contexto do e-mail de pagamento confirmado (pedido + comprador + produto) somente
+   * enquanto o pedido estiver `PAID`; pedidos estornados/contestados não recebem o e-mail.
+   *
+   * @param orderId - Identificador do pedido (`orders.id`).
+   * @returns Contexto congelado ou `null` se o pedido não existir, não tiver itens ou não estiver `PAID`.
+   * @throws Propaga erros de banco (o processador do outbox reaplica com backoff).
+   * @example
+   * const ctx = await repo.findOrderPaidNotificationContext("01950500-0000-7000-8000-0000000000bb");
+   * // => { orderId, toEmail: "aluno@exemplo.com", productTitle: "Pacote 4 Aulas...", totalCents: 56000, ... }
+   */
+  async findOrderPaidNotificationContext(
+    orderId: string,
+  ): Promise<OrderPaidNotificationContext | null> {
+    const rows = await this.db()
+      .select({ order: orders, user: users })
+      .from(orders)
+      .innerJoin(users, eq(orders.userId, users.id))
+      .where(and(eq(orders.id, orderId), eq(orders.status, "PAID")))
+      .limit(1);
+
+    const row = rows[0];
+    if (!row) return null;
+
+    const itemRows = await this.db()
+      .select({ product: products })
+      .from(orderItems)
+      .innerJoin(products, eq(orderItems.productId, products.id))
+      .where(eq(orderItems.orderId, orderId))
+      .orderBy(asc(orderItems.id))
+      .limit(1);
+
+    const product = itemRows[0]?.product;
+    if (!product) return null;
+
+    const locale: SupportedLocale = row.user.preferredLocale === "it" ? "it" : "pt";
+    const translations = await this.db()
+      .select()
+      .from(productTranslations)
+      .where(eq(productTranslations.productId, product.id));
+    const selected = selectTranslationWithFallback(translations, locale);
+
+    return Object.freeze({
+      orderId: row.order.id,
+      userId: row.user.id,
+      toEmail: row.user.email,
+      recipientName: row.user.name,
+      locale,
+      productTitle: selected?.translation.title ?? "Produto",
+      productType: product.productType,
+      totalCents: row.order.totalCents,
+      paymentMethod: row.order.paymentMethod,
+      installments: row.order.installments,
+      paidAt: row.order.paidAt,
+    });
   }
 
   async getUserBillingSummary(

@@ -42,6 +42,12 @@ export const envSchema = z.object({
     .min(2_000)
     .max(300_000)
     .default(10_000),
+  WORKER_RETENTION_INTERVAL_MS: z.coerce
+    .number()
+    .int()
+    .min(60_000)
+    .max(86_400_000)
+    .default(3_600_000),
   SESSION_SECRET: z.preprocess(
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.string().min(32).optional(),

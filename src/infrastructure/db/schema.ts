@@ -56,13 +56,24 @@ export const users = pgTable(
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     cpfCnpjEncrypted: text("cpf_cnpj_encrypted"),
     phone: text("phone"),
+    /** LGPD art. 14: data de nascimento `YYYY-MM-DD` coletada no cadastro (nullable p/ legados/OAuth). */
+    birthDate: date("birth_date"),
+    /** Nome do responsável legal que consentiu com o cadastro de menor de 18 anos. */
+    guardianName: text("guardian_name"),
+    /** E-mail do responsável legal (prova de consentimento; apagado na anonimização LGPD). */
+    guardianEmail: text("guardian_email"),
+    /** Instante do consentimento destacado do responsável legal (LGPD art. 14). */
+    guardianConsentAt: timestamp("guardian_consent_at", { withTimezone: true }),
     acceptedTermsAt: timestamp("accepted_terms_at", { withTimezone: true }),
     marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
     anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex("users_email_unique_idx").on(table.email)],
+  (table) => [
+    uniqueIndex("users_email_unique_idx").on(table.email),
+    index("users_created_at_idx").on(table.createdAt, table.id),
+  ],
 );
 
 /**
@@ -87,6 +98,7 @@ export const sessions = pgTable(
   (table) => [
     index("sessions_user_id_idx").on(table.userId),
     index("sessions_expires_at_idx").on(table.expiresAt),
+    index("sessions_revoked_at_idx").on(table.revokedAt),
   ],
 );
 
@@ -129,6 +141,7 @@ export const emailVerificationTokens = pgTable(
   (table) => [
     uniqueIndex("email_verification_token_hash_unique_idx").on(table.tokenHash),
     index("email_verification_user_id_idx").on(table.userId),
+    index("email_verification_expires_at_idx").on(table.expiresAt),
   ],
 );
 
@@ -150,6 +163,7 @@ export const passwordResetTokens = pgTable(
   (table) => [
     uniqueIndex("password_reset_token_hash_unique_idx").on(table.tokenHash),
     index("password_reset_user_id_idx").on(table.userId),
+    index("password_reset_expires_at_idx").on(table.expiresAt),
   ],
 );
 
@@ -187,6 +201,7 @@ export const auditLogs = pgTable(
   (table) => [
     index("audit_logs_actor_idx").on(table.actorUserId),
     index("audit_logs_action_created_idx").on(table.action, table.createdAt),
+    index("audit_logs_created_at_idx").on(table.createdAt, table.id),
   ],
 );
 
@@ -213,12 +228,18 @@ export const consentRecords = pgTable(
  * Controle de tentativas e bloqueio temporário anti-força-bruta persistido no PostgreSQL
  * (sem exigir Redis na VPS OCI Always Free).
  */
-export const authRateLimits = pgTable("auth_rate_limits", {
-  keyHash: text("key_hash").primaryKey(),
-  attempts: integer("attempts").notNull().default(0),
-  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull().defaultNow(),
-  lockedUntil: timestamp("locked_until", { withTimezone: true }),
-});
+export const authRateLimits = pgTable(
+  "auth_rate_limits",
+  {
+    keyHash: text("key_hash").primaryKey(),
+    attempts: integer("attempts").notNull().default(0),
+    windowStartedAt: timestamp("window_started_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  },
+  (table) => [index("auth_rate_limits_window_started_at_idx").on(table.windowStartedAt)],
+);
 
 // ============================================================================
 // Módulo content (Fase 4): Blog Bilíngue, Área Gratuita, Configurações e Contato
@@ -665,6 +686,7 @@ export const orders = pgTable(
     uniqueIndex("orders_provider_payment_id_unique_idx").on(table.providerPaymentId),
     index("orders_user_id_idx").on(table.userId),
     index("orders_status_created_idx").on(table.status, table.createdAt),
+    index("orders_created_at_idx").on(table.createdAt, table.id),
   ],
 );
 

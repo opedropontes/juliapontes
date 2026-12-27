@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { THEME_AXE_SCAN_TARGETS } from "./a11y-themes";
 
 test.describe("Smoke E2E & Acessibilidade (Fase 2)", () => {
   test("renderiza /pt e alterna para /it sem erros de console ou violações críticas", async ({
@@ -30,6 +31,23 @@ test.describe("Smoke E2E & Acessibilidade (Fase 2)", () => {
       ptAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
     ).toEqual([]);
 
+    // Issue #43: contraste AA também nos temas Escuro e Sépia (scans axe reais pela UI)
+    const themeButtonLabels: Record<(typeof THEME_AXE_SCAN_TARGETS)[number], string> = {
+      sepia: "Sépia",
+      escuro: "Escuro",
+    };
+    for (const theme of THEME_AXE_SCAN_TARGETS) {
+      await page.getByRole("button", { name: themeButtonLabels[theme] }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await page.waitForTimeout(400);
+      const themeAudit = await new AxeBuilder({ page }).analyze();
+      expect(
+        themeAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
+        `violações axe no tema ${theme}`,
+      ).toEqual([]);
+    }
+
+    // O loop termina em Escuro; restaura Sépia para o reload persistido abaixo
     await page.getByRole("button", { name: "Sépia" }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "sepia");
 

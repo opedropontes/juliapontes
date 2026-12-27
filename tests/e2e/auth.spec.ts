@@ -38,6 +38,7 @@ test.describe("Fluxos E2E de Identidade, Sessão HttpOnly, RBAC e LGPD (Fase 3)"
     await page.getByLabel("Nome completo").fill("Helena Machado");
     await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
     await page.getByLabel("Criar senha").fill(password);
+    await page.getByLabel("Data de nascimento").fill("1990-05-20");
     await page.getByRole("button", { name: "Criar conta" }).click();
     await expect(
       page.getByText(/marque a opção acima confirmando que concorda com os Termos de Uso/),

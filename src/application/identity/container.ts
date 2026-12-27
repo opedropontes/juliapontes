@@ -5,10 +5,12 @@ import {
   type AppEnv,
 } from "@/application/env";
 import { IdentityService } from "@/application/identity/identity.service";
+import { RetentionService } from "@/application/identity/retention.service";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
 import { PgIdentityRepository } from "@/infrastructure/identity/pg-identity.repository";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
+import { PgRetentionRepository } from "@/infrastructure/identity/pg-retention.repository";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 import { Argon2idPasswordHasher } from "@/infrastructure/security/argon2-password-hasher.adapter";
 import { CloudflareTurnstileAdapter } from "@/infrastructure/security/cloudflare-turnstile.adapter";
@@ -19,6 +21,8 @@ export interface IdentityRuntimeContainer {
   readonly env: AppEnv;
   readonly effectiveAppUrl: string;
   readonly identityService: IdentityService;
+  /** Job de retenção/expurgo LGPD executado pelo worker (`WORKER_RETENTION_INTERVAL_MS`). */
+  readonly retentionService: RetentionService;
   readonly googleOAuth: GoogleOAuthAdapter;
   readonly cipher: AesSecretCipherAdapter;
   readonly isProductionHttps: boolean;
@@ -67,6 +71,7 @@ export function createIdentityContainer(
     clientSecret: env.GOOGLE_CLIENT_SECRET,
   });
 
+  const clock = { now: () => new Date() };
   const identityService = new IdentityService({
     repo,
     passwordHasher,
@@ -75,10 +80,14 @@ export function createIdentityContainer(
     botProtection,
     emailProvider,
     rateLimiter,
-    clock: { now: () => new Date() },
+    clock,
     appUrl: effectiveAppUrl,
     sessionTtlDays: env.SESSION_TTL_DAYS,
     twoFactorIssuer: env.ADMIN_2FA_ISSUER,
+  });
+  const retentionService = new RetentionService({
+    repo: new PgRetentionRepository(env.DATABASE_URL),
+    clock,
   });
 
   return ok(
@@ -86,6 +95,7 @@ export function createIdentityContainer(
       env,
       effectiveAppUrl,
       identityService,
+      retentionService,
       googleOAuth,
       cipher,
       isProductionHttps,

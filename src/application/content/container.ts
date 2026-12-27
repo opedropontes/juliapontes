@@ -1,5 +1,6 @@
 import { ContentService } from "@/application/content/content.service";
 import { parseEnv, resolveCryptoSecrets, type AppEnv } from "@/application/env";
+import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { PgContentRepository } from "@/infrastructure/content/pg-content.repository";
 import { YouTubeVideoAdapter } from "@/infrastructure/content/youtube-video.adapter";
@@ -13,6 +14,7 @@ export interface ContentRuntimeContainer {
   readonly contentService: ContentService;
   readonly videoProvider: YouTubeVideoAdapter;
   readonly isProductionHttps: boolean;
+  readonly rateLimiter: RateLimiterPort;
 }
 
 /**
@@ -68,6 +70,7 @@ export function createContentContainer(
       contentService,
       videoProvider,
       isProductionHttps,
+      rateLimiter,
     }),
   );
 }

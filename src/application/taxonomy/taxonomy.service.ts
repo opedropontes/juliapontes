@@ -39,7 +39,7 @@ export class TaxonomyService {
   ): Promise<Result<DisciplineRecord, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    return this.repo.upsertDiscipline(input, this.clock.now());
+    return this.repo.upsertDiscipline(input, this.clock.now(), auth.data.user.id);
   }
 
   async deleteDiscipline(
@@ -48,7 +48,7 @@ export class TaxonomyService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const deleted = await this.repo.deleteDiscipline(id);
+    const deleted = await this.repo.deleteDiscipline(id, auth.data.user.id);
     if (!deleted) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -59,7 +59,7 @@ export class TaxonomyService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const restored = await this.repo.restoreDiscipline(id);
+    const restored = await this.repo.restoreDiscipline(id, auth.data.user.id);
     if (!restored) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -70,7 +70,7 @@ export class TaxonomyService {
   ): Promise<Result<CategoryRecord, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    return this.repo.upsertCategory(input, this.clock.now());
+    return this.repo.upsertCategory(input, this.clock.now(), auth.data.user.id);
   }
 
   async deleteCategory(
@@ -79,7 +79,7 @@ export class TaxonomyService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const deleted = await this.repo.deleteCategory(id);
+    const deleted = await this.repo.deleteCategory(id, auth.data.user.id);
     if (!deleted) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -90,7 +90,7 @@ export class TaxonomyService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const restored = await this.repo.restoreCategory(id);
+    const restored = await this.repo.restoreCategory(id, auth.data.user.id);
     if (!restored) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -101,7 +101,7 @@ export class TaxonomyService {
   ): Promise<Result<TagRecord, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    return ok(await this.repo.findOrCreateTag(input, this.clock.now()));
+    return ok(await this.repo.findOrCreateTag(input, this.clock.now(), auth.data.user.id));
   }
 
   async updateTag(
@@ -111,7 +111,7 @@ export class TaxonomyService {
   ): Promise<Result<TagRecord, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    return this.repo.updateTag(id, input);
+    return this.repo.updateTag(id, input, auth.data.user.id);
   }
 
   async deleteTag(
@@ -120,7 +120,7 @@ export class TaxonomyService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const deleted = await this.repo.deleteTag(id);
+    const deleted = await this.repo.deleteTag(id, auth.data.user.id);
     if (!deleted) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -131,7 +131,7 @@ export class TaxonomyService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_blog");
     if (!auth.ok) return auth;
-    const restored = await this.repo.restoreTag(id);
+    const restored = await this.repo.restoreTag(id, auth.data.user.id);
     if (!restored) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -151,7 +151,7 @@ export class TaxonomyService {
   ): Promise<Result<SupportMaterialRecord, AppError>> {
     const auth = assertPermission(actor, "content:manage_free_area");
     if (!auth.ok) return auth;
-    return this.repo.upsertSupportMaterial(input, this.clock.now());
+    return this.repo.upsertSupportMaterial(input, this.clock.now(), auth.data.user.id);
   }
 
   async deleteSupportMaterial(
@@ -160,7 +160,7 @@ export class TaxonomyService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_free_area");
     if (!auth.ok) return auth;
-    const deleted = await this.repo.deleteSupportMaterial(id);
+    const deleted = await this.repo.deleteSupportMaterial(id, auth.data.user.id);
     if (!deleted) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
@@ -171,18 +171,22 @@ export class TaxonomyService {
   ): Promise<Result<void, AppError>> {
     const auth = assertPermission(actor, "content:manage_free_area");
     if (!auth.ok) return auth;
-    const restored = await this.repo.restoreSupportMaterial(id);
+    const restored = await this.repo.restoreSupportMaterial(id, auth.data.user.id);
     if (!restored) return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     return ok(undefined);
   }
 
   async setEntityTaxonomy(
+    actor: AuthenticatedActor | null,
     entityType: TaxonomyEntityType,
     entityId: string,
     categoryIds: readonly string[],
     tagIds: readonly string[],
-  ): Promise<void> {
-    await this.repo.setEntityTaxonomy(entityType, entityId, categoryIds, tagIds);
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_blog");
+    if (!auth.ok) return auth;
+    await this.repo.setEntityTaxonomy(entityType, entityId, categoryIds, tagIds, auth.data.user.id);
+    return ok(undefined);
   }
 
   async getEntitiesTaxonomy(entityType: TaxonomyEntityType, entityIds: readonly string[]) {

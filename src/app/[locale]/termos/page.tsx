@@ -68,6 +68,17 @@ export default async function TermsOfUsePage({
               ? "L'accesso è personale e non trasferibile. Mantieni riservata la tua password e utilizza la verifica in due passaggi per maggiore protezione."
               : "O acesso é pessoal e intransferível. Mantenha sua senha protegida e utilize a verificação em duas etapas sempre que desejar proteção adicional."}
           </p>
+
+          <h2 className="pt-2 font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
+            {isIt
+              ? "3. Età minima e consenso del responsabile legale"
+              : "3. Idade mínima e consentimento de responsável legal"}
+          </h2>
+          <p>
+            {isIt
+              ? "La piattaforma è destinata a persone di almeno 13 anni. La registrazione di chi non ha ancora compiuto 18 anni richiede il consenso specifico ed evidenziato di un responsabile legale, che dichiara nome ed e-mail nel modulo di registrazione (LGPD, art. 14; GDPR, art. 8). I minori di 13 anni non possono creare un account."
+              : "A plataforma destina-se a pessoas com 13 anos ou mais. O cadastro de quem ainda não completou 18 anos exige o consentimento específico e em destaque de um responsável legal, que declara nome e e-mail no formulário de cadastro (LGPD, art. 14; GDPR, art. 8). Menores de 13 anos não podem criar conta."}
+          </p>
         </section>
       </main>
 

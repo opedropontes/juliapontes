@@ -32,6 +32,7 @@ test.describe("Tutor de Idiomas (RAG Bilíngue, Citações, Isolamento e Defesa 
       await page.getByLabel("Nome completo").fill("Matteo Bianchi");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
       await page.getByLabel("Criar senha").fill("EstudoItaliano2026!");
+      await page.getByLabel("Data de nascimento").fill("1990-05-20");
       await page.getByRole("checkbox", { name: /Termos de Uso/ }).check();
       await page.getByRole("button", { name: "Criar conta" }).click();
 

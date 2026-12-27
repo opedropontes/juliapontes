@@ -2,15 +2,22 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createCatalogBillingContainer } from "@/application/billing/container";
 import { checkoutPreviewSchema } from "@/application/contracts/billing.contracts";
 import {
+  enforcePublicRateLimit,
+  PUBLIC_RATE_LIMITS,
+} from "@/application/security/public-rate-limits";
+import {
   enforceSameOriginMutation,
   errorToJsonResponse,
+  extractRequestContext,
+  getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 /**
  * `POST /api/checkout/preview` — Calcula valores finais e valida cupom/vagas no servidor.
  */
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const csrfCheck = enforceSameOriginMutation(request);
   if (!csrfCheck.ok) {
     return errorToJsonResponse(csrfCheck.error);
@@ -19,6 +26,15 @@ export async function POST(request: NextRequest) {
   const containerRes = createCatalogBillingContainer();
   if (!containerRes.ok) {
     return errorToJsonResponse(containerRes.error);
+  }
+
+  const { actor } = await getServerSessionActor();
+  const rateLimit = await enforcePublicRateLimit(containerRes.data.rateLimiter, {
+    rule: PUBLIC_RATE_LIMITS.checkoutPreview,
+    subject: { userId: actor?.user.id, clientIp: extractRequestContext(request).clientIp },
+  });
+  if (!rateLimit.ok) {
+    return errorToJsonResponse(rateLimit.error);
   }
 
   const bodyRes = await parseJsonBody(request, checkoutPreviewSchema);
@@ -64,4 +80,4 @@ export async function POST(request: NextRequest) {
     },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

@@ -42,6 +42,29 @@ export interface AppError {
 | `EXTERNAL_PROVIDER_ERROR` | `502` | Falha transitória em Asaas, Gemini, Google Calendar, Zoom ou Resend. |
 | `INTERNAL_ERROR` | `500` | Erro inesperado (logado com `correlationId` estruturado; cliente recebe apenas código genérico). |
 
+### Envelope de Erro nas Rotas (`withRouteHandler`) e `correlationId`
+
+- Todo Route Handler em `src/app/api/**/route.ts` é exportado via `withRouteHandler` (`src/infrastructure/http/route-handler.ts`): exceções inesperadas (ex.: queda do banco, `throw` em container/serviço) são capturadas e viram `500 INTERNAL_ERROR` no envelope canônico `{ "error": { "code": "INTERNAL_ERROR", "messageKey": "errors.generic", "details": { "correlationId": "..." } } }`, com `Cache-Control: no-store` e header de resposta `x-correlation-id`.
+- O log é estruturado em `console.error` (JSON com `event: "route_handler_unhandled_error"`, `correlationId`, `method`, `path` sem query string, `errorName`, `errorMessage` e `errorStack` limitado). O cliente nunca recebe mensagem/stack interno nem PII; a query string não é logada (pode carregar tokens). Um `x-correlation-id` recebido só é reaproveitado quando é token seguro (`[A-Za-z0-9._:-]{1,128}`); caso contrário, gera-se UUID v4.
+- Filtros de query string são sempre validados por Zod na fronteira (`listQuestionsQuerySchema` para `GET /api/admin/questions`, `integrationHubQuerySchema` para `?modulo=` em `/admin/integracoes`, `adminPagedListQuerySchema`/`adminOrdersListQuerySchema` nas listagens paginadas) — nunca há cast de string de query para enum/union (`as CefrLevel` etc.); valor inválido responde `400 VALIDATION_ERROR`.
+- ESLint é type-aware (`parserOptions.projectService` em `eslint.config.mjs`) com `@typescript-eslint/no-floating-promises` e `@typescript-eslint/no-misused-promises` como `error`.
+
+### Rate Limit dos Endpoints Públicos (`src/application/security/public-rate-limits.ts`)
+
+Todo endpoint público listado na issue #40 consome `RateLimiterPort` (tabela `auth_rate_limits`, chave HMAC-SHA256 `<namespace>:user:<id>` ou `<namespace>:ip:<ip>`) antes de executar o caso de uso; o bloqueio vira `429 RATE_LIMITED` com header `Retry-After` (a partir de `details.retryAfterSeconds`). Regras vigentes em `PUBLIC_RATE_LIMITS`:
+
+| Endpoint | Chave | Limite |
+| :--- | :--- | :--- |
+| `POST /api/checkout/preview` | usuário autenticado → IP | 30 / 10 min (lockout 5 min) |
+| `POST /api/assessments/[assessmentId]/start` | usuário → IP | 20 / dia (janela de 24h) |
+| `POST /api/assessments/[assessmentId]/submit` | usuário → IP | 20 / dia (janela de 24h) |
+| `GET /api/certificates/verify/[verificationCode]` | IP | 30 / min (lockout 5 min) |
+| `GET /api/free-resources/[id]/download` | usuário → IP | 30 / 15 min |
+| `GET /api/media/[assetId]` | IP | 240 / min (lockout 1 min) |
+| `POST /api/privacy/consent` | usuário → IP | 20 / 15 min |
+
+- **Mídia pública (`GET /api/media/[assetId]`):** só entrega asset ativo (`deleted_at IS NULL`) **e** referenciado por conteúdo publicado (capa/corpo de blog publicado, recurso gratuito/material de apoio publicado, capa de produto publicado ou mídia de questão de avaliação publicada — incluindo o pool de `RANDOM_PER_ATTEMPT`). Asset soft-deleted ou referenciado apenas por rascunho responde `404 NOT_FOUND`; a resposta usa `Cache-Control: private, max-age=300` (nunca `immutable`). Um gestor autenticado com `content:manage_media` (cookie de sessão) pode visualizar asset ativo ainda não publicado para o preview do Estúdio Administrativo — soft-deleted continua `404` para todos.
+
 ---
 
 ## 2. Contratos das Fronteiras Críticas
@@ -62,11 +85,13 @@ export interface AppError {
 ```
 
 ### 2.2 Autenticação, Verificação e 2FA Admin (`identity`)
-- `POST /api/auth/register`: `{ name, email, password (min 12 chars), preferredLocale: 'pt' | 'it', acceptedTerms: true, marketingOptIn: boolean, turnstileToken }`
+- `POST /api/auth/register`: `{ name, email, password (min 12 chars), preferredLocale: 'pt' | 'it', acceptedTerms: true, birthDate: 'YYYY-MM-DD', guardianConsent?: true, guardianName?: string, guardianEmail?: string, marketingOptIn: boolean, turnstileToken }`
+  - **Gate de idade e consentimento de responsável (LGPD art. 14 / GDPR art. 8, juliapontes#41):** `birthDate` é obrigatória e validada como data de calendário real; `assessRegistrationAge` (`src/domain/identity/age-policy.ts`) é a autoridade no caso de uso (relógio injetado): **menos de 13 anos** → `400 VALIDATION_ERROR` `auth.errors.minimumAgeRequired` (cadastro bloqueado); **13–17 anos** → exige o bloco completo `guardianConsent: true` + `guardianName` + `guardianEmail`, senão `400 VALIDATION_ERROR` `auth.errors.guardianConsentRequired`; qualquer bloco de responsável parcial é rejeitado pelo Zod `.strict().superRefine`. O cadastro de menor persiste `users.birth_date`, `guardian_name`, `guardian_email` e `guardian_consent_at` (apagados na anonimização LGPD) e grava `audit_logs` `USER_REGISTERED` com `metadataSafe.minor/guardianConsent` (booleanos, sem PII). Contas OAuth não coletam data de nascimento (`birth_date` fica `null`).
 - `POST /api/auth/login`: `{ email, password, turnstileToken }` → define cookie `HttpOnly; Secure; SameSite=Lax; Path=/`
 - `POST /api/auth/2fa/verify`: `{ code: /^\d{6}$/ | backupCode }` → marca `two_factor_verified_at` na sessão atual
 - `POST /api/account/lgpd/export`: gera JSON com dados pessoais do titular autenticado
 - `POST /api/account/lgpd/delete`: exige reautenticação + executa anonimização PII preservando registros fiscais obrigatórios
+- **Retenção e expurgo (`identity`, worker):** `RetentionService.purgeExpiredData()` roda no `src/worker/index.ts` (`runRetentionPurge`) no startup e a cada `WORKER_RETENTION_INTERVAL_MS` (default 1h), removendo sessões expiradas/revogadas, tokens descartáveis e `auth_rate_limits` após **30 dias** e `audit_logs` após **180 dias** (6 meses) — `RETENTION_POLICY` em `src/domain/identity/retention-policy.ts` e detalhamento no `docs/operations/dia-2-runbook.md` §7.
 - **Gestão de Consentimento de Cookies (ANPD / GDPR):**
   - Cookie técnico `jp_consent` (`SameSite=Lax; Secure; Max-Age=15552000` — 180 dias / 6 meses) validado via Zod:
     `{ policyVersion: string, decidedAtUtc: ISO, categories: { necessary: true, externalMedia: boolean, analytics: boolean, marketing: boolean } }`
@@ -133,4 +158,9 @@ export interface AppError {
   - Conteúdo (`ADMIN` e `EDITOR`): `GET`/`POST /api/admin/blog`, `PUT`/`DELETE /api/admin/blog/[postId]` (com toggle `indexInTutor` → `rag_documents`), `GET`/`POST /api/admin/free-resources`, `PUT`/`DELETE /api/admin/free-resources/[resourceId]`, `GET /api/admin/media`, `POST /api/admin/media/upload`, `DELETE /api/admin/media/[assetId]`, `GET /api/admin/media/stock/search`, `GET /api/admin/media/stock/preview`, `POST /api/admin/media/stock/import`;
   - Cursos & Turmas (`ADMIN` + 2FA): `GET /api/admin/courses`, `POST`/`PUT /api/admin/products`, `POST /api/admin/courses/[courseId]/modules`, `POST`/`PUT /api/admin/courses/lessons` (toggle `indexInTutor`), `POST`/`PUT /api/admin/cohorts`, `GET /api/admin/submissions` (correção via `POST /api/lms/submissions/[submissionId]/grade`);
   - Moderação de Dúvidas (`ADMIN` e `EDITOR`): `GET /api/admin/comments`, `PATCH /api/admin/comments/[commentId]`;
-  - Comercial, Configurações & Chaves de Mídia (`ADMIN` + 2FA): `GET`/`POST /api/admin/coupons`, `PATCH /api/admin/coupons/[couponId]`, `GET /api/admin/students`, `POST /api/admin/enrollments/manual`, `PATCH /api/admin/enrollments/[entitlementId]`, `PATCH /api/admin/users/[userId]/role`, `GET`/`PUT /api/admin/settings`, `PUT`/`DELETE /api/admin/integrations/media/[provider]`.
+  - Comercial, Configurações & Chaves de Mídia (`ADMIN` + 2FA): `GET`/`POST /api/admin/coupons` (o `GET` aceita `includeDeleted=1` para a Lixeira), `PATCH /api/admin/coupons/[couponId]`, `GET /api/admin/students`, `POST /api/admin/enrollments/manual`, `PATCH /api/admin/enrollments/[entitlementId]`, `PATCH /api/admin/users/[userId]/role`, `GET`/`PUT /api/admin/settings`, `PUT`/`DELETE /api/admin/integrations/media/[provider]`.
+- **Listagens administrativas paginadas no servidor (`juliapontes#38`):**
+  - `GET /api/admin/students`, `GET /api/admin/orders`, `GET /api/admin/contacts` e `GET /api/admin/audit-logs` aceitam `q` (busca `ILIKE` com curingas escapados, máx. 120 caracteres), `page` (≥ 1), `pageSize` (1..100, padrão 10) e, em pedidos, `status` (`PENDING|PAID|FAILED|REFUNDED|CHARGEBACK|CANCELED`). Query validada por `adminPagedListQuerySchema` / `adminOrdersListQuerySchema` (`.strict()`, erro `400 VALIDATION_ERROR`).
+  - Contrato de resposta padrão com total: `{ items, total, page, pageSize }` (`AdminPagedResult<T>` em `src/domain/admin/types.ts`). Filtros (`WHERE`/`ILIKE`, incluindo `EXISTS` no título do produto em pedidos) e ordenação determinística (`created_at DESC, id DESC`) rodam no SQL antes de `LIMIT/OFFSET`, apoiados nos índices `users_created_at_idx`, `audit_logs_created_at_idx` e `orders_created_at_idx` (migração `0011`).
+  - O Estúdio Administrativo (`AdminCommercialClient` nas abas Alunos/Pedidos/Mensagens e `AdminSettingsClient` na Auditoria) consome essas rotas via `useAdminPagedList`, com busca debounced, `total` da API no `AdminPagination` e seleção de aluno para matrícula manual também busca no servidor.
+- **Banco de Questões (`juliapontes#39`):** `GET /api/admin/questions` valida a query com `listQuestionsQuerySchema`: `disciplineId` (UUID), `cefrLevel` (`A1..C2`), `difficulty` (`EASY|MEDIUM|HARD`), `questionType` (`MULTIPLE_CHOICE|TRUE_FALSE|ESSAY|FILL_BLANK`) e `includeDeleted` (`0|1`) — valor inválido → `400 VALIDATION_ERROR` sem consultar o serviço.

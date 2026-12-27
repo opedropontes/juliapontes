@@ -5,9 +5,11 @@ import {
   resolveEffectiveAppUrl,
   type AppEnv,
 } from "@/application/env";
+import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { AsaasPaymentAdapter } from "@/infrastructure/billing/asaas-payment.adapter";
 import { PgCatalogBillingRepository } from "@/infrastructure/billing/pg-catalog-billing.repository";
+import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 
 export interface CatalogBillingRuntimeContainer {
@@ -15,6 +17,7 @@ export interface CatalogBillingRuntimeContainer {
   readonly catalogBillingService: CatalogBillingService;
   readonly isProductionHttps: boolean;
   readonly isLocalSandboxMode: boolean;
+  readonly rateLimiter: RateLimiterPort;
 }
 
 /**
@@ -45,6 +48,7 @@ export function createCatalogBillingContainer(
 
   const cipher = new AesSecretCipherAdapter(secretsResult.data);
   const repo = new PgCatalogBillingRepository(env.DATABASE_URL);
+  const rateLimiter = new PgRateLimiterAdapter(env.DATABASE_URL, cipher);
   const paymentGateway = new AsaasPaymentAdapter({
     apiKey: env.ASAAS_API_KEY,
     apiBaseUrl: env.ASAAS_API_BASE_URL,
@@ -66,6 +70,7 @@ export function createCatalogBillingContainer(
       catalogBillingService,
       isProductionHttps,
       isLocalSandboxMode,
+      rateLimiter,
     }),
   );
 }

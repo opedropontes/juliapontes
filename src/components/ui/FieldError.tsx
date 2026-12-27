@@ -1,12 +1,25 @@
 export interface FieldErrorProps {
-  readonly id?: string;
+  /** Id único referenciado pelo `aria-describedby` do campo (obrigatório para leitores de tela). */
+  readonly id: string;
   readonly message: string;
 }
 
 /**
  * Mensagem inline de erro associada a um campo `.jp-input` ou `.jp-input-group`.
- * Exibida automaticamente via CSS quando o campo entra em `:user-invalid` ou `aria-invalid="true"`,
- * garantindo que o erro nunca dependa apenas de cor (WCAG 1.4.1 + Modern Web Guidance).
+ * É exibida via CSS quando o campo entra em `:user-invalid` ou `aria-invalid="true"`, e o
+ * formulário deve ligar o campo ao erro com `aria-invalid` (via estado) + `aria-describedby`
+ * apontando para este `id` — assim o leitor de tela anuncia o erro ao focar o campo.
+ *
+ * @param props `id` estável do erro (usado em `aria-describedby`) e `message` traduzida.
+ * @returns Parágrafo com ícone decorativo (`aria-hidden`) e o texto do erro.
+ *
+ * @example
+ * <input
+ *   id="login-email"
+ *   aria-invalid={validation.ariaInvalid("login-email")}
+ *   aria-describedby={validation.describedBy("login-email", "login-email-error", "login-email-hint")}
+ * />
+ * <FieldError id="login-email-error" message={t("forms.validation.emailInvalid")} />
  */
 export function FieldError({ id, message }: FieldErrorProps) {
   return (

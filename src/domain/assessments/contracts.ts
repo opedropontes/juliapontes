@@ -9,6 +9,29 @@ export const bankQuestionTypeSchema = z.enum([
 ]);
 
 export const assessmentKindSchema = z.enum(["QUIZ", "EXERCISE_LIST"]);
+
+/**
+ * Query string de `GET /api/admin/questions`: valida os filtros contra os enums reais do
+ * domínio (nenhum cast de string de query sem Zod) e converte `includeDeleted` (`"1"` → `true`).
+ *
+ * @example
+ * listQuestionsQuerySchema.parse({ cefrLevel: "B2", includeDeleted: "1" });
+ * // { cefrLevel: "B2", includeDeleted: true }
+ */
+export const listQuestionsQuerySchema = z
+  .object({
+    disciplineId: z.string().uuid().optional(),
+    cefrLevel: cefrLevelSchema.optional(),
+    difficulty: questionDifficultySchema.optional(),
+    questionType: bankQuestionTypeSchema.optional(),
+    includeDeleted: z
+      .enum(["0", "1"])
+      .default("0")
+      .transform((value) => value === "1"),
+  })
+  .strict();
+
+export type ListQuestionsQueryInput = z.infer<typeof listQuestionsQuerySchema>;
 export const assessmentSelectionModeSchema = z.enum([
   "MANUAL",
   "RANDOM_FIXED",

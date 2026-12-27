@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { FieldError } from "@/components/ui/FieldError";
-import { validateFormOnSubmit } from "@/components/ui/form-validation";
+import { useFieldValidation } from "@/components/ui/use-field-validation";
 import { isValidCpfOrCnpj } from "@/domain/billing/cpf-cnpj";
 import { formatBrlCents, type PricingCalculation } from "@/domain/billing/pricing";
 import type {
@@ -56,6 +56,7 @@ export function CheckoutForm({
   isLocalSandboxMode,
 }: CheckoutFormProps) {
   const t = useTranslations();
+  const validation = useFieldValidation();
 
   const initialMethod: PaymentMethod = initialPricing.acceptedPaymentMethods[0] ?? "PIX";
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialMethod);
@@ -170,7 +171,7 @@ export function CheckoutForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formValid = validateFormOnSubmit(event.currentTarget);
+    const formValid = validation.validateSubmit(event.currentTarget);
     const docValid = isValidCpfOrCnpj(cpfCnpj);
     if (!docValid) {
       setCpfInvalid(true);
@@ -387,6 +388,7 @@ export function CheckoutForm({
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <form
+        {...validation.formProps}
         noValidate
         onSubmit={(e) => void handleSubmit(e)}
         className="flex flex-col gap-8 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6 sm:p-8 lg:col-span-7"
@@ -591,7 +593,12 @@ export function CheckoutForm({
               required
               minLength={10}
               maxLength={20}
-              aria-describedby="checkout-phone-hint"
+              aria-invalid={validation.ariaInvalid("checkout-phone")}
+              aria-describedby={validation.describedBy(
+                "checkout-phone",
+                "checkout-phone-error",
+                "checkout-phone-hint",
+              )}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               className="jp-input tabular-nums"

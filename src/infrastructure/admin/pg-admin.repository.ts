@@ -1,18 +1,23 @@
-import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type {
   AdminAuditLogRecord,
+  AdminAuditLogsQuery,
   AdminBlogPostRecord,
   AdminCohortSummary,
   AdminCommentModerationItem,
   AdminCommercialRuleRecord,
   AdminContactMessageRecord,
+  AdminContactMessagesQuery,
   AdminCouponRecord,
   AdminDashboardSnapshot,
   AdminFreeResourceRecord,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
+  AdminOrdersQuery,
+  AdminPagedResult,
   AdminProductCourseSummary,
   AdminStudentRecord,
+  AdminStudentsQuery,
   AdminSubmissionQueueItem,
   CommentModerationStatus,
   MediaAssetKind,
@@ -20,6 +25,11 @@ import type {
   MediaSourceProvider,
   StockMediaProvider,
 } from "@/domain/admin/types";
+import {
+  buildContainsPattern,
+  normalizeAdminPagination,
+  normalizeSearchTerm,
+} from "@/domain/admin/pagination";
 import type { CouponDiscountType } from "@/domain/catalog/types";
 import type { ContentStatus, EditorialBlock, PublicSiteSettings } from "@/domain/content/types";
 import { computeDocumentContentHash } from "@/domain/ai-tutor/chunking";
@@ -202,7 +212,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
         .from(mediaAssets)
         .where(isNull(mediaAssets.deletedAt)),
       this.db().select({ count: sql<number>`COUNT(*)::int` }).from(contactMessages),
-      includeFinance ? this.listAuditLogs(12) : Promise.resolve([]),
+      includeFinance ? this.listAuditLogs({ pageSize: 12 }).then((pageResult) => pageResult.items) : Promise.resolve([]),
     ]);
 
     return Object.freeze({
@@ -910,6 +920,89 @@ export class PgAdminRepository implements AdminRepositoryPort {
       .where(eq(mediaAssets.id, assetId))
       .limit(1);
     return rows[0] ? mapMediaAsset(rows[0]) : null;
+  }
+
+  /**
+   * Verifica, em uma única consulta, se o asset é referenciado por conteúdo publicado:
+   * capa/corpo (`content_json`/`rich_content_json`) de blog, capa de recurso gratuito legado,
+   * material de apoio (`media_asset_id`, capa ou corpo), capa de produto ou mídia de questão
+   * ligada a avaliação publicada. Conteúdo `DRAFT` ou soft-deleted não conta.
+   *
+   * @param assetId UUID do asset.
+   * @returns `true` apenas se existir pelo menos um conteúdo publicado ativo referenciando o asset.
+   * @example
+   * await repo.isMediaAssetReferencedByPublishedContent(assetId); // true | false
+   */
+  async isMediaAssetReferencedByPublishedContent(assetId: string): Promise<boolean> {
+    const publicUrl = `/api/media/${assetId}`;
+    const marker = `%${publicUrl}%`;
+    const result = await this.db().execute<{ found: boolean }>(sql`
+      SELECT (
+        EXISTS (
+          SELECT 1 FROM blog_posts bp
+          WHERE bp.status = 'PUBLISHED' AND bp.deleted_at IS NULL
+            AND (
+              bp.cover_image_path = ${publicUrl}
+              OR EXISTS (
+                SELECT 1 FROM blog_post_translations t
+                WHERE t.post_id = bp.id
+                  AND (
+                    t.content_json::text LIKE ${marker}
+                    OR COALESCE(t.rich_content_json::text, '') LIKE ${marker}
+                  )
+              )
+            )
+        )
+        OR EXISTS (
+          SELECT 1 FROM free_resources fr
+          WHERE fr.status = 'PUBLISHED' AND fr.deleted_at IS NULL
+            AND fr.cover_image_path = ${publicUrl}
+        )
+        OR EXISTS (
+          SELECT 1 FROM support_materials sm
+          WHERE sm.status = 'PUBLISHED' AND sm.deleted_at IS NULL
+            AND (
+              sm.media_asset_id = ${assetId}::uuid
+              OR sm.cover_image_path = ${publicUrl}
+              OR EXISTS (
+                SELECT 1 FROM support_material_translations t
+                WHERE t.material_id = sm.id
+                  AND COALESCE(t.rich_content_json::text, '') LIKE ${marker}
+              )
+            )
+        )
+        OR EXISTS (
+          SELECT 1 FROM products p
+          WHERE p.status = 'PUBLISHED' AND p.deleted_at IS NULL
+            AND p.cover_image_path = ${publicUrl}
+        )
+        OR EXISTS (
+          SELECT 1
+          FROM question_bank_media qm
+          JOIN question_bank_items q ON q.id = qm.question_id
+          JOIN assessment_items ai ON ai.question_id = q.id
+          JOIN assessments a ON a.id = ai.assessment_id
+          WHERE qm.media_asset_id = ${assetId}::uuid
+            AND q.is_active = true AND q.deleted_at IS NULL
+            AND a.status = 'PUBLISHED' AND a.deleted_at IS NULL
+        )
+        OR (
+          EXISTS (
+            SELECT 1 FROM assessments ra
+            WHERE ra.status = 'PUBLISHED' AND ra.deleted_at IS NULL
+              AND ra.selection_mode = 'RANDOM_PER_ATTEMPT'
+          )
+          AND EXISTS (
+            SELECT 1
+            FROM question_bank_media qm
+            JOIN question_bank_items q ON q.id = qm.question_id
+            WHERE qm.media_asset_id = ${assetId}::uuid
+              AND q.is_active = true AND q.deleted_at IS NULL
+          )
+        )
+      ) AS found
+    `);
+    return result.rows[0]?.found === true;
   }
 
   async createMediaAsset(input: {
@@ -2250,26 +2343,54 @@ export class PgAdminRepository implements AdminRepositoryPort {
     });
   }
 
-  async listStudents(locale: SupportedLocale, search?: string): Promise<readonly AdminStudentRecord[]> {
-    const userRows = await this.db()
-      .select()
-      .from(users)
-      .where(isNull(users.anonymizedAt))
-      .orderBy(desc(users.createdAt))
-      .limit(120);
-
-    const q = search?.trim().toLowerCase();
-    const filtered = q
-      ? userRows.filter(
-          (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q),
+  /**
+   * Lista alunos paginados no PostgreSQL: busca `ILIKE` por nome/e-mail e ordenação
+   * determinística (`created_at DESC, id DESC`) com `COUNT(*)` para o total da paginação.
+   * Carrega entitlements, saldo de créditos e traduções de produto apenas da página retornada.
+   */
+  async listStudents(
+    locale: SupportedLocale,
+    query: AdminStudentsQuery = {},
+  ): Promise<AdminPagedResult<AdminStudentRecord>> {
+    const pagination = normalizeAdminPagination(query);
+    const search = normalizeSearchTerm(query.search);
+    const pattern = search ? buildContainsPattern(search) : null;
+    const where = pattern
+      ? and(
+          isNull(users.anonymizedAt),
+          or(ilike(users.name, pattern), ilike(users.email, pattern)),
         )
-      : userRows;
+      : isNull(users.anonymizedAt);
 
-    if (filtered.length === 0) return [];
-    const userIds = filtered.map((u) => u.id);
+    const [countRows, userRows] = await Promise.all([
+      this.db().select({ count: sql<number>`COUNT(*)::int` }).from(users).where(where),
+      this.db()
+        .select()
+        .from(users)
+        .where(where)
+        .orderBy(desc(users.createdAt), desc(users.id))
+        .limit(pagination.pageSize)
+        .offset(pagination.offset),
+    ]);
 
-    const [entRows, ledgerRows, prodTrs] = await Promise.all([
-      this.db().select().from(entitlements).where(inArray(entitlements.userId, userIds)),
+    const total = Number(countRows[0]?.count ?? 0);
+    if (userRows.length === 0) {
+      return Object.freeze({
+        items: [] as readonly AdminStudentRecord[],
+        total,
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+      });
+    }
+
+    const userIds = userRows.map((u) => u.id);
+    const entRows = await this.db()
+      .select()
+      .from(entitlements)
+      .where(inArray(entitlements.userId, userIds));
+    const productIds = Array.from(new Set(entRows.map((e) => e.productId)));
+
+    const [ledgerRows, prodTrs] = await Promise.all([
       this.db()
         .select({
           userId: lessonCreditLedger.userId,
@@ -2278,26 +2399,39 @@ export class PgAdminRepository implements AdminRepositoryPort {
         .from(lessonCreditLedger)
         .where(inArray(lessonCreditLedger.userId, userIds))
         .groupBy(lessonCreditLedger.userId),
-      this.db().select().from(productTranslations),
+      productIds.length > 0
+        ? this.db()
+            .select()
+            .from(productTranslations)
+            .where(inArray(productTranslations.productId, productIds))
+        : Promise.resolve([] as (typeof productTranslations.$inferSelect)[]),
     ]);
 
     const balanceMap = new Map(ledgerRows.map((l) => [l.userId, Number(l.balance)]));
+    const entByUser = new Map<string, Array<(typeof entRows)[number]>>();
+    for (const ent of entRows) {
+      const bucket = entByUser.get(ent.userId);
+      if (bucket) bucket.push(ent);
+      else entByUser.set(ent.userId, [ent]);
+    }
+    const trByProductLocale = new Map(prodTrs.map((t) => [`${t.productId}:${t.locale}`, t] as const));
+    const trByProductFallback = new Map<string, (typeof prodTrs)[number]>();
+    for (const tr of prodTrs) {
+      if (!trByProductFallback.has(tr.productId)) trByProductFallback.set(tr.productId, tr);
+    }
 
-    return filtered.map((u) => {
-      const userEnts = entRows
-        .filter((e) => e.userId === u.id)
-        .map((e) => {
-          const tr =
-            prodTrs.find((t) => t.productId === e.productId && t.locale === locale) ??
-            prodTrs.find((t) => t.productId === e.productId);
-          return Object.freeze({
-            id: e.id,
-            productId: e.productId,
-            productTitle: tr?.title ?? "Produto",
-            sourceType: e.sourceType,
-            status: e.status,
-          });
+    const items = userRows.map((u) => {
+      const userEnts = (entByUser.get(u.id) ?? []).map((e) => {
+        const tr =
+          trByProductLocale.get(`${e.productId}:${locale}`) ?? trByProductFallback.get(e.productId);
+        return Object.freeze({
+          id: e.id,
+          productId: e.productId,
+          productTitle: tr?.title ?? "Produto",
+          sourceType: e.sourceType,
+          status: e.status,
         });
+      });
 
       return Object.freeze({
         id: u.id,
@@ -2310,36 +2444,104 @@ export class PgAdminRepository implements AdminRepositoryPort {
         createdAt: u.createdAt.toISOString(),
       });
     });
+
+    return Object.freeze({
+      items,
+      total,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    });
   }
 
-  async listOrders(): Promise<readonly AdminOrderSummary[]> {
-    const orderRows = await this.db()
-      .select({
-        order: orders,
-        studentName: users.name,
-        studentEmail: users.email,
-      })
-      .from(orders)
-      .innerJoin(users, eq(orders.userId, users.id))
-      .orderBy(desc(orders.createdAt))
-      .limit(80);
+  /**
+   * Lista pedidos paginados no PostgreSQL: filtros de status e busca (`ILIKE` em aluno/e-mail ou
+   * `EXISTS` no título do produto) rodam antes do `LIMIT/OFFSET`, com `COUNT(*)` para o total.
+   */
+  async listOrders(query: AdminOrdersQuery = {}): Promise<AdminPagedResult<AdminOrderSummary>> {
+    const pagination = normalizeAdminPagination(query);
+    const search = normalizeSearchTerm(query.search);
+    const conditions: SQL[] = [];
+    if (query.status) conditions.push(eq(orders.status, query.status));
+    if (search) {
+      const pattern = buildContainsPattern(search);
+      const searchCondition = or(
+        ilike(users.name, pattern),
+        ilike(users.email, pattern),
+        exists(
+          this.db()
+            .select({ found: sql`1` })
+            .from(orderItems)
+            .innerJoin(productTranslations, eq(productTranslations.productId, orderItems.productId))
+            .where(
+              and(eq(orderItems.orderId, orders.id), ilike(productTranslations.title, pattern)),
+            ),
+        ),
+      );
+      if (searchCondition) conditions.push(searchCondition);
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-    if (orderRows.length === 0) return [];
-    const orderIds = orderRows.map((o) => o.order.id);
-    const [itemRows, prodTrs] = await Promise.all([
-      this.db().select().from(orderItems).where(inArray(orderItems.orderId, orderIds)),
-      this.db().select().from(productTranslations),
+    const [countRows, orderRows] = await Promise.all([
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(orders)
+        .innerJoin(users, eq(orders.userId, users.id))
+        .where(where),
+      this.db()
+        .select({
+          order: orders,
+          studentName: users.name,
+          studentEmail: users.email,
+        })
+        .from(orders)
+        .innerJoin(users, eq(orders.userId, users.id))
+        .where(where)
+        .orderBy(desc(orders.createdAt), desc(orders.id))
+        .limit(pagination.pageSize)
+        .offset(pagination.offset),
     ]);
 
-    return orderRows.map((row) => {
-      const titles = itemRows
-        .filter((i) => i.orderId === row.order.id)
-        .map((i) => {
-          const tr =
-            prodTrs.find((t) => t.productId === i.productId && t.locale === "pt") ??
-            prodTrs.find((t) => t.productId === i.productId);
-          return tr?.title ?? "Produto";
-        });
+    const total = Number(countRows[0]?.count ?? 0);
+    if (orderRows.length === 0) {
+      return Object.freeze({
+        items: [] as readonly AdminOrderSummary[],
+        total,
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+      });
+    }
+
+    const orderIds = orderRows.map((row) => row.order.id);
+    const itemRows = await this.db()
+      .select()
+      .from(orderItems)
+      .where(inArray(orderItems.orderId, orderIds));
+    const productIds = Array.from(new Set(itemRows.map((i) => i.productId)));
+    const prodTrs: readonly (typeof productTranslations.$inferSelect)[] =
+      productIds.length > 0
+        ? await this.db()
+            .select()
+            .from(productTranslations)
+            .where(inArray(productTranslations.productId, productIds))
+        : [];
+
+    const itemsByOrder = new Map<string, Array<(typeof itemRows)[number]>>();
+    for (const item of itemRows) {
+      const bucket = itemsByOrder.get(item.orderId);
+      if (bucket) bucket.push(item);
+      else itemsByOrder.set(item.orderId, [item]);
+    }
+    const trByProductLocale = new Map(prodTrs.map((t) => [`${t.productId}:${t.locale}`, t] as const));
+    const trByProductFallback = new Map<string, (typeof prodTrs)[number]>();
+    for (const tr of prodTrs) {
+      if (!trByProductFallback.has(tr.productId)) trByProductFallback.set(tr.productId, tr);
+    }
+
+    const items = orderRows.map((row) => {
+      const titles = (itemsByOrder.get(row.order.id) ?? []).map((i) => {
+        const tr = trByProductLocale.get(`${i.productId}:pt`) ?? trByProductFallback.get(i.productId);
+        return tr?.title ?? "Produto";
+      });
       return Object.freeze({
         id: row.order.id,
         studentName: row.studentName,
@@ -2351,26 +2553,61 @@ export class PgAdminRepository implements AdminRepositoryPort {
         createdAt: row.order.createdAt.toISOString(),
       });
     });
+
+    return Object.freeze({
+      items,
+      total,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    });
   }
 
-  async listContactMessages(): Promise<readonly AdminContactMessageRecord[]> {
-    const rows = await this.db()
-      .select()
-      .from(contactMessages)
-      .orderBy(desc(contactMessages.createdAt))
-      .limit(60);
+  /**
+   * Lista mensagens de contato paginadas no PostgreSQL com busca `ILIKE` em nome, e-mail,
+   * assunto e texto antes do `LIMIT/OFFSET`, devolvendo `total` para a paginação da API.
+   */
+  async listContactMessages(
+    query: AdminContactMessagesQuery = {},
+  ): Promise<AdminPagedResult<AdminContactMessageRecord>> {
+    const pagination = normalizeAdminPagination(query);
+    const search = normalizeSearchTerm(query.search);
+    const pattern = search ? buildContainsPattern(search) : null;
+    const where = pattern
+      ? or(
+          ilike(contactMessages.name, pattern),
+          ilike(contactMessages.email, pattern),
+          ilike(contactMessages.subject, pattern),
+          ilike(contactMessages.message, pattern),
+        )
+      : undefined;
 
-    return rows.map((m) =>
-      Object.freeze({
-        id: m.id,
-        name: m.name,
-        email: m.email,
-        locale: m.locale,
-        subject: m.subject,
-        message: m.message,
-        createdAt: m.createdAt.toISOString(),
-      }),
-    );
+    const [countRows, rows] = await Promise.all([
+      this.db().select({ count: sql<number>`COUNT(*)::int` }).from(contactMessages).where(where),
+      this.db()
+        .select()
+        .from(contactMessages)
+        .where(where)
+        .orderBy(desc(contactMessages.createdAt), desc(contactMessages.id))
+        .limit(pagination.pageSize)
+        .offset(pagination.offset),
+    ]);
+
+    return Object.freeze({
+      items: rows.map((m) =>
+        Object.freeze({
+          id: m.id,
+          name: m.name,
+          email: m.email,
+          locale: m.locale,
+          subject: m.subject,
+          message: m.message,
+          createdAt: m.createdAt.toISOString(),
+        }),
+      ),
+      total: Number(countRows[0]?.count ?? 0),
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    });
   }
 
   async grantManualEnrollment(input: {
@@ -2505,35 +2742,59 @@ export class PgAdminRepository implements AdminRepositoryPort {
       });
   }
 
+  /**
+   * Lista a trilha de auditoria paginada no PostgreSQL: busca `ILIKE` em ação, tipo de recurso
+   * ou e-mail do ator antes do `LIMIT/OFFSET`, com `COUNT(*)` para o total da paginação.
+   */
   async listAuditLogs(
-    limit: number,
-    actionFilter?: string,
-  ): Promise<readonly AdminAuditLogRecord[]> {
-    const rows = await this.db()
-      .select({
-        log: auditLogs,
-        actorEmail: users.email,
-      })
-      .from(auditLogs)
-      .leftJoin(users, eq(auditLogs.actorUserId, users.id))
-      .orderBy(desc(auditLogs.createdAt))
-      .limit(Math.max(1, Math.min(limit, 150)));
+    query: AdminAuditLogsQuery = {},
+  ): Promise<AdminPagedResult<AdminAuditLogRecord>> {
+    const pagination = normalizeAdminPagination(query);
+    const search = normalizeSearchTerm(query.search);
+    const pattern = search ? buildContainsPattern(search) : null;
+    const where = pattern
+      ? or(
+          ilike(auditLogs.action, pattern),
+          ilike(auditLogs.resourceType, pattern),
+          ilike(users.email, pattern),
+        )
+      : undefined;
 
-    const filtered = actionFilter?.trim()
-      ? rows.filter((r) => r.log.action.toLowerCase().includes(actionFilter.trim().toLowerCase()))
-      : rows;
+    const [countRows, rows] = await Promise.all([
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(auditLogs)
+        .leftJoin(users, eq(auditLogs.actorUserId, users.id))
+        .where(where),
+      this.db()
+        .select({
+          log: auditLogs,
+          actorEmail: users.email,
+        })
+        .from(auditLogs)
+        .leftJoin(users, eq(auditLogs.actorUserId, users.id))
+        .where(where)
+        .orderBy(desc(auditLogs.createdAt), desc(auditLogs.id))
+        .limit(pagination.pageSize)
+        .offset(pagination.offset),
+    ]);
 
-    return filtered.map((r) =>
-      Object.freeze({
-        id: r.log.id,
-        actorEmail: r.actorEmail,
-        action: r.log.action,
-        resourceType: r.log.resourceType,
-        resourceId: r.log.resourceId,
-        metadataSafe: r.log.metadataSafe,
-        createdAt: r.log.createdAt.toISOString(),
-      }),
-    );
+    return Object.freeze({
+      items: rows.map((r) =>
+        Object.freeze({
+          id: r.log.id,
+          actorEmail: r.actorEmail,
+          action: r.log.action,
+          resourceType: r.log.resourceType,
+          resourceId: r.log.resourceId,
+          metadataSafe: r.log.metadataSafe,
+          createdAt: r.log.createdAt.toISOString(),
+        }),
+      ),
+      total: Number(countRows[0]?.count ?? 0),
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    });
   }
 
   // ==========================================================================

@@ -8,8 +8,9 @@ import {
   getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -31,4 +32,4 @@ export async function POST(request: NextRequest) {
     { asset: res.data },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

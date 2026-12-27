@@ -6,6 +6,7 @@ import {
   errorToJsonResponse,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -13,10 +14,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * `GET /api/lms/attachments/[attachmentId]/download`
  * Exige `Entitlement` ativo; aplica marca d'água dinâmica via `pdf-lib` para PDFs <= 25 MB.
  */
-export async function GET(
+export const GET = withRouteHandler(async (
   request: NextRequest,
   context: { params: Promise<{ attachmentId: string }> },
-) {
+) => {
   const { attachmentId } = await context.params;
   if (!UUID_RE.test(attachmentId)) {
     return errorToJsonResponse(createAppError("VALIDATION_ERROR", 400, "auth.errors.invalidRequest"));
@@ -59,4 +60,4 @@ export async function GET(
       "Cache-Control": "private, no-store",
     },
   });
-}
+});

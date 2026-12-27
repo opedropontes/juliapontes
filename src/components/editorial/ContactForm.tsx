@@ -5,11 +5,9 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { FieldError } from "@/components/ui/FieldError";
-import {
-  STRICT_EMAIL_HTML_PATTERN,
-  validateFormOnSubmit,
-} from "@/components/ui/form-validation";
+import { STRICT_EMAIL_HTML_PATTERN } from "@/components/ui/form-validation";
 import { TurnstileField } from "@/components/ui/TurnstileField";
+import { useFieldValidation } from "@/components/ui/use-field-validation";
 
 export interface ContactFormProps {
   readonly locale: "pt" | "it";
@@ -18,6 +16,7 @@ export interface ContactFormProps {
 
 export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
   const t = useTranslations();
+  const validation = useFieldValidation();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
@@ -37,7 +36,7 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!validateFormOnSubmit(event.currentTarget)) {
+    if (!validation.validateSubmit(event.currentTarget)) {
       return;
     }
     setSubmitting(true);
@@ -83,7 +82,12 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
   }
 
   return (
-    <form noValidate onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
+    <form
+      {...validation.formProps}
+      noValidate
+      onSubmit={(e) => void handleSubmit(e)}
+      className="flex flex-col gap-5"
+    >
       {errorKey ? (
         <EditorialCallout tone="danger" role="alert">
           {translateKey(errorKey)}
@@ -102,6 +106,8 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
           minLength={2}
           maxLength={120}
           required
+          aria-invalid={validation.ariaInvalid("contact-name")}
+          aria-describedby={validation.describedBy("contact-name", "contact-name-error")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           className="jp-input"
@@ -121,6 +127,8 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
           autoComplete="email"
           spellCheck={false}
           required
+          aria-invalid={validation.ariaInvalid("contact-email")}
+          aria-describedby={validation.describedBy("contact-email", "contact-email-error")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="jp-input"
@@ -143,6 +151,8 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
           maxLength={140}
           required
           placeholder={t("contact.subjectPlaceholder")}
+          aria-invalid={validation.ariaInvalid("contact-subject")}
+          aria-describedby={validation.describedBy("contact-subject", "contact-subject-error")}
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
           className="jp-input"
@@ -167,7 +177,12 @@ export function ContactForm({ locale, turnstileSiteKey }: ContactFormProps) {
           minLength={10}
           maxLength={2000}
           required
-          aria-describedby="contact-message-hint"
+          aria-invalid={validation.ariaInvalid("contact-message")}
+          aria-describedby={validation.describedBy(
+            "contact-message",
+            "contact-message-error",
+            "contact-message-hint",
+          )}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           className="jp-input"

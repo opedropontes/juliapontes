@@ -8,6 +8,7 @@ import {
   extractRequestContext,
   getOAuthStateCookieName,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,7 @@ function constantTimeEquals(a: string, b: string): boolean {
   return timingSafeEqual(bufA, bufB);
 }
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export const GET = withRouteHandler(async (request: NextRequest): Promise<NextResponse> => {
   const containerResult = createIdentityContainer(process.env, {
     requestOrigin: request.nextUrl.origin,
   });
@@ -111,4 +112,4 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     isProductionHttps,
   );
   return response;
-}
+});

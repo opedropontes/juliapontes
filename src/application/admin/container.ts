@@ -1,7 +1,9 @@
 import { AdminService } from "@/application/admin/admin.service";
 import { parseEnv, resolveCryptoSecrets } from "@/application/env";
+import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { PgAdminRepository } from "@/infrastructure/admin/pg-admin.repository";
+import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { SharpImageOptimizerAdapter } from "@/infrastructure/media/sharp-image-optimizer.adapter";
 import { StockMediaHttpAdapter } from "@/infrastructure/media/stock-media.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
@@ -9,6 +11,7 @@ import { CloudflareR2StorageAdapter } from "@/infrastructure/storage/r2-storage.
 
 export interface AdminContainer {
   readonly adminService: AdminService;
+  readonly rateLimiter: RateLimiterPort;
 }
 
 export function createAdminContainer(): Result<AdminContainer, AppError> {
@@ -26,6 +29,9 @@ export function createAdminContainer(): Result<AdminContainer, AppError> {
   const isProductionHttps =
     env.NODE_ENV === "production" && env.APP_URL.startsWith("https://");
 
+  const cipher = new AesSecretCipherAdapter(secretsRes.data);
+  const rateLimiter = new PgRateLimiterAdapter(env.DATABASE_URL, cipher);
+
   const adminService = new AdminService({
     repo: new PgAdminRepository(env.DATABASE_URL),
     storage: new CloudflareR2StorageAdapter({
@@ -37,7 +43,7 @@ export function createAdminContainer(): Result<AdminContainer, AppError> {
     }),
     optimizer: new SharpImageOptimizerAdapter(),
     stockMedia: new StockMediaHttpAdapter(isProductionHttps),
-    cipher: new AesSecretCipherAdapter(secretsRes.data),
+    cipher,
     clock: { now: () => new Date() },
     envMediaKeys: {
       UNSPLASH: env.UNSPLASH_ACCESS_KEY,
@@ -47,5 +53,5 @@ export function createAdminContainer(): Result<AdminContainer, AppError> {
     resendConfigured: Boolean(env.RESEND_API_KEY),
   });
 
-  return ok({ adminService });
+  return ok({ adminService, rateLimiter });
 }

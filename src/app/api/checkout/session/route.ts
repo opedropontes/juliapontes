@@ -8,12 +8,13 @@ import {
   parseJsonBody,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 /**
  * `POST /api/checkout/session` — Cria pedido e sessão de cobrança hospedada/Pix (SAQ-A).
  * Requer sessão autenticada, validação estrita de contrato e idempotência por UUID.
  */
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const csrfCheck = enforceSameOriginMutation(request);
   if (!csrfCheck.ok) {
     return errorToJsonResponse(csrfCheck.error);
@@ -75,4 +76,4 @@ export async function POST(request: NextRequest) {
     },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

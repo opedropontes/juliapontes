@@ -9,15 +9,16 @@ import {
   extractRequestContext,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
 const uuidSchema = z.string().uuid();
 
-export async function DELETE(
+export const DELETE = withRouteHandler(async (
   request: NextRequest,
   context: { params: Promise<{ ruleId: string }> },
-) {
+) => {
   const csrfCheck = enforceSameOriginMutation(request);
   if (!csrfCheck.ok) return errorToJsonResponse(csrfCheck.error);
 
@@ -46,4 +47,4 @@ export async function DELETE(
   if (!result.ok) return errorToJsonResponse(result.error);
 
   return NextResponse.json({ deleted: true }, { status: 200, headers: { "Cache-Control": "no-store" } });
-}
+});

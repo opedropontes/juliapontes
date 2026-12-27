@@ -38,6 +38,10 @@ function mapUser(row: typeof users.$inferSelect): UserRecord {
     preferredLocale: row.preferredLocale,
     emailVerifiedAt: row.emailVerifiedAt,
     phone: row.phone,
+    birthDate: row.birthDate,
+    guardianName: row.guardianName,
+    guardianEmail: row.guardianEmail,
+    guardianConsentAt: row.guardianConsentAt,
     acceptedTermsAt: row.acceptedTermsAt,
     marketingConsentAt: row.marketingConsentAt,
     anonymizedAt: row.anonymizedAt,
@@ -92,21 +96,26 @@ export class PgIdentityRepository implements IdentityRepositoryPort {
     return rows[0] ? mapUser(rows[0]) : null;
   }
 
+  private userInsertValues(input: CreateUserInput) {
+    return {
+      id: input.id,
+      email: input.email,
+      name: input.name,
+      passwordHash: input.passwordHash,
+      role: input.role,
+      preferredLocale: input.preferredLocale,
+      emailVerifiedAt: input.emailVerifiedAt,
+      acceptedTermsAt: input.acceptedTermsAt,
+      marketingConsentAt: input.marketingConsentAt,
+      birthDate: input.birthDate,
+      guardianName: input.guardianName,
+      guardianEmail: input.guardianEmail,
+      guardianConsentAt: input.guardianConsentAt,
+    };
+  }
+
   async createUser(input: CreateUserInput): Promise<UserRecord> {
-    const rows = await this.db()
-      .insert(users)
-      .values({
-        id: input.id,
-        email: input.email,
-        name: input.name,
-        passwordHash: input.passwordHash,
-        role: input.role,
-        preferredLocale: input.preferredLocale,
-        emailVerifiedAt: input.emailVerifiedAt,
-        acceptedTermsAt: input.acceptedTermsAt,
-        marketingConsentAt: input.marketingConsentAt,
-      })
-      .returning();
+    const rows = await this.db().insert(users).values(this.userInsertValues(input)).returning();
 
     const created = rows[0];
     if (!created) {
@@ -305,12 +314,41 @@ export class PgIdentityRepository implements IdentityRepositoryPort {
     return existing;
   }
 
-  async createEmailVerificationToken(input: CreateTokenInput): Promise<void> {
-    await this.db().insert(emailVerificationTokens).values({
-      id: input.id,
-      userId: input.userId,
-      tokenHash: input.tokenHash,
-      expiresAt: input.expiresAt,
+  /**
+   * Persiste usuário e token de verificação de e-mail numa única transação PostgreSQL:
+   * falha na 2ª escrita (token) reverte a 1ª (usuário) — nunca sobra usuário sem token.
+   *
+   * @param input.user Dados do usuário a criar.
+   * @param input.token Token de verificação (hash + validade) vinculado ao usuário.
+   * @returns Usuário criado.
+   * @throws Propaga o erro do PostgreSQL após o rollback automático da transação.
+   *
+   * @example
+   * await repo.createUserWithEmailVerificationToken({ user, token });
+   */
+  async createUserWithEmailVerificationToken(input: {
+    readonly user: CreateUserInput;
+    readonly token: CreateTokenInput;
+  }): Promise<UserRecord> {
+    return this.db().transaction(async (tx) => {
+      const rows = await tx
+        .insert(users)
+        .values(this.userInsertValues(input.user))
+        .returning();
+
+      const created = rows[0];
+      if (!created) {
+        throw new Error("Falha inesperada ao persistir usuário.");
+      }
+
+      await tx.insert(emailVerificationTokens).values({
+        id: input.token.id,
+        userId: input.token.userId,
+        tokenHash: input.token.tokenHash,
+        expiresAt: input.token.expiresAt,
+      });
+
+      return mapUser(created);
     });
   }
 
@@ -531,6 +569,10 @@ export class PgIdentityRepository implements IdentityRepositoryPort {
           passwordHash: null,
           phone: null,
           cpfCnpjEncrypted: null,
+          birthDate: null,
+          guardianName: null,
+          guardianEmail: null,
+          guardianConsentAt: null,
           marketingConsentAt: null,
           anonymizedAt: input.now,
           updatedAt: input.now,

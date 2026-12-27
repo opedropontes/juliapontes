@@ -3,28 +3,18 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createAdminContainer } from "@/application/admin/container";
 import { createAiTutorContainer } from "@/application/ai-tutor/container";
 import { createBookingContainer } from "@/application/booking/container";
+import { integrationHubQuerySchema } from "@/application/contracts/admin.contracts";
 import { parseEnv } from "@/application/env";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
-import {
-  IntegrationsClient,
-  type IntegrationModuleId,
-} from "@/components/admin/IntegrationsClient";
+import { IntegrationsClient } from "@/components/admin/IntegrationsClient";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { assertPermission } from "@/domain/identity/rbac";
 import { Link } from "@/i18n/navigation";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
-
-const ALLOWED_MODULES = new Set<IntegrationModuleId>([
-  "tutor",
-  "media",
-  "zoom",
-  "calendar",
-  "asaas",
-  "email",
-]);
 
 /**
  * Hub Modular de Integrações do Estúdio Administrativo (`/admin/integracoes`).
@@ -127,40 +117,27 @@ export default async function AdminIntegrationsPage({
         actorEmail={auth.data.user.email}
         title={tInt("title")}
       >
-        <EditorialCallout tone="danger" role="alert">
-          {resolvedLocale === "it"
-            ? "Impossibile caricare le integrazioni in questo momento."
-            : "Não foi possível carregar as integrações neste momento."}
-        </EditorialCallout>
+        <ErrorRetryCallout />
       </AdminStudioShell>
     );
   }
 
-  const requestedModule = resolvedSearch.modulo as IntegrationModuleId | undefined;
-  const initialModule =
-    requestedModule && ALLOWED_MODULES.has(requestedModule) ? requestedModule : null;
+  const parsedQuery = integrationHubQuerySchema.safeParse({
+    modulo: resolvedSearch.modulo || undefined,
+  });
+  const initialModule = parsedQuery.success ? (parsedQuery.data.modulo ?? null) : null;
 
-  const asaasConfigured = Boolean(envRes.ok && envRes.data.ASAAS_API_KEY);
-  const asaasSandbox = Boolean(
-    !envRes.ok || envRes.data.ASAAS_API_BASE_URL.includes("sandbox"),
-  );
-  const resendConfigured = Boolean(
-    (settingsRes && settingsRes.ok && settingsRes.data.resendConfigured) ||
-      (envRes.ok && envRes.data.RESEND_API_KEY),
-  );
-  const contactEmail =
-    settingsRes && settingsRes.ok
-      ? settingsRes.data.contactEmail
-      : "contato@juliapontes.com.br";
-
-  const initialBookingPolicy = bookingRes?.ok
-    ? bookingRes.data.policy
-    : {
-        defaultMeetingProvider: "ZOOM" as const,
-        rescheduleMinHours: 24,
-        minLeadHours: 6,
-        fallbackMeetingUrl: null,
-      };
+  // Falha de qualquer chamada ≠ lista/status vazio: callout único com retry (issue #42).
+  const integrationsData =
+    docsRes.ok && mediaProvidersRes?.ok && settingsRes?.ok && bookingRes?.ok
+      ? {
+          documents: docsRes.data.documents,
+          products: docsRes.data.products,
+          mediaProviders: mediaProvidersRes.data,
+          settings: settingsRes.data,
+          booking: bookingRes.data,
+        }
+      : null;
 
   return (
     <AdminStudioShell
@@ -172,21 +149,30 @@ export default async function AdminIntegrationsPage({
       title={tInt("title")}
       subtitle={tInt("subtitle")}
     >
-      <IntegrationsClient
-        locale={resolvedLocale}
-        initialOverview={overviewRes.data}
-        initialDocuments={docsRes.ok ? docsRes.data.documents : []}
-        products={docsRes.ok ? docsRes.data.products : []}
-        initialMediaProviders={mediaProvidersRes?.ok ? mediaProvidersRes.data : []}
-        initialBookingPolicy={initialBookingPolicy}
-        googleCalendarConfigured={Boolean(bookingRes?.ok && bookingRes.data.googleCalendarConfigured)}
-        zoomConfigured={Boolean(bookingRes?.ok && bookingRes.data.zoomConfigured)}
-        asaasConfigured={asaasConfigured}
-        asaasSandbox={asaasSandbox}
-        resendConfigured={resendConfigured}
-        contactEmail={contactEmail}
-        initialModule={initialModule}
-      />
+      {integrationsData ? (
+        <IntegrationsClient
+          locale={resolvedLocale}
+          initialOverview={overviewRes.data}
+          initialDocuments={integrationsData.documents}
+          products={integrationsData.products}
+          initialMediaProviders={integrationsData.mediaProviders}
+          initialBookingPolicy={integrationsData.booking.policy}
+          googleCalendarConfigured={integrationsData.booking.googleCalendarConfigured}
+          zoomConfigured={integrationsData.booking.zoomConfigured}
+          asaasConfigured={Boolean(envRes.ok && envRes.data.ASAAS_API_KEY)}
+          asaasSandbox={Boolean(
+            !envRes.ok || envRes.data.ASAAS_API_BASE_URL.includes("sandbox"),
+          )}
+          resendConfigured={Boolean(
+            integrationsData.settings.resendConfigured ||
+              (envRes.ok && envRes.data.RESEND_API_KEY),
+          )}
+          contactEmail={integrationsData.settings.contactEmail}
+          initialModule={initialModule}
+        />
+      ) : (
+        <ErrorRetryCallout />
+      )}
     </AdminStudioShell>
   );
 }

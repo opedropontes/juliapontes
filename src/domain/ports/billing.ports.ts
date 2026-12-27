@@ -92,6 +92,78 @@ export interface StalePendingOrderRecord {
 }
 
 /**
+ * Contexto mínimo para o worker montar o e-mail bilíngue de pagamento confirmado.
+ */
+export interface OrderPaidNotificationContext {
+  readonly orderId: string;
+  readonly userId: string;
+  readonly toEmail: string;
+  readonly recipientName: string;
+  readonly locale: SupportedLocale;
+  readonly productTitle: string;
+  readonly productType: ProductType;
+  readonly totalCents: number;
+  readonly paymentMethod: PaymentMethod;
+  readonly installments: number;
+  readonly paidAt: Date | null;
+}
+
+/**
+ * Porta hexagonal de leitura do contexto de notificação pós-pagamento,
+ * consumida pelo processador de `outbox_jobs` (`notifications`).
+ */
+export interface OrderPaidNotificationPort {
+  /**
+   * Busca o contexto de e-mail de um pedido **somente enquanto ele está `PAID`**.
+   * Pedidos estornados, contestados ou inexistentes retornam `null` (o worker não envia
+   * e-mail de confirmação para pagamento que já não está confirmado).
+   *
+   * @param orderId - Identificador do pedido (`orders.id`).
+   * @returns Contexto congelado ou `null` quando o pedido não está apto ao e-mail.
+   * @throws Nunca lança em ausência de registro; falhas de banco propagam para o worker.
+   * @example
+   * const ctx = await repo.findOrderPaidNotificationContext(orderId);
+   * if (ctx) sendOrderPaidEmail({ toEmail: ctx.toEmail, locale: ctx.locale, ... });
+   */
+  findOrderPaidNotificationContext(orderId: string): Promise<OrderPaidNotificationContext | null>;
+}
+
+/**
+ * Porta segregada (ISP) para o e-mail transacional de pagamento confirmado.
+ * Implementada por `ResendEmailAdapter` sem acoplar os contratos de autenticação/agenda.
+ */
+export interface BillingNotificationEmailPort {
+  /**
+   * Envia o e-mail bilíngue de pagamento confirmado com o link de acesso à Área do Aluno.
+   *
+   * @param input - Destinatário, locale, título do produto, valor em centavos, método/parcelas e URL de acesso.
+   * @returns `ok(undefined)` quando entregue ao provedor; `err(EXTERNAL_PROVIDER_ERROR)` em falha,
+   *          o que mantém o job no outbox para retry com backoff.
+   * @example
+   * const res = await emailPort.sendOrderPaidEmail({
+   *   toEmail: "aluno@exemplo.com",
+   *   recipientName: "Aluno",
+   *   locale: "pt",
+   *   productTitle: "Pacote 4 Aulas",
+   *   totalCents: 56_000,
+   *   paymentMethod: "PIX",
+   *   installments: 1,
+   *   accessUrl: "https://app.juliapontes.com.br/pt/conta",
+   * });
+   */
+  sendOrderPaidEmail(input: {
+    readonly toEmail: string;
+    readonly recipientName: string;
+    readonly locale: SupportedLocale;
+    readonly productTitle: string;
+    readonly totalCents: number;
+    readonly paymentMethod: PaymentMethod;
+    readonly installments: number;
+    readonly accessUrl: string;
+  }): Promise<Result<void, AppError>>;
+}
+
+/**
  * Porta hexagonal de persistência para `catalog` e `billing`.
  */
 export interface CatalogBillingRepositoryPort {

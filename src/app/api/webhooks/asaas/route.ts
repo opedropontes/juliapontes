@@ -8,6 +8,7 @@ import {
   checkContentLength,
   readJsonWithLimit,
 } from "@/infrastructure/http/body-limit";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 /**
  * `POST /api/webhooks/asaas` — Receptor assinado e estritamente idempotente de eventos Asaas.
@@ -15,7 +16,7 @@ import {
  * - Valida `asaas-access-token` em tempo constante (`timingSafeEqual`) antes de gravar no banco;
  * - Endpoint servidor-a-servidor (não exige `Origin` de navegador).
  */
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const lengthCheck = checkContentLength(request, MAX_JSON_BODY_BYTES);
   if (!lengthCheck.ok) {
     return errorToJsonResponse(lengthCheck.error);
@@ -63,4 +64,4 @@ export async function POST(request: NextRequest) {
     },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

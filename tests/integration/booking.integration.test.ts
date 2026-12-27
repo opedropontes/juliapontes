@@ -7,6 +7,7 @@ import { generateUuidV7 } from "@/domain/shared/uuid";
 import { GoogleCalendarAdapter } from "@/infrastructure/booking/google-calendar.adapter";
 import { PgBookingRepository } from "@/infrastructure/booking/pg-booking.repository";
 import { CompositeVideoMeetingAdapter } from "@/infrastructure/booking/zoom-meeting.adapter";
+import { PgCatalogBillingRepository } from "@/infrastructure/billing/pg-catalog-billing.repository";
 import { closeDb, getDb } from "@/infrastructure/db/client";
 import {
   auditLogs,
@@ -65,6 +66,8 @@ describe.skipIf(!databaseUrl)(
         repo,
         videoMeetingPort,
         emailPort,
+        billingEmailPort: emailPort,
+        orderPaidNotifications: new PgCatalogBillingRepository(databaseUrl!),
         clock,
         appUrl: "http://localhost:3001",
         defaultPolicy,
@@ -128,6 +131,10 @@ describe.skipIf(!databaseUrl)(
           role,
           preferredLocale: "pt",
           phone: null,
+          birthDate: null,
+          guardianName: null,
+          guardianEmail: null,
+          guardianConsentAt: null,
           acceptedTermsAt: now,
           marketingConsentAt: null,
           anonymizedAt: null,

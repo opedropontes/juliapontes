@@ -11,12 +11,13 @@ import {
   getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 /**
  * Endpoint unificado de restauração da Lixeira (soft delete global — ADR-0010).
  * Cada tipo delega para seu respectivo serviço de aplicação, mantendo RBAC, 2FA e auditoria.
  */
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -105,4 +106,4 @@ export async function POST(request: NextRequest) {
 
   if (!res.ok) return errorToJsonResponse(res.error);
   return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
-}
+});

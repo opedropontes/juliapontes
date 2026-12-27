@@ -3,6 +3,10 @@ import { createContentContainer } from "@/application/content/container";
 import { cookieConsentInputSchema } from "@/application/contracts/content.contracts";
 import { createIdentityContainer } from "@/application/identity/container";
 import {
+  enforcePublicRateLimit,
+  PUBLIC_RATE_LIMITS,
+} from "@/application/security/public-rate-limits";
+import {
   COOKIE_CONSENT_MAX_AGE_SECONDS,
   COOKIE_CONSENT_NAME,
 } from "@/domain/content/consent";
@@ -13,10 +17,11 @@ import {
   parseJsonBody,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: NextRequest): Promise<NextResponse> {
+export const POST = withRouteHandler(async (request: NextRequest): Promise<NextResponse> => {
   const originCheck = enforceSameOriginMutation(request);
   if (!originCheck.ok) {
     return errorToJsonResponse(originCheck.error);
@@ -27,15 +32,23 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return errorToJsonResponse(contentContainer.error);
   }
 
-  const bodyResult = await parseJsonBody(request, cookieConsentInputSchema);
-  if (!bodyResult.ok) {
-    return errorToJsonResponse(bodyResult.error);
-  }
-
   const identityContainer = createIdentityContainer();
   const actor = identityContainer.ok
     ? (await resolveAuthenticatedActorFromCookies(identityContainer.data)).actor
     : null;
+
+  const rateLimit = await enforcePublicRateLimit(contentContainer.data.rateLimiter, {
+    rule: PUBLIC_RATE_LIMITS.privacyConsent,
+    subject: { userId: actor?.user.id, clientIp: extractRequestContext(request).clientIp },
+  });
+  if (!rateLimit.ok) {
+    return errorToJsonResponse(rateLimit.error);
+  }
+
+  const bodyResult = await parseJsonBody(request, cookieConsentInputSchema);
+  if (!bodyResult.ok) {
+    return errorToJsonResponse(bodyResult.error);
+  }
 
   const result = await contentContainer.data.contentService.recordCookieConsent(
     bodyResult.data,
@@ -62,4 +75,4 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   });
 
   return response;
-}
+});

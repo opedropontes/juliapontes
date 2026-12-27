@@ -1,3 +1,4 @@
+import { ORDER_PAID_EMAIL_KIND } from "@/domain/billing/order-paid-email";
 import { computeOutboxRetryDate } from "@/domain/booking/reschedule-policy";
 import type {
   BookingEmailKind,
@@ -11,12 +12,18 @@ import type {
   BookingRepositoryPort,
   VideoMeetingPort,
 } from "@/domain/ports/booking.ports";
+import type {
+  BillingNotificationEmailPort,
+  OrderPaidNotificationPort,
+} from "@/domain/ports/billing.ports";
 import type { ClockPort } from "@/domain/ports/health-check.port";
 
 export interface OutboxProcessorDeps {
   readonly repo: BookingRepositoryPort;
   readonly videoMeetingPort: VideoMeetingPort;
   readonly emailPort: BookingNotificationEmailPort;
+  readonly billingEmailPort: BillingNotificationEmailPort;
+  readonly orderPaidNotifications: OrderPaidNotificationPort;
   readonly clock: ClockPort;
   readonly appUrl: string;
   readonly defaultPolicy: BookingPolicySettings;
@@ -31,8 +38,8 @@ export interface OutboxBatchSummary {
 /**
  * Processador transacional da fila `outbox_jobs` (ADR-0005 / Pilar 2).
  * Garante entrega eventual idempotente de criação/remoção de reuniões Zoom/Meet,
- * e-mails de confirmação/reagendamento/cancelamento e lembretes (`-24h` / `-1h`)
- * com backoff exponencial e quarentena em `DEAD_LETTER`.
+ * e-mails de confirmação/reagendamento/cancelamento, e-mails pós-pagamento (`ORDER_PAID`),
+ * lembretes (`-24h` / `-1h`) e quarentena em `DEAD_LETTER` com backoff exponencial.
  */
 export class OutboxProcessorService {
   private readonly deps: OutboxProcessorDeps;
@@ -72,6 +79,36 @@ export class OutboxProcessorService {
 
   private async executeJob(job: OutboxJobRecord): Promise<void> {
     const payload = job.payloadJson;
+
+    // E-mail pós-pagamento (Contrato §2.3 / fluxo crítico §2): lê o pedido atual e só envia
+    // enquanto ele permanecer PAID (estornos/chargebacks anteriores ao envio são ignorados).
+    if (job.jobType === "SEND_EMAIL" && payload.kind === ORDER_PAID_EMAIL_KIND) {
+      const orderId = typeof payload.orderId === "string" ? payload.orderId.trim() : "";
+      if (!orderId) {
+        throw new Error("Job SEND_EMAIL ORDER_PAID sem orderId no payload.");
+      }
+
+      const context = await this.deps.orderPaidNotifications.findOrderPaidNotificationContext(
+        orderId,
+      );
+      if (!context) return;
+
+      const emailRes = await this.deps.billingEmailPort.sendOrderPaidEmail({
+        toEmail: context.toEmail,
+        recipientName: context.recipientName,
+        locale: context.locale,
+        productTitle: context.productTitle,
+        totalCents: context.totalCents,
+        paymentMethod: context.paymentMethod,
+        installments: context.installments,
+        accessUrl: `${this.deps.appUrl}/${context.locale}/conta`,
+      });
+
+      if (!emailRes.ok) {
+        throw new Error(`Falha ao enviar e-mail ORDER_PAID (${emailRes.error.code}).`);
+      }
+      return;
+    }
 
     if (job.jobType === "CREATE_MEETING_LINK") {
       const bookingId = String(payload.bookingId ?? "");

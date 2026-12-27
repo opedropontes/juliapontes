@@ -555,7 +555,7 @@ export function StudentBookingClient({
 
         {selectedSlot ? (
           <form
-            onSubmit={handleConfirmReserve}
+            onSubmit={(event) => void handleConfirmReserve(event)}
             className="mt-2 flex flex-col gap-4 rounded-[var(--radius-sm)] border border-[var(--color-brand-primary)]/30 bg-[var(--color-canvas)] p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

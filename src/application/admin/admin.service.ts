@@ -18,19 +18,25 @@ import type { RequestContext } from "@/application/identity/identity.service";
 import { maskApiKey } from "@/domain/ai-tutor/types";
 import type {
   AdminAuditLogRecord,
+  AdminAuditLogsQuery,
   AdminBlogPostRecord,
   AdminCohortSummary,
   AdminCommentModerationItem,
   AdminCommercialRuleRecord,
   AdminContactMessageRecord,
+  AdminContactMessagesQuery,
   AdminCouponRecord,
   AdminDashboardSnapshot,
   AdminFreeResourceRecord,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
+  AdminOrdersQuery,
+  AdminPagedResult,
+  AdminPaginationQuery,
   AdminProductCourseSummary,
   AdminSiteSettingsView,
   AdminStudentRecord,
+  AdminStudentsQuery,
   AdminSubmissionQueueItem,
   MediaAssetRecord,
   MediaProviderKeyStatus,
@@ -60,7 +66,7 @@ import type { ClockPort } from "@/domain/ports/health-check.port";
 import type { SecretCipherPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { deriveLegacyLanguageLevel, normalizeCefrLevels } from "@/domain/shared/soft-delete";
-import { generateUuidV7 } from "@/domain/shared/uuid";
+import { generateUuidV7, isValidUuid } from "@/domain/shared/uuid";
 
 export interface AdminServiceDeps {
   readonly repo: AdminRepositoryPort;
@@ -178,15 +184,25 @@ export class AdminService {
     return ok(snapshot);
   }
 
+  /**
+   * Lista a trilha de auditoria paginada no servidor (busca em ação, recurso ou e-mail do ator).
+   *
+   * @param actor Ator autenticado; exige `audit:read_logs` (ADMIN com 2FA).
+   * @param query Busca textual + paginação (`page`/`pageSize`).
+   * @returns Página de logs com `total` para a paginação da API.
+   * @throws Nunca lança — erros de RBAC/2FA retornam `err` (`FORBIDDEN`/`TWO_FACTOR_REQUIRED`).
+   * @example
+   * const res = await adminService.listAuditLogs(admin2fa, { search: "COUPON", page: 1, pageSize: 15 });
+   * if (res.ok) console.log(res.data.total, res.data.items.length);
+   */
   async listAuditLogs(
     actor: AuthenticatedActor | null,
-    limit = 60,
-    actionFilter?: string,
-  ): Promise<Result<readonly AdminAuditLogRecord[], AppError>> {
+    query: AdminAuditLogsQuery = {},
+  ): Promise<Result<AdminPagedResult<AdminAuditLogRecord>, AppError>> {
     const auth = assertPermission(actor, "audit:read_logs");
     if (!auth.ok) return auth;
-    const logs = await this.deps.repo.listAuditLogs(limit, actionFilter);
-    return ok(logs);
+    const page = await this.deps.repo.listAuditLogs(query);
+    return ok(page);
   }
 
   // ==========================================================================
@@ -420,15 +436,11 @@ export class AdminService {
     return ok(await this.deps.repo.listMediaAssets(80, includeDeleted));
   }
 
-  async getPublicMediaAssetBytes(
-    assetId: string,
+  private async readMediaAssetBytes(
+    asset: MediaAssetRecord,
   ): Promise<
     Result<{ readonly bytes: Uint8Array; readonly mimeType: string; readonly fileName: string }, AppError>
   > {
-    const asset = await this.deps.repo.findMediaAssetById(assetId);
-    if (!asset) {
-      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
-    }
     const readRes = await this.deps.storage.readObjectBytes({
       objectKey: asset.r2ObjectKey,
       fallbackTitle: asset.altPt,
@@ -440,6 +452,67 @@ export class AdminService {
       mimeType: asset.mimeType,
       fileName: asset.fileName,
     });
+  }
+
+  /**
+   * Lê os bytes de um asset para a mídia pública (`GET /api/media/[assetId]`).
+   * Só entrega asset ativo (`deletedAt` nulo) E referenciado por conteúdo publicado
+   * (capa/corpo de blog publicado, material de apoio publicado, capa de produto ou
+   * mídia de questão ligada a avaliação publicada). Rascunhos e assets órfãos respondem 404.
+   *
+   * @param assetId UUID do asset.
+   * @returns Bytes, MIME e nome do arquivo; `NOT_FOUND` para asset inexistente, soft-deleted ou sem referência publicada.
+   * @throws Nada — falha de storage é propagada como `AppError`.
+   * @example
+   * const res = await adminService.getPublicMediaAssetBytes(assetId);
+   */
+  async getPublicMediaAssetBytes(
+    assetId: string,
+  ): Promise<
+    Result<{ readonly bytes: Uint8Array; readonly mimeType: string; readonly fileName: string }, AppError>
+  > {
+    if (!isValidUuid(assetId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const asset = await this.deps.repo.findMediaAssetById(assetId);
+    if (!asset || asset.deletedAt !== null) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const referenced = await this.deps.repo.isMediaAssetReferencedByPublishedContent(assetId);
+    if (!referenced) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    return this.readMediaAssetBytes(asset);
+  }
+
+  /**
+   * Lê os bytes de um asset para gestores de mídia autenticados (`content:manage_media`),
+   * preservando o preview do Estúdio Administrativo para assets ainda não publicados.
+   * Assets soft-deleted continuam respondendo 404 para todos.
+   *
+   * @param actor Ator autenticado (precisa de `content:manage_media`).
+   * @param assetId UUID do asset.
+   * @returns Bytes, MIME e nome do arquivo; `401`/`403`/`TWO_FACTOR_REQUIRED` sem permissão e `404` se inexistente ou soft-deleted.
+   * @throws Nada — falha de storage é propagada como `AppError`.
+   * @example
+   * const res = await adminService.getMediaAssetBytesForManager(actor, assetId);
+   */
+  async getMediaAssetBytesForManager(
+    actor: AuthenticatedActor | null,
+    assetId: string,
+  ): Promise<
+    Result<{ readonly bytes: Uint8Array; readonly mimeType: string; readonly fileName: string }, AppError>
+  > {
+    const auth = assertPermission(actor, "content:manage_media");
+    if (!auth.ok) return auth;
+    if (!isValidUuid(assetId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const asset = await this.deps.repo.findMediaAssetById(assetId);
+    if (!asset || asset.deletedAt !== null) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    return this.readMediaAssetBytes(asset);
   }
 
   async uploadMediaAsset(
@@ -1017,20 +1090,103 @@ export class AdminService {
   // Comercial: Condições Comerciais, Campanhas, Cupons, Alunos, Pedidos e Mensagens (`ADMIN`)
   // ==========================================================================
 
+  /**
+   * Lista alunos paginados no servidor (busca por nome/e-mail em `ILIKE`).
+   *
+   * @param actor Ator autenticado; exige `billing:manage_finance_settings` (ADMIN com 2FA).
+   * @param locale Locale dos títulos de produto dos entitlements.
+   * @param query Busca textual + paginação.
+   * @returns Página de alunos com `total`.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.listStudents(admin2fa, "pt", { search: "zuleica", page: 1, pageSize: 10 });
+   * if (res.ok) console.log(res.data.total, res.data.items[0]?.email);
+   */
+  async listStudents(
+    actor: AuthenticatedActor | null,
+    locale: SupportedLocale,
+    query: AdminStudentsQuery = {},
+  ): Promise<Result<AdminPagedResult<AdminStudentRecord>, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listStudents(locale, query));
+  }
+
+  /**
+   * Lista pedidos paginados no servidor (busca por aluno ou produto e filtro de status em SQL).
+   *
+   * @param actor Ator autenticado; exige `billing:manage_finance_settings` (ADMIN com 2FA).
+   * @param query Busca textual, status (`OrderStatus`) e paginação.
+   * @returns Página de pedidos com `total`.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.listOrders(admin2fa, { status: "PAID", search: "zuleica", page: 1, pageSize: 10 });
+   * if (res.ok) console.log(res.data.total);
+   */
+  async listOrders(
+    actor: AuthenticatedActor | null,
+    query: AdminOrdersQuery = {},
+  ): Promise<Result<AdminPagedResult<AdminOrderSummary>, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listOrders(query));
+  }
+
+  /**
+   * Lista mensagens de contato paginadas no servidor (busca em nome, e-mail, assunto e texto).
+   *
+   * @param actor Ator autenticado; exige `billing:manage_finance_settings` (ADMIN com 2FA).
+   * @param query Busca textual + paginação.
+   * @returns Página de mensagens com `total`.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.listContactMessages(admin2fa, { search: "antiga", page: 1, pageSize: 10 });
+   * if (res.ok) console.log(res.data.items[0]?.subject);
+   */
+  async listContactMessages(
+    actor: AuthenticatedActor | null,
+    query: AdminContactMessagesQuery = {},
+  ): Promise<Result<AdminPagedResult<AdminContactMessageRecord>, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listContactMessages(query));
+  }
+
+  /**
+   * Lista cupons (incluindo a lixeira quando `includeDeleted`).
+   *
+   * @param actor Ator autenticado; exige `billing:manage_finance_settings`.
+   * @param includeDeleted Inclui cupons com `deleted_at`.
+   * @returns Cupons ordenados pelo repositório.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.listCoupons(admin2fa, true);
+   * if (res.ok) console.log(res.data.length);
+   */
+  async listCoupons(
+    actor: AuthenticatedActor | null,
+    includeDeleted = false,
+  ): Promise<Result<readonly AdminCouponRecord[], AppError>> {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listCoupons(includeDeleted));
+  }
+
   async getCommercialOverview(
     actor: AuthenticatedActor | null,
     locale: SupportedLocale,
     search?: string,
     includeDeleted = false,
+    pagination: AdminPaginationQuery = {},
   ): Promise<
     Result<
       {
         readonly commercialRules: readonly AdminCommercialRuleRecord[];
         readonly offerCampaigns: readonly AdminOfferCampaignRecord[];
         readonly coupons: readonly AdminCouponRecord[];
-        readonly students: readonly AdminStudentRecord[];
-        readonly orders: readonly AdminOrderSummary[];
-        readonly contacts: readonly AdminContactMessageRecord[];
+        readonly students: AdminPagedResult<AdminStudentRecord>;
+        readonly orders: AdminPagedResult<AdminOrderSummary>;
+        readonly contacts: AdminPagedResult<AdminContactMessageRecord>;
         readonly products: readonly AdminProductCourseSummary[];
       },
       AppError
@@ -1044,9 +1200,9 @@ export class AdminService {
         this.deps.repo.listCommercialRules(includeDeleted),
         this.deps.repo.listOfferCampaigns(includeDeleted),
         this.deps.repo.listCoupons(includeDeleted),
-        this.deps.repo.listStudents(locale, search),
-        this.deps.repo.listOrders(),
-        this.deps.repo.listContactMessages(),
+        this.deps.repo.listStudents(locale, { ...pagination, search }),
+        this.deps.repo.listOrders(pagination),
+        this.deps.repo.listContactMessages(pagination),
         this.deps.repo.listProductsAndCourses(false),
       ]);
 

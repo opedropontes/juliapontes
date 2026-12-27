@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseBirthDate } from "@/domain/identity/age-policy";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/domain/identity/password-policy";
 
 const localeSchema = z.enum(["pt", "it"]);
@@ -22,7 +23,28 @@ const passwordInputSchema = z
   .max(PASSWORD_MAX_LENGTH);
 
 /**
+ * Data de nascimento `YYYY-MM-DD` com calendário gregoriano validado (a idade mínima e a
+ * maioridade são avaliadas no caso de uso com o relógio injetado — `assessRegistrationAge`).
+ */
+const birthDateSchema = z
+  .string()
+  .trim()
+  .refine((value) => parseBirthDate(value) !== null, { message: "auth.errors.invalidBirthDate" });
+
+const guardianNameSchema = z.string().trim().min(2).max(120);
+
+/**
  * Contrato Schema-First de cadastro (`POST /api/auth/register`).
+ * LGPD art. 14 / GDPR art. 8: `birthDate` é obrigatória; menores de 18 anos exigem o bloco
+ * completo de consentimento do responsável (`guardianConsent: true` + `guardianName` +
+ * `guardianEmail`) — nunca consentimento parcial. A idade mínima (13 anos) é validada no caso
+ * de uso (`assessRegistrationAge`).
+ *
+ * @example
+ * registerUserSchema.safeParse({
+ *   name: "Ana Souza", email: "ana@exemplo.com", password: "SenhaForte2026!",
+ *   preferredLocale: "pt", acceptedTerms: true, birthDate: "1990-05-10",
+ * });
  */
 export const registerUserSchema = z
   .object({
@@ -31,10 +53,45 @@ export const registerUserSchema = z
     password: passwordInputSchema,
     preferredLocale: localeSchema.default("pt"),
     acceptedTerms: z.literal(true),
+    birthDate: birthDateSchema,
+    guardianConsent: z.boolean().optional(),
+    guardianName: guardianNameSchema.optional(),
+    guardianEmail: emailSchema.optional(),
     marketingOptIn: z.boolean().default(false),
     turnstileToken: z.string().max(4096).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    const hasGuardianBlock =
+      data.guardianConsent === true ||
+      data.guardianName !== undefined ||
+      data.guardianEmail !== undefined;
+    if (!hasGuardianBlock) {
+      return;
+    }
+
+    if (data.guardianConsent !== true) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["guardianConsent"],
+        message: "auth.errors.guardianConsentRequired",
+      });
+    }
+    if (data.guardianName === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["guardianName"],
+        message: "auth.errors.guardianConsentRequired",
+      });
+    }
+    if (data.guardianEmail === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["guardianEmail"],
+        message: "auth.errors.guardianConsentRequired",
+      });
+    }
+  });
 
 export type RegisterUserDto = z.infer<typeof registerUserSchema>;
 

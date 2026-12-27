@@ -5,7 +5,7 @@ import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode }
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { FieldError } from "@/components/ui/FieldError";
-import { validateFormOnSubmit } from "@/components/ui/form-validation";
+import { useFieldValidation } from "@/components/ui/use-field-validation";
 import type {
   AiConversationSummary,
   AiMessageRecord,
@@ -53,6 +53,7 @@ export function StudentTutorClient({
   initialProductId,
 }: StudentTutorClientProps) {
   const t = useTranslations();
+  const validation = useFieldValidation();
 
   const validInitialProduct =
     initialProductId &&
@@ -223,7 +224,7 @@ export function StudentTutorClient({
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!validateFormOnSubmit(form)) return;
+    if (!validation.validateSubmit(form)) return;
     await submitQuestionText(question, form);
   }
 
@@ -433,8 +434,9 @@ export function StudentTutorClient({
 
           <form
             key={formKey}
+            {...validation.formProps}
             noValidate
-            onSubmit={handleFormSubmit}
+            onSubmit={(event) => void handleFormSubmit(event)}
             className="flex flex-col gap-2 border-t border-[var(--color-hairline)] pt-4"
           >
             <div className="flex items-center justify-between gap-2">
@@ -457,11 +459,16 @@ export function StudentTutorClient({
               maxLength={1500}
               disabled={sending || !initialOverview.tutorAvailable}
               placeholder={t("aiTutor.inputPlaceholder")}
+              aria-invalid={validation.ariaInvalid("tutor-question-input")}
+              aria-describedby={validation.describedBy(
+                "tutor-question-input",
+                "tutor-question-error",
+              )}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               className="jp-input"
             />
-            <FieldError message={t("aiTutor.inputValidationError")} />
+            <FieldError id="tutor-question-error" message={t("aiTutor.inputValidationError")} />
 
             <div className="mt-1 flex justify-end">
               <Button

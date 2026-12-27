@@ -6,6 +6,7 @@ import { AdminContentClient } from "@/components/admin/AdminContentClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { assertPermission } from "@/domain/identity/rbac";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
@@ -51,7 +52,7 @@ export default async function AdminContentPage({
         eyebrow={tStudio("overviewEyebrow")}
         title={tStudio("contentTitle")}
       >
-        <EditorialCallout tone="danger" role="alert">Erro ao carregar conteúdo.</EditorialCallout>
+        <ErrorRetryCallout />
       </AdminStudioShell>
     );
   }
@@ -69,6 +70,18 @@ export default async function AdminContentPage({
       : Promise.resolve({ ok: false as const }),
   ]);
 
+  // Falha de qualquer listagem ≠ lista vazia: callout único com retry (issue #42).
+  const contentData =
+    postsRes.ok && resRes.ok && mediaRes.ok && taxRes.ok && materialsRes.ok
+      ? {
+          posts: postsRes.data,
+          resources: resRes.data,
+          media: mediaRes.data,
+          taxonomy: taxRes.data,
+          materials: materialsRes.data,
+        }
+      : null;
+
   return (
     <AdminStudioShell
       locale={resolvedLocale}
@@ -80,13 +93,17 @@ export default async function AdminContentPage({
       title={tStudio("contentTitle")}
       subtitle={tStudio("contentSubtitle")}
     >
-      <AdminContentClient
-        initialPosts={postsRes.ok ? postsRes.data : []}
-        initialResources={resRes.ok ? resRes.data : []}
-        initialMedia={mediaRes.ok ? mediaRes.data : []}
-        initialTaxonomy={taxRes.ok ? taxRes.data : { disciplines: [], categories: [], tags: [] }}
-        initialMaterials={materialsRes.ok ? materialsRes.data : []}
-      />
+      {contentData ? (
+        <AdminContentClient
+          initialPosts={contentData.posts}
+          initialResources={contentData.resources}
+          initialMedia={contentData.media}
+          initialTaxonomy={contentData.taxonomy}
+          initialMaterials={contentData.materials}
+        />
+      ) : (
+        <ErrorRetryCallout />
+      )}
     </AdminStudioShell>
   );
 }

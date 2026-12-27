@@ -5,12 +5,15 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { FieldError } from "@/components/ui/FieldError";
-import {
-  STRICT_EMAIL_HTML_PATTERN,
-  validateFormOnSubmit,
-} from "@/components/ui/form-validation";
+import { STRICT_EMAIL_HTML_PATTERN } from "@/components/ui/form-validation";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TurnstileField } from "@/components/ui/TurnstileField";
+import { useFieldValidation } from "@/components/ui/use-field-validation";
+import {
+  ADULT_AGE_YEARS,
+  MINIMUM_ACCOUNT_AGE_YEARS,
+  calculateAgeYears,
+} from "@/domain/identity/age-policy";
 import { Link, useRouter } from "@/i18n/navigation";
 
 export interface RegisterFormProps {
@@ -28,15 +31,27 @@ export function RegisterForm({
 }: RegisterFormProps) {
   const t = useTranslations();
   const router = useRouter();
+  const validation = useFieldValidation();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [birthDate, setBirthDate] = useState("");
+  const [guardianConsent, setGuardianConsent] = useState(false);
+  const [guardianName, setGuardianName] = useState("");
+  const [guardianEmail, setGuardianEmail] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+
+  // Gate de idade (LGPD art. 14): a autoridade é o servidor (`assessRegistrationAge`), mas a UI
+  // oculta/exige o bloco de responsável conforme a data informada para orientar o preenchimento.
+  const ageYears = birthDate ? calculateAgeYears(birthDate, new Date()) : null;
+  const isBelowMinimumAge = ageYears !== null && ageYears < MINIMUM_ACCOUNT_AGE_YEARS;
+  const requiresGuardianConsent =
+    ageYears !== null && ageYears >= MINIMUM_ACCOUNT_AGE_YEARS && ageYears < ADULT_AGE_YEARS;
 
   const translateKey = (key: string): string => {
     try {
@@ -48,7 +63,7 @@ export function RegisterForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!validateFormOnSubmit(event.currentTarget)) {
+    if (!validation.validateSubmit(event.currentTarget)) {
       return;
     }
     setSubmitting(true);
@@ -64,6 +79,8 @@ export function RegisterForm({
           password,
           preferredLocale: locale,
           acceptedTerms,
+          birthDate,
+          ...(requiresGuardianConsent ? { guardianConsent, guardianName, guardianEmail } : {}),
           marketingOptIn,
           ...(turnstileToken ? { turnstileToken } : {}),
         }),
@@ -115,7 +132,12 @@ export function RegisterForm({
         </>
       ) : null}
 
-      <form noValidate onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
+      <form
+        {...validation.formProps}
+        noValidate
+        onSubmit={(e) => void handleSubmit(e)}
+        className="flex flex-col gap-5"
+      >
         <div className="flex flex-col gap-1.5">
           <label htmlFor="register-name" className="text-sm font-medium text-[var(--color-primary)]">
             {t("auth.register.nameLabel")}
@@ -132,13 +154,159 @@ export function RegisterForm({
             minLength={2}
             maxLength={120}
             required
-            aria-describedby="register-name-hint"
+            aria-invalid={validation.ariaInvalid("register-name")}
+            aria-describedby={validation.describedBy(
+              "register-name",
+              "register-name-error",
+              "register-name-hint",
+            )}
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="jp-input"
           />
           <FieldError id="register-name-error" message={t("forms.validation.nameInvalid")} />
         </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label
+            htmlFor="register-birth-date"
+            className="text-sm font-medium text-[var(--color-primary)]"
+          >
+            {t("auth.register.birthDateLabel")}
+          </label>
+          <span id="register-birth-date-hint" className="text-xs text-[var(--color-secondary)]">
+            {t("auth.register.birthDateHint")}
+          </span>
+          <input
+            id="register-birth-date"
+            name="birthDate"
+            type="date"
+            autoComplete="bday"
+            enterKeyHint="next"
+            required
+            aria-describedby={validation.describedBy(
+              "register-birth-date",
+              "register-birth-date-error",
+              "register-birth-date-hint",
+              isBelowMinimumAge ? "register-birth-date-min-age" : undefined,
+            )}
+            aria-invalid={
+              validation.ariaInvalid("register-birth-date") ?? (isBelowMinimumAge || undefined)
+            }
+            value={birthDate}
+            onChange={(e) => setBirthDate(e.target.value)}
+            className="jp-input"
+          />
+          <FieldError id="register-birth-date-error" message={t("forms.validation.birthDateInvalid")} />
+          {isBelowMinimumAge ? (
+            <p
+              id="register-birth-date-min-age"
+              className="text-xs text-[var(--color-danger-text)]"
+              role="alert"
+            >
+              {t("auth.register.minimumAgeNotice")}
+            </p>
+          ) : null}
+        </div>
+
+        {requiresGuardianConsent ? (
+          <fieldset className="flex flex-col gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] p-4">
+            <legend className="px-1 text-sm font-semibold text-[var(--color-primary)]">
+              {t("auth.register.guardianLegend")}
+            </legend>
+            <p id="register-guardian-hint" className="text-xs text-[var(--color-secondary)]">
+              {t("auth.register.guardianHint")}
+            </p>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="register-guardian-name"
+                className="text-sm font-medium text-[var(--color-primary)]"
+              >
+                {t("auth.register.guardianNameLabel")}
+              </label>
+              <input
+                id="register-guardian-name"
+                name="guardianName"
+                type="text"
+                autoComplete="off"
+                enterKeyHint="next"
+                minLength={2}
+                maxLength={120}
+                required
+                aria-invalid={validation.ariaInvalid("register-guardian-name")}
+                aria-describedby={validation.describedBy(
+                  "register-guardian-name",
+                  "register-guardian-name-error",
+                  "register-guardian-hint",
+                )}
+                value={guardianName}
+                onChange={(e) => setGuardianName(e.target.value)}
+                className="jp-input"
+              />
+              <FieldError
+                id="register-guardian-name-error"
+                message={t("forms.validation.guardianNameInvalid")}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label
+                htmlFor="register-guardian-email"
+                className="text-sm font-medium text-[var(--color-primary)]"
+              >
+                {t("auth.register.guardianEmailLabel")}
+              </label>
+              <input
+                id="register-guardian-email"
+                name="guardianEmail"
+                type="email"
+                pattern={STRICT_EMAIL_HTML_PATTERN}
+                autoComplete="off"
+                spellCheck={false}
+                enterKeyHint="next"
+                required
+                aria-invalid={validation.ariaInvalid("register-guardian-email")}
+                aria-describedby={validation.describedBy(
+                  "register-guardian-email",
+                  "register-guardian-email-error",
+                  "register-guardian-hint",
+                )}
+                value={guardianEmail}
+                onChange={(e) => setGuardianEmail(e.target.value)}
+                className="jp-input"
+              />
+              <FieldError
+                id="register-guardian-email-error"
+                message={t("forms.validation.guardianEmailInvalid")}
+              />
+            </div>
+
+            <div className="jp-checkbox-field flex flex-col gap-2">
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-[var(--color-primary)]">
+                <input
+                  id="register-guardian-consent"
+                  type="checkbox"
+                  name="guardianConsent"
+                  required
+                  aria-invalid={validation.ariaInvalid("register-guardian-consent")}
+                  aria-describedby={validation.describedBy(
+                    "register-guardian-consent",
+                    "register-guardian-consent-error",
+                  )}
+                  checked={guardianConsent}
+                  onChange={(e) => setGuardianConsent(e.target.checked)}
+                  className="mt-1 h-4 w-4 shrink-0"
+                />
+                <span>{t("auth.register.guardianConsentLabel")}</span>
+              </label>
+              <FieldError
+                id="register-guardian-consent-error"
+                message={t("forms.validation.guardianConsentRequired")}
+              />
+            </div>
+          </fieldset>
+        ) : null}
 
         <div className="flex flex-col gap-1.5">
           <label
@@ -159,7 +327,12 @@ export function RegisterForm({
             spellCheck={false}
             enterKeyHint="next"
             required
-            aria-describedby="register-email-hint"
+            aria-invalid={validation.ariaInvalid("register-email")}
+            aria-describedby={validation.describedBy(
+              "register-email",
+              "register-email-error",
+              "register-email-hint",
+            )}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="jp-input"
@@ -191,7 +364,12 @@ export function RegisterForm({
             maxLength={128}
             pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{12,}"
             required
-            aria-describedby="register-password-rules"
+            aria-invalid={validation.ariaInvalid("register-password")}
+            aria-describedby={validation.describedBy(
+              "register-password",
+              "register-password-error",
+              "register-password-rules",
+            )}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             showLabel={t("auth.common.showPassword")}
@@ -206,9 +384,15 @@ export function RegisterForm({
           <div className="jp-checkbox-field flex flex-col gap-2">
             <label className="flex cursor-pointer items-start gap-2.5 text-sm text-[var(--color-primary)]">
               <input
+                id="register-accepted-terms"
                 type="checkbox"
                 name="acceptedTerms"
                 required
+                aria-invalid={validation.ariaInvalid("register-accepted-terms")}
+                aria-describedby={validation.describedBy(
+                  "register-accepted-terms",
+                  "register-terms-error",
+                )}
                 checked={acceptedTerms}
                 onChange={(e) => setAcceptedTerms(e.target.checked)}
                 className="mt-1 h-4 w-4 shrink-0"
@@ -236,6 +420,7 @@ export function RegisterForm({
           type="submit"
           size="lg"
           loading={submitting}
+          disabled={isBelowMinimumAge}
           loadingText={t("auth.register.submitting")}
           className="w-full"
         >

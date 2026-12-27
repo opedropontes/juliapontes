@@ -14,6 +14,7 @@ import {
   entitlements,
   lessonCreditLedger,
   orders,
+  outboxJobs,
   paymentWebhookEvents,
   users,
 } from "@/infrastructure/db/schema";
@@ -79,6 +80,10 @@ describe.skipIf(!databaseUrl)(
           role: "STUDENT",
           preferredLocale: "pt",
           phone: null,
+          birthDate: null,
+          guardianName: null,
+          guardianEmail: null,
+          guardianConsentAt: null,
           acceptedTermsAt: now,
           marketingConsentAt: null,
           anonymizedAt: null,
@@ -127,6 +132,20 @@ describe.skipIf(!databaseUrl)(
             .where(inArray(paymentWebhookEvents.providerEventId, testEventIds));
         }
         if (testUserIds.length > 0) {
+          const orderRows = await db
+            .select({ id: orders.id })
+            .from(orders)
+            .where(inArray(orders.userId, testUserIds));
+          if (orderRows.length > 0) {
+            await db
+              .delete(outboxJobs)
+              .where(
+                inArray(
+                  outboxJobs.dedupeKey,
+                  orderRows.map((o) => `email:ORDER_PAID:${o.id}`),
+                ),
+              );
+          }
           await db.delete(auditLogs).where(inArray(auditLogs.actorUserId, testUserIds));
           await db.delete(lessonCreditLedger).where(inArray(lessonCreditLedger.userId, testUserIds));
           await db.delete(entitlements).where(inArray(entitlements.userId, testUserIds));
@@ -282,6 +301,172 @@ describe.skipIf(!databaseUrl)(
       const actions = audits.map((a) => a.action);
       expect(actions).toContain("BILLING_ORDER_PAID");
       expect(actions).toContain("BILLING_ORDER_REFUNDED");
+    });
+
+    it("enfileira SEND_EMAIL ORDER_PAID uma única vez na confirmação (dedupe em replay do webhook)", async () => {
+      const service = createService();
+      const repo = new PgCatalogBillingRepository(databaseUrl!);
+      const actor = await createTestActor("outbox");
+
+      const sessionRes = await service.createCheckoutSession(
+        actor,
+        {
+          productId: SEED_PRODUCT_IDS.PRIVATE_LESSON_PACK,
+          paymentMethod: "PIX",
+          installments: 1,
+          billingCustomer: { cpfCnpj: "52998224725", phone: "11988887777" },
+          idempotencyKey: randomUUID(),
+        },
+        "pt",
+      );
+      expect(sessionRes.ok).toBe(true);
+      if (!sessionRes.ok) return;
+
+      const orderId = sessionRes.data.order.id;
+      const providerPaymentId = sessionRes.data.order.providerPaymentId!;
+      const dedupeKey = `email:ORDER_PAID:${orderId}`;
+      const { db } = getDb(databaseUrl!);
+
+      const readEmailJobs = () =>
+        db.select().from(outboxJobs).where(eq(outboxJobs.dedupeKey, dedupeKey));
+
+      // Nenhum e-mail antes da confirmação do pagamento
+      expect(await readEmailJobs()).toHaveLength(0);
+
+      const confirmedEventId = `evt_outbox_paid_${Date.now()}`;
+      testEventIds.push(confirmedEventId);
+      const confirmed = await service.handleAsaasWebhook({
+        providedToken: WEBHOOK_SECRET,
+        payload: {
+          id: confirmedEventId,
+          event: "PAYMENT_CONFIRMED",
+          payment: { id: providerPaymentId },
+        },
+        rawPayload: { id: confirmedEventId, event: "PAYMENT_CONFIRMED" },
+      });
+      expect(confirmed.ok && !confirmed.data.duplicate && confirmed.data.nextStatus === "PAID").toBe(
+        true,
+      );
+
+      const afterConfirm = await readEmailJobs();
+      expect(afterConfirm).toHaveLength(1);
+      expect(afterConfirm[0]?.jobType).toBe("SEND_EMAIL");
+      expect(afterConfirm[0]?.payloadJson).toEqual({
+        kind: "ORDER_PAID",
+        orderId,
+        locale: "pt",
+      });
+
+      // Contexto consumido pelo worker para montar o e-mail bilíngue de acesso
+      const context = await repo.findOrderPaidNotificationContext(orderId);
+      expect(context).toMatchObject({
+        orderId,
+        userId: actor.user.id,
+        toEmail: actor.user.email,
+        recipientName: actor.user.name,
+        locale: "pt",
+        productTitle: "Pacote 4 Aulas Particulares 1-a-1 (Online)",
+        productType: "PRIVATE_LESSON_PACK",
+        totalCents: 56_000,
+        paymentMethod: "PIX",
+        installments: 1,
+      });
+
+      // Replay exato do mesmo evento (2×) → continua exatamente 1 e-mail no outbox
+      const replayInput = {
+        providedToken: WEBHOOK_SECRET,
+        payload: {
+          id: confirmedEventId,
+          event: "PAYMENT_CONFIRMED",
+          payment: { id: providerPaymentId },
+        },
+        rawPayload: { id: confirmedEventId, event: "PAYMENT_CONFIRMED" },
+      };
+      const replay1 = await service.handleAsaasWebhook(replayInput);
+      const replay2 = await service.handleAsaasWebhook(replayInput);
+      expect(replay1.ok && replay1.data.duplicate).toBe(true);
+      expect(replay2.ok && replay2.data.duplicate).toBe(true);
+      expect(await readEmailJobs()).toHaveLength(1);
+
+      // Evento distinto do provedor para o mesmo pagamento (PAYMENT_RECEIVED):
+      // máquina de estados impede nova transição PAID→PAID e a dedupe_key segue única
+      const receivedEventId = `evt_outbox_received_${Date.now()}`;
+      testEventIds.push(receivedEventId);
+      const received = await service.handleAsaasWebhook({
+        providedToken: WEBHOOK_SECRET,
+        payload: {
+          id: receivedEventId,
+          event: "PAYMENT_RECEIVED",
+          payment: { id: providerPaymentId },
+        },
+        rawPayload: { id: receivedEventId, event: "PAYMENT_RECEIVED" },
+      });
+      expect(received.ok && !received.data.duplicate && received.data.nextStatus === "PAID").toBe(
+        true,
+      );
+      expect(await readEmailJobs()).toHaveLength(1);
+
+      // Estorno não gera novo e-mail; o worker ignora o pedido que deixou de estar PAID
+      const refundEventId = `evt_outbox_refund_${Date.now()}`;
+      testEventIds.push(refundEventId);
+      const refunded = await service.handleAsaasWebhook({
+        providedToken: WEBHOOK_SECRET,
+        payload: {
+          id: refundEventId,
+          event: "PAYMENT_REFUNDED",
+          payment: { id: providerPaymentId },
+        },
+        rawPayload: { id: refundEventId, event: "PAYMENT_REFUNDED" },
+      });
+      expect(refunded.ok && refunded.data.nextStatus === "REFUNDED").toBe(true);
+      expect(await readEmailJobs()).toHaveLength(1);
+      expect(await repo.findOrderPaidNotificationContext(orderId)).toBeNull();
+
+      // Concorrência: 4 webhooks simultâneos com ids distintos para o mesmo pagamento
+      // → apenas uma transição PENDING→PAID e exatamente 1 e-mail enfileirado no outbox
+      const burstSession = await service.createCheckoutSession(
+        actor,
+        {
+          productId: SEED_PRODUCT_IDS.PRIVATE_LESSON_PACK,
+          paymentMethod: "PIX",
+          installments: 1,
+          billingCustomer: { cpfCnpj: "52998224725", phone: "11988887777" },
+          idempotencyKey: randomUUID(),
+        },
+        "pt",
+      );
+      expect(burstSession.ok).toBe(true);
+      if (!burstSession.ok) return;
+
+      const burstOrderId = burstSession.data.order.id;
+      const burstPaymentId = burstSession.data.order.providerPaymentId!;
+      const burstEventIds = Array.from(
+        { length: 4 },
+        (_, i) => `evt_outbox_burst_${Date.now()}_${i}`,
+      );
+      testEventIds.push(...burstEventIds);
+
+      const burstResults = await Promise.all(
+        burstEventIds.map((eventId) =>
+          service.handleAsaasWebhook({
+            providedToken: WEBHOOK_SECRET,
+            payload: {
+              id: eventId,
+              event: "PAYMENT_CONFIRMED",
+              payment: { id: burstPaymentId },
+            },
+            rawPayload: { id: eventId, event: "PAYMENT_CONFIRMED" },
+          }),
+        ),
+      );
+      expect(burstResults.every((r) => r.ok)).toBe(true);
+
+      const burstJobs = await db
+        .select()
+        .from(outboxJobs)
+        .where(eq(outboxJobs.dedupeKey, `email:ORDER_PAID:${burstOrderId}`));
+      expect(burstJobs).toHaveLength(1);
+      expect(burstJobs[0]?.jobType).toBe("SEND_EMAIL");
     });
   },
 );

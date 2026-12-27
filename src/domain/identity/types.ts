@@ -20,6 +20,14 @@ export interface UserRecord {
   readonly preferredLocale: SupportedLocale;
   readonly emailVerifiedAt: Date | null;
   readonly phone: string | null;
+  /** Data de nascimento `YYYY-MM-DD` (LGPD art. 14); `null` para contas legadas/OAuth. */
+  readonly birthDate: string | null;
+  /** Nome do responsável legal que consentiu com o cadastro de menor de 18 anos. */
+  readonly guardianName: string | null;
+  /** E-mail do responsável legal (PII de terceiro usada apenas como prova de consentimento). */
+  readonly guardianEmail: string | null;
+  /** Instante do consentimento destacado do responsável legal (`null` para maiores/legados). */
+  readonly guardianConsentAt: Date | null;
   readonly acceptedTermsAt: Date | null;
   readonly marketingConsentAt: Date | null;
   readonly anonymizedAt: Date | null;

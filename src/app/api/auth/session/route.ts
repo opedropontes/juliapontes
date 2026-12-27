@@ -5,10 +5,11 @@ import {
   errorToJsonResponse,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(): Promise<NextResponse> {
+export const GET = withRouteHandler(async (): Promise<NextResponse> => {
   const containerResult = createIdentityContainer();
   if (!containerResult.ok) {
     return errorToJsonResponse(containerResult.error);
@@ -27,4 +28,4 @@ export async function GET(): Promise<NextResponse> {
     },
     { status: 200, headers: { "Cache-Control": "private, no-store" } },
   );
-}
+});

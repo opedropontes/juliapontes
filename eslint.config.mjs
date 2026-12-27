@@ -16,6 +16,21 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
   ]),
   {
+    // Lint type-aware (juliapontes#39): exige o programa TypeScript para regras que
+    // dependem de tipos (promises flutuantes/atribuídas a callbacks void).
+    files: ["**/*.ts", "**/*.tsx"],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+    },
+  },
+  {
     rules: {
       "@typescript-eslint/no-unused-vars": [
         "error",

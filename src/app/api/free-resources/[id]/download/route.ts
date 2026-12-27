@@ -1,18 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createContentContainer } from "@/application/content/container";
 import { createIdentityContainer } from "@/application/identity/container";
+import {
+  enforcePublicRateLimit,
+  PUBLIC_RATE_LIMITS,
+} from "@/application/security/public-rate-limits";
 import type { SupportedLocale } from "@/domain/identity/types";
 import {
   errorToJsonResponse,
+  extractRequestContext,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(
+export const GET = withRouteHandler(async (
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
-): Promise<NextResponse> {
+): Promise<NextResponse> => {
   const { id } = await context.params;
   const rawLocale = request.nextUrl.searchParams.get("locale");
   const locale: SupportedLocale = rawLocale === "it" ? "it" : "pt";
@@ -26,6 +32,14 @@ export async function GET(
   const actor = identityContainer.ok
     ? (await resolveAuthenticatedActorFromCookies(identityContainer.data)).actor
     : null;
+
+  const rateLimit = await enforcePublicRateLimit(contentContainer.data.rateLimiter, {
+    rule: PUBLIC_RATE_LIMITS.freeResourceDownload,
+    subject: { userId: actor?.user.id, clientIp: extractRequestContext(request).clientIp },
+  });
+  if (!rateLimit.ok) {
+    return errorToJsonResponse(rateLimit.error);
+  }
 
   const resolved = await contentContainer.data.contentService.downloadFreeResource(
     id,
@@ -53,4 +67,4 @@ export async function GET(
       "Cache-Control": "private, no-store",
     },
   });
-}
+});

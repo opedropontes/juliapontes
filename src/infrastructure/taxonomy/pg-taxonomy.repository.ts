@@ -1,6 +1,9 @@
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
 import type { RichTextDoc } from "@/domain/content/rich-doc";
 import { getDb } from "@/infrastructure/db/client";
+import { writeAuditLog } from "@/infrastructure/db/audit-log";
+import type * as schemaTables from "@/infrastructure/db/schema";
 import { slugifyEditorialText } from "@/domain/media/media-security";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { restoreSlugCandidate, tombstoneSlug } from "@/domain/shared/soft-delete";
@@ -41,6 +44,11 @@ function isUniqueViolation(error: unknown): boolean {
     (error as { cause?: { code?: string } }).cause?.code;
   return code === "23505";
 }
+
+/** Transação Drizzle usada para gravar mutação + `audit_logs` atomicamente. */
+type TaxonomyTx = Parameters<
+  Parameters<NodePgDatabase<typeof schemaTables>["transaction"]>[0]
+>[0];
 
 export class PgTaxonomyRepository {
   private readonly db;
@@ -104,15 +112,59 @@ export class PgTaxonomyRepository {
     };
   }
 
-  async upsertDiscipline(input: UpsertDisciplineInput, now: Date): Promise<Result<DisciplineRecord, AppError>> {
+  async upsertDiscipline(
+    input: UpsertDisciplineInput,
+    now: Date,
+    actorUserId: string,
+  ): Promise<Result<DisciplineRecord, AppError>> {
     const id = input.id ?? generateUuidV7(now.getTime());
     const slug = input.slug || slugifyEditorialText(input.namePt) || `disc-${id.slice(-6)}`;
 
     try {
-      if (input.id) {
-        const [updated] = await this.db
-          .update(disciplines)
-          .set({
+      return await this.db.transaction(async (tx) => {
+        if (input.id) {
+          const [updated] = await tx
+            .update(disciplines)
+            .set({
+              slug,
+              namePt: input.namePt,
+              nameIt: input.nameIt,
+              descriptionPt: input.descriptionPt ?? null,
+              descriptionIt: input.descriptionIt ?? null,
+              position: input.position,
+              isActive: input.isActive,
+              updatedAt: now,
+            })
+            .where(eq(disciplines.id, id))
+            .returning();
+          if (!updated) {
+            return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+          }
+          await writeAuditLog(tx, {
+            actorUserId,
+            action: "TAXONOMY_DISCIPLINE_UPDATED",
+            resourceType: "discipline",
+            resourceId: updated.id,
+            metadataSafe: { slug: updated.slug, isActive: updated.isActive },
+            now,
+          });
+          return ok({
+            id: updated.id,
+            slug: updated.slug,
+            legacyCode: updated.legacyCode,
+            namePt: updated.namePt,
+            nameIt: updated.nameIt,
+            descriptionPt: updated.descriptionPt,
+            descriptionIt: updated.descriptionIt,
+            position: updated.position,
+            isActive: updated.isActive,
+          });
+        }
+
+        const [inserted] = await tx
+          .insert(disciplines)
+          .values({
+            id,
             slug,
             namePt: input.namePt,
             nameIt: input.nameIt,
@@ -120,52 +172,30 @@ export class PgTaxonomyRepository {
             descriptionIt: input.descriptionIt ?? null,
             position: input.position,
             isActive: input.isActive,
+            createdAt: now,
             updatedAt: now,
           })
-          .where(eq(disciplines.id, id))
           .returning();
-        if (!updated) {
-          return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
-        }
-        return ok({
-          id: updated.id,
-          slug: updated.slug,
-          legacyCode: updated.legacyCode,
-          namePt: updated.namePt,
-          nameIt: updated.nameIt,
-          descriptionPt: updated.descriptionPt,
-          descriptionIt: updated.descriptionIt,
-          position: updated.position,
-          isActive: updated.isActive,
+
+        await writeAuditLog(tx, {
+          actorUserId,
+          action: "TAXONOMY_DISCIPLINE_CREATED",
+          resourceType: "discipline",
+          resourceId: inserted!.id,
+          metadataSafe: { slug: inserted!.slug, isActive: inserted!.isActive },
+          now,
         });
-      }
-
-      const [inserted] = await this.db
-        .insert(disciplines)
-        .values({
-          id,
-          slug,
-          namePt: input.namePt,
-          nameIt: input.nameIt,
-          descriptionPt: input.descriptionPt ?? null,
-          descriptionIt: input.descriptionIt ?? null,
-          position: input.position,
-          isActive: input.isActive,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning();
-
-      return ok({
-        id: inserted!.id,
-        slug: inserted!.slug,
-        legacyCode: inserted!.legacyCode,
-        namePt: inserted!.namePt,
-        nameIt: inserted!.nameIt,
-        descriptionPt: inserted!.descriptionPt,
-        descriptionIt: inserted!.descriptionIt,
-        position: inserted!.position,
-        isActive: inserted!.isActive,
+        return ok({
+          id: inserted!.id,
+          slug: inserted!.slug,
+          legacyCode: inserted!.legacyCode,
+          namePt: inserted!.namePt,
+          nameIt: inserted!.nameIt,
+          descriptionPt: inserted!.descriptionPt,
+          descriptionIt: inserted!.descriptionIt,
+          position: inserted!.position,
+          isActive: inserted!.isActive,
+        });
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -175,7 +205,7 @@ export class PgTaxonomyRepository {
     }
   }
 
-  async deleteDiscipline(id: string): Promise<boolean> {
+  async deleteDiscipline(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: disciplines.id, slug: disciplines.slug })
@@ -193,11 +223,19 @@ export class PgTaxonomyRepository {
           updatedAt: now,
         })
         .where(eq(disciplines.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "TAXONOMY_DISCIPLINE_DELETED",
+        resourceType: "discipline",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
       return true;
     });
   }
 
-  async restoreDiscipline(id: string): Promise<boolean> {
+  async restoreDiscipline(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: disciplines.id, slug: disciplines.slug })
@@ -212,23 +250,75 @@ export class PgTaxonomyRepository {
         .where(and(eq(disciplines.slug, baseSlug), ne(disciplines.id, id)))
         .limit(1);
       const finalSlug = restoreSlugCandidate(row.slug, row.id, Boolean(conflict));
+      const now = new Date();
       await tx
         .update(disciplines)
-        .set({ slug: finalSlug, isActive: true, deletedAt: null, updatedAt: new Date() })
+        .set({ slug: finalSlug, isActive: true, deletedAt: null, updatedAt: now })
         .where(eq(disciplines.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "TAXONOMY_DISCIPLINE_RESTORED",
+        resourceType: "discipline",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
       return true;
     });
   }
 
-  async upsertCategory(input: UpsertCategoryInput, now: Date): Promise<Result<CategoryRecord, AppError>> {
+  async upsertCategory(
+    input: UpsertCategoryInput,
+    now: Date,
+    actorUserId: string,
+  ): Promise<Result<CategoryRecord, AppError>> {
     const id = input.id ?? generateUuidV7(now.getTime());
     const slug = input.slug || slugifyEditorialText(input.namePt) || `cat-${id.slice(-6)}`;
 
     try {
-      if (input.id) {
-        const [updated] = await this.db
-          .update(categories)
-          .set({
+      return await this.db.transaction(async (tx) => {
+        if (input.id) {
+          const [updated] = await tx
+            .update(categories)
+            .set({
+              disciplineId: input.disciplineId ?? null,
+              slug,
+              namePt: input.namePt,
+              nameIt: input.nameIt,
+              descriptionPt: input.descriptionPt ?? null,
+              descriptionIt: input.descriptionIt ?? null,
+              position: input.position,
+              updatedAt: now,
+            })
+            .where(eq(categories.id, id))
+            .returning();
+          if (!updated) {
+            return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+          }
+          await writeAuditLog(tx, {
+            actorUserId,
+            action: "TAXONOMY_CATEGORY_UPDATED",
+            resourceType: "category",
+            resourceId: updated.id,
+            metadataSafe: { slug: updated.slug, disciplineId: updated.disciplineId },
+            now,
+          });
+          return ok({
+            id: updated.id,
+            disciplineId: updated.disciplineId,
+            slug: updated.slug,
+            namePt: updated.namePt,
+            nameIt: updated.nameIt,
+            descriptionPt: updated.descriptionPt,
+            descriptionIt: updated.descriptionIt,
+            position: updated.position,
+          });
+        }
+
+        const [inserted] = await tx
+          .insert(categories)
+          .values({
+            id,
             disciplineId: input.disciplineId ?? null,
             slug,
             namePt: input.namePt,
@@ -236,50 +326,29 @@ export class PgTaxonomyRepository {
             descriptionPt: input.descriptionPt ?? null,
             descriptionIt: input.descriptionIt ?? null,
             position: input.position,
+            createdAt: now,
             updatedAt: now,
           })
-          .where(eq(categories.id, id))
           .returning();
-        if (!updated) {
-          return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
-        }
-        return ok({
-          id: updated.id,
-          disciplineId: updated.disciplineId,
-          slug: updated.slug,
-          namePt: updated.namePt,
-          nameIt: updated.nameIt,
-          descriptionPt: updated.descriptionPt,
-          descriptionIt: updated.descriptionIt,
-          position: updated.position,
+
+        await writeAuditLog(tx, {
+          actorUserId,
+          action: "TAXONOMY_CATEGORY_CREATED",
+          resourceType: "category",
+          resourceId: inserted!.id,
+          metadataSafe: { slug: inserted!.slug, disciplineId: inserted!.disciplineId },
+          now,
         });
-      }
-
-      const [inserted] = await this.db
-        .insert(categories)
-        .values({
-          id,
-          disciplineId: input.disciplineId ?? null,
-          slug,
-          namePt: input.namePt,
-          nameIt: input.nameIt,
-          descriptionPt: input.descriptionPt ?? null,
-          descriptionIt: input.descriptionIt ?? null,
-          position: input.position,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .returning();
-
-      return ok({
-        id: inserted!.id,
-        disciplineId: inserted!.disciplineId,
-        slug: inserted!.slug,
-        namePt: inserted!.namePt,
-        nameIt: inserted!.nameIt,
-        descriptionPt: inserted!.descriptionPt,
-        descriptionIt: inserted!.descriptionIt,
-        position: inserted!.position,
+        return ok({
+          id: inserted!.id,
+          disciplineId: inserted!.disciplineId,
+          slug: inserted!.slug,
+          namePt: inserted!.namePt,
+          nameIt: inserted!.nameIt,
+          descriptionPt: inserted!.descriptionPt,
+          descriptionIt: inserted!.descriptionIt,
+          position: inserted!.position,
+        });
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -289,7 +358,7 @@ export class PgTaxonomyRepository {
     }
   }
 
-  async deleteCategory(id: string): Promise<boolean> {
+  async deleteCategory(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: categories.id, slug: categories.slug })
@@ -302,11 +371,19 @@ export class PgTaxonomyRepository {
         .update(categories)
         .set({ slug: tombstoneSlug(row.slug, row.id), deletedAt: now, updatedAt: now })
         .where(eq(categories.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "TAXONOMY_CATEGORY_DELETED",
+        resourceType: "category",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
       return true;
     });
   }
 
-  async restoreCategory(id: string): Promise<boolean> {
+  async restoreCategory(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: categories.id, slug: categories.slug })
@@ -321,79 +398,111 @@ export class PgTaxonomyRepository {
         .where(and(eq(categories.slug, baseSlug), ne(categories.id, id)))
         .limit(1);
       const finalSlug = restoreSlugCandidate(row.slug, row.id, Boolean(conflict));
+      const now = new Date();
       await tx
         .update(categories)
-        .set({ slug: finalSlug, deletedAt: null, updatedAt: new Date() })
+        .set({ slug: finalSlug, deletedAt: null, updatedAt: now })
         .where(eq(categories.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "TAXONOMY_CATEGORY_RESTORED",
+        resourceType: "category",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
       return true;
     });
   }
 
-  async findOrCreateTag(input: CreateTagInput, now: Date): Promise<TagRecord> {
+  async findOrCreateTag(input: CreateTagInput, now: Date, actorUserId: string): Promise<TagRecord> {
     const slug = input.slug || slugifyEditorialText(input.namePt) || `tag-${now.getTime()}`;
-    const [existing] = await this.db.select().from(tags).where(eq(tags.slug, slug)).limit(1);
-    if (existing) {
-      return {
-        id: existing.id,
-        slug: existing.slug,
-        namePt: existing.namePt,
-        nameIt: existing.nameIt,
-      };
-    }
+    return this.db.transaction(async (tx) => {
+      const [existing] = await tx.select().from(tags).where(eq(tags.slug, slug)).limit(1);
+      if (existing) {
+        return {
+          id: existing.id,
+          slug: existing.slug,
+          namePt: existing.namePt,
+          nameIt: existing.nameIt,
+        };
+      }
 
-    const id = generateUuidV7(now.getTime());
-    const nameIt = input.nameIt?.trim() || input.namePt.trim();
-    const [inserted] = await this.db
-      .insert(tags)
-      .values({
-        id,
-        slug,
-        namePt: input.namePt.trim(),
-        nameIt,
-        createdAt: now,
-      })
-      .onConflictDoNothing()
-      .returning();
-
-    if (inserted) {
-      return {
-        id: inserted.id,
-        slug: inserted.slug,
-        namePt: inserted.namePt,
-        nameIt: inserted.nameIt,
-      };
-    }
-
-    const [fallback] = await this.db.select().from(tags).where(eq(tags.slug, slug)).limit(1);
-    return {
-      id: fallback!.id,
-      slug: fallback!.slug,
-      namePt: fallback!.namePt,
-      nameIt: fallback!.nameIt,
-    };
-  }
-
-  async updateTag(id: string, input: CreateTagInput): Promise<Result<TagRecord, AppError>> {
-    const slug = input.slug || slugifyEditorialText(input.namePt) || `tag-${id.slice(-6)}`;
-    const nameIt = input.nameIt?.trim() || input.namePt.trim();
-    try {
-      const [updated] = await this.db
-        .update(tags)
-        .set({
+      const id = generateUuidV7(now.getTime());
+      const nameIt = input.nameIt?.trim() || input.namePt.trim();
+      const [inserted] = await tx
+        .insert(tags)
+        .values({
+          id,
           slug,
           namePt: input.namePt.trim(),
           nameIt,
+          createdAt: now,
         })
-        .where(and(eq(tags.id, id), isNull(tags.deletedAt)))
+        .onConflictDoNothing()
         .returning();
-      if (!updated) {
-        return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+
+      if (inserted) {
+        await writeAuditLog(tx, {
+          actorUserId,
+          action: "TAXONOMY_TAG_CREATED",
+          resourceType: "tag",
+          resourceId: inserted.id,
+          metadataSafe: { slug: inserted.slug },
+          now,
+        });
+        return {
+          id: inserted.id,
+          slug: inserted.slug,
+          namePt: inserted.namePt,
+          nameIt: inserted.nameIt,
+        };
       }
-      return ok({
-        id: updated.id,
-        slug: updated.slug,
-        namePt: updated.namePt,
-        nameIt: updated.nameIt,
+
+      const [fallback] = await tx.select().from(tags).where(eq(tags.slug, slug)).limit(1);
+      return {
+        id: fallback!.id,
+        slug: fallback!.slug,
+        namePt: fallback!.namePt,
+        nameIt: fallback!.nameIt,
+      };
+    });
+  }
+
+  async updateTag(
+    id: string,
+    input: CreateTagInput,
+    actorUserId: string,
+  ): Promise<Result<TagRecord, AppError>> {
+    const slug = input.slug || slugifyEditorialText(input.namePt) || `tag-${id.slice(-6)}`;
+    const nameIt = input.nameIt?.trim() || input.namePt.trim();
+    try {
+      return await this.db.transaction(async (tx) => {
+        const [updated] = await tx
+          .update(tags)
+          .set({
+            slug,
+            namePt: input.namePt.trim(),
+            nameIt,
+          })
+          .where(and(eq(tags.id, id), isNull(tags.deletedAt)))
+          .returning();
+        if (!updated) {
+          return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+        }
+        await writeAuditLog(tx, {
+          actorUserId,
+          action: "TAXONOMY_TAG_UPDATED",
+          resourceType: "tag",
+          resourceId: updated.id,
+          metadataSafe: { slug: updated.slug },
+        });
+        return ok({
+          id: updated.id,
+          slug: updated.slug,
+          namePt: updated.namePt,
+          nameIt: updated.nameIt,
+        });
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -403,7 +512,7 @@ export class PgTaxonomyRepository {
     }
   }
 
-  async deleteTag(id: string): Promise<boolean> {
+  async deleteTag(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: tags.id, slug: tags.slug })
@@ -411,15 +520,24 @@ export class PgTaxonomyRepository {
         .where(and(eq(tags.id, id), isNull(tags.deletedAt)))
         .limit(1);
       if (!row) return false;
+      const now = new Date();
       await tx
         .update(tags)
-        .set({ slug: tombstoneSlug(row.slug, row.id), deletedAt: new Date() })
+        .set({ slug: tombstoneSlug(row.slug, row.id), deletedAt: now })
         .where(eq(tags.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "TAXONOMY_TAG_DELETED",
+        resourceType: "tag",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
       return true;
     });
   }
 
-  async restoreTag(id: string): Promise<boolean> {
+  async restoreTag(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: tags.id, slug: tags.slug })
@@ -438,11 +556,23 @@ export class PgTaxonomyRepository {
         .update(tags)
         .set({ slug: finalSlug, deletedAt: null })
         .where(eq(tags.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "TAXONOMY_TAG_RESTORED",
+        resourceType: "tag",
+        resourceId: id,
+        metadataSafe: {},
+      });
       return true;
     });
   }
 
-  async setEntityTaxonomy(
+  /**
+   * Substitui os vínculos de categoria/tag de uma entidade usando a transação recebida
+   * (permite compor com a mutação principal e `audit_logs` na mesma transação).
+   */
+  private async replaceEntityTaxonomy(
+    tx: TaxonomyTx,
     entityType: TaxonomyEntityType,
     entityId: string,
     categoryIds: readonly string[],
@@ -451,26 +581,50 @@ export class PgTaxonomyRepository {
     const uniqueCats = [...new Set(categoryIds)];
     const uniqueTags = [...new Set(tagIds)];
 
-    await this.db.transaction(async (tx) => {
+    await tx
+      .delete(entityCategories)
+      .where(and(eq(entityCategories.entityType, entityType), eq(entityCategories.entityId, entityId)));
+    if (uniqueCats.length > 0) {
       await tx
-        .delete(entityCategories)
-        .where(and(eq(entityCategories.entityType, entityType), eq(entityCategories.entityId, entityId)));
-      if (uniqueCats.length > 0) {
-        await tx
-          .insert(entityCategories)
-          .values(uniqueCats.map((categoryId) => ({ entityType, entityId, categoryId })))
-          .onConflictDoNothing();
-      }
+        .insert(entityCategories)
+        .values(uniqueCats.map((categoryId) => ({ entityType, entityId, categoryId })))
+        .onConflictDoNothing();
+    }
 
+    await tx
+      .delete(entityTags)
+      .where(and(eq(entityTags.entityType, entityType), eq(entityTags.entityId, entityId)));
+    if (uniqueTags.length > 0) {
       await tx
-        .delete(entityTags)
-        .where(and(eq(entityTags.entityType, entityType), eq(entityTags.entityId, entityId)));
-      if (uniqueTags.length > 0) {
-        await tx
-          .insert(entityTags)
-          .values(uniqueTags.map((tagId) => ({ entityType, entityId, tagId })))
-          .onConflictDoNothing();
-      }
+        .insert(entityTags)
+        .values(uniqueTags.map((tagId) => ({ entityType, entityId, tagId })))
+        .onConflictDoNothing();
+    }
+  }
+
+  async setEntityTaxonomy(
+    entityType: TaxonomyEntityType,
+    entityId: string,
+    categoryIds: readonly string[],
+    tagIds: readonly string[],
+    actorUserId: string,
+  ): Promise<void> {
+    const uniqueCats = [...new Set(categoryIds)];
+    const uniqueTags = [...new Set(tagIds)];
+
+    await this.db.transaction(async (tx) => {
+      await this.replaceEntityTaxonomy(tx, entityType, entityId, uniqueCats, uniqueTags);
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "TAXONOMY_LINKS_UPDATED",
+        resourceType: "entity_taxonomy",
+        resourceId: entityId,
+        metadataSafe: {
+          entityType,
+          categoryCount: uniqueCats.length,
+          tagCount: uniqueTags.length,
+        },
+      });
     });
   }
 
@@ -630,6 +784,7 @@ export class PgTaxonomyRepository {
   async upsertSupportMaterial(
     input: UpsertSupportMaterialInput,
     now: Date,
+    actorUserId: string,
   ): Promise<Result<SupportMaterialRecord, AppError>> {
     const id = input.id ?? generateUuidV7(now.getTime());
     const publishedAt = input.status === "PUBLISHED" ? now : null;
@@ -641,6 +796,7 @@ export class PgTaxonomyRepository {
           .from(supportMaterials)
           .where(eq(supportMaterials.id, id))
           .limit(1);
+        const isUpdate = Boolean(existing);
 
         if (existing) {
           await tx
@@ -729,9 +885,21 @@ export class PgTaxonomyRepository {
             });
           }
         }
-      });
 
-      await this.setEntityTaxonomy("SUPPORT_MATERIAL", id, input.categoryIds, input.tagIds);
+        await this.replaceEntityTaxonomy(tx, "SUPPORT_MATERIAL", id, input.categoryIds, input.tagIds);
+        await writeAuditLog(tx, {
+          actorUserId,
+          action: isUpdate ? "SUPPORT_MATERIAL_UPDATED" : "SUPPORT_MATERIAL_CREATED",
+          resourceType: "support_material",
+          resourceId: id,
+          metadataSafe: {
+            status: input.status,
+            isFreeArea: input.isFreeArea,
+            resourceType: input.resourceType,
+          },
+          now,
+        });
+      });
 
       const all = await this.listSupportMaterials();
       const saved = all.find((m) => m.id === id);
@@ -747,7 +915,7 @@ export class PgTaxonomyRepository {
     }
   }
 
-  async deleteSupportMaterial(id: string): Promise<boolean> {
+  async deleteSupportMaterial(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: supportMaterials.id })
@@ -770,11 +938,19 @@ export class PgTaxonomyRepository {
         .update(supportMaterials)
         .set({ deletedAt: now, updatedAt: now })
         .where(eq(supportMaterials.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "SUPPORT_MATERIAL_DELETED",
+        resourceType: "support_material",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
       return true;
     });
   }
 
-  async restoreSupportMaterial(id: string): Promise<boolean> {
+  async restoreSupportMaterial(id: string, actorUserId: string): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx
         .select({ id: supportMaterials.id })
@@ -814,6 +990,14 @@ export class PgTaxonomyRepository {
         .update(supportMaterials)
         .set({ deletedAt: null, updatedAt: now })
         .where(eq(supportMaterials.id, id));
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "SUPPORT_MATERIAL_RESTORED",
+        resourceType: "support_material",
+        resourceId: id,
+        metadataSafe: {},
+        now,
+      });
       return true;
     });
   }

@@ -183,6 +183,16 @@ Nem todo feedback deve virar `Toast`:
 - **Tempo e controle:** auto-dismiss de `4s` (sucesso/info) e `6s` (aviso), **pausando automaticamente em `hover` e `focus-within`**; erros críticos e toasts com botão **"Desfazer"** permanecem visíveis até ação ou fechamento explícito;
 - **Acessibilidade:** `role="status"` + `aria-live="polite"` (sucesso/info) e `role="alert"` + `aria-live="assertive"` (erros críticos).
 
+### 7.4 Estados de Rota (`loading`, `error`, `not-found`) e Falha de Dados ≠ Lista Vazia
+
+| Estado | Arquivo / Componente | Regra |
+| :--- | :--- | :--- |
+| **Carregando rota** | `src/app/[locale]/loading.tsx` | Skeleton editorial (`jp-skeleton`, shimmer respeita `prefers-reduced-motion`) com `role="status"`, `aria-busy` e rótulo traduzido (`loading.label`). |
+| **Erro inesperado** | `src/app/[locale]/error.tsx` | Client Component com `retry()` do Next.js 16 (`loading.tsx` não captura; o boundary fica dentro do layout de locale): copy PT-BR/IT (`errorPage.*`), `role="alert"`, botão **"Tentar novamente"** (`errors.retry`), atalho para a home e `digest` técnico quando presente. |
+| **404 de página** | `src/app/[locale]/not-found.tsx` | 404 editorial PT-BR/IT (`notFound.*`) com cabeçalho/rodapé do site e atalhos (home, blog, cursos, contato). `notFound()` só para recurso inexistente — falha de serviço lança erro (cai em `error.tsx`). |
+| **404 de rota inexistente** | `src/app/global-not-found.tsx` (`experimental.globalNotFound`) | Documento próprio com `globals.css`, locale lido do header `X-NEXT-INTL-LOCALE` (fallback `pt`) e os mesmos atalhos do 404 de página. |
+| **Falha de dados em lista** | `ErrorRetryCallout` (`errors.loadFailed*`) | Sempre `EditorialCallout tone="danger"` + `role="alert"` + botão **"Tentar novamente"** (`router.refresh()` ou `onRetry`). Só renderiza o estado vazio ("Nenhum…") quando a chamada teve sucesso; `ok=false`/exceção nunca vira `[]`. |
+
 ---
 
 ## 8. Plano de Páginas do Arquivo `docs/design/juliapontes.figcraft` (Fase 1)

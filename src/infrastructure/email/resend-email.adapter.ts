@@ -4,8 +4,11 @@ import type {
   BookingEmailKind,
   MeetingProvider,
 } from "@/domain/booking/types";
+import { formatBrlCents } from "@/domain/billing/pricing";
+import type { PaymentMethod } from "@/domain/catalog/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type { BookingNotificationEmailPort } from "@/domain/ports/booking.ports";
+import type { BillingNotificationEmailPort } from "@/domain/ports/billing.ports";
 import type { EmailProviderPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 
@@ -50,7 +53,9 @@ function buildEditorialEmailHtml(params: {
  * Em ambiente local sem `RESEND_API_KEY`, registra apenas um aviso de desenvolvimento
  * para inspeção do fluxo de verificação/redefinição sem depender de SMTP externo.
  */
-export class ResendEmailAdapter implements EmailProviderPort, BookingNotificationEmailPort {
+export class ResendEmailAdapter
+  implements EmailProviderPort, BookingNotificationEmailPort, BillingNotificationEmailPort
+{
   constructor(
     private readonly config: {
       readonly apiKey: string | undefined;
@@ -65,7 +70,7 @@ export class ResendEmailAdapter implements EmailProviderPort, BookingNotificatio
     readonly html: string;
     readonly text: string;
     readonly devActionUrl: string;
-    readonly kind: "verification" | "password-reset" | "booking";
+    readonly kind: "verification" | "password-reset" | "booking" | "billing";
   }): Promise<Result<void, AppError>> {
     if (!this.config.apiKey) {
       if (this.config.isProductionHttps) {
@@ -286,6 +291,77 @@ export class ResendEmailAdapter implements EmailProviderPort, BookingNotificatio
       text: `${greeting}\n\n${chosen.body}\n\n${ctaLabel}: ${ctaUrl}\n\n${footerNote}`,
       devActionUrl: ctaUrl,
       kind: "booking",
+    });
+  }
+
+  /**
+   * Envia o e-mail bilíngue (`PT-BR` / `IT`) de pagamento confirmado com o link de acesso
+   * à Área do Aluno (Contrato §2.3 / fluxo crítico §2).
+   *
+   * @param input - Destinatário, locale, produto, valor em centavos, método/parcelas e URL de acesso.
+   * @returns `ok(undefined)` quando aceito pelo provedor; `err(EXTERNAL_PROVIDER_ERROR)` em falha
+   *          (o processador do outbox mantém o job para retry com backoff).
+   * @example
+   * const res = await adapter.sendOrderPaidEmail({
+   *   toEmail: "aluno@exemplo.com",
+   *   recipientName: "Aluno",
+   *   locale: "pt",
+   *   productTitle: "Pacote 4 Aulas Particulares 1-a-1 (Online)",
+   *   totalCents: 56_000,
+   *   paymentMethod: "PIX",
+   *   installments: 1,
+   *   accessUrl: "https://app.juliapontes.com.br/pt/conta",
+   * });
+   */
+  async sendOrderPaidEmail(input: {
+    readonly toEmail: string;
+    readonly recipientName: string;
+    readonly locale: SupportedLocale;
+    readonly productTitle: string;
+    readonly totalCents: number;
+    readonly paymentMethod: PaymentMethod;
+    readonly installments: number;
+    readonly accessUrl: string;
+  }): Promise<Result<void, AppError>> {
+    const isIt = input.locale === "it";
+    const methodLabel: Record<PaymentMethod, string> = isIt
+      ? { PIX: "Pix", CREDIT_CARD: "carta di credito", BOLETO: "bollettino" }
+      : { PIX: "Pix", CREDIT_CARD: "cartão de crédito", BOLETO: "boleto" };
+    const installments =
+      input.installments > 1
+        ? isIt
+          ? ` in ${input.installments} rate`
+          : ` em ${input.installments}x`
+        : "";
+    const amountLabel = formatBrlCents(input.totalCents, input.locale);
+
+    const subject = isIt
+      ? `Pagamento confermato — ${input.productTitle} · Júlia Pontes`
+      : `Pagamento confirmado — ${input.productTitle} · Júlia Pontes`;
+    const heading = isIt ? "Pagamento confermato" : "Pagamento confirmado";
+    const greeting = isIt ? `Ciao ${input.recipientName},` : `Olá, ${input.recipientName},`;
+    const body = isIt
+      ? `Abbiamo ricevuto il tuo pagamento di ${amountLabel} per "${input.productTitle}" (${methodLabel[input.paymentMethod]}${installments}). Il tuo accesso è già attivo nell'Area Studente.`
+      : `Recebemos o seu pagamento de ${amountLabel} referente a "${input.productTitle}" (${methodLabel[input.paymentMethod]}${installments}). O seu acesso já está liberado na Área do Aluno.`;
+    const ctaLabel = isIt ? "Vai all'Area Studente" : "Acessar Área do Aluno";
+    const footerNote = isIt
+      ? `Puoi accedere ai tuoi corsi, lezioni e crediti in qualsiasi momento su ${input.accessUrl}`
+      : `Você pode acessar seus cursos, aulas e créditos a qualquer momento em ${input.accessUrl}`;
+
+    return this.dispatch({
+      toEmail: input.toEmail,
+      subject,
+      html: buildEditorialEmailHtml({
+        heading,
+        greeting,
+        body,
+        ctaLabel,
+        ctaUrl: input.accessUrl,
+        footerNote,
+      }),
+      text: `${greeting}\n\n${body}\n\n${ctaLabel}: ${input.accessUrl}\n\n${footerNote}`,
+      devActionUrl: input.accessUrl,
+      kind: "billing",
     });
   }
 }

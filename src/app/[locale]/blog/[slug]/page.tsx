@@ -52,7 +52,8 @@ export default async function BlogPostPage({
 
   const container = createContentContainer();
   if (!container.ok) {
-    notFound();
+    // Falha de serviço ≠ 404: o error.tsx do locale mostra erro + retry (issue #42).
+    throw new Error("content-service-unavailable");
   }
 
   const [post, settings] = await Promise.all([

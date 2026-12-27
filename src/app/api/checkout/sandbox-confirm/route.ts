@@ -9,12 +9,13 @@ import {
   parseJsonBody,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 /**
  * `POST /api/checkout/sandbox-confirm` — Ativo APENAS em ambiente local HTTP sem `ASAAS_API_KEY`.
  * Em produção HTTPS ou com chave Asaas configurada retorna `404` imediatamente.
  */
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const billingRes = createCatalogBillingContainer();
   if (!billingRes.ok) {
     return errorToJsonResponse(billingRes.error);
@@ -58,4 +59,4 @@ export async function POST(request: NextRequest) {
     { confirmed: true, ...applied.data },
     { status: 200, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

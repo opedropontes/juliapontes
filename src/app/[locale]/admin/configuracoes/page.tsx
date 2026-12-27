@@ -5,6 +5,7 @@ import { AdminSettingsClient } from "@/components/admin/AdminSettingsClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { assertPermission } from "@/domain/identity/rbac";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
@@ -50,16 +51,26 @@ export default async function AdminSettingsPage({
         eyebrow={tStudio("overviewEyebrow")}
         title={tStudio("settingsTitle")}
       >
-        <EditorialCallout tone="danger" role="alert">Erro ao carregar configurações.</EditorialCallout>
+        <ErrorRetryCallout />
       </AdminStudioShell>
     );
   }
 
   const [settingsRes, logsRes, mediaKeysRes] = await Promise.all([
     container.data.adminService.getSiteSettings(auth.data),
-    container.data.adminService.listAuditLogs(auth.data, 60),
+    container.data.adminService.listAuditLogs(auth.data, { page: 1, pageSize: 15 }),
     container.data.adminService.listMediaProviderStatuses(auth.data),
   ]);
+
+  // Falha de qualquer chamada ≠ estado vazio: callout único com retry (issue #42).
+  const settingsData =
+    settingsRes.ok && logsRes.ok && mediaKeysRes.ok
+      ? {
+          settings: settingsRes.data,
+          auditLogs: logsRes.data,
+          mediaProviders: mediaKeysRes.data,
+        }
+      : null;
 
   return (
     <AdminStudioShell
@@ -72,15 +83,15 @@ export default async function AdminSettingsPage({
       title={tStudio("settingsTitle")}
       subtitle={tStudio("settingsSubtitle")}
     >
-      {settingsRes.ok ? (
+      {settingsData ? (
         <AdminSettingsClient
           locale={resolvedLocale}
-          initialSettings={settingsRes.data}
-          initialAuditLogs={logsRes.ok ? logsRes.data : []}
-          initialMediaProviders={mediaKeysRes.ok ? mediaKeysRes.data : []}
+          initialSettings={settingsData.settings}
+          initialAuditLogsPage={settingsData.auditLogs}
+          initialMediaProviders={settingsData.mediaProviders}
         />
       ) : (
-        <EditorialCallout tone="danger" role="alert">Erro ao carregar configurações.</EditorialCallout>
+        <ErrorRetryCallout />
       )}
     </AdminStudioShell>
   );

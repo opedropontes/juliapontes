@@ -8,8 +8,9 @@ import {
   getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function GET() {
+export const GET = withRouteHandler(async () => {
   const { actor } = await getServerSessionActor();
   const container = createAdminContainer();
   if (!container.ok) return errorToJsonResponse(container.error);
@@ -18,9 +19,9 @@ export async function GET() {
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json(res.data, { headers: { "Cache-Control": "no-store" } });
-}
+});
 
-export async function PUT(request: NextRequest) {
+export const PUT = withRouteHandler(async (request: NextRequest) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -39,4 +40,4 @@ export async function PUT(request: NextRequest) {
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json(res.data, { headers: { "Cache-Control": "no-store" } });
-}
+});

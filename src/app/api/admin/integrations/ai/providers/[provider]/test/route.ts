@@ -11,6 +11,7 @@ import {
   parseJsonBody,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +20,10 @@ function parseProviderParam(raw: string): AiProviderId | null {
   return (AI_PROVIDER_IDS as readonly string[]).includes(upper) ? (upper as AiProviderId) : null;
 }
 
-export async function POST(
+export const POST = withRouteHandler(async (
   request: NextRequest,
   context: { params: Promise<{ provider: string }> },
-) {
+) => {
   const csrfCheck = enforceSameOriginMutation(request);
   if (!csrfCheck.ok) return errorToJsonResponse(csrfCheck.error);
 
@@ -60,4 +61,4 @@ export async function POST(
     status: 200,
     headers: { "Cache-Control": "no-store" },
   });
-}
+});

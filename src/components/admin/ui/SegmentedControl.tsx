@@ -62,7 +62,7 @@ export function SegmentedControl<T extends string>({
         const selected = option.value === value;
         const activeClasses =
           option.accent === "secondary"
-            ? "border-[var(--admin-positive)] bg-[var(--admin-positive)] text-white"
+            ? "border-[var(--admin-positive)] bg-[var(--admin-positive)] text-[var(--admin-on-accent)]"
             : "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]";
 
         return (

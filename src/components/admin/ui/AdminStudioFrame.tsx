@@ -183,7 +183,7 @@ function NavList({
               className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
                 active
                   ? "bg-white/20 text-[var(--admin-on-accent)]"
-                  : "bg-[var(--admin-alert)] text-white"
+                  : "bg-[var(--admin-alert)] text-[var(--admin-on-accent)]"
               }`}
             >
               {item.badge}

@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createTaxonomyContainer } from "@/application/taxonomy/container";
 import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function GET(request: NextRequest) {
+export const GET = withRouteHandler(async (request: NextRequest) => {
   const { actor } = await getServerSessionActor();
   const includeDeleted = request.nextUrl.searchParams.get("includeDeleted") === "1";
   const container = createTaxonomyContainer();
@@ -12,4 +13,4 @@ export async function GET(request: NextRequest) {
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json(res.data, { headers: { "Cache-Control": "no-store" } });
-}
+});

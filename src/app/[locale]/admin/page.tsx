@@ -10,6 +10,7 @@ import {
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { assertPermission } from "@/domain/identity/rbac";
 import { Link } from "@/i18n/navigation";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
@@ -153,11 +154,7 @@ export default async function AdminPage({
           modules={moduleSummaries}
         />
       ) : (
-        <EditorialCallout tone="danger" role="alert">
-          {resolvedLocale === "it"
-            ? "Impossibile caricare il pannello in questo momento."
-            : "Não foi possível carregar o painel agora."}
-        </EditorialCallout>
+        <ErrorRetryCallout />
       )}
     </AdminStudioShell>
   );

@@ -7,13 +7,14 @@ import {
   errorToJsonResponse,
   resolveAuthenticatedActorFromCookies,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export async function POST(
+export const POST = withRouteHandler(async (
   request: NextRequest,
   context: { params: Promise<{ courseId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -37,4 +38,4 @@ export async function POST(
     { certificate: result.data },
     { status: 201, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

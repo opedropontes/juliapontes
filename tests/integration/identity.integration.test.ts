@@ -76,6 +76,7 @@ describe.skipIf(!databaseUrl)("Integração PostgreSQL — Módulo identity (Fas
         password: "ItalianoUSP2026!",
         preferredLocale: "pt",
         acceptedTerms: true,
+        birthDate: "1990-05-10",
         marketingOptIn: false,
       },
       ctx,

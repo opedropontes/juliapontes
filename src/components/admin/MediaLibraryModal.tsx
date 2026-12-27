@@ -2,9 +2,10 @@
 
 import { Check, Download, FolderOpen, Image as ImageIcon, Search, Settings, Upload, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { Link } from "@/i18n/navigation";
 import type {
   MediaAssetRecord,
@@ -36,6 +37,7 @@ export function MediaLibraryModal({
   const [activeTab, setActiveTab] = useState<"library" | "stock">("library");
   const [assets, setAssets] = useState<readonly MediaAssetRecord[]>([]);
   const [loadingAssets, setLoadingAssets] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [feedback, setFeedback] = useState<{ readonly tone: "success" | "danger" | "info"; readonly text: string } | null>(null);
 
   // Upload state
@@ -54,33 +56,51 @@ export function MediaLibraryModal({
   const [searchingStock, setSearchingStock] = useState(false);
   const [importingId, setImportingId] = useState<string | null>(null);
 
+  /**
+   * Busca a biblioteca de mídia (assets + provedores configurados).
+   * Falha de rede ou HTTP vira `loadError` — nunca é mascarada como biblioteca vazia (issue #42).
+   *
+   * @returns Nada.
+   * @throws Nunca lança — qualquer erro é capturado e sinalizado em `loadError`.
+   *
+   * @example
+   * await loadAssets(); // disparado ao abrir o modal ou pelo botão "Tentar novamente"
+   */
+  const loadAssets = useCallback(async (): Promise<void> => {
+    setLoadingAssets(true);
+    setLoadError(false);
+    try {
+      const res = await fetch("/api/admin/media", { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = (await res.json()) as {
+        readonly assets?: readonly MediaAssetRecord[];
+        readonly configuredProviders?: readonly StockMediaProvider[];
+      };
+      setAssets(data.assets ?? []);
+      const activeProviders = data.configuredProviders ?? [];
+      setConfiguredProviders(activeProviders);
+      setProvider(activeProviders.length === 1 ? activeProviders[0]! : "ALL");
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoadingAssets(false);
+    }
+  }, []);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
       dialog.showModal();
-      void (async () => {
-        setLoadingAssets(true);
-        try {
-          const res = await fetch("/api/admin/media", { cache: "no-store" });
-          if (res.ok) {
-            const data = (await res.json()) as {
-              readonly assets?: readonly MediaAssetRecord[];
-              readonly configuredProviders?: readonly StockMediaProvider[];
-            };
-            setAssets(data.assets ?? []);
-            const activeProviders = data.configuredProviders ?? [];
-            setConfiguredProviders(activeProviders);
-            setProvider(activeProviders.length === 1 ? activeProviders[0]! : "ALL");
-          }
-        } finally {
-          setLoadingAssets(false);
-        }
-      })();
+      void loadAssets();
     } else if (!open && dialog.open) {
       dialog.close();
     }
-  }, [open]);
+  }, [open, loadAssets]);
+
+  const loadErrorCallout = (
+    <ErrorRetryCallout onRetry={() => void loadAssets()} />
+  );
 
   const translateKey = (key: string): string => {
     try {
@@ -372,6 +392,8 @@ export function MediaLibraryModal({
                 <div className="jp-skeleton h-32 rounded-[var(--radius-sm)]" />
                 <div className="jp-skeleton h-32 rounded-[var(--radius-sm)]" />
               </div>
+            ) : loadError ? (
+              loadErrorCallout
             ) : assets.length === 0 ? (
               <p className="text-sm text-[var(--color-secondary)]">
                 {t("adminStudio.emptyMediaLibrary")}
@@ -422,7 +444,9 @@ export function MediaLibraryModal({
           </div>
         ) : (
           <div key="media-tab-stock" className="flex flex-col gap-4">
-            {configuredProviders.length === 0 ? (
+            {loadError ? (
+              loadErrorCallout
+            ) : configuredProviders.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 rounded-[12px] border border-dashed border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/50 px-6 py-10 text-center">
                 <ImageIcon className="h-6 w-6 text-[var(--admin-text-muted)]" aria-hidden="true" />
                 <p className="text-sm font-semibold text-[var(--admin-text)]">

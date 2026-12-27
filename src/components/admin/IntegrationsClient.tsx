@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRef, useState, type FormEvent } from "react";
+import type { IntegrationModuleId } from "@/application/contracts/admin.contracts";
 import {
   ConfirmInlineAction,
   handleIntegerKeyDown,
@@ -25,6 +26,7 @@ import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { FieldError } from "@/components/ui/FieldError";
 import { validateFormOnSubmit } from "@/components/ui/form-validation";
+import { useFieldValidation } from "@/components/ui/use-field-validation";
 import type { MediaProviderKeyStatus, StockMediaProvider } from "@/domain/admin/types";
 import type {
   AiEmbeddingProviderId,
@@ -38,13 +40,7 @@ import type { ProductDiscipline } from "@/domain/catalog/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
 
-export type IntegrationModuleId =
-  | "tutor"
-  | "media"
-  | "zoom"
-  | "calendar"
-  | "asaas"
-  | "email";
+export type { IntegrationModuleId };
 
 type CategoryFilter = "all" | "ai" | "schedule" | "payments" | "media" | "email";
 
@@ -91,6 +87,7 @@ export function IntegrationsClient({
 }: IntegrationsClientProps) {
   const t = useTranslations();
   const { pushToast } = useAdminToast();
+  const validation = useFieldValidation();
 
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [openModule, setOpenModule] = useState<IntegrationModuleId | null>(initialModule);
@@ -264,7 +261,7 @@ export function IntegrationsClient({
   async function handleAddOrUpdateProvider(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    if (!validateFormOnSubmit(form)) return;
+    if (!validation.validateSubmit(form)) return;
 
     const providerItem = overview.providers.find((p) => p.provider === selectedProviderToAdd);
     if (!providerItem) return;
@@ -301,6 +298,7 @@ export function IntegrationsClient({
       setNewApiKey("");
       setShowNewApiKey(false);
       form.reset();
+      validation.reset();
       setProviderFormKey((prev) => prev + 1);
       pushToast({
         tone: "success",
@@ -320,6 +318,7 @@ export function IntegrationsClient({
     }
     setNewApiKey("");
     setShowNewApiKey(false);
+    validation.reset();
     setProviderFormKey((prev) => prev + 1);
     requestAnimationFrame(() => {
       apiKeyInputRef.current?.focus();
@@ -819,6 +818,7 @@ export function IntegrationsClient({
                 </h3>
                 <form
                   key={providerFormKey}
+                  {...validation.formProps}
                   noValidate
                   onSubmit={(e) => void handleAddOrUpdateProvider(e)}
                   className="flex flex-col gap-3"
@@ -869,6 +869,11 @@ export function IntegrationsClient({
                         minLength={8}
                         maxLength={300}
                         placeholder={t("integrations.apiKeyPlaceholder")}
+                        aria-invalid={validation.ariaInvalid("add-provider-apikey")}
+                        aria-describedby={validation.describedBy(
+                          "add-provider-apikey",
+                          "add-provider-apikey-error",
+                        )}
                         value={newApiKey}
                         onChange={(e) => setNewApiKey(e.target.value)}
                         className="jp-input"
@@ -881,7 +886,10 @@ export function IntegrationsClient({
                         {showNewApiKey ? t("integrations.hideKey") : t("integrations.showKey")}
                       </button>
                     </div>
-                    <FieldError message={t("integrations.apiKeyValidation")} />
+                    <FieldError
+                      id="add-provider-apikey-error"
+                      message={t("integrations.apiKeyValidation")}
+                    />
                   </div>
 
                   {selectedEntry?.allowsCustomBaseUrl ? (
@@ -897,11 +905,19 @@ export function IntegrationsClient({
                         type="url"
                         required
                         placeholder={t("integrations.baseUrlPlaceholder")}
+                        aria-invalid={validation.ariaInvalid("add-provider-baseurl")}
+                        aria-describedby={validation.describedBy(
+                          "add-provider-baseurl",
+                          "add-provider-baseurl-error",
+                        )}
                         value={customBaseUrl}
                         onChange={(e) => setCustomBaseUrl(e.target.value)}
                         className="jp-input"
                       />
-                      <FieldError message={t("integrations.baseUrlValidation")} />
+                      <FieldError
+                        id="add-provider-baseurl-error"
+                        message={t("integrations.baseUrlValidation")}
+                      />
                     </div>
                   ) : null}
 
@@ -1009,7 +1025,7 @@ export function IntegrationsClient({
               {/* Preferências do Tutor e limites diários */}
               <form
                 noValidate
-                onSubmit={handleSaveSettings}
+                onSubmit={(event) => void handleSaveSettings(event)}
                 className="flex flex-col gap-4 rounded-[14px] border border-[var(--admin-border)] p-4"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -1255,7 +1271,7 @@ export function IntegrationsClient({
                 <form
                   key={docFormKey}
                   noValidate
-                  onSubmit={handleCreateDocument}
+                  onSubmit={(event) => void handleCreateDocument(event)}
                   className="mt-3 flex flex-col gap-3"
                 >
                   <input

@@ -1,27 +1,40 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createAssessmentsContainer } from "@/application/assessments/container";
+import {
+  enforcePublicRateLimit,
+  PUBLIC_RATE_LIMITS,
+} from "@/application/security/public-rate-limits";
 import { submitAssessmentSchema } from "@/domain/assessments/contracts";
 import {
   enforceSameOriginMutation,
   errorToJsonResponse,
+  extractRequestContext,
   getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function POST(
+export const POST = withRouteHandler(async (
   request: NextRequest,
   context: { readonly params: Promise<{ assessmentId: string }> },
-) {
+) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
   const { assessmentId } = await context.params;
-  const parsed = await parseJsonBody(request, submitAssessmentSchema);
-  if (!parsed.ok) return errorToJsonResponse(parsed.error);
-
   const { actor } = await getServerSessionActor();
+
   const container = createAssessmentsContainer();
   if (!container.ok) return errorToJsonResponse(container.error);
+
+  const rateLimit = await enforcePublicRateLimit(container.data.rateLimiter, {
+    rule: PUBLIC_RATE_LIMITS.assessmentSubmit,
+    subject: { userId: actor?.user.id, clientIp: extractRequestContext(request).clientIp },
+  });
+  if (!rateLimit.ok) return errorToJsonResponse(rateLimit.error);
+
+  const parsed = await parseJsonBody(request, submitAssessmentSchema);
+  if (!parsed.ok) return errorToJsonResponse(parsed.error);
 
   const res = await container.data.assessmentsService.submitAssessment(
     assessmentId,
@@ -31,4 +44,4 @@ export async function POST(
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json(res.data, { headers: { "Cache-Control": "no-store" } });
-}
+});

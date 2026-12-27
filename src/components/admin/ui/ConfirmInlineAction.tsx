@@ -95,9 +95,16 @@ export function ConfirmInlineAction({
           title={confirmLabel}
           disabled={loading}
           className="min-h-[38px] gap-1.5 rounded-[10px]"
-          onClick={async () => {
-            await onConfirm();
-            setConfirming(false);
+          onClick={() => {
+            void Promise.resolve(onConfirm()).then(
+              () => setConfirming(false),
+              (error: unknown) => {
+                // O chamador já exibe o erro (toast/alerta); aqui garantimos que a
+                // promise não fique rejeitada sem tratamento e saímos da confirmação.
+                console.error("[ConfirmInlineAction] onConfirm falhou", error);
+                setConfirming(false);
+              },
+            );
           }}
         >
           <Check className="h-3.5 w-3.5" aria-hidden="true" />

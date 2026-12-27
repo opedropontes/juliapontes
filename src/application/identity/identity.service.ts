@@ -1,3 +1,4 @@
+import { assessRegistrationAge } from "@/domain/identity/age-policy";
 import { normalizeEmail, validatePasswordStrength } from "@/domain/identity/password-policy";
 import { assertPermission } from "@/domain/identity/rbac";
 import {
@@ -78,6 +79,8 @@ export interface LgpdExportPayload {
     readonly role: string;
     readonly preferredLocale: SupportedLocale;
     readonly emailVerifiedAt: string | null;
+    readonly birthDate: string | null;
+    readonly guardianConsentAt: string | null;
     readonly acceptedTermsAt: string | null;
     readonly marketingConsentAt: string | null;
     readonly createdAt: string;
@@ -191,6 +194,24 @@ export class IdentityService {
       return strengthResult;
     }
 
+    // LGPD art. 14 / GDPR art. 8: idade mínima bloqueia o cadastro; 13–17 exige consentimento
+    // destacado de responsável legal (validado aqui com o relógio injetado, nunca só na UI/schema).
+    const ageGate = assessRegistrationAge(input.birthDate, now);
+    if (!ageGate.ok) {
+      return ageGate;
+    }
+
+    const isMinor = ageGate.data.isMinor;
+    const guardianName = isMinor ? (input.guardianName?.trim() ?? "") : "";
+    const guardianEmail =
+      isMinor && input.guardianEmail ? normalizeEmail(input.guardianEmail) : "";
+    if (
+      isMinor &&
+      (input.guardianConsent !== true || guardianName.length < 2 || guardianEmail.length === 0)
+    ) {
+      return err(createAppError("VALIDATION_ERROR", 400, "auth.errors.guardianConsentRequired"));
+    }
+
     const email = normalizeEmail(input.email);
     const existing = await this.deps.repo.findUserByEmail(email);
     if (existing) {
@@ -199,26 +220,32 @@ export class IdentityService {
 
     const userId = generateUuidV7(now.getTime());
     const passwordHash = await this.deps.passwordHasher.hash(input.password);
-
-    const user = await this.deps.repo.createUser({
-      id: userId,
-      email,
-      name: input.name.trim(),
-      passwordHash,
-      role: "STUDENT",
-      preferredLocale: input.preferredLocale,
-      emailVerifiedAt: null,
-      acceptedTermsAt: now,
-      marketingConsentAt: input.marketingOptIn ? now : null,
-    });
-
     const rawVerifyToken = this.deps.cipher.generateOpaqueToken(32);
     const tokenHash = this.deps.cipher.sha256Hex(rawVerifyToken);
-    await this.deps.repo.createEmailVerificationToken({
-      id: generateUuidV7(now.getTime()),
-      userId: user.id,
-      tokenHash,
-      expiresAt: new Date(now.getTime() + EMAIL_VERIFICATION_TTL_MS),
+
+    // Usuário + token de verificação em UMA transação: se o token falhar, o usuário é revertido (#35).
+    const user = await this.deps.repo.createUserWithEmailVerificationToken({
+      user: {
+        id: userId,
+        email,
+        name: input.name.trim(),
+        passwordHash,
+        role: "STUDENT",
+        preferredLocale: input.preferredLocale,
+        emailVerifiedAt: null,
+        acceptedTermsAt: now,
+        marketingConsentAt: input.marketingOptIn ? now : null,
+        birthDate: input.birthDate.trim(),
+        guardianName: isMinor ? guardianName : null,
+        guardianEmail: isMinor ? guardianEmail : null,
+        guardianConsentAt: isMinor ? now : null,
+      },
+      token: {
+        id: generateUuidV7(now.getTime()),
+        userId,
+        tokenHash,
+        expiresAt: new Date(now.getTime() + EMAIL_VERIFICATION_TTL_MS),
+      },
     });
 
     const verifyPath = input.preferredLocale === "it" ? "/it/verificar-email" : "/pt/verificar-email";
@@ -245,7 +272,12 @@ export class IdentityService {
       action: "USER_REGISTERED",
       resourceType: "user",
       resourceId: user.id,
-      metadataSafe: { locale: user.preferredLocale, marketingOptIn: input.marketingOptIn },
+      metadataSafe: {
+        locale: user.preferredLocale,
+        marketingOptIn: input.marketingOptIn,
+        minor: isMinor,
+        guardianConsent: isMinor,
+      },
       ipHash: this.hashIp(ctx.clientIp),
     });
 
@@ -415,6 +447,10 @@ export class IdentityService {
           emailVerifiedAt: now,
           acceptedTermsAt: now,
           marketingConsentAt: null,
+          birthDate: null,
+          guardianName: null,
+          guardianEmail: null,
+          guardianConsentAt: null,
         });
       } else if (user.emailVerifiedAt === null) {
         await this.deps.repo.markEmailVerified(user.id, now);
@@ -825,6 +861,8 @@ export class IdentityService {
           role: snapshot.user.role,
           preferredLocale: snapshot.user.preferredLocale,
           emailVerifiedAt: snapshot.user.emailVerifiedAt?.toISOString() ?? null,
+          birthDate: snapshot.user.birthDate,
+          guardianConsentAt: snapshot.user.guardianConsentAt?.toISOString() ?? null,
           acceptedTermsAt: snapshot.user.acceptedTermsAt?.toISOString() ?? null,
           marketingConsentAt: snapshot.user.marketingConsentAt?.toISOString() ?? null,
           createdAt: snapshot.user.createdAt.toISOString(),

@@ -19,6 +19,7 @@ import { Calendar } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { FieldError } from "@/components/ui/FieldError";
 import { validateFormOnSubmit } from "@/components/ui/form-validation";
+import { useFieldValidation } from "@/components/ui/use-field-validation";
 import { COMMON_TIMEZONES, formatBookingDateTime } from "@/domain/booking/timezone";
 import type {
   AvailabilityBlockRecord,
@@ -86,6 +87,7 @@ export function AdminScheduleClient({
   const { pushToast } = useAdminToast();
 
   const [tab, setTab] = useState<ScheduleTab>("bookings");
+  const validation = useFieldValidation();
   const [policy, setPolicy] = useState<BookingPolicySettings>(initialPolicy);
   const [defaultMeetingProvider, setDefaultMeetingProvider] = useState<"ZOOM" | "GOOGLE_MEET">(
     initialPolicy.defaultMeetingProvider,
@@ -219,7 +221,7 @@ export function AdminScheduleClient({
 
   async function handleSavePolicy(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!validateFormOnSubmit(event.currentTarget)) return;
+    if (!validation.validateSubmit(event.currentTarget)) return;
 
     setSavingPolicy(true);
     try {
@@ -847,6 +849,7 @@ export function AdminScheduleClient({
             {t("booking.policyTitle")}
           </h2>
           <form
+            {...validation.formProps}
             noValidate
             onSubmit={(e) => void handleSavePolicy(e)}
             className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2"
@@ -881,12 +884,20 @@ export function AdminScheduleClient({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 required
+                aria-invalid={validation.ariaInvalid("policy-reschedule")}
+                aria-describedby={validation.describedBy(
+                  "policy-reschedule",
+                  "policy-reschedule-error",
+                )}
                 value={rescheduleMinHours}
                 onKeyDown={handleIntegerKeyDown}
                 onChange={(e) => setRescheduleMinHours(sanitizeIntegerInput(e.target.value))}
                 className="jp-input tabular-nums"
               />
-              <FieldError message="Informe um número entre 1 e 168." />
+              <FieldError
+                id="policy-reschedule-error"
+                message="Informe um número entre 1 e 168."
+              />
             </div>
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-1">
@@ -904,12 +915,14 @@ export function AdminScheduleClient({
                 inputMode="numeric"
                 pattern="[0-9]*"
                 required
+                aria-invalid={validation.ariaInvalid("policy-lead")}
+                aria-describedby={validation.describedBy("policy-lead", "policy-lead-error")}
                 value={minLeadHours}
                 onKeyDown={handleIntegerKeyDown}
                 onChange={(e) => setMinLeadHours(sanitizeIntegerInput(e.target.value))}
                 className="jp-input tabular-nums"
               />
-              <FieldError message="Informe um número entre 1 e 72." />
+              <FieldError id="policy-lead-error" message="Informe um número entre 1 e 72." />
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor="policy-fallback" className="text-xs font-semibold text-[var(--color-secondary)]">

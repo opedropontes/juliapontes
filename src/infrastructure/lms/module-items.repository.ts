@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { AccessGate } from "@/domain/content/types";
 import { generateUuidV7 } from "@/domain/shared/uuid";
 import { getDb } from "@/infrastructure/db/client";
+import { writeAuditLog } from "@/infrastructure/db/audit-log";
 import {
   assessments,
   entityCategories,
@@ -159,64 +160,77 @@ export async function attachModuleItem(
     readonly lessonId?: string | null;
     readonly assessmentId?: string | null;
     readonly materialId?: string | null;
+    readonly actorUserId: string;
   },
 ): Promise<{ readonly id: string; readonly position: number }> {
   const db = getDb(databaseUrl).db;
 
-  // Evita duplicatas para o mesmo recurso no módulo
-  if (input.lessonId) {
-    const [existing] = await db
-      .select({ id: moduleItems.id, position: moduleItems.position })
-      .from(moduleItems)
-      .where(
-        and(eq(moduleItems.moduleId, input.moduleId), eq(moduleItems.lessonId, input.lessonId)),
-      )
-      .limit(1);
-    if (existing) return existing;
-  }
-  if (input.assessmentId) {
-    const [existing] = await db
-      .select({ id: moduleItems.id, position: moduleItems.position })
-      .from(moduleItems)
-      .where(
-        and(
-          eq(moduleItems.moduleId, input.moduleId),
-          eq(moduleItems.assessmentId, input.assessmentId),
-        ),
-      )
-      .limit(1);
-    if (existing) return existing;
-  }
-  if (input.materialId) {
-    const [existing] = await db
-      .select({ id: moduleItems.id, position: moduleItems.position })
-      .from(moduleItems)
-      .where(
-        and(eq(moduleItems.moduleId, input.moduleId), eq(moduleItems.materialId, input.materialId)),
-      )
-      .limit(1);
-    if (existing) return existing;
-  }
+  return db.transaction(async (tx) => {
+    // Evita duplicatas para o mesmo recurso no módulo
+    if (input.lessonId) {
+      const [existing] = await tx
+        .select({ id: moduleItems.id, position: moduleItems.position })
+        .from(moduleItems)
+        .where(
+          and(eq(moduleItems.moduleId, input.moduleId), eq(moduleItems.lessonId, input.lessonId)),
+        )
+        .limit(1);
+      if (existing) return existing;
+    }
+    if (input.assessmentId) {
+      const [existing] = await tx
+        .select({ id: moduleItems.id, position: moduleItems.position })
+        .from(moduleItems)
+        .where(
+          and(
+            eq(moduleItems.moduleId, input.moduleId),
+            eq(moduleItems.assessmentId, input.assessmentId),
+          ),
+        )
+        .limit(1);
+      if (existing) return existing;
+    }
+    if (input.materialId) {
+      const [existing] = await tx
+        .select({ id: moduleItems.id, position: moduleItems.position })
+        .from(moduleItems)
+        .where(
+          and(eq(moduleItems.moduleId, input.moduleId), eq(moduleItems.materialId, input.materialId)),
+        )
+        .limit(1);
+      if (existing) return existing;
+    }
 
-  const [maxRow] = await db
-    .select({ maxPos: sql<number>`COALESCE(MAX(${moduleItems.position}), 0)::int` })
-    .from(moduleItems)
-    .where(eq(moduleItems.moduleId, input.moduleId));
+    const [maxRow] = await tx
+      .select({ maxPos: sql<number>`COALESCE(MAX(${moduleItems.position}), 0)::int` })
+      .from(moduleItems)
+      .where(eq(moduleItems.moduleId, input.moduleId));
 
-  const nextPos = Number(maxRow?.maxPos ?? 0) + 1;
-  const id = generateUuidV7(Date.now());
+    const now = new Date();
+    const nextPos = Number(maxRow?.maxPos ?? 0) + 1;
+    const id = generateUuidV7(now.getTime());
 
-  await db.insert(moduleItems).values({
-    id,
-    moduleId: input.moduleId,
-    position: nextPos,
-    itemType: input.itemType,
-    lessonId: input.lessonId ?? null,
-    assessmentId: input.assessmentId ?? null,
-    materialId: input.materialId ?? null,
+    await tx.insert(moduleItems).values({
+      id,
+      moduleId: input.moduleId,
+      position: nextPos,
+      itemType: input.itemType,
+      lessonId: input.lessonId ?? null,
+      assessmentId: input.assessmentId ?? null,
+      materialId: input.materialId ?? null,
+    });
+
+    await writeAuditLog(tx, {
+      actorUserId: input.actorUserId,
+      action: "MODULE_ITEM_ATTACHED",
+      resourceType: "module_item",
+      resourceId: id,
+      metadataSafe: { moduleId: input.moduleId, itemType: input.itemType, position: nextPos },
+      now,
+    });
+
+    return { id, position: nextPos };
   });
-
-  return { id, position: nextPos };
 }
 
 export async function reorderModuleItem(
@@ -225,6 +239,7 @@ export async function reorderModuleItem(
     readonly moduleId: string;
     readonly itemId: string;
     readonly direction: "UP" | "DOWN";
+    readonly actorUserId: string;
   },
 ): Promise<boolean> {
   const db = getDb(databaseUrl).db;
@@ -247,6 +262,7 @@ export async function reorderModuleItem(
     ids[idx] = ids[targetIdx]!;
     ids[targetIdx] = tmp;
 
+    const now = new Date();
     for (let i = 0; i < ids.length; i += 1) {
       await tx
         .update(moduleItems)
@@ -254,17 +270,47 @@ export async function reorderModuleItem(
         .where(eq(moduleItems.id, ids[i]!));
     }
 
+    await writeAuditLog(tx, {
+      actorUserId: input.actorUserId,
+      action: "MODULE_ITEM_REORDERED",
+      resourceType: "module_item",
+      resourceId: input.itemId,
+      metadataSafe: {
+        moduleId: input.moduleId,
+        direction: input.direction,
+        position: targetIdx + 1,
+      },
+      now,
+    });
+
     return true;
   });
 }
 
-export async function removeModuleItem(databaseUrl: string, itemId: string): Promise<boolean> {
+export async function removeModuleItem(
+  databaseUrl: string,
+  itemId: string,
+  actorUserId: string,
+): Promise<boolean> {
   const db = getDb(databaseUrl).db;
-  const [deleted] = await db
-    .delete(moduleItems)
-    .where(eq(moduleItems.id, itemId))
-    .returning({ id: moduleItems.id });
-  return Boolean(deleted);
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ id: moduleItems.id, moduleId: moduleItems.moduleId, itemType: moduleItems.itemType })
+      .from(moduleItems)
+      .where(eq(moduleItems.id, itemId))
+      .limit(1);
+    if (!row) return false;
+    await tx.delete(moduleItems).where(eq(moduleItems.id, itemId));
+    await writeAuditLog(tx, {
+      actorUserId,
+      action: "MODULE_ITEM_REMOVED",
+      resourceType: "module_item",
+      resourceId: itemId,
+      metadataSafe: { moduleId: row.moduleId, itemType: row.itemType },
+      now: new Date(),
+    });
+    return true;
+  });
 }
 
 export async function updateCourseProductTaxonomyAndFree(
@@ -276,17 +322,19 @@ export async function updateCourseProductTaxonomyAndFree(
     readonly freeAccessGate: AccessGate;
     readonly categoryIds: readonly string[];
     readonly tagIds: readonly string[];
+    readonly actorUserId: string;
   },
 ): Promise<void> {
   const db = getDb(databaseUrl).db;
   await db.transaction(async (tx) => {
+    const now = new Date();
     await tx
       .update(products)
       .set({
         disciplineId: input.disciplineId,
         isFreeArea: input.isFreeArea,
         freeAccessGate: input.freeAccessGate,
-        updatedAt: new Date(),
+        updatedAt: now,
       })
       .where(eq(products.id, input.productId));
 
@@ -330,5 +378,20 @@ export async function updateCourseProductTaxonomyAndFree(
         )
         .onConflictDoNothing();
     }
+
+    await writeAuditLog(tx, {
+      actorUserId: input.actorUserId,
+      action: "PRODUCT_TAXONOMY_UPDATED",
+      resourceType: "product",
+      resourceId: input.productId,
+      metadataSafe: {
+        disciplineId: input.disciplineId,
+        isFreeArea: input.isFreeArea,
+        freeAccessGate: input.freeAccessGate,
+        categoryCount: uniqueCats.length,
+        tagCount: uniqueTags.length,
+      },
+      now,
+    });
   });
 }

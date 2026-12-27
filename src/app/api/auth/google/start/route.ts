@@ -2,10 +2,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createIdentityContainer } from "@/application/identity/container";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { getOAuthStateCookieName } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest): Promise<NextResponse> {
+export const GET = withRouteHandler(async (request: NextRequest): Promise<NextResponse> => {
   const rawLocale = request.nextUrl.searchParams.get("locale");
   const locale: SupportedLocale = rawLocale === "it" ? "it" : "pt";
 
@@ -39,4 +40,4 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     maxAge: 600,
   });
   return response;
-}
+});

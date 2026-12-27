@@ -86,6 +86,10 @@ describe.skipIf(!databaseUrl)(
           role,
           preferredLocale: "pt",
           phone: null,
+          birthDate: null,
+          guardianName: null,
+          guardianEmail: null,
+          guardianConsentAt: null,
           acceptedTermsAt: now,
           marketingConsentAt: null,
           anonymizedAt: null,
@@ -209,8 +213,8 @@ describe.skipIf(!databaseUrl)(
       });
       expect(grantRes.ok).toBe(true);
 
-      const logsRes = await service.listAuditLogs(admin2fa, 10);
-      expect(logsRes.ok && logsRes.data.length >= 2).toBe(true);
+      const logsRes = await service.listAuditLogs(admin2fa, { pageSize: 10 });
+      expect(logsRes.ok && logsRes.data.items.length >= 2).toBe(true);
     });
   },
 );

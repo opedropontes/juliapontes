@@ -410,6 +410,60 @@ export const restoreTrashEntityContractSchema = z
   })
   .strict();
 
+const adminListPageQueryShape = {
+  q: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+};
+
+/**
+ * Query string das listagens administrativas paginadas (alunos, contatos e auditoria).
+ * `page`/`pageSize` são coagidos de string e limitados (máx. 100 itens por página).
+ */
+export const adminPagedListQuerySchema = z.object(adminListPageQueryShape).strict();
+
+/**
+ * Query string da listagem administrativa de pedidos: paginação + busca + status do enum real.
+ */
+export const adminOrdersListQuerySchema = z
+  .object({
+    ...adminListPageQueryShape,
+    status: z
+      .enum(["PENDING", "PAID", "FAILED", "REFUNDED", "CHARGEBACK", "CANCELED"])
+      .optional(),
+  })
+  .strict();
+
+export type AdminPagedListQueryInput = z.infer<typeof adminPagedListQuerySchema>;
+export type AdminOrdersListQueryInput = z.infer<typeof adminOrdersListQuerySchema>;
+
+/**
+ * Módulos do hub modular de integrações administrativas (`?modulo=` em `/admin/integracoes`).
+ */
+export const integrationModuleIdSchema = z.enum([
+  "tutor",
+  "media",
+  "zoom",
+  "calendar",
+  "asaas",
+  "email",
+]);
+export type IntegrationModuleId = z.infer<typeof integrationModuleIdSchema>;
+
+/**
+ * Query string do hub de integrações: valida `modulo` contra os módulos conhecidos
+ * (sem cast de string de query) e rejeita parâmetros desconhecidos.
+ *
+ * @example
+ * integrationHubQuerySchema.parse({ modulo: "tutor" }); // { modulo: "tutor" }
+ * integrationHubQuerySchema.safeParse({ modulo: "financeiro" }).success; // false
+ */
+export const integrationHubQuerySchema = z
+  .object({
+    modulo: integrationModuleIdSchema.optional(),
+  })
+  .strict();
+
 export type UpsertBlogPostInput = z.infer<typeof upsertBlogPostContractSchema>;
 export type UpsertFreeResourceInput = z.infer<typeof upsertFreeResourceContractSchema>;
 export type StockMediaSearchQuery = z.infer<typeof stockMediaSearchQuerySchema>;

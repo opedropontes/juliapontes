@@ -58,7 +58,8 @@ export default async function ProductDetailPage({
 
   const billingContainer = createCatalogBillingContainer();
   if (!billingContainer.ok) {
-    notFound();
+    // Falha de serviço ≠ 404: o error.tsx do locale mostra erro + retry (issue #42).
+    throw new Error("catalog-service-unavailable");
   }
 
   const product = await billingContainer.data.catalogBillingService.getProductBySlug(

@@ -5,13 +5,17 @@ import { useMemo, useState, type FormEvent } from "react";
 import {
   AdminListToolbar,
   AdminPagination,
+  buildPagedListUrl,
   ConfirmInlineAction,
   HelpTooltip,
+  useAdminPagedList,
   useAdminToast,
+  useDebouncedValue,
 } from "@/components/admin/ui";
 import { Button } from "@/components/ui/Button";
 import type {
   AdminAuditLogRecord,
+  AdminPagedResult,
   AdminSiteSettingsView,
   MediaProviderKeyStatus,
   StockMediaProvider,
@@ -21,7 +25,7 @@ import type { SupportedLocale } from "@/domain/identity/types";
 export interface AdminSettingsClientProps {
   readonly locale: SupportedLocale;
   readonly initialSettings: AdminSiteSettingsView;
-  readonly initialAuditLogs: readonly AdminAuditLogRecord[];
+  readonly initialAuditLogsPage: AdminPagedResult<AdminAuditLogRecord>;
   readonly initialMediaProviders: readonly MediaProviderKeyStatus[];
 }
 
@@ -43,7 +47,7 @@ interface ChannelsDraft {
 export function AdminSettingsClient({
   locale,
   initialSettings,
-  initialAuditLogs,
+  initialAuditLogsPage,
   initialMediaProviders,
 }: AdminSettingsClientProps) {
   const t = useTranslations();
@@ -69,7 +73,18 @@ export function AdminSettingsClient({
 
   const [auditFilter, setAuditFilter] = useState("");
   const [auditPage, setAuditPage] = useState(1);
-  const [auditPageSize, setAuditPageSize] = useState(15);
+  const [auditPageSize, setAuditPageSize] = useState(initialAuditLogsPage.pageSize);
+  const auditQuery = useDebouncedValue(auditFilter.trim(), 250);
+  const auditUrl = useMemo(
+    () =>
+      buildPagedListUrl("/api/admin/audit-logs", {
+        q: auditQuery,
+        page: auditPage,
+        pageSize: auditPageSize,
+      }),
+    [auditQuery, auditPage, auditPageSize],
+  );
+  const auditLogs = useAdminPagedList(initialAuditLogsPage, auditUrl);
 
   const isDirty = useMemo(
     () => JSON.stringify(channels) !== JSON.stringify(savedChannels),
@@ -160,19 +175,6 @@ export function AdminSettingsClient({
       pushToast({ tone: "error", title: t("errors.generic") });
     }
   }
-
-  const filteredLogs = auditFilter.trim()
-    ? initialAuditLogs.filter((l) =>
-        `${l.action} ${l.resourceType} ${l.actorEmail ?? ""}`
-          .toLowerCase()
-          .includes(auditFilter.trim().toLowerCase()),
-      )
-    : initialAuditLogs;
-
-  const pagedLogs = useMemo(() => {
-    const safe = Math.min(auditPage, Math.max(1, Math.ceil(filteredLogs.length / auditPageSize)));
-    return filteredLogs.slice((safe - 1) * auditPageSize, safe * auditPageSize);
-  }, [filteredLogs, auditPage, auditPageSize]);
 
   const navClusters: ReadonlyArray<{
     readonly group: string;
@@ -500,7 +502,7 @@ export function AdminSettingsClient({
                 setAuditPage(1);
               }}
               searchPlaceholder={t("adminStudio.auditFilterPlaceholder")}
-              totalCount={filteredLogs.length}
+              totalCount={auditLogs.data.total}
               filters={
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-sm font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
@@ -515,10 +517,20 @@ export function AdminSettingsClient({
               }
             />
 
+            {auditLogs.error ? (
+              <p
+                role="alert"
+                className="border-b border-[var(--admin-border)] px-4 py-2 text-xs text-[var(--admin-alert)]"
+              >
+                {t("errors.generic")}
+              </p>
+            ) : null}
+
             <div
               tabIndex={0}
               role="region"
               aria-label={t("auth.admin.activityTitle")}
+              aria-busy={auditLogs.loading}
               className="jp-table-wrap rounded-none border-0"
             >
               <table className="text-left text-xs">
@@ -531,7 +543,7 @@ export function AdminSettingsClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-hairline)]">
-                  {pagedLogs.map((log) => (
+                  {auditLogs.data.items.map((log) => (
                     <tr key={log.id}>
                       <td className="px-4 py-2.5 font-medium text-[var(--color-primary)]">
                         {log.action}
@@ -555,7 +567,7 @@ export function AdminSettingsClient({
               </table>
             </div>
             <AdminPagination
-              totalItems={filteredLogs.length}
+              totalItems={auditLogs.data.total}
               page={auditPage}
               pageSize={auditPageSize}
               pageSizeOptions={[15, 30, 50]}

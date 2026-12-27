@@ -7,6 +7,7 @@ import { AdminCoursesClient } from "@/components/admin/AdminCoursesClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { assertPermission } from "@/domain/identity/rbac";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
@@ -80,6 +81,48 @@ export default async function AdminCoursesPage({
       : null,
   ]);
 
+  // Falha de qualquer listagem ≠ lista vazia: callout único com retry (issue #42).
+  // Para EDITOR (moderação) só os comentários são carregados — os demais vazios são intencionais.
+  const coursesData = (() => {
+    if (!isAdmin) {
+      return commentsRes?.ok
+        ? {
+            initialProducts: [],
+            initialCommercialRules: [],
+            initialSubmissions: [],
+            initialComments: commentsRes.data,
+            initialTaxonomy: { disciplines: [], categories: [], tags: [] },
+            initialMaterials: [],
+            initialAssessments: [],
+            initialEssays: [],
+          }
+        : null;
+    }
+    if (
+      !container.ok ||
+      !productsRes?.ok ||
+      !commercialRulesRes?.ok ||
+      !subsRes?.ok ||
+      !commentsRes?.ok ||
+      !taxRes?.ok ||
+      !materialsRes?.ok ||
+      !assessmentsRes?.ok ||
+      !essaysRes?.ok
+    ) {
+      return null;
+    }
+    return {
+      initialProducts: productsRes.data,
+      initialCommercialRules: commercialRulesRes.data,
+      initialSubmissions: subsRes.data,
+      initialComments: commentsRes.data,
+      initialTaxonomy: taxRes.data,
+      initialMaterials: materialsRes.data,
+      initialAssessments: assessmentsRes.data,
+      initialEssays: essaysRes.data,
+    };
+  })();
+
   return (
     <AdminStudioShell
       locale={resolvedLocale}
@@ -91,22 +134,22 @@ export default async function AdminCoursesPage({
       title={isAdmin ? tStudio("coursesTitle") : tStudio("navModeration")}
       subtitle={tStudio("coursesSubtitle")}
     >
-      <AdminCoursesClient
-        locale={resolvedLocale}
-        actorRole={auth.data.user.role}
-        initialProducts={productsRes && productsRes.ok ? productsRes.data : []}
-        initialCommercialRules={
-          commercialRulesRes && commercialRulesRes.ok ? commercialRulesRes.data : []
-        }
-        initialSubmissions={subsRes && subsRes.ok ? subsRes.data : []}
-        initialComments={commentsRes && commentsRes.ok ? commentsRes.data : []}
-        initialTaxonomy={
-          taxRes && taxRes.ok ? taxRes.data : { disciplines: [], categories: [], tags: [] }
-        }
-        initialMaterials={materialsRes && materialsRes.ok ? materialsRes.data : []}
-        initialAssessments={assessmentsRes && assessmentsRes.ok ? assessmentsRes.data : []}
-        initialEssays={essaysRes && essaysRes.ok ? essaysRes.data : []}
-      />
+      {coursesData ? (
+        <AdminCoursesClient
+          locale={resolvedLocale}
+          actorRole={auth.data.user.role}
+          initialProducts={coursesData.initialProducts}
+          initialCommercialRules={coursesData.initialCommercialRules}
+          initialSubmissions={coursesData.initialSubmissions}
+          initialComments={coursesData.initialComments}
+          initialTaxonomy={coursesData.initialTaxonomy}
+          initialMaterials={coursesData.initialMaterials}
+          initialAssessments={coursesData.initialAssessments}
+          initialEssays={coursesData.initialEssays}
+        />
+      ) : (
+        <ErrorRetryCallout />
+      )}
     </AdminStudioShell>
   );
 }

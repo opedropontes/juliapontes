@@ -32,6 +32,7 @@ test.describe("Área do Aluno (EAD), PDF com Marca d'Água, Quiz, Tarefa, XSS e 
       await page.getByLabel("Nome completo").fill("Clara Conti");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
       await page.getByLabel("Criar senha").fill("EstudoItaliano2026!");
+      await page.getByLabel("Data de nascimento").fill("1990-05-20");
       await page.getByRole("checkbox", { name: /Termos de Uso/ }).check();
       await page.getByRole("button", { name: "Criar conta" }).click();
 

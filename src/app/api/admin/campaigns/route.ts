@@ -8,8 +8,9 @@ import {
   getServerSessionActor,
   parseJsonBody,
 } from "@/infrastructure/http/auth-http";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
-export async function GET(request: NextRequest) {
+export const GET = withRouteHandler(async (request: NextRequest) => {
   const { actor } = await getServerSessionActor();
   const includeDeleted = request.nextUrl.searchParams.get("includeDeleted") === "1";
   const container = createAdminContainer();
@@ -19,9 +20,9 @@ export async function GET(request: NextRequest) {
   if (!res.ok) return errorToJsonResponse(res.error);
 
   return NextResponse.json({ campaigns: res.data }, { headers: { "Cache-Control": "no-store" } });
-}
+});
 
-export async function POST(request: NextRequest) {
+export const POST = withRouteHandler(async (request: NextRequest) => {
   const csrf = enforceSameOriginMutation(request);
   if (!csrf.ok) return errorToJsonResponse(csrf.error);
 
@@ -43,4 +44,4 @@ export async function POST(request: NextRequest) {
     { campaign: res.data },
     { status: parsed.data.id ? 200 : 201, headers: { "Cache-Control": "no-store" } },
   );
-}
+});

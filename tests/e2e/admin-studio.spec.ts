@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import { Pool } from "pg";
+import { expectAxeCleanInThemes } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
 
 test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #26)", () => {
@@ -33,6 +34,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.getByLabel("Nome completo").fill("Júlia Admin Teste");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
       await page.getByLabel("Criar senha").fill("SenhaForteAdmin2026!");
+      await page.getByLabel("Data de nascimento").fill("1990-05-20");
       await page.getByRole("checkbox", { name: /Termos de Uso/ }).check();
       await page.getByRole("button", { name: "Criar conta" }).click();
       await expect(page).toHaveURL(/\/pt\/conta/);
@@ -82,6 +84,9 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       expect(
         dashAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
       ).toEqual([]);
+
+      // Issue #43: contraste AA do Caderno Modular em Escuro e Sépia (sidebar, badge de alerta e cards)
+      await expectAxeCleanInThemes(page);
 
       // 3. Conteúdo — Listagem primeiro + Editor Editorial em 2 colunas + Tabela de conjugação
       await page.goto("/pt/admin/conteudo");
@@ -144,6 +149,20 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
           (v) => v.impact === "critical" || v.impact === "serious",
         ),
       ).toEqual([]);
+
+      // Issue #43: SegmentedControl com acento secundário selecionado (Publicado) em Escuro/Sépia
+      const statusGroup = page.getByRole("radiogroup", { name: "Status" });
+      await statusGroup.getByRole("radio", { name: "Publicado" }).click();
+      await expect(statusGroup.getByRole("radio", { name: "Publicado" })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      await expectAxeCleanInThemes(page);
+      await statusGroup.getByRole("radio", { name: "Rascunho" }).click();
+      await expect(statusGroup.getByRole("radio", { name: "Rascunho" })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
 
       // Volta e valida abas Materiais de Apoio, Biblioteca de Mídia e Taxonomia
       await page.getByRole("button", { name: /Voltar aos artigos/ }).click();
@@ -476,6 +495,16 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       expect(
         drawerAudit.violations.filter((v) => v.impact === "critical" || v.impact === "serious"),
       ).toEqual([]);
+
+      // Issue #43: SegmentedControl do drawer com acento secundário ("Base de estudos do Tutor") em Escuro/Sépia
+      const drawer = page.locator("dialog[open]");
+      await drawer.getByRole("radio", { name: /Base de estudos do Tutor/ }).click();
+      await expect(drawer.getByRole("radio", { name: /Base de estudos do Tutor/ })).toHaveAttribute(
+        "aria-checked",
+        "true",
+      );
+      await expectAxeCleanInThemes(page);
+      await drawer.getByRole("radio", { name: /Provedores e preferências/ }).click();
       await page.keyboard.press("Escape");
       await expect(page.locator("dialog[open]")).toHaveCount(0);
 

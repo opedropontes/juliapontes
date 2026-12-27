@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { FieldError } from "@/components/ui/FieldError";
 import { validateFormOnSubmit } from "@/components/ui/form-validation";
+import { useFieldValidation } from "@/components/ui/use-field-validation";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type { QuizGradeOutcome } from "@/domain/lms/quiz-grading";
 import type {
@@ -60,6 +61,7 @@ export function CourseWorkspaceClient({
   const [assignmentSentNow, setAssignmentSentNow] = useState(false);
 
   // Comments state
+  const validation = useFieldValidation();
   const [comments, setComments] = useState<readonly LessonCommentView[]>(lesson?.comments ?? []);
   const [commentBody, setCommentBody] = useState("");
   const [commentFormKey, setCommentFormKey] = useState(0);
@@ -227,7 +229,7 @@ export function CourseWorkspaceClient({
     event.preventDefault();
     if (!lesson) return;
     const form = event.currentTarget;
-    if (!validateFormOnSubmit(form)) return;
+    if (!validation.validateSubmit(form)) return;
 
     setPostingComment(true);
     setErrorKey(null);
@@ -701,6 +703,7 @@ export function CourseWorkspaceClient({
 
                 <form
                   key={commentFormKey}
+                  {...validation.formProps}
                   noValidate
                   onSubmit={(e) => void handleCommentSubmit(e)}
                   className="flex flex-col gap-3"
@@ -720,6 +723,11 @@ export function CourseWorkspaceClient({
                       minLength={2}
                       maxLength={2000}
                       placeholder={t("lms.commentPlaceholder")}
+                      aria-invalid={validation.ariaInvalid("lesson-comment-body")}
+                      aria-describedby={validation.describedBy(
+                        "lesson-comment-body",
+                        "lesson-comment-error",
+                      )}
                       value={commentBody}
                       onChange={(e) => {
                         setCommentBody(e.target.value);

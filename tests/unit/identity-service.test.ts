@@ -37,6 +37,9 @@ class InMemoryIdentityRepo implements IdentityRepositoryPort {
   resetTokens = new Map<string, TokenRecord>();
   totp = new Map<string, TotpCredentialRecord>();
   audits: AuditLogRecord[] = [];
+  /** Simula falha na 2ª escrita do registro (gravação do token de verificação). */
+  failNextVerificationToken = false;
+  transactionalRegistrations = 0;
 
   async findUserByEmail(email: string) {
     return [...this.users.values()].find((u) => u.email === email) ?? null;
@@ -108,6 +111,27 @@ class InMemoryIdentityRepo implements IdentityRepositoryPort {
   }
   async createEmailVerificationToken(input: CreateTokenInput) {
     this.emailTokens.set(input.tokenHash, { ...input, usedAt: null, createdAt: new Date() });
+  }
+  async createUserWithEmailVerificationToken(input: {
+    readonly user: CreateUserInput;
+    readonly token: CreateTokenInput;
+  }): Promise<UserRecord> {
+    this.transactionalRegistrations += 1;
+    const usersSnapshot = new Map(this.users);
+    const tokensSnapshot = new Map(this.emailTokens);
+    try {
+      const created = await this.createUser(input.user);
+      if (this.failNextVerificationToken) {
+        this.failNextVerificationToken = false;
+        throw new Error("Falha simulada ao gravar token de verificação.");
+      }
+      await this.createEmailVerificationToken(input.token);
+      return created;
+    } catch (error) {
+      this.users = usersSnapshot;
+      this.emailTokens = tokensSnapshot;
+      throw error;
+    }
   }
   async consumeEmailVerificationToken(tokenHash: string, now: Date) {
     const t = this.emailTokens.get(tokenHash);
@@ -193,6 +217,10 @@ class InMemoryIdentityRepo implements IdentityRepositoryPort {
         name: input.anonymizedName,
         passwordHash: null,
         phone: null,
+        birthDate: null,
+        guardianName: null,
+        guardianEmail: null,
+        guardianConsentAt: null,
         marketingConsentAt: null,
         anonymizedAt: input.now,
         updatedAt: input.now,
@@ -280,6 +308,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         password: "DanteAlighieri2026",
         preferredLocale: "it",
         acceptedTerms: true,
+        birthDate: "1990-05-10",
         marketingOptIn: false,
       },
       CTX,
@@ -307,6 +336,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         password: "SenhaForte2026!",
         preferredLocale: "pt",
         acceptedTerms: true,
+        birthDate: "1990-05-10",
         marketingOptIn: false,
       },
       CTX,
@@ -351,6 +381,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         password: "MestradoUSP2026!",
         preferredLocale: "pt",
         acceptedTerms: true,
+        birthDate: "1990-05-10",
         marketingOptIn: false,
       },
       CTX,
@@ -431,6 +462,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         password: "Letteratura2026!",
         preferredLocale: "it",
         acceptedTerms: true,
+        birthDate: "1995-08-20",
         marketingOptIn: true,
       },
       CTX,
@@ -443,6 +475,8 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
     expect(exported.ok).toBe(true);
     if (exported.ok) {
       expect(exported.data.account.email).toBe("marco@exemplo.it");
+      expect(exported.data.account.birthDate).toBe("1995-08-20");
+      expect(exported.data.account.guardianConsentAt).toBeNull();
       expect(JSON.stringify(exported.data)).not.toContain("argon2id");
     }
 
@@ -463,5 +497,166 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
     expect(scrubbed.anonymizedAt).not.toBeNull();
     expect(scrubbed.email).toBe(`anonymized+${reg.data.user.id}@redacted.invalid`);
     expect(scrubbed.passwordHash).toBeNull();
+  });
+
+  it("register grava usuário + token de verificação em transação única e reverte o usuário se a 2ª escrita falhar (issue #35)", async () => {
+    const { repo, service, sentLinks } = buildFixture();
+    repo.failNextVerificationToken = true;
+
+    await expect(
+      service.register(
+        {
+          name: "Pietro Verdi",
+          email: "pietro@exemplo.it",
+          password: "DivinaCommedia2026!",
+          preferredLocale: "it",
+          acceptedTerms: true,
+          birthDate: "1990-05-10",
+          marketingOptIn: false,
+        },
+        CTX,
+      ),
+    ).rejects.toThrow(/token de verificação/u);
+
+    // Uma única operação transacional: nada de `createUser` + token em escritas separadas.
+    expect(repo.transactionalRegistrations).toBe(1);
+    expect(repo.users.size).toBe(0);
+    expect(repo.emailTokens.size).toBe(0);
+    expect(sentLinks).toHaveLength(0);
+  });
+
+  it("bloqueia cadastro de menor de 18 anos sem consentimento de responsável (juliapontes#41)", async () => {
+    const { repo, service } = buildFixture();
+
+    const res = await service.register(
+      {
+        name: "Ana Menor",
+        email: "ana.menor@exemplo.com",
+        password: "SenhaForte2026!",
+        preferredLocale: "pt",
+        acceptedTerms: true,
+        birthDate: "2012-06-10", // 14 anos no relógio fixo de 26/12/2026
+        marketingOptIn: false,
+      },
+      CTX,
+    );
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe("VALIDATION_ERROR");
+      expect(res.error.httpStatus).toBe(400);
+      expect(res.error.messageKey).toBe("auth.errors.guardianConsentRequired");
+    }
+    expect(repo.users.size).toBe(0);
+  });
+
+  it("aceita cadastro de menor com consentimento do responsável e persiste os dados de guarda (juliapontes#41)", async () => {
+    const { repo, service } = buildFixture();
+
+    const res = await service.register(
+      {
+        name: "Ana Menor",
+        email: "Ana.Menor@Exemplo.com",
+        password: "SenhaForte2026!",
+        preferredLocale: "pt",
+        acceptedTerms: true,
+        birthDate: "2012-06-10",
+        guardianConsent: true,
+        guardianName: "Maria Souza",
+        guardianEmail: "Maria@Exemplo.com",
+        marketingOptIn: false,
+      },
+      CTX,
+    );
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    const user = repo.users.get(res.data.user.id)!;
+    expect(user.birthDate).toBe("2012-06-10");
+    expect(user.guardianName).toBe("Maria Souza");
+    expect(user.guardianEmail).toBe("maria@exemplo.com");
+    expect(user.guardianConsentAt?.toISOString()).toBe("2026-12-26T12:00:00.000Z");
+    expect(repo.audits.at(-1)?.metadataSafe).toMatchObject({ minor: true, guardianConsent: true });
+  });
+
+  it("bloqueia cadastro abaixo da idade mínima mesmo com consentimento de responsável (juliapontes#41)", async () => {
+    const { repo, service } = buildFixture();
+
+    const res = await service.register(
+      {
+        name: "Criança Teste",
+        email: "crianca@exemplo.com",
+        password: "SenhaForte2026!",
+        preferredLocale: "pt",
+        acceptedTerms: true,
+        birthDate: "2016-01-01", // 10 anos no relógio fixo
+        guardianConsent: true,
+        guardianName: "Maria Souza",
+        guardianEmail: "maria@exemplo.com",
+        marketingOptIn: false,
+      },
+      CTX,
+    );
+
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.code).toBe("VALIDATION_ERROR");
+      expect(res.error.httpStatus).toBe(400);
+      expect(res.error.messageKey).toBe("auth.errors.minimumAgeRequired");
+    }
+    expect(repo.users.size).toBe(0);
+  });
+
+  it("cadastro de maior de idade dispensa responsável e não persiste dados de guarda (juliapontes#41)", async () => {
+    const { repo, service } = buildFixture();
+
+    const res = await service.register(
+      {
+        name: "Bruno Adulto",
+        email: "bruno.adulto@exemplo.com",
+        password: "SenhaForte2026!",
+        preferredLocale: "pt",
+        acceptedTerms: true,
+        birthDate: "1990-05-10",
+        guardianConsent: true,
+        guardianName: "Ignorado",
+        guardianEmail: "ignorado@exemplo.com",
+        marketingOptIn: false,
+      },
+      CTX,
+    );
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    const user = repo.users.get(res.data.user.id)!;
+    expect(user.birthDate).toBe("1990-05-10");
+    expect(user.guardianName).toBeNull();
+    expect(user.guardianEmail).toBeNull();
+    expect(user.guardianConsentAt).toBeNull();
+    expect(repo.audits.at(-1)?.metadataSafe).toMatchObject({ minor: false, guardianConsent: false });
+  });
+
+  it("rejeita cadastro com data de nascimento inválida ou implausível (juliapontes#41)", async () => {
+    const { repo, service } = buildFixture();
+
+    for (const birthDate of ["2026-02-31", "2030-01-01", "1890-01-01", "10/05/1990"]) {
+      const res = await service.register(
+        {
+          name: "Pessoa Teste",
+          email: "pessoa.teste@exemplo.com",
+          password: "SenhaForte2026!",
+          preferredLocale: "pt",
+          acceptedTerms: true,
+          birthDate,
+          marketingOptIn: false,
+        },
+        CTX,
+      );
+      expect(res.ok, birthDate).toBe(false);
+      if (!res.ok) expect(res.error.messageKey).toBe("auth.errors.invalidBirthDate");
+    }
+    expect(repo.users.size).toBe(0);
   });
 });

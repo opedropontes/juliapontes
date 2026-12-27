@@ -62,6 +62,7 @@ test.describe("Catálogo (5 Formatos), Checkout SAQ-A, Cupom e Acessos (Fase 5)"
       await page.getByLabel("Nome completo").fill("Beatriz Rossi");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
       await page.getByLabel("Criar senha").fill("CheckoutSeguro2026!");
+      await page.getByLabel("Data de nascimento").fill("1990-05-20");
       await page.getByRole("checkbox", { name: /Termos de Uso/ }).check();
       await page.getByRole("button", { name: "Criar conta" }).click();
 

@@ -50,6 +50,8 @@ const nextConfig: NextConfig = {
   // As rotas de API aplicam o teto próprio com 413 em `src/infrastructure/http/body-limit.ts`.
   experimental: {
     proxyClientMaxBodySize: "1mb",
+    // 404 global em PT-BR/IT para rotas inexistentes (raiz dinâmica `[locale]`, issue #42).
+    globalNotFound: true,
   },
   images: {
     formats: ["image/avif", "image/webp"],

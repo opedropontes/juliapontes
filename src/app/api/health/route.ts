@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { parseEnv } from "@/application/env";
 import { CheckHealthUseCase } from "@/application/health/check-health";
 import { PgHealthCheckAdapter } from "@/infrastructure/health/pg-health-check.adapter";
+import { withRouteHandler } from "@/infrastructure/http/route-handler";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
  * Endpoint público de saúde profunda (`GET /api/health`) consumido pelo Coolify e UptimeRobot.
  * Não expõe segredos, versões internas nem mensagens de erro do banco.
  */
-export async function GET(): Promise<NextResponse> {
+export const GET = withRouteHandler(async (): Promise<NextResponse> => {
   const envResult = parseEnv(process.env);
   if (!envResult.ok) {
     return NextResponse.json(
@@ -50,4 +51,4 @@ export async function GET(): Promise<NextResponse> {
     status: httpStatus,
     headers: { "Cache-Control": "no-store" },
   });
-}
+});

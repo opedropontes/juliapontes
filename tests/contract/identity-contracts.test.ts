@@ -13,6 +13,7 @@ describe("Contratos Schema-First do módulo identity (Zod strict)", () => {
       email: "aluno@exemplo.com",
       password: "SenhaForte2026!",
       preferredLocale: "pt",
+      birthDate: "1990-05-10",
       acceptedTerms: true,
       role: "ADMIN", // Tentativa de escalonamento de privilégio via payload
     });
@@ -23,9 +24,66 @@ describe("Contratos Schema-First do módulo identity (Zod strict)", () => {
       email: "aluno@exemplo.com",
       password: "SenhaForte2026!",
       preferredLocale: "pt",
+      birthDate: "1990-05-10",
       acceptedTerms: false,
     });
     expect(withoutTerms.success).toBe(false);
+  });
+
+  it("exige data de nascimento válida e consentimento completo de responsável quando declarado (LGPD art. 14)", () => {
+    const base = {
+      name: "Aluno Teste",
+      email: "aluno@exemplo.com",
+      password: "SenhaForte2026!",
+      preferredLocale: "pt",
+      acceptedTerms: true,
+    };
+
+    // Adulto: data válida dispensa dados de responsável.
+    expect(registerUserSchema.safeParse({ ...base, birthDate: "1990-05-10" }).success).toBe(true);
+
+    // Sem data ou data impossível/formato inválido → rejeita.
+    expect(registerUserSchema.safeParse(base).success).toBe(false);
+    expect(registerUserSchema.safeParse({ ...base, birthDate: "2026-02-31" }).success).toBe(false);
+    expect(registerUserSchema.safeParse({ ...base, birthDate: "27/12/1990" }).success).toBe(false);
+
+    // Menor: consentimento + nome + e-mail do responsável completos.
+    expect(
+      registerUserSchema.safeParse({
+        ...base,
+        birthDate: "2012-01-15",
+        guardianConsent: true,
+        guardianName: "Maria Souza",
+        guardianEmail: "maria@exemplo.com",
+      }).success,
+    ).toBe(true);
+
+    // Qualquer campo de responsável incompleto → rejeita (nunca consentimento parcial).
+    expect(
+      registerUserSchema.safeParse({ ...base, birthDate: "2012-01-15", guardianConsent: true })
+        .success,
+    ).toBe(false);
+    expect(
+      registerUserSchema.safeParse({ ...base, birthDate: "2012-01-15", guardianName: "Maria Souza" })
+        .success,
+    ).toBe(false);
+    expect(
+      registerUserSchema.safeParse({
+        ...base,
+        birthDate: "2012-01-15",
+        guardianConsent: true,
+        guardianName: "Maria Souza",
+      }).success,
+    ).toBe(false);
+    expect(
+      registerUserSchema.safeParse({
+        ...base,
+        birthDate: "2012-01-15",
+        guardianConsent: false,
+        guardianName: "Maria Souza",
+        guardianEmail: "maria@exemplo.com",
+      }).success,
+    ).toBe(false);
   });
 
   it("valida payloads canônicos de login, 2FA e exclusão LGPD", () => {

@@ -17,9 +17,20 @@ body {
   color: var(--color-primary);
   font-family: var(--font-sans);
   font-feature-settings: "tnum" 1;
+  /* O banner de consentimento é fixo no rodapé: `--jp-cookie-banner-h` é publicado
+     pelo CookieConsentProvider com a altura real do banner. Reservar esse espaço no
+     documento impede que ele cubra conteúdo/ações de forma permanente (ex.: o link
+     "Criar conta gratuita" em /pt/entrar a 1280×720). */
+  padding-bottom: var(--jp-cookie-banner-h, 0px);
   transition:
     background-color var(--duration-surface) ease-out,
     color var(--duration-surface) ease-out;
+}
+
+html {
+  /* Mesma reserva no scroll: âncoras e o foco por teclado (Tab) rolam respeitando a
+     altura do banner fixo — sem isso o elemento focado para atrás do banner. */
+  scroll-padding-bottom: var(--jp-cookie-banner-h, 0px);
 }
 
 :focus-visible {

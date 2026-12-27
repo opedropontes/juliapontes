@@ -5,6 +5,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -90,6 +91,7 @@ export function CookieConsentProvider({ locale, children }: CookieConsentProvide
   const [marketing, setMarketing] = useState(false);
 
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const bannerRef = useRef<HTMLElement | null>(null);
 
   const hydrated = rawSnapshot !== SSR_SENTINEL;
   const decision = useMemo(() => {
@@ -163,6 +165,38 @@ export function CookieConsentProvider({ locale, children }: CookieConsentProvide
   const showBanner = hydrated && shouldShowConsentBanner(decision);
   const hasExternalMediaConsent = Boolean(decision?.categories.externalMedia);
 
+  // O banner é `position: fixed` no rodapé. Publicamos a altura real em
+  // `--jp-cookie-banner-h` (globals.css aplica `body { padding-bottom }`) para o
+  // documento reservar esse espaço — sem isso o banner cobre conteúdo e ações de
+  // forma permanente em viewports curtos (ex.: link "Criar conta gratuita" a 1280×720).
+  useEffect(() => {
+    const root = document.documentElement;
+    const banner = bannerRef.current;
+    if (!showBanner || !banner) {
+      root.style.removeProperty("--jp-cookie-banner-h");
+      return undefined;
+    }
+    const publishHeight = (): void => {
+      // `getBoundingClientRect` preserva frações; `Math.ceil` garante reserva ≥ altura
+      // real (offsetHeight arredonda e poderia deixar uma fração de pixel coberta).
+      const height = Math.ceil(banner.getBoundingClientRect().height);
+      root.style.setProperty("--jp-cookie-banner-h", `${height}px`);
+    };
+    publishHeight();
+    const release = (): void => {
+      root.style.removeProperty("--jp-cookie-banner-h");
+    };
+    if (typeof ResizeObserver === "undefined") {
+      return release;
+    }
+    const observer = new ResizeObserver(publishHeight);
+    observer.observe(banner, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      release();
+    };
+  }, [showBanner]);
+
   return (
     <CookieConsentContext.Provider
       value={{
@@ -176,6 +210,7 @@ export function CookieConsentProvider({ locale, children }: CookieConsentProvide
 
       {showBanner ? (
         <aside
+          ref={bannerRef}
           aria-label={t("bannerAriaLabel")}
           className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--color-hairline)] bg-[var(--color-surface)] shadow-[var(--shadow-banner)]"
         >

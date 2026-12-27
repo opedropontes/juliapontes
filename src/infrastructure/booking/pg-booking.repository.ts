@@ -978,6 +978,27 @@ export class PgBookingRepository implements BookingRepositoryPort {
     return Object.freeze(res.rows.map(mapRawOutboxRow));
   }
 
+  async claimOutboxJobsByIds(
+    jobIds: readonly string[],
+    now: Date,
+  ): Promise<readonly OutboxJobRecord[]> {
+    if (jobIds.length === 0) return Object.freeze([]);
+    const { pool } = getDb(this.databaseUrl);
+    const res = await pool.query<Record<string, unknown>>(
+      `UPDATE outbox_jobs
+       SET status = 'RUNNING'::outbox_job_status,
+           locked_at = $2::timestamptz,
+           attempts = attempts + 1,
+           updated_at = $2::timestamptz
+       WHERE id = ANY($1::uuid[])
+         AND status = 'PENDING'::outbox_job_status
+         AND next_run_at <= $2::timestamptz
+       RETURNING *`,
+      [jobIds, now.toISOString()],
+    );
+    return Object.freeze(res.rows.map(mapRawOutboxRow));
+  }
+
   async markOutboxJobCompleted(jobId: string, now: Date): Promise<void> {
     const { db } = getDb(this.databaseUrl);
     await db

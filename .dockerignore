@@ -5,7 +5,11 @@ node_modules
 coverage
 playwright-report
 test-results
-docs
+# `src/app/globals.css` importa `docs/design/tokens.css` (fonte única do Design System,
+# issue #51) durante `npm run build` no estágio builder — o arquivo precisa entrar no
+# contexto. O resto de `docs/` (guias + .figcraft ~2,5 MB) segue fora da imagem.
+docs/*
+!docs/design/tokens.css
 *.log
 .env
 .env.*

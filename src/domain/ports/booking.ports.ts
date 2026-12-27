@@ -232,6 +232,16 @@ export interface BookingRepositoryPort {
     readonly maxAttempts?: number;
   }): Promise<void>;
   claimDueOutboxJobs(now: Date, limit: number): Promise<readonly OutboxJobRecord[]>;
+  /**
+   * Reivindica apenas os jobs indicados (PENDING e vencidos), sem fila FIFO.
+   * @returns Os jobs efetivamente reivindicados para execução imediata.
+   * @example
+   * const jobs = await repo.claimOutboxJobsByIds([createMeetingJobId], new Date());
+   */
+  claimOutboxJobsByIds(
+    jobIds: readonly string[],
+    now: Date,
+  ): Promise<readonly OutboxJobRecord[]>;
   markOutboxJobCompleted(jobId: string, now: Date): Promise<void>;
   markOutboxJobFailed(input: {
     readonly jobId: string;

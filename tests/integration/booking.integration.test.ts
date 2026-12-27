@@ -31,6 +31,7 @@ describe.skipIf(!databaseUrl)(
     const createdBookingIds: string[] = [];
     const createdRuleIds: string[] = [];
     const createdBlockIds: string[] = [];
+    const backlogJobIds: string[] = [];
 
     function createStack(fixedNow = new Date("2027-01-10T10:00:00.000Z")) {
       const repo = new PgBookingRepository(databaseUrl!);
@@ -169,6 +170,9 @@ describe.skipIf(!databaseUrl)(
             await db.delete(outboxJobs).where(eq(outboxJobs.dedupeKey, `email:CANCELED:${bId}`));
           }
         }
+        if (backlogJobIds.length > 0) {
+          await db.delete(outboxJobs).where(inArray(outboxJobs.id, backlogJobIds));
+        }
         if (createdRuleIds.length > 0) {
           await db.delete(availabilityRules).where(inArray(availabilityRules.id, createdRuleIds));
         }
@@ -201,6 +205,21 @@ describe.skipIf(!databaseUrl)(
       const singleCreditStudent = await createActor("single", "STUDENT", false, 1);
       const adminNo2fa = await createActor("admin-no2fa", "ADMIN", false);
       const admin2fa = await createActor("admin-2fa", "ADMIN", true);
+
+      // 0. Backlog FIFO antigo (e-mails ORDER_PAID de checkouts anteriores, mais antigos que
+      //    o job desta reserva): sem dreno direcionado o CREATE_MEETING_LINK ficaria faminto.
+      const { db: seedDb } = getDb(databaseUrl!);
+      for (let i = 0; i < 6; i += 1) {
+        const backlogId = generateUuidV7();
+        backlogJobIds.push(backlogId);
+        await seedDb.insert(outboxJobs).values({
+          id: backlogId,
+          jobType: "SEND_EMAIL",
+          dedupeKey: `regression:booking-backlog:${backlogId}`,
+          payloadJson: { kind: "ORDER_PAID", orderId: generateUuidV7(), locale: "pt" },
+          nextRunAt: new Date(`2020-01-01T00:00:0${i}.000Z`),
+        });
+      }
 
       // 1. Concorrência: dois alunos disputam exatamente o mesmo slot (seg 2028-02-07 09:00 BRT = 12:00Z)
       const contestedSlot = "2028-02-07T12:00:00.000Z";

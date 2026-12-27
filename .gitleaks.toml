@@ -3,7 +3,9 @@ title = "Gitleaks configuration — Plataforma Júlia Pontes"
 [extend]
 useDefault = true
 
-[[allowlists]]
+# Allowlist global compatível com gitleaks 8.24 (`[[allowlists]]` só existe a partir da 8.25).
+# Só vale para arquivos em tests/ E para os placeholders sintéticos listados abaixo.
+[allowlist]
 description = "Permitir apenas placeholders sintéticos declarados exclusivamente na suíte tests/"
 condition = "AND"
 paths = [
@@ -13,4 +15,7 @@ regexes = [
   '''whsec_(?:segredo|integration)_''',
   '''(?:integration|unit|test)-(?:[a-z]+-)*(?:enc|encryption|sess|session)-?(?:key|secret)''',
   '''dev_only_''',
+  '''SyDummyTestKey''',
+  '''DanteAlighieri2026''',
+  '''QualquerSenha2026''',
 ]

@@ -47,7 +47,9 @@ export async function POST(request: NextRequest) {
           title: product.title,
           productType: product.productType,
           billingInterval: product.billingInterval,
-          maxInstallments: product.maxInstallments,
+          maxInstallments: pricing.maxInstallments,
+          acceptedPaymentMethods: pricing.acceptedPaymentMethods,
+          pixDiscountPct: pricing.pixDiscountPct,
         },
         cohort: cohort
           ? {

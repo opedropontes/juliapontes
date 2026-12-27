@@ -81,6 +81,9 @@ export const envSchema = z.object({
   OPENAI_API_KEY: optionalNonEmptyString,
   OPENROUTER_API_KEY: optionalNonEmptyString,
   ANTHROPIC_API_KEY: optionalNonEmptyString,
+  UNSPLASH_ACCESS_KEY: optionalNonEmptyString,
+  PEXELS_API_KEY: optionalNonEmptyString,
+  PIXABAY_API_KEY: optionalNonEmptyString,
 });
 
 /**

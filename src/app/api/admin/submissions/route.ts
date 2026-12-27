@@ -1,0 +1,15 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { createAdminContainer } from "@/application/admin/container";
+import { errorToJsonResponse, getServerSessionActor } from "@/infrastructure/http/auth-http";
+
+export async function GET(request: NextRequest) {
+  const { actor } = await getServerSessionActor();
+  const locale = request.nextUrl.searchParams.get("locale") === "it" ? "it" : "pt";
+  const container = createAdminContainer();
+  if (!container.ok) return errorToJsonResponse(container.error);
+
+  const res = await container.data.adminService.listSubmissionsQueue(actor, locale);
+  if (!res.ok) return errorToJsonResponse(res.error);
+
+  return NextResponse.json({ submissions: res.data }, { headers: { "Cache-Control": "no-store" } });
+}

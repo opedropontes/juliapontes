@@ -1,5 +1,12 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { createAdminContainer } from "@/application/admin/container";
+import { createAiTutorContainer } from "@/application/ai-tutor/container";
+import { parseEnv } from "@/application/env";
+import {
+  AdminDashboardClient,
+  type DashboardModuleSummary,
+} from "@/components/admin/AdminDashboardClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
@@ -9,13 +16,6 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Entrada protegida do Estúdio Administrativo.
- * Autorização executada diretamente na camada de aplicação (nunca depende só de middleware):
- * - Sem sessão → redireciona para `/entrar`;
- * - `ADMIN` sem verificação em duas etapas ativa na sessão → redireciona para `/2fa?next=admin`;
- * - `STUDENT` → exibe bloqueio explícito de acesso restrito.
- */
 export default async function AdminPage({
   params,
 }: {
@@ -25,7 +25,7 @@ export default async function AdminPage({
   const resolvedLocale = locale === "it" ? "it" : "pt";
   setRequestLocale(resolvedLocale);
 
-  const { container, actor } = await getServerSessionActor();
+  const { actor } = await getServerSessionActor();
   const studioAuth = assertPermission(actor, "admin:access_studio");
 
   if (!studioAuth.ok) {
@@ -60,98 +60,105 @@ export default async function AdminPage({
     );
   }
 
-  const tAdmin = await getTranslations("auth.admin");
-  const tInt = await getTranslations("integrations");
-  const tBook = await getTranslations("booking");
-  const canReadAudit = container
-    ? await container.identityService.listAuditLogsForAdmin(studioAuth.data, 15)
+  const tStudio = await getTranslations("adminStudio");
+  const isAdmin = studioAuth.data.user.role === "ADMIN";
+  const container = createAdminContainer();
+  const snapshotRes = container.ok
+    ? await container.data.adminService.getDashboard(studioAuth.data)
     : null;
+
+  let moduleSummaries: readonly DashboardModuleSummary[] = [];
+  if (isAdmin) {
+    const envRes = parseEnv(process.env);
+    const aiContainer = createAiTutorContainer();
+    const [aiOverviewRes, mediaStatusesRes] = await Promise.all([
+      aiContainer.ok
+        ? aiContainer.data.aiTutorService.getAdminIntegrationsOverview(studioAuth.data)
+        : Promise.resolve(null),
+      container.ok
+        ? container.data.adminService.listMediaProviderStatuses(studioAuth.data)
+        : Promise.resolve(null),
+    ]);
+
+    const tutorActive = Boolean(
+      aiOverviewRes?.ok &&
+        aiOverviewRes.data.settings.enabled &&
+        aiOverviewRes.data.providers.some((p) => p.configured),
+    );
+    const videoAgendaActive = Boolean(
+      envRes.ok &&
+        ((envRes.data.ZOOM_ACCOUNT_ID &&
+          envRes.data.ZOOM_CLIENT_ID &&
+          envRes.data.ZOOM_CLIENT_SECRET) ||
+          (envRes.data.GOOGLE_CALENDAR_ID && envRes.data.GOOGLE_CALENDAR_REFRESH_TOKEN)),
+    );
+    const asaasActive = Boolean(envRes.ok && envRes.data.ASAAS_API_KEY);
+    const mediaActive = Boolean(
+      mediaStatusesRes?.ok && mediaStatusesRes.data.some((m) => m.configured),
+    );
+
+    moduleSummaries = [
+      {
+        id: "tutor",
+        category: "ai",
+        title: tStudio("hub.moduleTutorTitle"),
+        description: tStudio("hub.moduleTutorDesc"),
+        active: tutorActive,
+      },
+      {
+        id: "zoom",
+        category: "video",
+        title: `${tStudio("hub.moduleZoomTitle")} · ${tStudio("hub.moduleCalendarTitle")}`,
+        description: tStudio("hub.moduleZoomDesc"),
+        active: videoAgendaActive,
+      },
+      {
+        id: "asaas",
+        category: "payments",
+        title: tStudio("hub.moduleAsaasTitle"),
+        description: tStudio("hub.moduleAsaasDesc"),
+        active: asaasActive,
+      },
+      {
+        id: "media",
+        category: "images",
+        title: tStudio("hub.moduleMediaTitle"),
+        description: tStudio("hub.moduleMediaDesc"),
+        active: mediaActive,
+      },
+    ];
+  }
+
+  const pendingCoursesCount =
+    snapshotRes && snapshotRes.ok
+      ? snapshotRes.data.pendingSubmissionsCount + snapshotRes.data.flaggedCommentsCount
+      : 0;
 
   return (
     <AdminStudioShell
       locale={resolvedLocale}
       currentSection="overview"
       actorRole={studioAuth.data.user.role}
-      eyebrow={tAdmin("eyebrow")}
-      title={tAdmin("title")}
-      subtitle={tAdmin("subtitle")}
+      actorName={studioAuth.data.user.name}
+      actorEmail={studioAuth.data.user.email}
+      pendingCoursesCount={pendingCoursesCount}
+      title={tStudio("overviewTitle")}
+      subtitle={tStudio("overviewSubtitle")}
     >
-      <div className="flex flex-col gap-6">
-        {studioAuth.data.user.role === "EDITOR" ? (
-          <EditorialCallout tone="info">{tAdmin("editorNotice")}</EditorialCallout>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <section className="flex flex-col justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
-              <div>
-                <h2 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
-                  {tBook("adminTitle")}
-                </h2>
-                <p className="mt-1 text-sm text-[var(--color-secondary)]">
-                  {tBook("adminSubtitle")}
-                </p>
-              </div>
-              <Link
-                href="/admin/agenda"
-                className="w-fit rounded-[var(--radius-sm)] bg-[var(--color-brand-secondary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)]"
-              >
-                {tBook("navSchedule")} →
-              </Link>
-            </section>
-            <section className="flex flex-col justify-between gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
-              <div>
-                <h2 className="font-[family-name:var(--font-serif)] text-xl font-medium text-[var(--color-primary)]">
-                  {tInt("title")}
-                </h2>
-                <p className="mt-1 text-sm text-[var(--color-secondary)]">{tInt("subtitle")}</p>
-              </div>
-              <Link
-                href="/admin/integracoes"
-                className="w-fit rounded-[var(--radius-sm)] bg-[var(--color-brand-primary)] px-4 py-2.5 text-sm font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"
-              >
-                {tInt("navIntegrations")} →
-              </Link>
-            </section>
-          </div>
-        )}
-
-        {canReadAudit?.ok ? (
-          <section className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-5">
-            <h2 className="text-base font-semibold text-[var(--color-primary)]">
-              {tAdmin("activityTitle")}
-            </h2>
-            {canReadAudit.data.length === 0 ? (
-              <p className="text-sm text-[var(--color-secondary)]">{tAdmin("activityEmpty")}</p>
-            ) : (
-              <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--color-hairline)]">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[var(--color-hairline)] bg-[var(--color-subtle)] text-[var(--color-secondary)]">
-                    <tr>
-                      <th className="px-3 py-2 font-semibold">{tAdmin("colEvent")}</th>
-                      <th className="px-3 py-2 font-semibold">{tAdmin("colResource")}</th>
-                      <th className="px-3 py-2 font-semibold">{tAdmin("colDate")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--color-hairline)]">
-                    {canReadAudit.data.map((entry) => (
-                      <tr key={entry.id}>
-                        <td className="px-3 py-2 font-medium text-[var(--color-primary)]">
-                          {entry.action}
-                        </td>
-                        <td className="px-3 py-2 text-[var(--color-secondary)]">
-                          {entry.resourceType}
-                        </td>
-                        <td className="px-3 py-2 text-[var(--color-secondary)] tabular-nums">
-                          {entry.createdAt.toISOString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        ) : null}
-      </div>
+      {snapshotRes && snapshotRes.ok ? (
+        <AdminDashboardClient
+          locale={resolvedLocale}
+          role={studioAuth.data.user.role}
+          snapshot={snapshotRes.data}
+          modules={moduleSummaries}
+        />
+      ) : (
+        <EditorialCallout tone="danger" role="alert">
+          {resolvedLocale === "it"
+            ? "Impossibile caricare il pannello in questo momento."
+            : "Não foi possível carregar o painel agora."}
+        </EditorialCallout>
+      )}
     </AdminStudioShell>
   );
 }

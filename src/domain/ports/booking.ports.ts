@@ -147,7 +147,10 @@ export interface BookingRepositoryPort {
   saveBookingPolicy(policy: BookingPolicySettings, actorUserId: string): Promise<void>;
 
   // Regras e bloqueios
-  listAvailabilityRules(activeOnly?: boolean): Promise<readonly AvailabilityRuleRecord[]>;
+  listAvailabilityRules(
+    activeOnly?: boolean,
+    includeDeleted?: boolean,
+  ): Promise<readonly AvailabilityRuleRecord[]>;
   createAvailabilityRule(input: {
     readonly id: string;
     readonly weekday: number;
@@ -158,9 +161,13 @@ export interface BookingRepositoryPort {
     readonly bufferMinutes: number;
   }): Promise<AvailabilityRuleRecord>;
   deleteAvailabilityRule(ruleId: string): Promise<boolean>;
+  restoreAvailabilityRule?(ruleId: string): Promise<boolean>;
 
   listAvailabilityBlocks(fromUtc: Date, toUtc: Date): Promise<readonly AvailabilityBlockRecord[]>;
-  listUpcomingAvailabilityBlocks(limit?: number): Promise<readonly AvailabilityBlockRecord[]>;
+  listUpcomingAvailabilityBlocks(
+    limit?: number,
+    includeDeleted?: boolean,
+  ): Promise<readonly AvailabilityBlockRecord[]>;
   createAvailabilityBlock(input: {
     readonly id: string;
     readonly startsAt: Date;
@@ -169,6 +176,7 @@ export interface BookingRepositoryPort {
     readonly createdByUserId: string;
   }): Promise<AvailabilityBlockRecord>;
   deleteAvailabilityBlock(blockId: string): Promise<boolean>;
+  restoreAvailabilityBlock?(blockId: string): Promise<boolean>;
 
   // Créditos e reservas
   getCreditBalance(userId: string): Promise<number>;

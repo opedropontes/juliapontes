@@ -58,6 +58,7 @@ export interface LessonCommentView {
   readonly authorName: string;
   readonly authorRole: UserRole;
   readonly body: string;
+  readonly status?: "VISIBLE" | "HIDDEN" | "FLAGGED";
   readonly answeredByTeacherAt: Date | null;
   readonly createdAt: Date;
 }

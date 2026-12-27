@@ -2,7 +2,9 @@ import type {
   BillingInterval,
   CatalogProductDetail,
   CatalogProductSummary,
+  CommercialRuleRecord,
   CouponRecord,
+  OfferCampaignRecord,
   OrderRecord,
   OrderStatus,
   PaymentMethod,
@@ -63,6 +65,7 @@ export interface ReserveOrderTransactionInput {
   readonly productId: string;
   readonly cohortId: string | null;
   readonly couponId: string | null;
+  readonly campaignId?: string | null;
   readonly subtotalCents: number;
   readonly discountCents: number;
   readonly totalCents: number;
@@ -107,6 +110,9 @@ export interface CatalogBillingRepositoryPort {
     productId: string,
     locale: SupportedLocale,
   ): Promise<CatalogProductDetail | null>;
+
+  listActiveCommercialRules?(): Promise<readonly CommercialRuleRecord[]>;
+  listActiveOfferCampaigns?(now: Date): Promise<readonly OfferCampaignRecord[]>;
 
   findCouponByCode(normalizedCode: string): Promise<CouponRecord | null>;
 

@@ -50,6 +50,34 @@
       "when": 1798300571798,
       "tag": "0006_booking_and_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798304449852,
+      "tag": "0007_admin_media_assets",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798313500000,
+      "tag": "0008_cms_taxonomy_question_bank_lms",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798321500000,
+      "tag": "0009_support_materials_links_and_embeds",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798330000000,
+      "tag": "0010_commercial_rules_campaigns_levels_and_soft_delete",
+      "breakpoints": true
     }
   ]
 }

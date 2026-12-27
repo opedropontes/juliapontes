@@ -1,8 +1,14 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { createAdminContainer } from "@/application/admin/container";
 import { createAiTutorContainer } from "@/application/ai-tutor/container";
+import { createBookingContainer } from "@/application/booking/container";
+import { parseEnv } from "@/application/env";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
-import { IntegrationsClient } from "@/components/admin/IntegrationsClient";
+import {
+  IntegrationsClient,
+  type IntegrationModuleId,
+} from "@/components/admin/IntegrationsClient";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { assertPermission } from "@/domain/identity/rbac";
@@ -11,16 +17,28 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
+const ALLOWED_MODULES = new Set<IntegrationModuleId>([
+  "tutor",
+  "media",
+  "zoom",
+  "calendar",
+  "asaas",
+  "email",
+]);
+
 /**
- * Menu "Integrações" do Estúdio Administrativo (`/admin/integracoes`).
- * Exige `ADMIN` com verificação em duas etapas ativa na sessão (`integrations:manage_secrets`).
+ * Hub Modular de Integrações do Estúdio Administrativo (`/admin/integracoes`).
+ * Exige `ADMIN` com verificação em duas etapas ativa na sessão.
  */
 export default async function AdminIntegrationsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ modulo?: string }>;
 }) {
   const { locale } = await params;
+  const resolvedSearch = await searchParams;
   const resolvedLocale = locale === "it" ? "it" : "pt";
   setRequestLocale(resolvedLocale);
 
@@ -67,7 +85,8 @@ export default async function AdminIntegrationsPage({
         locale={resolvedLocale}
         currentSection="integrations"
         actorRole={auth.data.user.role}
-        eyebrow={tInt("eyebrow")}
+        actorName={auth.data.user.name}
+        actorEmail={auth.data.user.email}
         title={tInt("title")}
       >
         <EditorialCallout tone="danger" role="alert">
@@ -79,10 +98,24 @@ export default async function AdminIntegrationsPage({
     );
   }
 
-  const [overviewRes, docsRes] = await Promise.all([
-    aiContainer.data.aiTutorService.getAdminIntegrationsOverview(auth.data),
-    aiContainer.data.aiTutorService.listAdminKnowledgeDocuments(auth.data, resolvedLocale),
-  ]);
+  const adminContainer = createAdminContainer();
+  const bookingContainer = createBookingContainer();
+  const envRes = parseEnv(process.env);
+
+  const [overviewRes, docsRes, mediaProvidersRes, settingsRes, bookingRes] =
+    await Promise.all([
+      aiContainer.data.aiTutorService.getAdminIntegrationsOverview(auth.data),
+      aiContainer.data.aiTutorService.listAdminKnowledgeDocuments(auth.data, resolvedLocale),
+      adminContainer.ok
+        ? adminContainer.data.adminService.listMediaProviderStatuses(auth.data)
+        : Promise.resolve(null),
+      adminContainer.ok
+        ? adminContainer.data.adminService.getSiteSettings(auth.data)
+        : Promise.resolve(null),
+      bookingContainer.ok
+        ? bookingContainer.data.bookingService.getAdminScheduleOverview(auth.data)
+        : Promise.resolve(null),
+    ]);
 
   if (!overviewRes.ok) {
     return (
@@ -90,7 +123,8 @@ export default async function AdminIntegrationsPage({
         locale={resolvedLocale}
         currentSection="integrations"
         actorRole={auth.data.user.role}
-        eyebrow={tInt("eyebrow")}
+        actorName={auth.data.user.name}
+        actorEmail={auth.data.user.email}
         title={tInt("title")}
       >
         <EditorialCallout tone="danger" role="alert">
@@ -102,12 +136,39 @@ export default async function AdminIntegrationsPage({
     );
   }
 
+  const requestedModule = resolvedSearch.modulo as IntegrationModuleId | undefined;
+  const initialModule =
+    requestedModule && ALLOWED_MODULES.has(requestedModule) ? requestedModule : null;
+
+  const asaasConfigured = Boolean(envRes.ok && envRes.data.ASAAS_API_KEY);
+  const asaasSandbox = Boolean(
+    !envRes.ok || envRes.data.ASAAS_API_BASE_URL.includes("sandbox"),
+  );
+  const resendConfigured = Boolean(
+    (settingsRes && settingsRes.ok && settingsRes.data.resendConfigured) ||
+      (envRes.ok && envRes.data.RESEND_API_KEY),
+  );
+  const contactEmail =
+    settingsRes && settingsRes.ok
+      ? settingsRes.data.contactEmail
+      : "contato@juliapontes.com.br";
+
+  const initialBookingPolicy = bookingRes?.ok
+    ? bookingRes.data.policy
+    : {
+        defaultMeetingProvider: "ZOOM" as const,
+        rescheduleMinHours: 24,
+        minLeadHours: 6,
+        fallbackMeetingUrl: null,
+      };
+
   return (
     <AdminStudioShell
       locale={resolvedLocale}
       currentSection="integrations"
       actorRole={auth.data.user.role}
-      eyebrow={tInt("eyebrow")}
+      actorName={auth.data.user.name}
+      actorEmail={auth.data.user.email}
       title={tInt("title")}
       subtitle={tInt("subtitle")}
     >
@@ -116,6 +177,15 @@ export default async function AdminIntegrationsPage({
         initialOverview={overviewRes.data}
         initialDocuments={docsRes.ok ? docsRes.data.documents : []}
         products={docsRes.ok ? docsRes.data.products : []}
+        initialMediaProviders={mediaProvidersRes?.ok ? mediaProvidersRes.data : []}
+        initialBookingPolicy={initialBookingPolicy}
+        googleCalendarConfigured={Boolean(bookingRes?.ok && bookingRes.data.googleCalendarConfigured)}
+        zoomConfigured={Boolean(bookingRes?.ok && bookingRes.data.zoomConfigured)}
+        asaasConfigured={asaasConfigured}
+        asaasSandbox={asaasSandbox}
+        resendConfigured={resendConfigured}
+        contactEmail={contactEmail}
+        initialModule={initialModule}
       />
     </AdminStudioShell>
   );

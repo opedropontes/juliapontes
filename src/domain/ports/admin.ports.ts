@@ -1,0 +1,378 @@
+import type {
+  AdminAuditLogRecord,
+  AdminBlogPostRecord,
+  AdminCohortSummary,
+  AdminCommentModerationItem,
+  AdminCommercialRuleRecord,
+  AdminContactMessageRecord,
+  AdminCouponRecord,
+  AdminDashboardSnapshot,
+  AdminFreeResourceRecord,
+  AdminOfferCampaignRecord,
+  AdminOrderSummary,
+  AdminProductCourseSummary,
+  AdminStudentRecord,
+  AdminSubmissionQueueItem,
+  CommentModerationStatus,
+  MediaAssetKind,
+  MediaAssetRecord,
+  MediaProviderKeyStatus,
+  MediaSourceProvider,
+  StockMediaProvider,
+  StockMediaSearchResult,
+} from "@/domain/admin/types";
+import type {
+  BillingInterval,
+  CouponDiscountType,
+  LanguageLevel,
+  PaymentMethod,
+  ProductDiscipline,
+  ProductType,
+} from "@/domain/catalog/types";
+import type { CefrLevel } from "@/domain/taxonomy/types";
+import type {
+  AccessGate,
+  ContentDiscipline,
+  ContentStatus,
+  EditorialBlock,
+  FreeResourceType,
+  PublicSiteSettings,
+  VideoProvider,
+} from "@/domain/content/types";
+import type { SupportedLocale, UserRole } from "@/domain/identity/types";
+import type { AppError, Result } from "@/domain/shared/result";
+
+/**
+ * Porta hexagonal de otimização de imagens (`sharp`, compatível com `linux/arm64`).
+ */
+export interface ImageOptimizerPort {
+  optimizeToWebp(input: {
+    readonly bytes: Uint8Array;
+    readonly maxWidth?: number;
+    readonly quality?: number;
+  }): Promise<
+    Result<
+      {
+        readonly bytes: Uint8Array;
+        readonly width: number;
+        readonly height: number;
+        readonly mimeType: "image/webp";
+        readonly extension: "webp";
+      },
+      AppError
+    >
+  >;
+}
+
+/**
+ * Porta hexagonal de busca e ingestão segura de bancos de mídia royalty-free
+ * (Unsplash, Pexels e Pixabay — ADR-0008).
+ */
+export interface StockMediaProviderPort {
+  search(input: {
+    readonly query: string;
+    readonly provider: "ALL" | StockMediaProvider;
+    readonly kind: "photo" | "video" | "illustration";
+    readonly orientation: "all" | "landscape" | "portrait";
+    readonly page: number;
+    readonly apiKeys: Readonly<Partial<Record<StockMediaProvider, string>>>;
+  }): Promise<Result<{ readonly items: readonly StockMediaSearchResult[]; readonly demoMode: boolean }, AppError>>;
+
+  downloadVerifiedAsset(input: {
+    readonly downloadUrl: string;
+    readonly provider: StockMediaProvider;
+    readonly unsplashDownloadLocation?: string | null;
+    readonly unsplashApiKey?: string;
+  }): Promise<Result<Uint8Array, AppError>>;
+}
+
+export interface UpsertBlogPostRepoInput {
+  readonly id: string;
+  readonly discipline: ContentDiscipline;
+  readonly disciplineId?: string | null;
+  readonly status: ContentStatus;
+  readonly isFreeArea?: boolean;
+  readonly freeAccessGate?: AccessGate;
+  readonly categoryIds?: readonly string[];
+  readonly tagIds?: readonly string[];
+  readonly coverImagePath: string | null;
+  readonly readingMinutes: number;
+  readonly authorUserId: string;
+  readonly indexInTutor: boolean;
+  readonly ragTitle: string;
+  readonly ragMarkdown: string;
+  readonly ragLocale: SupportedLocale;
+  readonly pt?: {
+    readonly slug: string;
+    readonly title: string;
+    readonly excerpt: string;
+    readonly content: readonly EditorialBlock[];
+    readonly richContent?: Readonly<Record<string, unknown>> | null;
+    readonly seoTitle: string | null;
+    readonly seoDescription: string | null;
+  };
+  readonly it?: {
+    readonly slug: string;
+    readonly title: string;
+    readonly excerpt: string;
+    readonly content: readonly EditorialBlock[];
+    readonly richContent?: Readonly<Record<string, unknown>> | null;
+    readonly seoTitle: string | null;
+    readonly seoDescription: string | null;
+  };
+  readonly now: Date;
+}
+
+export interface UpsertFreeResourceRepoInput {
+  readonly id: string;
+  readonly discipline: ContentDiscipline;
+  readonly levelLabel: string;
+  readonly resourceType: FreeResourceType;
+  readonly accessGate: AccessGate;
+  readonly status: ContentStatus;
+  readonly coverImagePath: string | null;
+  readonly videoProvider: VideoProvider | null;
+  readonly videoExternalId: string | null;
+  readonly durationLabel: string | null;
+  readonly r2ObjectKey: string | null;
+  readonly downloadFileName: string | null;
+  readonly pt?: { readonly slug: string; readonly title: string; readonly summary: string };
+  readonly it?: { readonly slug: string; readonly title: string; readonly summary: string };
+  readonly now: Date;
+}
+
+export interface UpsertProductRepoInput {
+  readonly id: string;
+  readonly productType: ProductType;
+  readonly discipline: ProductDiscipline;
+  readonly level: LanguageLevel;
+  readonly cefrLevels: readonly CefrLevel[];
+  readonly commercialRuleId: string | null;
+  readonly priceCents: number;
+  readonly billingInterval: BillingInterval;
+  readonly maxInstallments: number;
+  readonly creditsGranted: number;
+  readonly includesAiTutor: boolean;
+  readonly status: ContentStatus;
+  readonly coverImagePath: string | null;
+  readonly slugPt: string;
+  readonly titlePt: string;
+  readonly subtitlePt: string;
+  readonly slugIt: string;
+  readonly titleIt: string;
+  readonly subtitleIt: string;
+  readonly workloadHours: number;
+  readonly certificateEnabled: boolean;
+  readonly now: Date;
+}
+
+export interface UpsertCommercialRuleRepoInput {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly acceptedPaymentMethods: readonly PaymentMethod[];
+  readonly maxInstallments: number;
+  readonly minInstallmentCents: number;
+  readonly pixDiscountPct: number;
+  readonly isDefault: boolean;
+  readonly isActive: boolean;
+  readonly now: Date;
+}
+
+export interface UpsertOfferCampaignRepoInput {
+  readonly id: string;
+  readonly name: string;
+  readonly badgePt: string | null;
+  readonly badgeIt: string | null;
+  readonly discountType: CouponDiscountType;
+  readonly discountValue: number;
+  readonly overrideCommercialRuleId: string | null;
+  readonly applicableProductIds: readonly string[] | null;
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+  readonly isActive: boolean;
+  readonly now: Date;
+}
+
+export interface AdminRepositoryPort {
+  getDashboardSnapshot(now: Date, includeFinance: boolean): Promise<AdminDashboardSnapshot>;
+
+  // Blog
+  listBlogPosts(includeDeleted?: boolean): Promise<readonly AdminBlogPostRecord[]>;
+  upsertBlogPost(input: UpsertBlogPostRepoInput): Promise<Result<AdminBlogPostRecord, AppError>>;
+  deleteBlogPost(postId: string, now?: Date): Promise<boolean>;
+  restoreBlogPost(postId: string, now: Date): Promise<boolean>;
+
+  // Área gratuita
+  listFreeResources(includeDeleted?: boolean): Promise<readonly AdminFreeResourceRecord[]>;
+  upsertFreeResource(input: UpsertFreeResourceRepoInput): Promise<Result<AdminFreeResourceRecord, AppError>>;
+  deleteFreeResource(resourceId: string, now?: Date): Promise<boolean>;
+  restoreFreeResource(resourceId: string, now: Date): Promise<boolean>;
+
+  // Biblioteca de mídia
+  listMediaAssets(limit?: number, includeDeleted?: boolean): Promise<readonly MediaAssetRecord[]>;
+  findMediaAssetById(assetId: string): Promise<MediaAssetRecord | null>;
+  createMediaAsset(input: {
+    readonly id: string;
+    readonly kind: MediaAssetKind;
+    readonly sourceProvider: MediaSourceProvider;
+    readonly externalId: string | null;
+    readonly r2ObjectKey: string;
+    readonly fileName: string;
+    readonly mimeType: string;
+    readonly fileSizeBytes: number;
+    readonly width: number | null;
+    readonly height: number | null;
+    readonly altPt: string;
+    readonly altIt: string | null;
+    readonly authorName: string | null;
+    readonly authorUrl: string | null;
+    readonly licenseLabel: string | null;
+    readonly uploadedByUserId: string;
+    readonly now: Date;
+  }): Promise<MediaAssetRecord>;
+  deleteMediaAsset(assetId: string, now?: Date): Promise<MediaAssetRecord | null>;
+  restoreMediaAsset(assetId: string): Promise<boolean>;
+
+  // Catálogo / Cursos / Aulas / Turmas
+  listProductsAndCourses(includeDeleted?: boolean): Promise<readonly AdminProductCourseSummary[]>;
+  upsertProductAndCourse(input: UpsertProductRepoInput): Promise<Result<string, AppError>>;
+  updateProductStatus(productId: string, status: ContentStatus, now: Date): Promise<boolean>;
+  deleteProductAndCourse(productId: string, now?: Date): Promise<Result<boolean, AppError>>;
+  restoreProductAndCourse(productId: string, now: Date): Promise<boolean>;
+  createModule(input: {
+    readonly id: string;
+    readonly courseId: string;
+    readonly titlePt: string;
+    readonly titleIt: string;
+    readonly position: number;
+    readonly now: Date;
+  }): Promise<Result<void, AppError>>;
+  upsertLesson(input: {
+    readonly id: string;
+    readonly moduleId: string;
+    readonly position: number;
+    readonly videoProvider: VideoProvider | null;
+    readonly videoExternalId: string | null;
+    readonly durationSeconds: number;
+    readonly isFreePreview: boolean;
+    readonly titlePt: string;
+    readonly titleIt: string;
+    readonly summaryPt: string;
+    readonly summaryIt: string;
+    readonly contentNotesPt: string;
+    readonly contentNotesIt: string;
+    readonly indexInTutor: boolean;
+    readonly now: Date;
+  }): Promise<Result<void, AppError>>;
+  upsertCohort(input: {
+    readonly id: string;
+    readonly productId: string;
+    readonly name: string;
+    readonly maxSeats: number;
+    readonly startsAt: Date;
+    readonly endsAt: Date;
+    readonly meetingProvider: "ZOOM" | "GOOGLE_MEET";
+    readonly meetingUrl: string | null;
+    readonly scheduleDescriptionPt: string;
+    readonly scheduleDescriptionIt: string;
+    readonly now: Date;
+  }): Promise<Result<AdminCohortSummary, AppError>>;
+
+  // Fila de correções & moderação
+  listSubmissionsQueue(locale: SupportedLocale): Promise<readonly AdminSubmissionQueueItem[]>;
+  listCommentsForModeration(locale: SupportedLocale): Promise<readonly AdminCommentModerationItem[]>;
+  moderateComment(input: {
+    readonly commentId: string;
+    readonly status: CommentModerationStatus;
+    readonly replyBody?: string | null;
+    readonly teacherUserId: string;
+    readonly replyId: string;
+    readonly now: Date;
+  }): Promise<Result<void, AppError>>;
+
+  // Condições Comerciais, Campanhas, Cupons, Alunos, Matrículas Manuais, Pedidos e Contatos
+  listCommercialRules(includeDeleted?: boolean): Promise<readonly AdminCommercialRuleRecord[]>;
+  upsertCommercialRule(
+    input: UpsertCommercialRuleRepoInput,
+  ): Promise<Result<AdminCommercialRuleRecord, AppError>>;
+  deleteCommercialRule(ruleId: string, now: Date): Promise<boolean>;
+  restoreCommercialRule(ruleId: string, now: Date): Promise<boolean>;
+
+  listOfferCampaigns(includeDeleted?: boolean): Promise<readonly AdminOfferCampaignRecord[]>;
+  upsertOfferCampaign(
+    input: UpsertOfferCampaignRepoInput,
+  ): Promise<Result<AdminOfferCampaignRecord, AppError>>;
+  setOfferCampaignActive(campaignId: string, isActive: boolean, now: Date): Promise<boolean>;
+  deleteOfferCampaign(campaignId: string, now: Date): Promise<boolean>;
+  restoreOfferCampaign(campaignId: string, now: Date): Promise<boolean>;
+
+  listCoupons(includeDeleted?: boolean): Promise<readonly AdminCouponRecord[]>;
+  createCoupon(input: {
+    readonly id: string;
+    readonly code: string;
+    readonly discountType: CouponDiscountType;
+    readonly discountValue: number;
+    readonly maxUses: number | null;
+    readonly validUntil: Date | null;
+    readonly stackableWithCampaign: boolean;
+    readonly now: Date;
+  }): Promise<Result<AdminCouponRecord, AppError>>;
+  updateCoupon?(input: {
+    readonly id: string;
+    readonly code: string;
+    readonly discountType: CouponDiscountType;
+    readonly discountValue: number;
+    readonly maxUses: number | null;
+    readonly validUntil: Date | null;
+    readonly stackableWithCampaign: boolean;
+  }): Promise<Result<AdminCouponRecord, AppError>>;
+  setCouponActive(couponId: string, isActive: boolean): Promise<boolean>;
+  deleteCoupon(couponId: string, now: Date): Promise<boolean>;
+  restoreCoupon(couponId: string, now: Date): Promise<boolean>;
+
+  listStudents(locale: SupportedLocale, search?: string): Promise<readonly AdminStudentRecord[]>;
+  listOrders(): Promise<readonly AdminOrderSummary[]>;
+  listContactMessages(): Promise<readonly AdminContactMessageRecord[]>;
+  grantManualEnrollment(input: {
+    readonly id: string;
+    readonly userId: string;
+    readonly productId: string;
+    readonly cohortId: string | null;
+    readonly grantCredits: number;
+    readonly adminUserId: string;
+    readonly now: Date;
+  }): Promise<Result<void, AppError>>;
+  updateEntitlementStatus(
+    entitlementId: string,
+    status: "ACTIVE" | "REVOKED",
+  ): Promise<boolean>;
+  updateUserRole(userId: string, role: UserRole): Promise<boolean>;
+
+  // Configurações & Auditoria
+  getSiteSettings(): Promise<PublicSiteSettings>;
+  saveSiteSettings(settings: PublicSiteSettings, adminUserId: string, now: Date): Promise<void>;
+  listAuditLogs(limit: number, actionFilter?: string): Promise<readonly AdminAuditLogRecord[]>;
+
+  // Chaves de mídia em integration_secrets
+  listMediaIntegrationSecrets(): Promise<readonly { readonly provider: string; readonly apiKeyEncrypted: string | null; readonly keyHint: string | null }[]>;
+  upsertMediaIntegrationSecret(input: {
+    readonly provider: StockMediaProvider;
+    readonly apiKeyEncrypted: string;
+    readonly keyHint: string;
+    readonly adminUserId: string;
+    readonly now: Date;
+  }): Promise<void>;
+  deleteMediaIntegrationSecret(provider: StockMediaProvider): Promise<void>;
+  appendAuditLog(entry: {
+    readonly id: string;
+    readonly actorUserId: string;
+    readonly action: string;
+    readonly resourceType: string;
+    readonly resourceId: string | null;
+    readonly metadataSafe: Readonly<Record<string, unknown>>;
+    readonly ipHash: string | null;
+  }): Promise<void>;
+
+  readonly mediaProviderListPlaceholder?: readonly MediaProviderKeyStatus[];
+}

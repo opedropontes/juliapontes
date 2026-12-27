@@ -1,13 +1,16 @@
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import {
   canTransitionOrder,
   mapAsaasEventToDirective,
 } from "@/domain/billing/order-state-machine";
+import { resolveEffectiveCommercialConditions } from "@/domain/billing/pricing";
 import type {
   CatalogProductDetail,
   CatalogProductSummary,
   CohortSummary,
+  CommercialRuleRecord,
   CouponRecord,
+  OfferCampaignRecord,
   OrderRecord,
   OrderStatus,
   ProductDiscipline,
@@ -23,14 +26,17 @@ import type {
   WebhookApplyResult,
 } from "@/domain/ports/billing.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { normalizeCefrLevels } from "@/domain/shared/soft-delete";
 import { generateUuidV7 } from "@/domain/shared/uuid";
 import { getDb } from "@/infrastructure/db/client";
 import {
   auditLogs,
   cohorts,
+  commercialRules,
   coupons,
   entitlements,
   lessonCreditLedger,
+  offerCampaigns,
   orderItems,
   orders,
   paymentWebhookEvents,
@@ -56,11 +62,48 @@ function mapCohort(row: typeof cohorts.$inferSelect, locale: SupportedLocale): C
   });
 }
 
+function mapCommercialRule(row: typeof commercialRules.$inferSelect): CommercialRuleRecord {
+  return Object.freeze({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    acceptedPaymentMethods: Object.freeze([...(row.acceptedPaymentMethodsJson ?? ["PIX", "CREDIT_CARD", "BOLETO"])]),
+    maxInstallments: row.maxInstallments,
+    minInstallmentCents: row.minInstallmentCents,
+    pixDiscountPct: row.pixDiscountPct,
+    isDefault: row.isDefault,
+    isActive: row.isActive,
+    deletedAt: row.deletedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  });
+}
+
+function mapOfferCampaign(row: typeof offerCampaigns.$inferSelect): OfferCampaignRecord {
+  return Object.freeze({
+    id: row.id,
+    name: row.name,
+    badgePt: row.badgePt,
+    badgeIt: row.badgeIt,
+    discountType: row.discountType,
+    discountValue: row.discountValue,
+    overrideCommercialRuleId: row.overrideCommercialRuleId,
+    applicableProductIds: row.applicableProductIds ? Object.freeze([...row.applicableProductIds]) : null,
+    startsAt: row.startsAt,
+    endsAt: row.endsAt,
+    isActive: row.isActive,
+    deletedAt: row.deletedAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  });
+}
+
 function mapOrder(row: typeof orders.$inferSelect): OrderRecord {
   return Object.freeze({
     id: row.id,
     userId: row.userId,
     couponId: row.couponId,
+    campaignId: row.campaignId,
     status: row.status,
     subtotalCents: row.subtotalCents,
     discountCents: row.discountCents,
@@ -90,24 +133,57 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
     return getDb(this.databaseUrl).db;
   }
 
+  async listActiveCommercialRules(): Promise<readonly CommercialRuleRecord[]> {
+    const rows = await this.db()
+      .select()
+      .from(commercialRules)
+      .where(and(eq(commercialRules.isActive, true), isNull(commercialRules.deletedAt)))
+      .orderBy(desc(commercialRules.isDefault), asc(commercialRules.name));
+    return Object.freeze(rows.map(mapCommercialRule));
+  }
+
+  async listActiveOfferCampaigns(now: Date): Promise<readonly OfferCampaignRecord[]> {
+    const rows = await this.db()
+      .select()
+      .from(offerCampaigns)
+      .where(
+        and(
+          eq(offerCampaigns.isActive, true),
+          isNull(offerCampaigns.deletedAt),
+          lte(offerCampaigns.startsAt, now),
+          gte(offerCampaigns.endsAt, now),
+        ),
+      )
+      .orderBy(asc(offerCampaigns.endsAt));
+    return Object.freeze(rows.map(mapOfferCampaign));
+  }
+
   async listPublishedProducts(input: {
     readonly locale: SupportedLocale;
     readonly productType?: ProductType;
     readonly discipline?: ProductDiscipline;
   }): Promise<readonly CatalogProductSummary[]> {
-    const conditions = [eq(products.status, "PUBLISHED")];
+    const conditions = [eq(products.status, "PUBLISHED"), isNull(products.deletedAt)];
     if (input.productType) conditions.push(eq(products.productType, input.productType));
     if (input.discipline) conditions.push(eq(products.discipline, input.discipline));
 
-    const productRows = await this.db()
-      .select()
-      .from(products)
-      .where(and(...conditions))
-      .orderBy(asc(products.position), asc(products.createdAt));
+    const now = new Date();
+    const [productRows, activeRules, activeCampaigns] = await Promise.all([
+      this.db()
+        .select()
+        .from(products)
+        .where(and(...conditions))
+        .orderBy(asc(products.position), asc(products.createdAt)),
+      this.listActiveCommercialRules(),
+      this.listActiveOfferCampaigns(now),
+    ]);
 
     if (productRows.length === 0) {
       return [];
     }
+
+    const rulesById = new Map(activeRules.map((r) => [r.id, r]));
+    const defaultRule = activeRules.find((r) => r.isDefault) ?? null;
 
     const ids = productRows.map((p) => p.id);
     const [translations, cohortRows] = await Promise.all([
@@ -144,16 +220,39 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
       );
       if (!selected) continue;
 
+      const resolved = resolveEffectiveCommercialConditions({
+        productId: p.id,
+        unitPriceCents: p.priceCents,
+        fallbackMaxInstallments: p.maxInstallments,
+        productRule: p.commercialRuleId ? rulesById.get(p.commercialRuleId) ?? null : null,
+        defaultRule,
+        allRulesById: rulesById,
+        activeCampaigns,
+        locale: input.locale,
+        now,
+      });
+
+      const cefrLevels =
+        p.cefrLevelsJson && p.cefrLevelsJson.length > 0
+          ? normalizeCefrLevels(p.cefrLevelsJson)
+          : p.level !== "ALL"
+            ? normalizeCefrLevels([p.level])
+            : [];
+
       result.push(
         Object.freeze({
           id: p.id,
           productType: p.productType,
           discipline: p.discipline,
           level: p.level,
+          cefrLevels,
+          commercialRuleId: p.commercialRuleId,
+          effectiveConditions: resolved.conditions,
+          activeCampaign: resolved.campaignSummary,
           priceCents: p.priceCents,
           currency: p.currency,
           billingInterval: p.billingInterval,
-          maxInstallments: p.maxInstallments,
+          maxInstallments: resolved.conditions.maxInstallments,
           creditsGranted: p.creditsGranted,
           includesAiTutor: p.includesAiTutor,
           coverImagePath: p.coverImagePath,
@@ -174,7 +273,8 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
     productRow: typeof products.$inferSelect,
     locale: SupportedLocale,
   ): Promise<CatalogProductDetail | null> {
-    const [allTranslations, cohortRows] = await Promise.all([
+    const now = new Date();
+    const [allTranslations, cohortRows, activeRules, activeCampaigns] = await Promise.all([
       this.db()
         .select()
         .from(productTranslations)
@@ -184,10 +284,35 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
         .from(cohorts)
         .where(eq(cohorts.productId, productRow.id))
         .orderBy(asc(cohorts.startsAt)),
+      this.listActiveCommercialRules(),
+      this.listActiveOfferCampaigns(now),
     ]);
 
     const selected = selectTranslationWithFallback(allTranslations, locale);
     if (!selected) return null;
+
+    const rulesById = new Map(activeRules.map((r) => [r.id, r]));
+    const defaultRule = activeRules.find((r) => r.isDefault) ?? null;
+    const resolved = resolveEffectiveCommercialConditions({
+      productId: productRow.id,
+      unitPriceCents: productRow.priceCents,
+      fallbackMaxInstallments: productRow.maxInstallments,
+      productRule: productRow.commercialRuleId
+        ? rulesById.get(productRow.commercialRuleId) ?? null
+        : null,
+      defaultRule,
+      allRulesById: rulesById,
+      activeCampaigns,
+      locale,
+      now,
+    });
+
+    const cefrLevels =
+      productRow.cefrLevelsJson && productRow.cefrLevelsJson.length > 0
+        ? normalizeCefrLevels(productRow.cefrLevelsJson)
+        : productRow.level !== "ALL"
+          ? normalizeCefrLevels([productRow.level])
+          : [];
 
     const alternateSlugs: Partial<Record<SupportedLocale, string>> = {};
     for (const tr of allTranslations) {
@@ -199,10 +324,14 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
       productType: productRow.productType,
       discipline: productRow.discipline,
       level: productRow.level,
+      cefrLevels,
+      commercialRuleId: productRow.commercialRuleId,
+      effectiveConditions: resolved.conditions,
+      activeCampaign: resolved.campaignSummary,
       priceCents: productRow.priceCents,
       currency: productRow.currency,
       billingInterval: productRow.billingInterval,
-      maxInstallments: productRow.maxInstallments,
+      maxInstallments: resolved.conditions.maxInstallments,
       creditsGranted: productRow.creditsGranted,
       includesAiTutor: productRow.includesAiTutor,
       coverImagePath: productRow.coverImagePath,
@@ -226,7 +355,13 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
       .select({ product: products, translation: productTranslations })
       .from(productTranslations)
       .innerJoin(products, eq(productTranslations.productId, products.id))
-      .where(and(eq(productTranslations.slug, slug), eq(products.status, "PUBLISHED")))
+      .where(
+        and(
+          eq(productTranslations.slug, slug),
+          eq(products.status, "PUBLISHED"),
+          isNull(products.deletedAt),
+        ),
+      )
       .limit(2);
 
     const first = matched.find((r) => r.translation.locale === locale) ?? matched[0];
@@ -242,7 +377,13 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
     const rows = await this.db()
       .select()
       .from(products)
-      .where(and(eq(products.id, productId), eq(products.status, "PUBLISHED")))
+      .where(
+        and(
+          eq(products.id, productId),
+          eq(products.status, "PUBLISHED"),
+          isNull(products.deletedAt),
+        ),
+      )
       .limit(1);
 
     return rows[0] ? this.hydrateProductDetail(rows[0], locale) : null;
@@ -252,7 +393,7 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
     const rows = await this.db()
       .select()
       .from(coupons)
-      .where(eq(coupons.code, normalizedCode))
+      .where(and(eq(coupons.code, normalizedCode), isNull(coupons.deletedAt)))
       .limit(1);
     return rows[0] ? Object.freeze(rows[0]) : null;
   }
@@ -353,6 +494,7 @@ export class PgCatalogBillingRepository implements CatalogBillingRepositoryPort 
           id: input.orderId,
           userId: input.userId,
           couponId: input.couponId,
+          campaignId: input.campaignId ?? null,
           status: "PENDING",
           subtotalCents: input.subtotalCents,
           discountCents: input.discountCents,

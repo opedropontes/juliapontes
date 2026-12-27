@@ -58,11 +58,18 @@ export default async function CheckoutPage({
     redirect(`/${resolvedLocale}/cursos`);
   }
 
+  const productSummary = await billingRes.data.catalogBillingService.getProductById(
+    productId,
+    resolvedLocale,
+  );
+  const initialPaymentMethod =
+    productSummary?.effectiveConditions?.acceptedPaymentMethods[0] ?? "PIX";
+
   const previewRes = await billingRes.data.catalogBillingService.previewCheckout(
     {
       productId,
       cohortId,
-      paymentMethod: "PIX",
+      paymentMethod: initialPaymentMethod,
       installments: 1,
     },
     resolvedLocale,

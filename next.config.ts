@@ -53,7 +53,7 @@ const securityHeaders = [
       "font-src 'self'",
       "style-src 'self' 'unsafe-inline'",
       `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${isDev ? " 'unsafe-eval'" : ""}`,
-      "frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com",
+      "frame-src https://www.youtube-nocookie.com https://open.spotify.com https://w.soundcloud.com https://widget.deezer.com https://challenges.cloudflare.com",
       `connect-src 'self' https://challenges.cloudflare.com${isDev ? " ws: wss:" : ""}`,
     ].join("; "),
   },

@@ -2,7 +2,12 @@ import type { SupportedLocale } from "@/domain/identity/types";
 
 export type ContentDiscipline = "ITALIAN" | "PORTUGUESE" | "CULTURE";
 export type ContentStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
-export type FreeResourceType = "VIDEO_LESSON" | "PDF_GUIDE" | "AUDIO" | "EXERCISE_SHEET";
+export type FreeResourceType =
+  | "VIDEO_LESSON"
+  | "PDF_GUIDE"
+  | "AUDIO"
+  | "EXERCISE_SHEET"
+  | "EXTERNAL_LINK";
 export type AccessGate = "PUBLIC" | "FREE_ACCOUNT";
 export type VideoProvider = "YOUTUBE" | "BUNNY_STREAM" | "CLOUDFLARE_STREAM";
 
@@ -44,6 +49,15 @@ export type EditorialBlock =
         readonly right: string;
         readonly note?: string;
       }[];
+    }
+  | {
+      readonly type: "media";
+      readonly assetId?: string;
+      readonly src: string;
+      readonly kind: "IMAGE" | "VIDEO_CLIP";
+      readonly alt: string;
+      readonly caption?: string;
+      readonly credit?: string;
     };
 
 export interface BlogPostTranslationRecord {
@@ -71,6 +85,7 @@ export interface BlogPostSummary {
 
 export interface BlogPostDetail extends BlogPostSummary {
   readonly content: readonly EditorialBlock[];
+  readonly richContent?: Readonly<Record<string, unknown>> | null;
   readonly seoTitle: string | null;
   readonly seoDescription: string | null;
   readonly alternateSlugs: Readonly<Partial<Record<SupportedLocale, string>>>;

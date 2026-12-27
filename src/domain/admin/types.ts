@@ -1,0 +1,348 @@
+import type {
+  BillingInterval,
+  CouponDiscountType,
+  LanguageLevel,
+  OrderStatus,
+  PaymentMethod,
+  ProductDiscipline,
+  ProductType,
+} from "@/domain/catalog/types";
+import type { CefrLevel } from "@/domain/taxonomy/types";
+import type {
+  AccessGate,
+  ContentDiscipline,
+  ContentStatus,
+  EditorialBlock,
+  FreeResourceType,
+  PublicSiteSettings,
+  VideoProvider,
+} from "@/domain/content/types";
+import type { SupportedLocale, UserRole } from "@/domain/identity/types";
+import type { AssignmentSubmissionStatus } from "@/domain/lms/types";
+
+export type MediaAssetKind = "IMAGE" | "VIDEO_CLIP" | "AUDIO_CLIP" | "DOCUMENT";
+export type MediaSourceProvider = "UPLOAD" | "UNSPLASH" | "PEXELS" | "PIXABAY";
+export type StockMediaProvider = "UNSPLASH" | "PEXELS" | "PIXABAY";
+export type CommentModerationStatus = "VISIBLE" | "HIDDEN" | "FLAGGED";
+
+export interface MediaAssetRecord {
+  readonly id: string;
+  readonly kind: MediaAssetKind;
+  readonly sourceProvider: MediaSourceProvider;
+  readonly externalId: string | null;
+  readonly r2ObjectKey: string;
+  readonly publicUrl: string;
+  readonly fileName: string;
+  readonly mimeType: string;
+  readonly fileSizeBytes: number;
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly altPt: string;
+  readonly altIt: string | null;
+  readonly authorName: string | null;
+  readonly authorUrl: string | null;
+  readonly licenseLabel: string | null;
+  readonly createdAt: string;
+  readonly deletedAt?: string | null;
+}
+
+export interface StockMediaSearchResult {
+  readonly provider: StockMediaProvider;
+  readonly externalId: string;
+  readonly kind: "IMAGE" | "VIDEO_CLIP";
+  readonly previewUrl: string;
+  readonly downloadUrl: string;
+  readonly width: number;
+  readonly height: number;
+  readonly altSuggestion: string;
+  readonly authorName: string;
+  readonly authorUrl: string | null;
+  readonly licenseLabel: string;
+  readonly unsplashDownloadLocation?: string | null;
+}
+
+export interface AdminBlogPostRecord {
+  readonly id: string;
+  readonly discipline: ContentDiscipline;
+  readonly disciplineId?: string | null;
+  readonly status: ContentStatus;
+  readonly isFreeArea?: boolean;
+  readonly freeAccessGate?: AccessGate;
+  readonly coverImagePath: string | null;
+  readonly readingMinutes: number;
+  readonly publishedAt: string | null;
+  readonly updatedAt: string;
+  readonly deletedAt?: string | null;
+  readonly indexInTutor: boolean;
+  readonly categoryIds?: readonly string[];
+  readonly tagIds?: readonly string[];
+  readonly translations: {
+    readonly pt?: {
+      readonly slug: string;
+      readonly title: string;
+      readonly excerpt: string;
+      readonly content: readonly EditorialBlock[];
+      readonly richContent?: Readonly<Record<string, unknown>> | null;
+      readonly seoTitle: string | null;
+      readonly seoDescription: string | null;
+    };
+    readonly it?: {
+      readonly slug: string;
+      readonly title: string;
+      readonly excerpt: string;
+      readonly content: readonly EditorialBlock[];
+      readonly richContent?: Readonly<Record<string, unknown>> | null;
+      readonly seoTitle: string | null;
+      readonly seoDescription: string | null;
+    };
+  };
+}
+
+export interface AdminFreeResourceRecord {
+  readonly id: string;
+  readonly discipline: ContentDiscipline;
+  readonly levelLabel: string;
+  readonly resourceType: FreeResourceType;
+  readonly accessGate: AccessGate;
+  readonly status: ContentStatus;
+  readonly coverImagePath: string | null;
+  readonly videoProvider: VideoProvider | null;
+  readonly videoExternalId: string | null;
+  readonly durationLabel: string | null;
+  readonly r2ObjectKey: string | null;
+  readonly downloadFileName: string | null;
+  readonly downloadCount: number;
+  readonly deletedAt?: string | null;
+  readonly translations: {
+    readonly pt?: { readonly slug: string; readonly title: string; readonly summary: string };
+    readonly it?: { readonly slug: string; readonly title: string; readonly summary: string };
+  };
+}
+
+export interface AdminLessonSummary {
+  readonly id: string;
+  readonly moduleId: string;
+  readonly position: number;
+  readonly videoProvider: VideoProvider | null;
+  readonly videoExternalId: string | null;
+  readonly durationSeconds: number;
+  readonly isFreePreview: boolean;
+  readonly titlePt: string;
+  readonly titleIt: string;
+  readonly summaryPt: string;
+  readonly summaryIt: string;
+  readonly contentNotesPt: string;
+  readonly contentNotesIt: string;
+  readonly indexInTutor: boolean;
+}
+
+export interface AdminModuleSummary {
+  readonly id: string;
+  readonly courseId: string;
+  readonly position: number;
+  readonly titlePt: string;
+  readonly titleIt: string;
+  readonly lessons: readonly AdminLessonSummary[];
+}
+
+export interface AdminCohortSummary {
+  readonly id: string;
+  readonly productId: string;
+  readonly name: string;
+  readonly maxSeats: number;
+  readonly enrolledCount: number;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly meetingProvider: "ZOOM" | "GOOGLE_MEET";
+  readonly meetingUrl: string | null;
+  readonly scheduleDescriptionPt: string;
+  readonly scheduleDescriptionIt: string;
+}
+
+export interface AdminCommercialRuleRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly acceptedPaymentMethods: readonly PaymentMethod[];
+  readonly maxInstallments: number;
+  readonly minInstallmentCents: number;
+  readonly pixDiscountPct: number;
+  readonly isDefault: boolean;
+  readonly isActive: boolean;
+  readonly linkedProductsCount: number;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly deletedAt?: string | null;
+}
+
+export interface AdminOfferCampaignRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly badgePt: string | null;
+  readonly badgeIt: string | null;
+  readonly discountType: CouponDiscountType;
+  readonly discountValue: number;
+  readonly overrideCommercialRuleId: string | null;
+  readonly applicableProductIds: readonly string[] | null;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly deletedAt?: string | null;
+}
+
+export interface AdminProductCourseSummary {
+  readonly id: string;
+  readonly productType: ProductType;
+  readonly discipline: ProductDiscipline;
+  readonly level: LanguageLevel;
+  readonly cefrLevels: readonly CefrLevel[];
+  readonly commercialRuleId: string | null;
+  readonly priceCents: number;
+  readonly billingInterval: BillingInterval;
+  readonly maxInstallments: number;
+  readonly creditsGranted: number;
+  readonly includesAiTutor: boolean;
+  readonly status: ContentStatus;
+  readonly coverImagePath: string | null;
+  readonly slugPt: string;
+  readonly titlePt: string;
+  readonly subtitlePt: string;
+  readonly slugIt: string;
+  readonly titleIt: string;
+  readonly subtitleIt: string;
+  readonly courseId: string | null;
+  readonly workloadHours: number;
+  readonly certificateEnabled: boolean;
+  readonly modules: readonly AdminModuleSummary[];
+  readonly cohorts: readonly AdminCohortSummary[];
+  readonly deletedAt?: string | null;
+}
+
+export interface AdminSubmissionQueueItem {
+  readonly id: string;
+  readonly assignmentId: string;
+  readonly assignmentTitle: string;
+  readonly courseTitle: string;
+  readonly studentName: string;
+  readonly studentEmail: string;
+  readonly submissionText: string | null;
+  readonly attachmentFileName: string | null;
+  readonly status: AssignmentSubmissionStatus;
+  readonly teacherFeedbackText: string | null;
+  readonly grade: string | null;
+  readonly submittedAt: string;
+  readonly gradedAt: string | null;
+}
+
+export interface AdminCommentModerationItem {
+  readonly id: string;
+  readonly lessonId: string;
+  readonly lessonTitle: string;
+  readonly courseTitle: string;
+  readonly authorName: string;
+  readonly authorRole: UserRole;
+  readonly body: string;
+  readonly status: CommentModerationStatus;
+  readonly answeredByTeacherAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface AdminCouponRecord {
+  readonly id: string;
+  readonly code: string;
+  readonly discountType: CouponDiscountType;
+  readonly discountValue: number;
+  readonly maxUses: number | null;
+  readonly currentUses: number;
+  readonly validUntil: string | null;
+  readonly stackableWithCampaign: boolean;
+  readonly isActive: boolean;
+  readonly createdAt: string;
+  readonly deletedAt?: string | null;
+}
+
+export interface AdminStudentRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly role: UserRole;
+  readonly preferredLocale: SupportedLocale;
+  readonly creditBalance: number;
+  readonly activeEntitlements: readonly {
+    readonly id: string;
+    readonly productId: string;
+    readonly productTitle: string;
+    readonly sourceType: "ORDER" | "SUBSCRIPTION" | "MANUAL_GRANT";
+    readonly status: "ACTIVE" | "REVOKED" | "EXPIRED";
+  }[];
+  readonly createdAt: string;
+}
+
+export interface AdminOrderSummary {
+  readonly id: string;
+  readonly studentName: string;
+  readonly studentEmail: string;
+  readonly productTitles: string;
+  readonly status: OrderStatus;
+  readonly totalCents: number;
+  readonly paymentMethod: string;
+  readonly createdAt: string;
+}
+
+export interface AdminContactMessageRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly locale: SupportedLocale;
+  readonly subject: string;
+  readonly message: string;
+  readonly createdAt: string;
+}
+
+export interface AdminAuditLogRecord {
+  readonly id: string;
+  readonly actorEmail: string | null;
+  readonly action: string;
+  readonly resourceType: string;
+  readonly resourceId: string | null;
+  readonly metadataSafe: Readonly<Record<string, unknown>>;
+  readonly createdAt: string;
+}
+
+export interface AdminUpcomingBookingItem {
+  readonly id: string;
+  readonly studentName: string;
+  readonly discipline: ProductDiscipline;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly meetingJoinUrl: string | null;
+}
+
+export interface AdminDashboardSnapshot {
+  readonly revenueMonthCents: number;
+  readonly paidOrdersMonthCount: number;
+  readonly activeStudentsCount: number;
+  readonly pendingSubmissionsCount: number;
+  readonly flaggedCommentsCount: number;
+  readonly upcomingBookingsCount: number;
+  readonly upcomingBookings: readonly AdminUpcomingBookingItem[];
+  readonly publishedPostsCount: number;
+  readonly freeResourcesCount: number;
+  readonly mediaAssetsCount: number;
+  readonly contactMessagesCount: number;
+  readonly recentAuditLogs: readonly AdminAuditLogRecord[];
+}
+
+export interface AdminSiteSettingsView extends PublicSiteSettings {
+  readonly resendConfigured: boolean;
+}
+
+export interface MediaProviderKeyStatus {
+  readonly provider: StockMediaProvider;
+  readonly displayName: string;
+  readonly configured: boolean;
+  readonly source: "DATABASE" | "ENV" | "NONE";
+  readonly keyHint: string | null;
+}

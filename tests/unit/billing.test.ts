@@ -8,10 +8,20 @@ import {
 } from "@/domain/billing/order-state-machine";
 import {
   calculateOrderPricing,
+  computeMaxInstallmentsForPrice,
   formatBrlCents,
+  formatCentsForBrlInput,
   normalizeCouponCode,
+  parseBrlReaisToCents,
+  resolveEffectiveCommercialConditions,
 } from "@/domain/billing/pricing";
-import type { CatalogProductDetail, CouponRecord, OrderRecord } from "@/domain/catalog/types";
+import type {
+  CatalogProductDetail,
+  CommercialRuleRecord,
+  CouponRecord,
+  OfferCampaignRecord,
+  OrderRecord,
+} from "@/domain/catalog/types";
 import type { AuthenticatedActor } from "@/domain/identity/types";
 import type {
   CatalogBillingRepositoryPort,
@@ -40,6 +50,8 @@ const SAMPLE_PRODUCT: CatalogProductDetail = {
   productType: "RECORDED_COURSE",
   discipline: "ITALIAN",
   level: "A1",
+  cefrLevels: ["A1"],
+  commercialRuleId: null,
   priceCents: 49_700,
   currency: "BRL",
   billingInterval: "ONE_TIME",
@@ -343,5 +355,154 @@ describe("CatalogBillingService — rollback em falha de gateway e reconciliaç�
         eventType: "PAYMENT_CONFIRMED",
       }),
     );
+  });
+
+  it("converte valores em reais para centavos inteiros exatos sem erro de ponto flutuante", () => {
+    expect(parseBrlReaisToCents("297")).toBe(29_700);
+    expect(parseBrlReaisToCents("297,00")).toBe(29_700);
+    expect(parseBrlReaisToCents("297,5")).toBe(29_750);
+    expect(parseBrlReaisToCents("19.99")).toBe(1_999);
+    expect(parseBrlReaisToCents("1.297,50")).toBe(129_750);
+    expect(parseBrlReaisToCents("1.200")).toBe(120_000);
+    expect(parseBrlReaisToCents("R$ 49,90")).toBe(4_990);
+    expect(parseBrlReaisToCents("0,00")).toBe(0);
+
+    expect(parseBrlReaisToCents("")).toBeNull();
+    expect(parseBrlReaisToCents("-10,00")).toBeNull();
+    expect(parseBrlReaisToCents("10,123")).toBeNull();
+    expect(parseBrlReaisToCents("abc")).toBeNull();
+
+    expect(formatCentsForBrlInput(29_700)).toBe("297,00");
+    expect(formatCentsForBrlInput(1_999)).toBe("19,99");
+    expect(formatCentsForBrlInput(0)).toBe("0,00");
+  });
+
+  it("aplica condições comerciais, parcela mínima, desconto Pix e precedência campanha vs cupom", () => {
+    const defaultRule: CommercialRuleRecord = {
+      id: "01950600-0000-7000-8000-000000000001",
+      name: "Condição Padrão",
+      description: null,
+      acceptedPaymentMethods: ["PIX", "CREDIT_CARD"],
+      maxInstallments: 6,
+      minInstallmentCents: 5_000,
+      pixDiscountPct: 5,
+      isDefault: true,
+      isActive: true,
+      deletedAt: null,
+      createdAt: BASE_NOW,
+      updatedAt: BASE_NOW,
+    };
+
+    const promoRule: CommercialRuleRecord = {
+      ...defaultRule,
+      id: "01950600-0000-7000-8000-000000000002",
+      name: "Black Friday 12x",
+      maxInstallments: 12,
+      minInstallmentCents: 3_000,
+      pixDiscountPct: 10,
+      isDefault: false,
+    };
+
+    const activeCampaign: OfferCampaignRecord = {
+      id: "01950700-0000-7000-8000-000000000001",
+      name: "Lançamento A1",
+      badgePt: "Oferta de lançamento",
+      badgeIt: "Offerta lancio",
+      discountType: "PERCENTAGE",
+      discountValue: 20,
+      overrideCommercialRuleId: promoRule.id,
+      applicableProductIds: [SAMPLE_PRODUCT.id],
+      startsAt: new Date("2026-12-01T00:00:00.000Z"),
+      endsAt: new Date("2027-01-01T00:00:00.000Z"),
+      isActive: true,
+      deletedAt: null,
+      createdAt: BASE_NOW,
+      updatedAt: BASE_NOW,
+    };
+
+    // Parcela mínima limita parcelamento (R$ 120,00 com parcela mínima R$ 50,00 => máx 2x)
+    expect(computeMaxInstallmentsForPrice(12_000, 6, 5_000)).toBe(2);
+    expect(computeMaxInstallmentsForPrice(2_000, 6, 5_000)).toBe(1);
+
+    const resolved = resolveEffectiveCommercialConditions({
+      productId: SAMPLE_PRODUCT.id,
+      unitPriceCents: 10_000,
+      fallbackMaxInstallments: 1,
+      productRule: null,
+      defaultRule,
+      allRulesById: new Map([
+        [defaultRule.id, defaultRule],
+        [promoRule.id, promoRule],
+      ]),
+      activeCampaigns: [activeCampaign],
+      locale: "pt",
+      now: BASE_NOW,
+    });
+
+    expect(resolved.conditions.overriddenByCampaign).toBe(true);
+    expect(resolved.conditions.pixDiscountPct).toBe(10);
+    expect(resolved.campaignSummary?.promotionalPriceCents).toBe(8_000);
+
+    // 1) Não acumulável: campanha (20% = 2000) vence cupom (10% = 1000) + Pix 10% sobre 8000 = 800 => total 7200
+    const nonStackable = calculateOrderPricing({
+      unitPriceCents: 10_000,
+      productId: SAMPLE_PRODUCT.id,
+      billingInterval: "ONE_TIME",
+      maxInstallments: 12,
+      paymentMethod: "PIX",
+      requestedInstallments: 1,
+      coupon: { ...SAMPLE_COUPON, stackableWithCampaign: false },
+      commercialRule: resolved.conditions,
+      campaign: resolved.campaign,
+      now: BASE_NOW,
+    });
+    expect(nonStackable.ok).toBe(true);
+    if (nonStackable.ok) {
+      expect(nonStackable.data.campaignDiscountCents).toBe(2_000);
+      expect(nonStackable.data.couponDiscountCents).toBe(0);
+      expect(nonStackable.data.couponCode).toBeNull();
+      expect(nonStackable.data.pixDiscountCents).toBe(800);
+      expect(nonStackable.data.totalCents).toBe(7_200);
+    }
+
+    // 2) Acumulável: campanha 20% (2000 -> 8000), depois cupom 10% sobre 8000 (800 -> 7200), depois Pix 10% (720 -> 6480)
+    const stackable = calculateOrderPricing({
+      unitPriceCents: 10_000,
+      productId: SAMPLE_PRODUCT.id,
+      billingInterval: "ONE_TIME",
+      maxInstallments: 12,
+      paymentMethod: "PIX",
+      requestedInstallments: 1,
+      coupon: { ...SAMPLE_COUPON, stackableWithCampaign: true },
+      commercialRule: resolved.conditions,
+      campaign: resolved.campaign,
+      now: BASE_NOW,
+    });
+    expect(stackable.ok).toBe(true);
+    if (stackable.ok) {
+      expect(stackable.data.campaignDiscountCents).toBe(2_000);
+      expect(stackable.data.couponDiscountCents).toBe(800);
+      expect(stackable.data.pixDiscountCents).toBe(720);
+      expect(stackable.data.totalCents).toBe(6_480);
+    }
+
+    // 3) Método não aceito pela condição comercial (BOLETO bloqueado => 422)
+    const blockedMethod = calculateOrderPricing({
+      unitPriceCents: 10_000,
+      productId: SAMPLE_PRODUCT.id,
+      billingInterval: "ONE_TIME",
+      maxInstallments: 6,
+      paymentMethod: "BOLETO",
+      requestedInstallments: 1,
+      coupon: null,
+      commercialRule: resolved.conditions,
+      campaign: null,
+      now: BASE_NOW,
+    });
+    expect(blockedMethod.ok).toBe(false);
+    if (!blockedMethod.ok) {
+      expect(blockedMethod.error.httpStatus).toBe(422);
+      expect(blockedMethod.error.messageKey).toBe("billing.errors.paymentMethodNotAllowed");
+    }
   });
 });

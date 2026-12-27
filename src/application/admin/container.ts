@@ -1,0 +1,51 @@
+import { AdminService } from "@/application/admin/admin.service";
+import { parseEnv, resolveCryptoSecrets } from "@/application/env";
+import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { PgAdminRepository } from "@/infrastructure/admin/pg-admin.repository";
+import { SharpImageOptimizerAdapter } from "@/infrastructure/media/sharp-image-optimizer.adapter";
+import { StockMediaHttpAdapter } from "@/infrastructure/media/stock-media.adapter";
+import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
+import { CloudflareR2StorageAdapter } from "@/infrastructure/storage/r2-storage.adapter";
+
+export interface AdminContainer {
+  readonly adminService: AdminService;
+}
+
+export function createAdminContainer(): Result<AdminContainer, AppError> {
+  const envRes = parseEnv(process.env);
+  if (!envRes.ok) return envRes;
+
+  const env = envRes.data;
+  if (!env.DATABASE_URL) {
+    return err(createAppError("INTERNAL_ERROR", 500, "errors.invalidEnv"));
+  }
+
+  const secretsRes = resolveCryptoSecrets(env);
+  if (!secretsRes.ok) return secretsRes;
+
+  const isProductionHttps =
+    env.NODE_ENV === "production" && env.APP_URL.startsWith("https://");
+
+  const adminService = new AdminService({
+    repo: new PgAdminRepository(env.DATABASE_URL),
+    storage: new CloudflareR2StorageAdapter({
+      accountId: env.R2_ACCOUNT_ID,
+      accessKeyId: env.R2_ACCESS_KEY_ID,
+      secretAccessKey: env.R2_SECRET_ACCESS_KEY,
+      bucket: env.R2_ASSETS_BUCKET,
+      isProductionHttps,
+    }),
+    optimizer: new SharpImageOptimizerAdapter(),
+    stockMedia: new StockMediaHttpAdapter(isProductionHttps),
+    cipher: new AesSecretCipherAdapter(secretsRes.data),
+    clock: { now: () => new Date() },
+    envMediaKeys: {
+      UNSPLASH: env.UNSPLASH_ACCESS_KEY,
+      PEXELS: env.PEXELS_API_KEY,
+      PIXABAY: env.PIXABAY_API_KEY,
+    },
+    resendConfigured: Boolean(env.RESEND_API_KEY),
+  });
+
+  return ok({ adminService });
+}

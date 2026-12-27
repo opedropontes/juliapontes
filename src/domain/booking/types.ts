@@ -40,6 +40,7 @@ export interface AvailabilityRuleRecord {
   readonly isActive: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+  readonly deletedAt?: Date | null;
 }
 
 export interface AvailabilityBlockRecord {
@@ -49,6 +50,7 @@ export interface AvailabilityBlockRecord {
   readonly reason: string;
   readonly createdByUserId: string | null;
   readonly createdAt: Date;
+  readonly deletedAt?: Date | null;
 }
 
 export interface BusyInterval {

@@ -392,14 +392,15 @@ export class BookingService {
 
   async getAdminScheduleOverview(
     actor: AuthenticatedActor | null,
+    includeDeleted = false,
   ): Promise<Result<AdminScheduleOverview, AppError>> {
     const auth = assertPermission(actor, "booking:manage_schedule");
     if (!auth.ok) return auth;
 
     const [policy, rules, blocks, bookings, outboxSummary] = await Promise.all([
       this.deps.repo.getBookingPolicy(this.deps.defaultPolicy),
-      this.deps.repo.listAvailabilityRules(false),
-      this.deps.repo.listUpcomingAvailabilityBlocks(30),
+      this.deps.repo.listAvailabilityRules(false, includeDeleted),
+      this.deps.repo.listUpcomingAvailabilityBlocks(40, includeDeleted),
       this.deps.repo.listAdminBookings(50),
       this.deps.repo.getOutboxQueueSummary(),
     ]);
@@ -479,6 +480,35 @@ export class BookingService {
     return ok(undefined);
   }
 
+  async restoreAvailabilityRule(
+    actor: AuthenticatedActor | null,
+    ruleId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "booking:manage_schedule");
+    if (!auth.ok) return auth;
+
+    if (!this.deps.repo.restoreAvailabilityRule) {
+      return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
+    }
+    const restored = await this.deps.repo.restoreAvailabilityRule(ruleId);
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "booking.errors.ruleNotFound"));
+    }
+
+    await this.deps.repo.appendAuditLog({
+      id: generateUuidV7(),
+      actorUserId: auth.data.user.id,
+      action: "BOOKING_RULE_RESTORED",
+      resourceType: "availability_rule",
+      resourceId: ruleId,
+      metadataSafe: {},
+      ipHash: reqCtx ? this.deps.cipher.hmacHex(reqCtx.clientIp) : null,
+    });
+
+    return ok(undefined);
+  }
+
   async addAvailabilityBlock(
     actor: AuthenticatedActor | null,
     input: CreateAvailabilityBlockInput,
@@ -528,6 +558,35 @@ export class BookingService {
       id: generateUuidV7(),
       actorUserId: auth.data.user.id,
       action: "BOOKING_BLOCK_DELETED",
+      resourceType: "availability_block",
+      resourceId: blockId,
+      metadataSafe: {},
+      ipHash: reqCtx ? this.deps.cipher.hmacHex(reqCtx.clientIp) : null,
+    });
+
+    return ok(undefined);
+  }
+
+  async restoreAvailabilityBlock(
+    actor: AuthenticatedActor | null,
+    blockId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "booking:manage_schedule");
+    if (!auth.ok) return auth;
+
+    if (!this.deps.repo.restoreAvailabilityBlock) {
+      return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
+    }
+    const restored = await this.deps.repo.restoreAvailabilityBlock(blockId);
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "booking.errors.blockNotFound"));
+    }
+
+    await this.deps.repo.appendAuditLog({
+      id: generateUuidV7(),
+      actorUserId: auth.data.user.id,
+      action: "BOOKING_BLOCK_RESTORED",
       resourceType: "availability_block",
       resourceId: blockId,
       metadataSafe: {},

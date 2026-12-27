@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { selectTranslationWithFallback } from "@/domain/content/locale-fallback";
 import type {
   BlogPostDetail,
@@ -24,6 +24,8 @@ import {
   freeResources,
   freeResourceTranslations,
   siteSettings,
+  supportMaterials,
+  supportMaterialTranslations,
 } from "@/infrastructure/db/schema";
 
 const DEFAULT_SETTINGS: PublicSiteSettings = Object.freeze({
@@ -54,8 +56,12 @@ export class PgContentRepository implements ContentRepositoryPort {
     readonly limit?: number;
   }): Promise<readonly BlogPostSummary[]> {
     const whereClause = input.discipline
-      ? and(eq(blogPosts.status, "PUBLISHED"), eq(blogPosts.discipline, input.discipline))
-      : eq(blogPosts.status, "PUBLISHED");
+      ? and(
+          eq(blogPosts.status, "PUBLISHED"),
+          isNull(blogPosts.deletedAt),
+          eq(blogPosts.discipline, input.discipline),
+        )
+      : and(eq(blogPosts.status, "PUBLISHED"), isNull(blogPosts.deletedAt));
 
     const posts = await this.db()
       .select()
@@ -115,7 +121,13 @@ export class PgContentRepository implements ContentRepositoryPort {
       })
       .from(blogPostTranslations)
       .innerJoin(blogPosts, eq(blogPostTranslations.postId, blogPosts.id))
-      .where(and(eq(blogPostTranslations.slug, slug), eq(blogPosts.status, "PUBLISHED")))
+      .where(
+        and(
+          eq(blogPostTranslations.slug, slug),
+          eq(blogPosts.status, "PUBLISHED"),
+          isNull(blogPosts.deletedAt),
+        ),
+      )
       .limit(2);
 
     const firstMatch =
@@ -149,6 +161,7 @@ export class PgContentRepository implements ContentRepositoryPort {
       title: selected.translation.title,
       excerpt: selected.translation.excerpt,
       content: parseBlocks(selected.translation.contentJson),
+      richContent: selected.translation.richContentJson ?? null,
       seoTitle: selected.translation.seoTitle,
       seoDescription: selected.translation.seoDescription,
       resolvedLocale: selected.resolvedLocale,
@@ -167,7 +180,7 @@ export class PgContentRepository implements ContentRepositoryPort {
       })
       .from(blogPosts)
       .innerJoin(blogPostTranslations, eq(blogPostTranslations.postId, blogPosts.id))
-      .where(eq(blogPosts.status, "PUBLISHED"));
+      .where(and(eq(blogPosts.status, "PUBLISHED"), isNull(blogPosts.deletedAt)));
 
     const grouped = new Map<
       string,
@@ -196,7 +209,7 @@ export class PgContentRepository implements ContentRepositoryPort {
     readonly discipline?: ContentDiscipline;
     readonly resourceType?: FreeResourceType;
   }): Promise<readonly FreeResourceItem[]> {
-    const conditions = [eq(freeResources.status, "PUBLISHED")];
+    const conditions = [eq(freeResources.status, "PUBLISHED"), isNull(freeResources.deletedAt)];
     if (input.discipline) {
       conditions.push(eq(freeResources.discipline, input.discipline));
     }
@@ -265,12 +278,44 @@ export class PgContentRepository implements ContentRepositoryPort {
     const rows = await this.db()
       .select()
       .from(freeResources)
-      .where(and(eq(freeResources.id, resourceId), eq(freeResources.status, "PUBLISHED")))
+      .where(
+        and(
+          eq(freeResources.id, resourceId),
+          eq(freeResources.status, "PUBLISHED"),
+          isNull(freeResources.deletedAt),
+        ),
+      )
       .limit(1);
 
     const resource = rows[0];
     if (!resource) {
-      return null;
+      const matRows = await this.db()
+        .select()
+        .from(supportMaterials)
+        .where(
+          and(
+            eq(supportMaterials.id, resourceId),
+            eq(supportMaterials.status, "PUBLISHED"),
+            eq(supportMaterials.isFreeArea, true),
+            isNull(supportMaterials.deletedAt),
+          ),
+        )
+        .limit(1);
+      const mat = matRows[0];
+      if (!mat) return null;
+
+      const matTrs = await this.db()
+        .select()
+        .from(supportMaterialTranslations)
+        .where(eq(supportMaterialTranslations.materialId, mat.id));
+      const selectedMat = selectTranslationWithFallback(matTrs, locale);
+      return Object.freeze({
+        id: mat.id,
+        accessGate: mat.freeAccessGate,
+        r2ObjectKey: mat.r2ObjectKey,
+        downloadFileName: mat.downloadFileName ?? "material-juliapontes.pdf",
+        title: selectedMat?.translation.title ?? "Material de estudo",
+      });
     }
 
     const translations = await this.db()
@@ -289,10 +334,16 @@ export class PgContentRepository implements ContentRepositoryPort {
   }
 
   async incrementFreeResourceDownloadCount(resourceId: string): Promise<void> {
-    await this.db()
-      .update(freeResources)
-      .set({ downloadCount: sql`${freeResources.downloadCount} + 1` })
-      .where(eq(freeResources.id, resourceId));
+    await Promise.all([
+      this.db()
+        .update(freeResources)
+        .set({ downloadCount: sql`${freeResources.downloadCount} + 1` })
+        .where(eq(freeResources.id, resourceId)),
+      this.db()
+        .update(supportMaterials)
+        .set({ downloadCount: sql`${supportMaterials.downloadCount} + 1` })
+        .where(eq(supportMaterials.id, resourceId)),
+    ]);
   }
 
   async getPublicSiteSettings(): Promise<PublicSiteSettings> {

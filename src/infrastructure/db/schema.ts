@@ -237,6 +237,7 @@ export const freeResourceTypeEnum = pgEnum("free_resource_type", [
   "PDF_GUIDE",
   "AUDIO",
   "EXERCISE_SHEET",
+  "EXTERNAL_LINK",
 ]);
 
 export const accessGateEnum = pgEnum("access_gate", ["PUBLIC", "FREE_ACCOUNT"]);
@@ -255,13 +256,17 @@ export const blogPosts = pgTable(
   {
     id: uuid("id").primaryKey(),
     discipline: contentDisciplineEnum("discipline").notNull().default("ITALIAN"),
+    disciplineId: uuid("discipline_id").references(() => disciplines.id, { onDelete: "set null" }),
     status: contentStatusEnum("status").notNull().default("DRAFT"),
+    isFreeArea: boolean("is_free_area").notNull().default(false),
+    freeAccessGate: accessGateEnum("free_access_gate").notNull().default("PUBLIC"),
     coverImagePath: text("cover_image_path"),
     readingMinutes: integer("reading_minutes").notNull().default(5),
     authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [index("blog_posts_status_published_idx").on(table.status, table.publishedAt)],
 );
@@ -282,6 +287,7 @@ export const blogPostTranslations = pgTable(
     title: text("title").notNull(),
     excerpt: text("excerpt").notNull(),
     contentJson: jsonb("content_json").$type<readonly Record<string, unknown>[]>().notNull(),
+    richContentJson: jsonb("rich_content_json").$type<Readonly<Record<string, unknown>> | null>(),
     seoTitle: text("seo_title"),
     seoDescription: text("seo_description"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -316,6 +322,7 @@ export const freeResources = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [index("free_resources_status_published_idx").on(table.status, table.publishedAt)],
 );
@@ -440,6 +447,74 @@ export const entitlementStatusEnum = pgEnum("entitlement_status", [
 ]);
 
 /**
+ * Condições comerciais reutilizáveis (meios de pagamento, parcelas, parcela mínima e desconto Pix).
+ * Vinculadas em 1:N a cursos/produtos ou aplicadas globalmente via `isDefault = true` (ADR-0010).
+ */
+export const commercialRules = pgTable(
+  "commercial_rules",
+  {
+    id: uuid("id").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description"),
+    acceptedPaymentMethodsJson: jsonb("accepted_payment_methods_json")
+      .$type<readonly ("PIX" | "CREDIT_CARD" | "BOLETO")[]>()
+      .notNull()
+      .default(["PIX", "CREDIT_CARD", "BOLETO"]),
+    maxInstallments: integer("max_installments").notNull().default(1),
+    minInstallmentCents: integer("min_installment_cents").notNull().default(0),
+    pixDiscountPct: integer("pix_discount_pct").notNull().default(0),
+    isDefault: boolean("is_default").notNull().default(false),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "commercial_rules_max_installments_range",
+      sql`${table.maxInstallments} >= 1 AND ${table.maxInstallments} <= 12`,
+    ),
+    check("commercial_rules_min_installment_non_negative", sql`${table.minInstallmentCents} >= 0`),
+    check(
+      "commercial_rules_pix_discount_range",
+      sql`${table.pixDiscountPct} >= 0 AND ${table.pixDiscountPct} <= 50`,
+    ),
+    index("commercial_rules_active_idx").on(table.isActive, table.deletedAt),
+  ],
+);
+
+/**
+ * Campanhas promocionais com janela de vigência automática, desconto e sobreposição opcional
+ * da condição comercial durante o período da oferta (ADR-0010).
+ */
+export const offerCampaigns = pgTable(
+  "offer_campaigns",
+  {
+    id: uuid("id").primaryKey(),
+    name: text("name").notNull(),
+    badgePt: text("badge_pt"),
+    badgeIt: text("badge_it"),
+    discountType: couponDiscountTypeEnum("discount_type").notNull().default("PERCENTAGE"),
+    discountValue: integer("discount_value").notNull().default(0),
+    overrideCommercialRuleId: uuid("override_commercial_rule_id").references(
+      () => commercialRules.id,
+      { onDelete: "set null" },
+    ),
+    applicableProductIds: jsonb("applicable_product_ids").$type<readonly string[] | null>(),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("offer_campaigns_valid_window", sql`${table.endsAt} > ${table.startsAt}`),
+    check("offer_campaigns_discount_non_negative", sql`${table.discountValue} >= 0`),
+  ],
+);
+
+/**
  * Catálogo unificado de produtos comercializados nos 5 formatos (preços sempre em centavos BRL).
  */
 export const products = pgTable(
@@ -448,7 +523,17 @@ export const products = pgTable(
     id: uuid("id").primaryKey(),
     productType: productTypeEnum("product_type").notNull(),
     discipline: productDisciplineEnum("discipline").notNull().default("ITALIAN"),
+    disciplineId: uuid("discipline_id").references(() => disciplines.id, { onDelete: "set null" }),
     level: languageLevelEnum("level").notNull().default("ALL"),
+    cefrLevelsJson: jsonb("cefr_levels_json")
+      .$type<readonly ("A1" | "A2" | "B1" | "B2" | "C1" | "C2")[]>()
+      .notNull()
+      .default([]),
+    commercialRuleId: uuid("commercial_rule_id").references(() => commercialRules.id, {
+      onDelete: "set null",
+    }),
+    isFreeArea: boolean("is_free_area").notNull().default(false),
+    freeAccessGate: accessGateEnum("free_access_gate").notNull().default("PUBLIC"),
     priceCents: integer("price_cents").notNull(),
     currency: text("currency").notNull().default("BRL"),
     billingInterval: billingIntervalEnum("billing_interval").notNull().default("ONE_TIME"),
@@ -461,11 +546,13 @@ export const products = pgTable(
     position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
     check("products_price_cents_non_negative", sql`${table.priceCents} >= 0`),
     check("products_max_installments_range", sql`${table.maxInstallments} >= 1 AND ${table.maxInstallments} <= 12`),
     index("products_status_position_idx").on(table.status, table.position),
+    index("products_deleted_at_idx").on(table.deletedAt),
   ],
 );
 
@@ -537,8 +624,10 @@ export const coupons = pgTable(
     validFrom: timestamp("valid_from", { withTimezone: true }),
     validUntil: timestamp("valid_until", { withTimezone: true }),
     applicableProductIds: jsonb("applicable_product_ids").$type<readonly string[] | null>(),
+    stackableWithCampaign: boolean("stackable_with_campaign").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [uniqueIndex("coupons_code_unique_idx").on(table.code)],
 );
@@ -554,6 +643,7 @@ export const orders = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
     couponId: uuid("coupon_id").references(() => coupons.id, { onDelete: "set null" }),
+    campaignId: uuid("campaign_id").references(() => offerCampaigns.id, { onDelete: "set null" }),
     status: orderStatusEnum("status").notNull().default("PENDING"),
     subtotalCents: integer("subtotal_cents").notNull(),
     discountCents: integer("discount_cents").notNull().default(0),
@@ -782,6 +872,7 @@ export const lessons = pgTable(
     videoExternalId: text("video_external_id"),
     durationSeconds: integer("duration_seconds").notNull().default(0),
     isFreePreview: boolean("is_free_preview").notNull().default(false),
+    freeAccessGate: accessGateEnum("free_access_gate").notNull().default("PUBLIC"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("lessons_module_pos_idx").on(table.moduleId, table.position)],
@@ -801,6 +892,7 @@ export const lessonTranslations = pgTable(
     title: text("title").notNull(),
     summary: text("summary").notNull(),
     contentNotes: text("content_notes").notNull(),
+    richContentJson: jsonb("rich_content_json").$type<Readonly<Record<string, unknown>> | null>(),
   },
   (table) => [
     uniqueIndex("lesson_translations_lesson_locale_unique_idx").on(table.lessonId, table.locale),
@@ -1249,6 +1341,7 @@ export const availabilityRules = pgTable(
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
     check("availability_rules_weekday_range", sql`${table.weekday} >= 0 AND ${table.weekday} <= 6`),
@@ -1278,6 +1371,7 @@ export const availabilityBlocks = pgTable(
       onDelete: "set null",
     }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
     check("availability_blocks_valid_range", sql`${table.endsAt} > ${table.startsAt}`),
@@ -1351,4 +1445,432 @@ export const outboxJobs = pgTable(
     uniqueIndex("outbox_jobs_dedupe_key_unique_idx").on(table.dedupeKey),
     index("outbox_jobs_status_next_run_idx").on(table.status, table.nextRunAt),
   ],
+);
+
+// ============================================================================
+// Biblioteca de Mídia & Ingestão Royalty-Free (Fase 9 — ADR-0008)
+// ============================================================================
+
+export const mediaAssetKindEnum = pgEnum("media_asset_kind", [
+  "IMAGE",
+  "VIDEO_CLIP",
+  "AUDIO_CLIP",
+  "DOCUMENT",
+]);
+
+export const mediaSourceProviderEnum = pgEnum("media_source_provider", [
+  "UPLOAD",
+  "UNSPLASH",
+  "PEXELS",
+  "PIXABAY",
+]);
+
+/**
+ * Biblioteca unificada de ativos de mídia hospedados no próprio domínio/R2 (zero hotlink).
+ * Persiste atribuição de licença e textos alternativos bilíngues (PT-BR / IT).
+ */
+export const mediaAssets = pgTable(
+  "media_assets",
+  {
+    id: uuid("id").primaryKey(),
+    kind: mediaAssetKindEnum("kind").notNull().default("IMAGE"),
+    sourceProvider: mediaSourceProviderEnum("source_provider").notNull().default("UPLOAD"),
+    externalId: text("external_id"),
+    r2ObjectKey: text("r2_object_key").notNull(),
+    fileName: text("file_name").notNull(),
+    mimeType: text("mime_type").notNull(),
+    fileSizeBytes: integer("file_size_bytes").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    altPt: text("alt_pt").notNull(),
+    altIt: text("alt_it"),
+    authorName: text("author_name"),
+    authorUrl: text("author_url"),
+    licenseLabel: text("license_label"),
+    uploadedByUserId: uuid("uploaded_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("media_assets_kind_created_idx").on(table.kind, table.createdAt),
+    uniqueIndex("media_assets_r2_object_key_unique_idx").on(table.r2ObjectKey),
+    check("media_assets_size_positive", sql`${table.fileSizeBytes} > 0`),
+  ],
+);
+
+// ============================================================================
+// Taxonomia Compartilhada, Materiais de Apoio, Banco de Perguntas e Listas (0008)
+// ============================================================================
+
+export const taxonomyEntityTypeEnum = pgEnum("taxonomy_entity_type", [
+  "BLOG_POST",
+  "SUPPORT_MATERIAL",
+  "PRODUCT",
+  "QUESTION",
+  "ASSESSMENT",
+]);
+
+export const cefrLevelEnum = pgEnum("cefr_level", ["A1", "A2", "B1", "B2", "C1", "C2"]);
+
+export const questionDifficultyEnum = pgEnum("question_difficulty", ["EASY", "MEDIUM", "HARD"]);
+
+export const bankQuestionTypeEnum = pgEnum("bank_question_type", [
+  "MULTIPLE_CHOICE",
+  "TRUE_FALSE",
+  "ESSAY",
+  "FILL_BLANK",
+]);
+
+export const assessmentKindEnum = pgEnum("assessment_kind", ["QUIZ", "EXERCISE_LIST"]);
+
+export const assessmentSelectionModeEnum = pgEnum("assessment_selection_mode", [
+  "MANUAL",
+  "RANDOM_FIXED",
+  "RANDOM_PER_ATTEMPT",
+]);
+
+export const moduleItemTypeEnum = pgEnum("module_item_type", [
+  "LESSON",
+  "QUIZ",
+  "EXERCISE_LIST",
+  "MATERIAL",
+]);
+
+export const essayReviewStatusEnum = pgEnum("essay_review_status", [
+  "PENDING_REVIEW",
+  "GRADED",
+  "SELF_ASSESSED",
+]);
+
+export const disciplines = pgTable(
+  "disciplines",
+  {
+    id: uuid("id").primaryKey(),
+    slug: text("slug").notNull(),
+    legacyCode: text("legacy_code"),
+    namePt: text("name_pt").notNull(),
+    nameIt: text("name_it").notNull(),
+    descriptionPt: text("description_pt"),
+    descriptionIt: text("description_it"),
+    position: integer("position").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("disciplines_slug_unique_idx").on(table.slug),
+    uniqueIndex("disciplines_legacy_code_unique_idx").on(table.legacyCode),
+  ],
+);
+
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey(),
+    disciplineId: uuid("discipline_id").references(() => disciplines.id, { onDelete: "set null" }),
+    slug: text("slug").notNull(),
+    namePt: text("name_pt").notNull(),
+    nameIt: text("name_it").notNull(),
+    descriptionPt: text("description_pt"),
+    descriptionIt: text("description_it"),
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("categories_slug_unique_idx").on(table.slug),
+    index("categories_discipline_pos_idx").on(table.disciplineId, table.position),
+  ],
+);
+
+export const tags = pgTable(
+  "tags",
+  {
+    id: uuid("id").primaryKey(),
+    slug: text("slug").notNull(),
+    namePt: text("name_pt").notNull(),
+    nameIt: text("name_it").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("tags_slug_unique_idx").on(table.slug)],
+);
+
+export const entityCategories = pgTable(
+  "entity_categories",
+  {
+    entityType: taxonomyEntityTypeEnum("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entityType, table.entityId, table.categoryId] }),
+    index("entity_categories_category_idx").on(table.categoryId, table.entityType),
+  ],
+);
+
+export const entityTags = pgTable(
+  "entity_tags",
+  {
+    entityType: taxonomyEntityTypeEnum("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    tagId: uuid("tag_id")
+      .notNull()
+      .references(() => tags.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entityType, table.entityId, table.tagId] }),
+    index("entity_tags_tag_idx").on(table.tagId, table.entityType),
+  ],
+);
+
+export const supportMaterials = pgTable(
+  "support_materials",
+  {
+    id: uuid("id").primaryKey(),
+    disciplineId: uuid("discipline_id").references(() => disciplines.id, { onDelete: "set null" }),
+    legacyDiscipline: contentDisciplineEnum("legacy_discipline").notNull().default("ITALIAN"),
+    cefrLevel: cefrLevelEnum("cefr_level"),
+    levelLabel: text("level_label").notNull().default("A1–A2"),
+    resourceType: freeResourceTypeEnum("resource_type").notNull(),
+    isFreeArea: boolean("is_free_area").notNull().default(false),
+    freeAccessGate: accessGateEnum("free_access_gate").notNull().default("PUBLIC"),
+    status: contentStatusEnum("status").notNull().default("PUBLISHED"),
+    coverImagePath: text("cover_image_path"),
+    mediaAssetId: uuid("media_asset_id").references(() => mediaAssets.id, { onDelete: "set null" }),
+    videoProvider: videoProviderEnum("video_provider"),
+    videoExternalId: text("video_external_id"),
+    externalUrl: text("external_url"),
+    durationLabel: text("duration_label"),
+    r2ObjectKey: text("r2_object_key"),
+    downloadFileName: text("download_file_name"),
+    downloadCount: integer("download_count").notNull().default(0),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("support_materials_status_free_idx").on(table.status, table.isFreeArea, table.publishedAt),
+    index("support_materials_discipline_idx").on(table.disciplineId),
+  ],
+);
+
+export const supportMaterialTranslations = pgTable(
+  "support_material_translations",
+  {
+    id: uuid("id").primaryKey(),
+    materialId: uuid("material_id")
+      .notNull()
+      .references(() => supportMaterials.id, { onDelete: "cascade" }),
+    locale: localeEnum("locale").notNull(),
+    slug: text("slug").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    richContentJson: jsonb("rich_content_json").$type<Readonly<Record<string, unknown>> | null>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("support_material_tr_mat_locale_unique_idx").on(table.materialId, table.locale),
+    uniqueIndex("support_material_tr_locale_slug_unique_idx").on(table.locale, table.slug),
+  ],
+);
+
+export const questionBankItems = pgTable(
+  "question_bank_items",
+  {
+    id: uuid("id").primaryKey(),
+    disciplineId: uuid("discipline_id").references(() => disciplines.id, { onDelete: "set null" }),
+    questionType: bankQuestionTypeEnum("question_type").notNull(),
+    cefrLevel: cefrLevelEnum("cefr_level").notNull().default("A1"),
+    difficulty: questionDifficultyEnum("difficulty").notNull().default("MEDIUM"),
+    promptPt: text("prompt_pt"),
+    promptIt: text("prompt_it"),
+    optionsJson: jsonb("options_json")
+      .$type<readonly { readonly key: string; readonly labelPt?: string; readonly labelIt?: string }[]>()
+      .notNull()
+      .default([]),
+    correctAnswer: text("correct_answer"),
+    explanationPt: text("explanation_pt"),
+    explanationIt: text("explanation_it"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("question_bank_filter_idx").on(
+      table.isActive,
+      table.disciplineId,
+      table.cefrLevel,
+      table.difficulty,
+      table.questionType,
+    ),
+  ],
+);
+
+export const questionBankMedia = pgTable(
+  "question_bank_media",
+  {
+    id: uuid("id").primaryKey(),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questionBankItems.id, { onDelete: "cascade" }),
+    mediaKind: text("media_kind").notNull(),
+    mediaAssetId: uuid("media_asset_id").references(() => mediaAssets.id, { onDelete: "cascade" }),
+    videoProvider: videoProviderEnum("video_provider"),
+    videoExternalId: text("video_external_id"),
+    captionPt: text("caption_pt"),
+    captionIt: text("caption_it"),
+    position: integer("position").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("question_bank_media_question_idx").on(table.questionId, table.position)],
+);
+
+export const assessments = pgTable(
+  "assessments",
+  {
+    id: uuid("id").primaryKey(),
+    kind: assessmentKindEnum("kind").notNull(),
+    selectionMode: assessmentSelectionModeEnum("selection_mode").notNull().default("MANUAL"),
+    disciplineId: uuid("discipline_id").references(() => disciplines.id, { onDelete: "set null" }),
+    cefrLevel: cefrLevelEnum("cefr_level"),
+    difficulty: questionDifficultyEnum("difficulty"),
+    slug: text("slug").notNull(),
+    titlePt: text("title_pt"),
+    titleIt: text("title_it"),
+    descriptionPt: text("description_pt"),
+    descriptionIt: text("description_it"),
+    passingScorePct: integer("passing_score_pct").notNull().default(70),
+    showModelAnswerImmediately: boolean("show_model_answer_immediately").notNull().default(true),
+    isFreeArea: boolean("is_free_area").notNull().default(false),
+    freeAccessGate: accessGateEnum("free_access_gate").notNull().default("PUBLIC"),
+    status: contentStatusEnum("status").notNull().default("PUBLISHED"),
+    legacyQuizId: uuid("legacy_quiz_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("assessments_slug_unique_idx").on(table.slug),
+    uniqueIndex("assessments_legacy_quiz_unique_idx").on(table.legacyQuizId),
+    index("assessments_status_free_idx").on(table.status, table.isFreeArea, table.kind),
+  ],
+);
+
+export const assessmentItems = pgTable(
+  "assessment_items",
+  {
+    id: uuid("id").primaryKey(),
+    assessmentId: uuid("assessment_id")
+      .notNull()
+      .references(() => assessments.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questionBankItems.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+    points: integer("points").notNull().default(1),
+  },
+  (table) => [
+    uniqueIndex("assessment_items_unique_pair_idx").on(table.assessmentId, table.questionId),
+    index("assessment_items_pos_idx").on(table.assessmentId, table.position),
+  ],
+);
+
+export const assessmentRandomRules = pgTable(
+  "assessment_random_rules",
+  {
+    id: uuid("id").primaryKey(),
+    assessmentId: uuid("assessment_id")
+      .notNull()
+      .references(() => assessments.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+    disciplineId: uuid("discipline_id").references(() => disciplines.id, { onDelete: "set null" }),
+    cefrLevelsJson: jsonb("cefr_levels_json").$type<readonly string[]>().notNull().default([]),
+    difficultiesJson: jsonb("difficulties_json").$type<readonly string[]>().notNull().default([]),
+    questionTypesJson: jsonb("question_types_json").$type<readonly string[]>().notNull().default([]),
+    categoryIdsJson: jsonb("category_ids_json").$type<readonly string[]>().notNull().default([]),
+    tagIdsJson: jsonb("tag_ids_json").$type<readonly string[]>().notNull().default([]),
+    questionCount: integer("question_count").notNull().default(5),
+  },
+  (table) => [index("assessment_random_rules_assessment_idx").on(table.assessmentId, table.position)],
+);
+
+export const assessmentAttempts = pgTable(
+  "assessment_attempts",
+  {
+    id: uuid("id").primaryKey(),
+    assessmentId: uuid("assessment_id")
+      .notNull()
+      .references(() => assessments.id, { onDelete: "cascade" }),
+    courseId: uuid("course_id").references(() => courses.id, { onDelete: "set null" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    contextMode: text("context_mode").notNull().default("ENROLLED"),
+    questionSnapshotJson: jsonb("question_snapshot_json")
+      .$type<readonly Record<string, unknown>[]>()
+      .notNull()
+      .default([]),
+    answersJson: jsonb("answers_json")
+      .$type<Readonly<Record<string, string>>>()
+      .notNull()
+      .default({}),
+    objectiveScorePct: integer("objective_score_pct"),
+    passed: boolean("passed"),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  },
+  (table) => [index("assessment_attempts_user_idx").on(table.userId, table.assessmentId)],
+);
+
+export const assessmentEssayAnswers = pgTable(
+  "assessment_essay_answers",
+  {
+    id: uuid("id").primaryKey(),
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => assessmentAttempts.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => questionBankItems.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    answerText: text("answer_text").notNull(),
+    status: essayReviewStatusEnum("status").notNull().default("PENDING_REVIEW"),
+    teacherFeedbackText: text("teacher_feedback_text"),
+    grade: text("grade"),
+    gradedByUserId: uuid("graded_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    gradedAt: timestamp("graded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("assessment_essay_answers_unique_idx").on(table.attemptId, table.questionId),
+    index("assessment_essay_answers_status_idx").on(table.status, table.createdAt),
+  ],
+);
+
+export const moduleItems = pgTable(
+  "module_items",
+  {
+    id: uuid("id").primaryKey(),
+    moduleId: uuid("module_id")
+      .notNull()
+      .references(() => modules.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+    itemType: moduleItemTypeEnum("item_type").notNull(),
+    lessonId: uuid("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
+    assessmentId: uuid("assessment_id").references(() => assessments.id, { onDelete: "cascade" }),
+    materialId: uuid("material_id").references(() => supportMaterials.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("module_items_module_pos_idx").on(table.moduleId, table.position)],
 );

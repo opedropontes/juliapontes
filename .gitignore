@@ -46,6 +46,7 @@ playwright/.cache/
 
 # Local DB / Docker volumes / Temporary dumps
 .docker-data/
+.local-storage/
 *.sql
 !drizzle/**/*.sql
 !docker/**/*.sql

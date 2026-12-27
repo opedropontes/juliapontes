@@ -57,7 +57,8 @@ export function CheckoutForm({
 }: CheckoutFormProps) {
   const t = useTranslations();
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("PIX");
+  const initialMethod: PaymentMethod = initialPricing.acceptedPaymentMethods[0] ?? "PIX";
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(initialMethod);
   const [installments, setInstallments] = useState<number>(1);
   const [couponInput, setCouponInput] = useState("");
   const [appliedCoupon, setAppliedCoupon] = useState<string | null>(initialPricing.couponCode);
@@ -83,7 +84,7 @@ export function CheckoutForm({
   const canInstallment =
     paymentMethod === "CREDIT_CARD" &&
     product.billingInterval === "ONE_TIME" &&
-    product.maxInstallments > 1;
+    pricing.maxInstallments > 1;
 
   const translateKey = (key: string): string => {
     try {
@@ -129,6 +130,9 @@ export function CheckoutForm({
 
       setPricing(data.preview.pricing);
       setAppliedCoupon(data.preview.pricing.couponCode);
+      if (next.nextInstallments > data.preview.pricing.maxInstallments) {
+        setInstallments(1);
+      }
       setIdempotencyKey(createIdempotencyKey());
       if (data.preview.pricing.couponCode) {
         setStatusMessage(
@@ -440,7 +444,7 @@ export function CheckoutForm({
           </div>
         </fieldset>
 
-        {/* Forma de pagamento (3 opções exclusivas visíveis via radio nativo — Modern Web Guidance) */}
+        {/* Forma de pagamento (apenas métodos aceitos pela condição comercial ativa) */}
         <fieldset className="flex flex-col gap-3 border-b border-[var(--color-hairline)] pb-6">
           <legend className="text-sm font-semibold text-[var(--color-primary)]">
             {t("billing.paymentMethodLegend")}
@@ -453,22 +457,31 @@ export function CheckoutForm({
                 { value: "CREDIT_CARD", label: t("billing.methodCard") },
                 { value: "BOLETO", label: t("billing.methodBoleto") },
               ] as const
-            ).map((option) => (
-              <label
-                key={option.value}
-                className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-4 py-3 text-sm font-medium text-[var(--color-primary)] has-[:checked]:border-[var(--color-brand-primary)]"
-              >
-                <input
-                  type="radio"
-                  name="paymentMethod"
-                  value={option.value}
-                  checked={paymentMethod === option.value}
-                  onChange={() => handleMethodChange(option.value)}
-                  className="h-4 w-4 accent-[var(--color-brand-primary)]"
-                />
-                <span>{option.label}</span>
-              </label>
-            ))}
+            )
+              .filter((option) => pricing.acceptedPaymentMethods.includes(option.value))
+              .map((option) => (
+                <label
+                  key={option.value}
+                  className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-4 py-3 text-sm font-medium text-[var(--color-primary)] has-[:checked]:border-[var(--color-brand-primary)]"
+                >
+                  <span className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value={option.value}
+                      checked={paymentMethod === option.value}
+                      onChange={() => handleMethodChange(option.value)}
+                      className="h-4 w-4 accent-[var(--color-brand-primary)]"
+                    />
+                    <span>{option.label}</span>
+                  </span>
+                  {option.value === "PIX" && pricing.pixDiscountPct > 0 ? (
+                    <span className="rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 text-xs font-semibold text-[var(--color-success-text)]">
+                      −{pricing.pixDiscountPct}%
+                    </span>
+                  ) : null}
+                </label>
+              ))}
           </div>
 
           {paymentMethod === "CREDIT_CARD" ? (
@@ -484,11 +497,11 @@ export function CheckoutForm({
                   <select
                     id="checkout-installments"
                     name="installments"
-                    value={installments}
+                    value={Math.min(installments, pricing.maxInstallments)}
                     onChange={(e) => handleInstallmentsChange(Number(e.target.value))}
                     className="jp-input"
                   >
-                    {Array.from({ length: product.maxInstallments }, (_, idx) => idx + 1).map(
+                    {Array.from({ length: pricing.maxInstallments }, (_, idx) => idx + 1).map(
                       (count) => {
                         const part = Math.ceil(pricing.totalCents / count);
                         return (
@@ -651,14 +664,35 @@ export function CheckoutForm({
             </dd>
           </div>
 
-          {pricing.discountCents > 0 ? (
+          {pricing.campaignDiscountCents > 0 ? (
+            <div className="flex items-center justify-between gap-2 text-[var(--color-success-text)]">
+              <dt>
+                {t("billing.campaignDiscountLabel")}
+                {pricing.campaignName ? ` (${pricing.campaignName})` : ""}
+              </dt>
+              <dd className="tabular-nums">
+                − {formatBrlCents(pricing.campaignDiscountCents, locale)}
+              </dd>
+            </div>
+          ) : null}
+
+          {pricing.couponDiscountCents > 0 ? (
             <div className="flex items-center justify-between gap-2 text-[var(--color-success-text)]">
               <dt>
                 {t("billing.discountLabel")}
                 {pricing.couponCode ? ` (${pricing.couponCode})` : ""}
               </dt>
               <dd className="tabular-nums">
-                − {formatBrlCents(pricing.discountCents, locale)}
+                − {formatBrlCents(pricing.couponDiscountCents, locale)}
+              </dd>
+            </div>
+          ) : null}
+
+          {pricing.pixDiscountCents > 0 ? (
+            <div className="flex items-center justify-between gap-2 text-[var(--color-success-text)]">
+              <dt>{t("billing.pixDiscountLabel", { pct: pricing.pixDiscountPct })}</dt>
+              <dd className="tabular-nums">
+                − {formatBrlCents(pricing.pixDiscountCents, locale)}
               </dd>
             </div>
           ) : null}

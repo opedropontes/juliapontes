@@ -1,0 +1,511 @@
+"use client";
+
+import {
+  Calendar,
+  ClipboardList,
+  ExternalLink,
+  FileText,
+  GraduationCap,
+  LayoutDashboard,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Puzzle,
+  Settings,
+  Users,
+  X,
+} from "lucide-react";
+import { useRef, useSyncExternalStore, type ReactNode } from "react";
+import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
+import type { SupportedLocale } from "@/domain/identity/types";
+import { Link } from "@/i18n/navigation";
+import { AdminBreadcrumb, type AdminBreadcrumbItem } from "./AdminBreadcrumb";
+import { AdminStudioFocusProvider, useAdminStudioFocus } from "./AdminStudioFocusContext";
+import { AdminToastProvider } from "./AdminToast";
+
+export type AdminNavIconKey =
+  | "overview"
+  | "content"
+  | "courses"
+  | "exercises"
+  | "schedule"
+  | "commercial"
+  | "integrations"
+  | "settings";
+
+export interface AdminNavItem {
+  readonly key: string;
+  readonly href: string;
+  readonly label: string;
+  readonly iconKey: AdminNavIconKey;
+  readonly badge?: number;
+}
+
+export interface AdminNavGroup {
+  readonly id: string;
+  readonly heading: string;
+  readonly items: readonly AdminNavItem[];
+}
+
+export interface AdminStudioFrameProps {
+  readonly locale: SupportedLocale;
+  readonly otherLocale: SupportedLocale;
+  readonly currentSection: string;
+  readonly currentPath: string;
+  readonly brandName: string;
+  readonly brandSubtitle: string;
+  readonly roleBadge: string;
+  readonly actorInitials: string;
+  readonly actorLabel: string;
+  readonly navAriaLabel: string;
+  readonly navGroups: readonly AdminNavGroup[];
+  readonly footerItem?: AdminNavItem;
+  readonly breadcrumbAriaLabel: string;
+  readonly breadcrumbItems: readonly AdminBreadcrumbItem[];
+  readonly title: string;
+  readonly subtitle?: string;
+  readonly collapseSidebarLabel: string;
+  readonly expandSidebarLabel: string;
+  readonly menuButtonLabel: string;
+  readonly closeMenuLabel: string;
+  readonly viewSiteLabel: string;
+  readonly studentAreaLabel: string;
+  readonly switchLanguageAriaLabel: string;
+  readonly switchLanguageText: string;
+  readonly themeLabels: {
+    readonly label: string;
+    readonly light: string;
+    readonly sepia: string;
+    readonly dark: string;
+    readonly system: string;
+  };
+  readonly children: ReactNode;
+}
+
+const SIDEBAR_STORAGE_KEY = "jp_admin_sidebar_collapsed";
+const sidebarListeners = new Set<() => void>();
+
+function subscribeSidebar(onStoreChange: () => void) {
+  sidebarListeners.add(onStoreChange);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === SIDEBAR_STORAGE_KEY) onStoreChange();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    sidebarListeners.delete(onStoreChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getSidebarSnapshot(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function getSidebarServerSnapshot(): boolean {
+  return false;
+}
+
+function NavIcon({
+  iconKey,
+  className = "h-[18px] w-[18px] shrink-0",
+}: {
+  readonly iconKey: AdminNavIconKey;
+  readonly className?: string;
+}) {
+  switch (iconKey) {
+    case "overview":
+      return <LayoutDashboard className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "content":
+      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "courses":
+      return <GraduationCap className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "exercises":
+      return <ClipboardList className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "schedule":
+      return <Calendar className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "commercial":
+      return <Users className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "integrations":
+      return <Puzzle className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "settings":
+      return <Settings className={className} strokeWidth={1.75} aria-hidden="true" />;
+  }
+}
+
+function NavList({
+  navAriaLabel,
+  navGroups,
+  footerItem,
+  currentSection,
+  collapsed,
+  onNavigate,
+}: {
+  readonly navAriaLabel: string;
+  readonly navGroups: readonly AdminNavGroup[];
+  readonly footerItem?: AdminNavItem;
+  readonly currentSection: string;
+  readonly collapsed: boolean;
+  readonly onNavigate?: () => void;
+}) {
+  const renderLink = (item: AdminNavItem) => {
+    const active = currentSection === item.key;
+    const hasBadge = typeof item.badge === "number" && item.badge > 0;
+
+    return (
+      <Link
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        aria-label={collapsed ? item.label : undefined}
+        title={item.label}
+        onClick={onNavigate}
+        className={`relative flex min-h-[44px] items-center rounded-[10px] text-sm transition-colors ${
+          collapsed ? "w-full justify-center px-0" : "gap-2.5 px-3"
+        } ${
+          active
+            ? "bg-[var(--admin-accent)] font-medium text-[var(--admin-on-accent)] shadow-sm"
+            : "text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+        }`}
+      >
+        <NavIcon iconKey={item.iconKey} />
+        {!collapsed ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : null}
+        {hasBadge ? (
+          collapsed ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[var(--admin-alert)] ring-2 ring-[var(--admin-surface)]"
+            />
+          ) : (
+            <span
+              className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
+                active
+                  ? "bg-white/20 text-[var(--admin-on-accent)]"
+                  : "bg-[var(--admin-alert)] text-white"
+              }`}
+            >
+              {item.badge}
+            </span>
+          )
+        ) : null}
+      </Link>
+    );
+  };
+
+  return (
+    <div className="flex h-full flex-col justify-between gap-4">
+      <nav aria-label={navAriaLabel} className="flex flex-col gap-3">
+        {navGroups.map((group, groupIdx) => (
+          <div
+            key={group.id}
+            className={groupIdx > 0 ? "border-t border-[var(--admin-border)]/70 pt-3" : ""}
+          >
+            {!collapsed ? (
+              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.07em] text-[var(--admin-text-muted)]/85">
+                {group.heading}
+              </p>
+            ) : null}
+            <ul className="space-y-1">
+              {group.items.map((item) => (
+                <li key={item.key}>{renderLink(item)}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </nav>
+
+      {footerItem ? (
+        <div className="border-t border-[var(--admin-border)]/70 pt-3">
+          {renderLink(footerItem)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Moldura visual própria "Caderno Modular" (Opção 4):
+ * rail lateral flutuante arredondado (`16px`) colapsável no desktop,
+ * drawer `<dialog>` nativo no mobile, fundo pedra-pérola suave e
+ * toasts persistentes escopados à identidade do Estúdio.
+ */
+function AdminStudioFrameInner({
+  otherLocale,
+  currentSection,
+  currentPath,
+  brandName,
+  brandSubtitle,
+  roleBadge,
+  actorInitials,
+  actorLabel,
+  navAriaLabel,
+  navGroups,
+  footerItem,
+  breadcrumbAriaLabel,
+  breadcrumbItems,
+  title,
+  subtitle,
+  collapseSidebarLabel,
+  expandSidebarLabel,
+  menuButtonLabel,
+  closeMenuLabel,
+  viewSiteLabel,
+  studentAreaLabel,
+  switchLanguageAriaLabel,
+  switchLanguageText,
+  themeLabels,
+  children,
+}: AdminStudioFrameProps) {
+  const drawerRef = useRef<HTMLDialogElement | null>(null);
+  const { focusMode } = useAdminStudioFocus();
+  const userCollapsed = useSyncExternalStore(
+    subscribeSidebar,
+    getSidebarSnapshot,
+    getSidebarServerSnapshot,
+  );
+  // Em Modo Estúdio Expandido a barra lateral permanece visível apenas com ícones
+  const collapsed = focusMode ? true : userCollapsed;
+
+  function toggleCollapsed() {
+    const next = !userCollapsed;
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+    } catch {
+      // Ignorar indisponibilidade de storage
+    }
+    sidebarListeners.forEach((listener) => listener());
+  }
+
+  return (
+    <div className="jp-admin-studio min-h-screen bg-[var(--admin-bg)] text-[var(--admin-text)]">
+      <AdminToastProvider>
+        <div
+          className={`mx-auto flex w-full gap-4 p-3 sm:p-4 lg:gap-5 ${
+            focusMode ? "max-w-[1680px] lg:p-3" : "max-w-[1440px] lg:p-5"
+          }`}
+        >
+          {/* Rail lateral flutuante arredondado colapsável (Desktop) */}
+          <aside
+            className={`sticky hidden shrink-0 flex-col rounded-[16px] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3 shadow-[var(--admin-shadow)] transition-[width] duration-200 lg:flex ${
+              focusMode ? "top-3 h-[calc(100dvh-1.5rem)]" : "top-5 h-[calc(100dvh-2.5rem)]"
+            } ${collapsed ? "w-[76px]" : "w-[240px]"}`}
+          >
+            {/* Topo do Rail: monograma + título + botão de colapsar */}
+            <div
+              className={`mb-4 flex items-center border-b border-[var(--admin-border)]/70 pb-3 ${
+                collapsed ? "flex-col gap-2" : "justify-between gap-2"
+              }`}
+            >
+              <Link
+                href="/admin"
+                title={brandName}
+                className="flex min-w-0 items-center gap-2.5 rounded-[10px]"
+              >
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--admin-accent)] text-xs font-semibold tracking-tight text-[var(--admin-on-accent)]">
+                  {actorInitials}
+                </span>
+                {!collapsed ? (
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold leading-tight text-[var(--admin-text)]">
+                      {brandName}
+                    </span>
+                    <span className="block truncate text-[11px] text-[var(--admin-text-muted)]">
+                      {brandSubtitle}
+                    </span>
+                  </span>
+                ) : null}
+              </Link>
+
+              {!focusMode ? (
+                <button
+                  type="button"
+                  aria-expanded={!collapsed}
+                  aria-label={collapsed ? expandSidebarLabel : collapseSidebarLabel}
+                  title={collapsed ? expandSidebarLabel : collapseSidebarLabel}
+                  onClick={toggleCollapsed}
+                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                >
+                  {collapsed ? (
+                    <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              ) : null}
+            </div>
+
+            {/* Navegação rolável */}
+            <div className="flex-1 overflow-y-auto overflow-x-hidden">
+              <NavList
+                navAriaLabel={navAriaLabel}
+                navGroups={navGroups}
+                footerItem={footerItem}
+                currentSection={currentSection}
+                collapsed={collapsed}
+              />
+            </div>
+
+            {/* Rodapé do rail com perfil discreto */}
+            {!collapsed ? (
+              <div className="mt-3 flex items-center justify-between gap-2 rounded-[10px] bg-[var(--admin-surface-muted)] px-3 py-2 text-xs">
+                <span className="truncate font-medium text-[var(--admin-text)]">{actorLabel}</span>
+                <span className="shrink-0 rounded-full bg-[var(--admin-accent-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--admin-accent)]">
+                  {roleBadge}
+                </span>
+              </div>
+            ) : null}
+          </aside>
+
+          {/* Coluna Principal */}
+          <div className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-5"}`}>
+            {/* Cabeçalho em 2 linhas limpas — oculto em Modo Estúdio Expandido */}
+            {!focusMode ? (
+              <header className="flex flex-col gap-3 px-1 pt-0.5">
+              {/* Linha 1: Breadcrumb à esquerda + Tema e atalhos à direita */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <button
+                    type="button"
+                    aria-label={menuButtonLabel}
+                    onClick={() => drawerRef.current?.showModal()}
+                    className="inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)] lg:hidden"
+                  >
+                    <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                  <AdminBreadcrumb
+                    ariaLabel={breadcrumbAriaLabel}
+                    items={breadcrumbItems}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="hidden md:block">
+                    <ReadingThemeControl
+                      variant="studio"
+                      label={themeLabels.label}
+                      lightLabel={themeLabels.light}
+                      sepiaLabel={themeLabels.sepia}
+                      darkLabel={themeLabels.dark}
+                      systemLabel={themeLabels.system}
+                    />
+                  </div>
+                  <Link
+                    href="/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={viewSiteLabel}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-xs font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                  >
+                    <span>{viewSiteLabel}</span>
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--admin-text-muted)]" strokeWidth={1.75} aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/aluno"
+                    title={studentAreaLabel}
+                    className="inline-flex min-h-[40px] items-center rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-xs font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                  >
+                    {studentAreaLabel}
+                  </Link>
+                  <Link
+                    href={currentPath}
+                    locale={otherLocale}
+                    title={switchLanguageAriaLabel}
+                    aria-label={switchLanguageAriaLabel}
+                    className="inline-flex min-h-[40px] items-center rounded-full border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-xs font-semibold text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                  >
+                    {switchLanguageText}
+                  </Link>
+                </div>
+              </div>
+
+              {/* Linha 2: Título e subtítulo */}
+              <div className="space-y-1">
+                <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--admin-text)] sm:text-[1.75rem]">
+                  {title}
+                </h1>
+                {subtitle ? (
+                  <p className="max-w-[72ch] text-sm leading-relaxed text-[var(--admin-text-muted)]">
+                    {subtitle}
+                  </p>
+                ) : null}
+              </div>
+              </header>
+            ) : null}
+
+            <main
+              id="conteudo-principal"
+              tabIndex={-1}
+              className={`flex-1 ${focusMode ? "pb-2" : "pb-6"}`}
+            >
+              {children}
+            </main>
+          </div>
+        </div>
+
+        {/* Drawer lateral mobile nativo (<dialog>) */}
+        <dialog
+          ref={drawerRef}
+          aria-label={navAriaLabel}
+          className="jp-mobile-drawer"
+          onClick={(event) => {
+            if (event.target === drawerRef.current) {
+              drawerRef.current?.close();
+            }
+          }}
+        >
+          <div className="jp-mobile-drawer-sheet flex flex-col p-4">
+            <div className="mb-4 flex items-center justify-between border-b border-[var(--admin-border)] pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[var(--admin-accent)] text-xs font-semibold text-[var(--admin-on-accent)]">
+                  {actorInitials}
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-[var(--admin-text)]">{brandName}</p>
+                  <p className="text-[11px] text-[var(--admin-text-muted)]">{brandSubtitle}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => drawerRef.current?.close()}
+                aria-label={closeMenuLabel}
+                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              <NavList
+                navAriaLabel={navAriaLabel}
+                navGroups={navGroups}
+                footerItem={footerItem}
+                currentSection={currentSection}
+                collapsed={false}
+                onNavigate={() => drawerRef.current?.close()}
+              />
+            </div>
+            <div className="mt-4 border-t border-[var(--admin-border)] pt-3">
+              <ReadingThemeControl
+                variant="studio"
+                label={themeLabels.label}
+                lightLabel={themeLabels.light}
+                sepiaLabel={themeLabels.sepia}
+                darkLabel={themeLabels.dark}
+                systemLabel={themeLabels.system}
+              />
+            </div>
+          </div>
+        </dialog>
+      </AdminToastProvider>
+    </div>
+  );
+}
+
+export function AdminStudioFrame(props: AdminStudioFrameProps) {
+  return (
+    <AdminStudioFocusProvider>
+      <AdminStudioFrameInner {...props} />
+    </AdminStudioFocusProvider>
+  );
+}

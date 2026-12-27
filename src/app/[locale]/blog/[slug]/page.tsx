@@ -129,13 +129,14 @@ export default async function BlogPostPage({
               fill
               priority
               fetchPriority="high"
+              unoptimized={post.coverImagePath.startsWith("/api/media/")}
               sizes="(max-width: 900px) 100vw, 820px"
               className="object-cover"
             />
           </div>
         ) : null}
 
-        <EditorialArticleBody blocks={post.content} />
+        <EditorialArticleBody blocks={post.content} richContent={post.richContent} />
       </main>
 
       <SiteFooter locale={resolvedLocale} settings={settings} />

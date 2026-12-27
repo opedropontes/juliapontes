@@ -127,8 +127,10 @@ describe.skipIf(!databaseUrl)(
 
       // Indexa os 4 documentos didáticos seeded no pgvector (768d + HNSW)
       const indexSummary = await service.indexPendingDocuments(10);
-      expect(indexSummary.indexed).toBeGreaterThanOrEqual(4);
       expect(indexSummary.failed).toBe(0);
+      const repoForCheck = new PgAiTutorRepository(databaseUrl!);
+      const knowledgeStats = await repoForCheck.getKnowledgeStats("LOCAL_DEV:deterministic-v2:768");
+      expect(knowledgeStats.readyDocuments).toBeGreaterThanOrEqual(4);
 
       // 1. Aluno sem entitlement ativo recebe 403 FORBIDDEN
       const blockedRes = await service.sendStudentMessage(outsider, {

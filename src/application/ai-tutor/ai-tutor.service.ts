@@ -40,6 +40,10 @@ import {
   type StoredIntegrationSecret,
   type StudentTutorOverview,
 } from "@/domain/ai-tutor/types";
+import {
+  getModerationBlockedMessage,
+  moderateStudentText,
+} from "@/domain/moderation/content-moderator";
 import type { ProductDiscipline } from "@/domain/catalog/types";
 import { assertPermission } from "@/domain/identity/rbac";
 import type { AuthenticatedActor, SupportedLocale } from "@/domain/identity/types";
@@ -867,6 +871,65 @@ export class AiTutorService {
       runtime.dailyQuotaPerStudent,
       eligibleProducts,
     );
+
+    // 3b. Pré-filtro determinístico anti-conteúdo ilícito/ódio/autoagressão (Issue #26 / DT-03)
+    // Bloqueia antes de chamar qualquer provedor externo, protegendo alunos e chaves da plataforma.
+    const moderation = moderateStudentText(sanitizedQuestion);
+    if (moderation.action === "BLOCK_SEVERE") {
+      if (!conversation) {
+        conversation = await this.deps.repo.createConversation({
+          id: generateUuidV7(),
+          userId: auth.data.user.id,
+          productId: selectedProduct?.productId ?? null,
+          discipline: activeDiscipline,
+          locale: input.locale,
+          title:
+            input.locale === "it"
+              ? "Messaggio bloccato per sicurezza"
+              : "Mensagem bloqueada por segurança",
+        });
+      }
+
+      const userMessage = await this.deps.repo.appendConversationMessage({
+        id: generateUuidV7(),
+        conversationId: conversation.id,
+        role: "USER",
+        content:
+          input.locale === "it"
+            ? "[Messaggio rimosso dalla moderazione di sicurezza]"
+            : "[Mensagem removida pela moderação de segurança]",
+        citations: [],
+        grounded: false,
+        tokensIn: 0,
+        tokensOut: 0,
+      });
+
+      const assistantMessage = await this.deps.repo.appendConversationMessage({
+        id: generateUuidV7(),
+        conversationId: conversation.id,
+        role: "ASSISTANT",
+        content: getModerationBlockedMessage(input.locale),
+        citations: [],
+        grounded: false,
+        tokensIn: 0,
+        tokensOut: 0,
+      });
+
+      const usedToday = await this.deps.repo.getStudentDailyUsage(auth.data.user.id, usageDateUtc);
+      return ok(
+        Object.freeze({
+          conversationId: conversation.id,
+          conversationTitle: conversation.title,
+          userMessage,
+          assistantMessage,
+          citations: Object.freeze([]),
+          grounded: false,
+          remainingQuotaToday: Math.max(0, studentLimit - usedToday),
+          dailyLimit: studentLimit,
+          localDemoMode: runtime.localDemoFallback,
+        }),
+      );
+    }
 
     const injectionCheck = detectPromptInjection(sanitizedQuestion);
     if (injectionCheck.blocked) {

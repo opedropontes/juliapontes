@@ -5,13 +5,14 @@ import { createCatalogBillingContainer } from "@/application/billing/container";
 import { createContentContainer } from "@/application/content/container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
-import { formatBrlCents } from "@/domain/billing/pricing";
+import { computeMaxInstallmentsForPrice, formatBrlCents } from "@/domain/billing/pricing";
 import type {
   CatalogProductSummary,
   ProductDiscipline,
   ProductType,
 } from "@/domain/catalog/types";
 import type { PublicSiteSettings } from "@/domain/content/types";
+import { formatCourseCefrLevelsLabel } from "@/domain/shared/soft-delete";
 import { Link } from "@/i18n/navigation";
 
 export const dynamic = "force-dynamic";
@@ -218,6 +219,28 @@ export default async function CatalogPage({
           <div className="divide-y divide-[var(--color-hairline)]">
             {items.map((item) => {
               const firstCohort = item.activeCohorts[0];
+              const effectivePriceCents =
+                item.activeCampaign?.promotionalPriceCents ?? item.priceCents;
+              const effectiveRule = item.effectiveConditions;
+              const effectiveMaxInstallments =
+                item.billingInterval === "ONE_TIME"
+                  ? effectiveRule
+                    ? effectiveRule.acceptedPaymentMethods.includes("CREDIT_CARD")
+                      ? computeMaxInstallmentsForPrice(
+                          effectivePriceCents,
+                          effectiveRule.maxInstallments,
+                          effectiveRule.minInstallmentCents,
+                        )
+                      : 1
+                    : item.maxInstallments
+                  : 1;
+              const pixDiscountPct =
+                effectiveRule &&
+                effectiveRule.acceptedPaymentMethods.includes("PIX") &&
+                effectiveRule.pixDiscountPct > 0
+                  ? effectiveRule.pixDiscountPct
+                  : 0;
+              const levelDisplay = formatCourseCefrLevelsLabel(item.cefrLevels, t("levelAll"));
               return (
                 <article
                   key={item.id}
@@ -247,13 +270,18 @@ export default async function CatalogPage({
                         {formatLabel(item.productType)}
                       </span>
                       <span className="text-[var(--color-secondary)]">
-                        {item.level === "ALL"
+                        {item.cefrLevels.length === 0
                           ? t("levelAll")
-                          : `${t("levelPrefix")} ${item.level}`}
+                          : `${t("levelPrefix")} ${levelDisplay}`}
                       </span>
                       {item.includesAiTutor ? (
                         <span className="rounded-full bg-[var(--color-success-bg)] px-2.5 py-0.5 font-medium text-[var(--color-success-text)]">
                           {t("includesTutor")}
+                        </span>
+                      ) : null}
+                      {item.activeCampaign?.badge ? (
+                        <span className="rounded-full bg-[var(--color-brand-primary)]/12 px-2.5 py-0.5 font-semibold text-[var(--color-brand-primary)]">
+                          {item.activeCampaign.badge}
                         </span>
                       ) : null}
                     </div>
@@ -291,8 +319,13 @@ export default async function CatalogPage({
 
                   <div className="flex flex-col items-start gap-3 md:col-span-3 md:items-end">
                     <div className="md:text-right">
+                      {item.activeCampaign && item.activeCampaign.discountCents > 0 ? (
+                        <p className="text-xs tabular-nums text-[var(--color-secondary)] line-through">
+                          {formatBrlCents(item.priceCents, resolvedLocale)}
+                        </p>
+                      ) : null}
                       <p className="font-[family-name:var(--font-serif)] text-2xl font-medium tabular-nums text-[var(--color-primary)]">
-                        {formatBrlCents(item.priceCents, resolvedLocale)}
+                        {formatBrlCents(effectivePriceCents, resolvedLocale)}
                         {item.billingInterval === "MONTHLY" ? (
                           <span className="ml-1 font-sans text-xs font-normal text-[var(--color-secondary)]">
                             {t("perMonth")}
@@ -303,9 +336,14 @@ export default async function CatalogPage({
                           </span>
                         ) : null}
                       </p>
-                      {item.billingInterval === "ONE_TIME" && item.maxInstallments > 1 ? (
+                      {item.billingInterval === "ONE_TIME" && effectiveMaxInstallments > 1 ? (
                         <p className="mt-0.5 text-xs text-[var(--color-secondary)]">
-                          {t("installmentsHint", { count: item.maxInstallments })}
+                          {t("installmentsHint", { count: effectiveMaxInstallments })}
+                        </p>
+                      ) : null}
+                      {pixDiscountPct > 0 ? (
+                        <p className="mt-0.5 text-xs font-medium text-[var(--color-success-text)]">
+                          {t("pixDiscountHint", { pct: pixDiscountPct })}
                         </p>
                       ) : null}
                     </div>

@@ -146,32 +146,44 @@ body {
 }
 
 /* Validação após interação (:user-invalid — Modern Web Guidance) */
-.jp-input {
-  width: 100%;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-hairline);
-  background-color: var(--color-surface);
-  padding: 0.625rem 0.75rem;
-  font-size: 0.875rem;
-  line-height: 1.375rem;
-  color: var(--color-primary);
-  transition:
-    border-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1),
-    background-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1);
-}
+@layer components {
+  .jp-input {
+    width: 100%;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-hairline);
+    background-color: var(--color-surface);
+    padding: 0.625rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.375rem;
+    color: var(--color-primary);
+    transition:
+      border-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1),
+      background-color var(--duration-instant) cubic-bezier(0.2, 0, 0, 1);
+  }
 
-.jp-input:focus {
-  border-color: var(--color-brand-primary);
-}
+  .jp-input:focus {
+    border-color: var(--color-brand-primary);
+  }
 
-.jp-input:is(:user-invalid, [aria-invalid="true"]),
-form[data-submitted="true"] .jp-input:invalid {
-  border-color: var(--color-danger-text);
-  background-color: var(--color-danger-bg);
-}
+  .jp-input:is(:user-invalid, [aria-invalid="true"]),
+  form[data-submitted="true"] .jp-input:invalid {
+    border-color: var(--color-danger-text);
+    background-color: var(--color-danger-bg);
+  }
 
-.jp-input:user-valid {
-  border-color: var(--color-success-text);
+  .jp-input:user-valid {
+    border-color: var(--color-success-text);
+  }
+
+  .jp-toolbar-select {
+    width: auto;
+    min-width: 148px;
+    max-width: 220px;
+    height: 38px;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+  }
 }
 
 .jp-checkbox-field {
@@ -310,4 +322,484 @@ dialog.jp-dialog::backdrop {
 /* Alvo de rolagem inicial em conversas (Modern Web Guidance: scroll-target-on-load) */
 .jp-scroll-latest {
   scroll-initial-target: nearest;
+}
+
+/* Tabelas administrativas responsivas com cabeçalho sticky (Modern Web Guidance: responsive-table) */
+.jp-table-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(520px, 72dvh);
+  container-type: inline-size;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-hairline);
+  background-color: var(--color-surface);
+}
+
+.jp-table-wrap table {
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.jp-table-wrap thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background-color: var(--color-subtle);
+  border-block-end: 1px solid var(--color-hairline);
+}
+
+/* Editor visual editorial Tiptap */
+.jp-tiptap-editor {
+  display: flex;
+  flex-direction: column;
+  cursor: text;
+}
+
+.jp-tiptap-editor > div {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+
+.jp-tiptap-editor .ProseMirror {
+  inline-size: 100%;
+  flex: 1 1 auto;
+  min-block-size: 100%;
+  padding: 1.5rem 1.75rem;
+  outline: none;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: var(--font-serif);
+  font-size: 1.0625rem;
+  line-height: 1.72;
+  color: var(--color-primary);
+}
+
+.jp-tiptap-editor .ProseMirror h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-block: 0.75rem 0.25rem;
+}
+
+.jp-tiptap-editor .ProseMirror hr {
+  border: 0;
+  border-block-start: 1px solid var(--color-hairline);
+  margin-block: 1.25rem;
+}
+
+.jp-tiptap-editor .ProseMirror mark {
+  background-color: #FBF1DF;
+  color: #1C1917;
+  padding-inline: 0.15em;
+  border-radius: 3px;
+}
+
+.jp-tiptap-editor .ProseMirror code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  background-color: var(--color-subtle);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+.jp-tiptap-editor .ProseMirror a {
+  color: var(--color-brand-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.jp-tiptap-editor .ProseMirror h2 {
+  font-size: 1.375rem;
+  font-weight: 600;
+  margin-block: 1rem 0.5rem;
+}
+
+.jp-tiptap-editor .ProseMirror h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-block: 0.875rem 0.375rem;
+}
+
+.jp-tiptap-editor .ProseMirror blockquote {
+  border-inline-start: 3px solid var(--color-brand-primary);
+  padding-inline-start: 0.875rem;
+  margin-block: 0.75rem;
+  color: var(--color-secondary);
+  font-style: italic;
+}
+
+.jp-tiptap-editor .ProseMirror table {
+  border-collapse: collapse;
+  inline-size: 100%;
+  margin-block: 0.875rem;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+}
+
+.jp-tiptap-editor .ProseMirror th,
+.jp-tiptap-editor .ProseMirror td {
+  border: 1px solid var(--color-hairline);
+  padding: 0.5rem 0.75rem;
+  text-align: start;
+}
+
+.jp-tiptap-editor .ProseMirror th {
+  background-color: var(--color-subtle);
+  font-weight: 600;
+}
+
+.jp-tiptap-editor .ProseMirror ul,
+.jp-tiptap-editor .ProseMirror ol {
+  padding-inline-start: 1.5rem;
+  margin-block: 0.5rem;
+}
+
+/* ==========================================================================
+ * Estúdio Administrativo — Toasts persistentes (Top Layer / popover manual)
+ * Posicionados abaixo da topbar e faixa de sessão sem cobrir controles
+ * ========================================================================== */
+
+.jp-admin-toast-region {
+  position: fixed;
+  inset: auto 1.5rem 1.5rem auto;
+  z-index: 60;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.625rem;
+  inline-size: min(24rem, calc(100vw - 2rem));
+  max-inline-size: calc(100vw - 2rem);
+  pointer-events: none;
+  overflow: visible;
+}
+
+.jp-admin-toast-region[hidden] {
+  display: none;
+}
+
+@supports selector(:popover-open) {
+  .jp-admin-toast-region[popover]:not(:popover-open) {
+    display: none;
+  }
+
+  .jp-admin-toast-region[popover]:popover-open {
+    display: flex;
+    inset: auto 1.5rem 1.5rem auto;
+  }
+}
+
+.jp-admin-toast-item {
+  pointer-events: auto;
+  margin: 0;
+  padding: 0.875rem 1rem;
+  background-color: var(--color-surface);
+  color: var(--color-primary);
+  border: 1px solid var(--color-hairline);
+  border-inline-start-width: 4px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  inline-size: 100%;
+  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.14);
+}
+
+.jp-admin-toast-item[data-tone="success"] {
+  border-inline-start-color: var(--color-success-text);
+}
+
+.jp-admin-toast-item[data-tone="error"] {
+  border-inline-start-color: var(--color-danger-text);
+}
+
+.jp-admin-toast-item[data-tone="info"] {
+  border-inline-start-color: var(--color-brand-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .jp-admin-toast-item {
+    transition: opacity var(--duration-fast) ease, transform var(--duration-fast) ease, display var(--duration-fast) ease;
+    transition-behavior: allow-discrete;
+  }
+}
+
+@media (forced-colors: active) {
+  .jp-admin-toast-item {
+    border: 2px solid CanvasText;
+    border-inline-start-width: 5px;
+  }
+}
+
+/* Drawer lateral mobile nativo (<dialog>) do Estúdio Administrativo */
+dialog.jp-mobile-drawer {
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100svh;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.jp-mobile-drawer[open] {
+  display: flex;
+  justify-content: flex-start;
+}
+
+dialog.jp-mobile-drawer::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(22, 20, 18, 0.55);
+}
+
+.jp-mobile-drawer-sheet {
+  inline-size: min(19rem, 84dvw);
+  block-size: 100svh;
+  overflow-y: auto;
+  background-color: var(--color-canvas);
+  border-inline-end: 1px solid var(--color-hairline);
+}
+
+@media (forced-colors: active) {
+  .jp-mobile-drawer-sheet {
+    border-inline-end: 2px solid CanvasText;
+  }
+}
+
+/* ==========================================================================
+ * Estúdio Administrativo — Identidade Própria "Caderno Modular" (Opção 4)
+ * Escopada em .jp-admin-studio para preservar 100% do site público e EAD.
+ * ========================================================================== */
+
+.jp-admin-studio {
+  --admin-bg: #F1F0EC;
+  --admin-surface: #FFFFFF;
+  --admin-surface-muted: #F7F6F2;
+  --admin-border: #E5E3DC;
+  --admin-text: #1A1D21;
+  --admin-text-muted: #545B64;
+  --admin-accent: #213A57;
+  --admin-accent-hover: #182B42;
+  --admin-on-accent: #FFFFFF;
+  --admin-accent-soft: #EBF0F6;
+  --admin-alert: #A63D26;
+  --admin-alert-soft: #FBF0ED;
+  --admin-positive: #265D43;
+  --admin-positive-soft: #EAF4EF;
+  --admin-shadow: 0 1px 3px rgba(20, 24, 31, 0.05), 0 1px 2px rgba(20, 24, 31, 0.03);
+  --admin-shadow-elevated: 0 10px 28px rgba(20, 24, 31, 0.12);
+
+  /* Aliases semânticos para que componentes compartilhados herdem o tema Caderno Modular */
+  --color-canvas: var(--admin-bg);
+  --color-surface: var(--admin-surface);
+  --color-subtle: var(--admin-surface-muted);
+  --color-hairline: var(--admin-border);
+  --color-primary: var(--admin-text);
+  --color-secondary: var(--admin-text-muted);
+  --color-onbrand: var(--admin-on-accent);
+  --color-brand-primary: var(--admin-accent);
+  --color-brand-primary-hover: var(--admin-accent-hover);
+  --color-brand-secondary: var(--admin-positive);
+  --color-brand-accent: var(--admin-accent);
+  --color-success-text: var(--admin-positive);
+  --color-success-bg: var(--admin-positive-soft);
+  --color-danger-text: var(--admin-alert);
+  --color-danger-bg: var(--admin-alert-soft);
+  --color-info-bg: var(--admin-accent-soft);
+  --radius-sm: 10px;
+  --radius-md: 12px;
+}
+
+:root[data-theme="sepia"] .jp-admin-studio {
+  --admin-bg: #ECE4D5;
+  --admin-surface: #FAF6EC;
+  --admin-surface-muted: #F2E9D8;
+  --admin-border: #D9CCB6;
+  --admin-text: #241D15;
+  --admin-text-muted: #5E5142;
+  --admin-accent: #213A57;
+  --admin-accent-hover: #172A40;
+  --admin-on-accent: #FAF6EC;
+  --admin-accent-soft: #E4E9EE;
+  --admin-alert: #9A3822;
+  --admin-alert-soft: #F7E6E0;
+  --admin-positive: #24573F;
+  --admin-positive-soft: #E4EFE9;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .jp-admin-studio {
+    --admin-bg: #13161A;
+    --admin-surface: #1B1F25;
+    --admin-surface-muted: #232830;
+    --admin-border: #2E343F;
+    --admin-text: #ECEFF4;
+    --admin-text-muted: #A8B0BC;
+    --admin-accent: #8BB4E3;
+    --admin-accent-hover: #A5C6EC;
+    --admin-on-accent: #11161D;
+    --admin-accent-soft: #1F2B3A;
+    --admin-alert: #EC927A;
+    --admin-alert-soft: #311F1B;
+    --admin-positive: #6DC496;
+    --admin-positive-soft: #182D23;
+    --admin-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+    --admin-shadow-elevated: 0 14px 34px rgba(0, 0, 0, 0.48);
+  }
+}
+
+:root[data-theme="escuro"] .jp-admin-studio {
+  --admin-bg: #13161A;
+  --admin-surface: #1B1F25;
+  --admin-surface-muted: #232830;
+  --admin-border: #2E343F;
+  --admin-text: #ECEFF4;
+  --admin-text-muted: #A8B0BC;
+  --admin-accent: #8BB4E3;
+  --admin-accent-hover: #A5C6EC;
+  --admin-on-accent: #11161D;
+  --admin-accent-soft: #1F2B3A;
+  --admin-alert: #EC927A;
+  --admin-alert-soft: #311F1B;
+  --admin-positive: #6DC496;
+  --admin-positive-soft: #182D23;
+  --admin-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --admin-shadow-elevated: 0 14px 34px rgba(0, 0, 0, 0.48);
+}
+
+.jp-admin-studio :focus-visible {
+  outline: 2px solid var(--admin-accent);
+  outline-offset: 2px;
+}
+
+.jp-admin-studio .jp-tiptap-editor .ProseMirror:focus,
+.jp-admin-studio .jp-tiptap-editor .ProseMirror:focus-visible {
+  outline: none;
+}
+
+.jp-bento-card {
+  border-radius: 16px;
+  border: 1px solid var(--admin-border);
+  background-color: var(--admin-surface);
+  box-shadow: var(--admin-shadow);
+}
+
+.jp-admin-studio .jp-table-wrap {
+  border-radius: 12px;
+  border-color: var(--admin-border);
+  background-color: var(--admin-surface);
+}
+
+.jp-admin-studio .jp-table-wrap thead th {
+  background-color: var(--admin-surface-muted);
+  border-block-end-color: var(--admin-border);
+  color: var(--admin-text-muted);
+}
+
+@layer components {
+  .jp-admin-studio .jp-input {
+    border-radius: 10px;
+    border-color: var(--admin-border);
+    background-color: var(--admin-surface);
+    color: var(--admin-text);
+  }
+
+  .jp-admin-studio .jp-input:focus {
+    border-color: var(--admin-accent);
+  }
+
+  .jp-admin-studio .jp-input:is(:user-invalid, [aria-invalid="true"]),
+  .jp-admin-studio form[data-submitted="true"] .jp-input:invalid {
+    border-color: var(--admin-alert);
+    background-color: var(--admin-alert-soft);
+  }
+}
+
+.jp-admin-studio .jp-admin-toast-item {
+  border-radius: 12px;
+  border-color: var(--admin-border);
+  background-color: var(--admin-surface);
+  color: var(--admin-text);
+  box-shadow: var(--admin-shadow-elevated);
+}
+
+.jp-admin-studio .jp-admin-toast-item[data-tone="success"] {
+  border-inline-start-color: var(--admin-positive);
+}
+
+.jp-admin-studio .jp-admin-toast-item[data-tone="error"] {
+  border-inline-start-color: var(--admin-alert);
+}
+
+.jp-admin-studio .jp-admin-toast-item[data-tone="info"] {
+  border-inline-start-color: var(--admin-accent);
+}
+
+.jp-admin-studio .jp-mobile-drawer-sheet {
+  background-color: var(--admin-surface);
+  border-inline-end-color: var(--admin-border);
+}
+
+/* Painel lateral deslizante nativo (<dialog>) para configuração de módulos */
+dialog.jp-side-drawer {
+  inset: 0 0 0 auto;
+  inline-size: min(560px, 100vw);
+  block-size: 100dvh;
+  max-inline-size: 100vw;
+  max-block-size: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--admin-border);
+  background-color: var(--admin-surface);
+  color: var(--admin-text);
+  box-shadow: var(--admin-shadow-elevated);
+  overscroll-behavior: contain;
+}
+
+dialog.jp-side-drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.jp-side-drawer::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(19, 22, 26, 0.42);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.jp-side-drawer[open] {
+    animation: jp-drawer-in var(--duration-surface) cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+
+@keyframes jp-drawer-in {
+  from {
+    transform: translateX(18px);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .jp-bento-card {
+    border: 1px solid CanvasText;
+  }
+  dialog.jp-side-drawer {
+    border-inline-start: 2px solid CanvasText;
+  }
 }

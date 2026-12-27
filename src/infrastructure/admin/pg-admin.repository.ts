@@ -1,0 +1,2610 @@
+import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
+import type {
+  AdminAuditLogRecord,
+  AdminBlogPostRecord,
+  AdminCohortSummary,
+  AdminCommentModerationItem,
+  AdminCommercialRuleRecord,
+  AdminContactMessageRecord,
+  AdminCouponRecord,
+  AdminDashboardSnapshot,
+  AdminFreeResourceRecord,
+  AdminOfferCampaignRecord,
+  AdminOrderSummary,
+  AdminProductCourseSummary,
+  AdminStudentRecord,
+  AdminSubmissionQueueItem,
+  CommentModerationStatus,
+  MediaAssetKind,
+  MediaAssetRecord,
+  MediaSourceProvider,
+  StockMediaProvider,
+} from "@/domain/admin/types";
+import type { CouponDiscountType } from "@/domain/catalog/types";
+import type { ContentStatus, EditorialBlock, PublicSiteSettings } from "@/domain/content/types";
+import { computeDocumentContentHash } from "@/domain/ai-tutor/chunking";
+import type { SupportedLocale, UserRole } from "@/domain/identity/types";
+import type {
+  AdminRepositoryPort,
+  UpsertBlogPostRepoInput,
+  UpsertCommercialRuleRepoInput,
+  UpsertFreeResourceRepoInput,
+  UpsertOfferCampaignRepoInput,
+  UpsertProductRepoInput,
+} from "@/domain/ports/admin.ports";
+import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import {
+  normalizeCefrLevels,
+  restoreCouponCodeCandidate,
+  restoreSlugCandidate,
+  tombstoneCouponCode,
+  tombstoneSlug,
+} from "@/domain/shared/soft-delete";
+import { generateUuidV7 } from "@/domain/shared/uuid";
+import { getDb } from "@/infrastructure/db/client";
+import {
+  assignments,
+  assignmentSubmissions,
+  auditLogs,
+  blogPosts,
+  blogPostTranslations,
+  cohorts,
+  commercialRules,
+  contactMessages,
+  coupons,
+  courses,
+  entitlements,
+  entityCategories,
+  entityTags,
+  freeResources,
+  freeResourceTranslations,
+  integrationSecrets,
+  lessonComments,
+  lessonCreditLedger,
+  lessons,
+  lessonTranslations,
+  mediaAssets,
+  moduleItems,
+  modules,
+  offerCampaigns,
+  orderItems,
+  orders,
+  privateLessonBookings,
+  products,
+  productTranslations,
+  ragDocuments,
+  siteSettings,
+  users,
+} from "@/infrastructure/db/schema";
+
+const DEFAULT_SETTINGS: PublicSiteSettings = {
+  whatsappEnabled: true,
+  whatsappNumber: "5511999990000",
+  whatsappMessagePt:
+    "Olá, professora Júlia! Gostaria de saber mais sobre as aulas de Italiano e Português.",
+  whatsappMessageIt:
+    "Ciao, professoressa Júlia! Vorrei sapere di più sulle lezioni di Italiano e Portoghese.",
+  contactEmail: "contato@juliapontes.com.br",
+};
+
+function mapMediaAsset(row: typeof mediaAssets.$inferSelect): MediaAssetRecord {
+  return Object.freeze({
+    id: row.id,
+    kind: row.kind,
+    sourceProvider: row.sourceProvider,
+    externalId: row.externalId,
+    r2ObjectKey: row.r2ObjectKey,
+    publicUrl: `/api/media/${row.id}`,
+    fileName: row.fileName,
+    mimeType: row.mimeType,
+    fileSizeBytes: row.fileSizeBytes,
+    width: row.width,
+    height: row.height,
+    altPt: row.altPt,
+    altIt: row.altIt,
+    authorName: row.authorName,
+    authorUrl: row.authorUrl,
+    licenseLabel: row.licenseLabel,
+    createdAt: row.createdAt.toISOString(),
+    deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
+  });
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  const errObj = error as { readonly code?: string; readonly cause?: { readonly code?: string } };
+  return errObj?.code === "23505" || errObj?.cause?.code === "23505";
+}
+
+export class PgAdminRepository implements AdminRepositoryPort {
+  constructor(private readonly databaseUrl: string) {}
+
+  private db() {
+    return getDb(this.databaseUrl).db;
+  }
+
+  async getDashboardSnapshot(now: Date, includeFinance: boolean): Promise<AdminDashboardSnapshot> {
+    const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0));
+
+    const [
+      paidOrdersRows,
+      studentsRows,
+      pendingSubsRows,
+      flaggedCommentsRows,
+      upcomingBookingsRows,
+      upcomingBookingsList,
+      postsRows,
+      freeRows,
+      mediaRows,
+      contactsRows,
+      logs,
+    ] = await Promise.all([
+      includeFinance
+        ? this.db()
+            .select({
+              revenue: sql<number>`COALESCE(SUM(${orders.totalCents}), 0)::int`,
+              count: sql<number>`COUNT(*)::int`,
+            })
+            .from(orders)
+            .where(and(eq(orders.status, "PAID"), gte(orders.paidAt, startOfMonth)))
+        : Promise.resolve([{ revenue: 0, count: 0 }]),
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(users)
+        .where(and(eq(users.role, "STUDENT"), isNull(users.anonymizedAt))),
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(assignmentSubmissions)
+        .where(inArray(assignmentSubmissions.status, ["SUBMITTED", "IN_REVIEW"])),
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(lessonComments)
+        .where(eq(lessonComments.status, "FLAGGED")),
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(privateLessonBookings)
+        .where(
+          and(
+            eq(privateLessonBookings.status, "CONFIRMED"),
+            gte(privateLessonBookings.startsAt, now),
+          ),
+        ),
+      includeFinance
+        ? this.db()
+            .select({
+              id: privateLessonBookings.id,
+              studentName: users.name,
+              discipline: privateLessonBookings.discipline,
+              startsAt: privateLessonBookings.startsAt,
+              endsAt: privateLessonBookings.endsAt,
+              meetingJoinUrl: privateLessonBookings.meetingJoinUrl,
+            })
+            .from(privateLessonBookings)
+            .innerJoin(users, eq(users.id, privateLessonBookings.studentUserId))
+            .where(
+              and(
+                eq(privateLessonBookings.status, "CONFIRMED"),
+                gte(privateLessonBookings.startsAt, now),
+              ),
+            )
+            .orderBy(asc(privateLessonBookings.startsAt))
+            .limit(3)
+        : Promise.resolve([]),
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(blogPosts)
+        .where(and(eq(blogPosts.status, "PUBLISHED"), isNull(blogPosts.deletedAt))),
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(freeResources)
+        .where(and(eq(freeResources.status, "PUBLISHED"), isNull(freeResources.deletedAt))),
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(mediaAssets)
+        .where(isNull(mediaAssets.deletedAt)),
+      this.db().select({ count: sql<number>`COUNT(*)::int` }).from(contactMessages),
+      includeFinance ? this.listAuditLogs(12) : Promise.resolve([]),
+    ]);
+
+    return Object.freeze({
+      revenueMonthCents: Number(paidOrdersRows[0]?.revenue ?? 0),
+      paidOrdersMonthCount: Number(paidOrdersRows[0]?.count ?? 0),
+      activeStudentsCount: Number(studentsRows[0]?.count ?? 0),
+      pendingSubmissionsCount: Number(pendingSubsRows[0]?.count ?? 0),
+      flaggedCommentsCount: Number(flaggedCommentsRows[0]?.count ?? 0),
+      upcomingBookingsCount: Number(upcomingBookingsRows[0]?.count ?? 0),
+      upcomingBookings: Object.freeze(
+        upcomingBookingsList.map((row) =>
+          Object.freeze({
+            id: row.id,
+            studentName: row.studentName,
+            discipline: row.discipline,
+            startsAt: row.startsAt.toISOString(),
+            endsAt: row.endsAt.toISOString(),
+            meetingJoinUrl: row.meetingJoinUrl,
+          }),
+        ),
+      ),
+      publishedPostsCount: Number(postsRows[0]?.count ?? 0),
+      freeResourcesCount: Number(freeRows[0]?.count ?? 0),
+      mediaAssetsCount: Number(mediaRows[0]?.count ?? 0),
+      contactMessagesCount: Number(contactsRows[0]?.count ?? 0),
+      recentAuditLogs: logs,
+    });
+  }
+
+  // ==========================================================================
+  // Blog Bilíngue + Sync com `rag_documents`
+  // ==========================================================================
+
+  async listBlogPosts(includeDeleted = false): Promise<readonly AdminBlogPostRecord[]> {
+    const postRows = includeDeleted
+      ? await this.db().select().from(blogPosts).orderBy(desc(blogPosts.updatedAt))
+      : await this.db()
+          .select()
+          .from(blogPosts)
+          .where(isNull(blogPosts.deletedAt))
+          .orderBy(desc(blogPosts.updatedAt));
+
+    if (postRows.length === 0) return [];
+    const postIds = postRows.map((p) => p.id);
+
+    const [trRows, ragRows, catLinks, tagLinks] = await Promise.all([
+      this.db()
+        .select()
+        .from(blogPostTranslations)
+        .where(inArray(blogPostTranslations.postId, postIds)),
+      this.db()
+        .select({
+          sourceRefId: ragDocuments.sourceRefId,
+          isEnabled: ragDocuments.isEnabled,
+        })
+        .from(ragDocuments)
+        .where(
+          and(
+            eq(ragDocuments.sourceType, "MANUAL_NOTE"),
+            inArray(ragDocuments.sourceRefId, postIds),
+          ),
+        ),
+      this.db()
+        .select()
+        .from(entityCategories)
+        .where(
+          and(
+            eq(entityCategories.entityType, "BLOG_POST"),
+            inArray(entityCategories.entityId, postIds),
+          ),
+        ),
+      this.db()
+        .select()
+        .from(entityTags)
+        .where(
+          and(
+            eq(entityTags.entityType, "BLOG_POST"),
+            inArray(entityTags.entityId, postIds),
+          ),
+        ),
+    ]);
+
+    const catByPost = new Map<string, string[]>();
+    for (const c of catLinks) {
+      const list = catByPost.get(c.entityId) ?? [];
+      list.push(c.categoryId);
+      catByPost.set(c.entityId, list);
+    }
+    const tagByPost = new Map<string, string[]>();
+    for (const tg of tagLinks) {
+      const list = tagByPost.get(tg.entityId) ?? [];
+      list.push(tg.tagId);
+      tagByPost.set(tg.entityId, list);
+    }
+
+    const ragMap = new Map<string, boolean>();
+    for (const r of ragRows) {
+      if (r.sourceRefId) ragMap.set(r.sourceRefId, r.isEnabled);
+    }
+
+    const trByPost = new Map<string, (typeof trRows)[number][]>();
+    for (const tr of trRows) {
+      const list = trByPost.get(tr.postId) ?? [];
+      list.push(tr);
+      trByPost.set(tr.postId, list);
+    }
+
+    return postRows.map((p) => {
+      const trs = trByPost.get(p.id) ?? [];
+      const pt = trs.find((t) => t.locale === "pt");
+      const it = trs.find((t) => t.locale === "it");
+
+      return Object.freeze({
+        id: p.id,
+        discipline: p.discipline,
+        disciplineId: p.disciplineId,
+        status: p.status,
+        isFreeArea: p.isFreeArea,
+        freeAccessGate: p.freeAccessGate,
+        coverImagePath: p.coverImagePath,
+        readingMinutes: p.readingMinutes,
+        publishedAt: p.publishedAt ? p.publishedAt.toISOString() : null,
+        updatedAt: p.updatedAt.toISOString(),
+        deletedAt: p.deletedAt ? p.deletedAt.toISOString() : null,
+        indexInTutor: ragMap.get(p.id) ?? false,
+        categoryIds: catByPost.get(p.id) ?? [],
+        tagIds: tagByPost.get(p.id) ?? [],
+        translations: {
+          ...(pt
+            ? {
+                pt: {
+                  slug: pt.slug,
+                  title: pt.title,
+                  excerpt: pt.excerpt,
+                  content: pt.contentJson as unknown as readonly EditorialBlock[],
+                  richContent: pt.richContentJson ?? null,
+                  seoTitle: pt.seoTitle,
+                  seoDescription: pt.seoDescription,
+                },
+              }
+            : {}),
+          ...(it
+            ? {
+                it: {
+                  slug: it.slug,
+                  title: it.title,
+                  excerpt: it.excerpt,
+                  content: it.contentJson as unknown as readonly EditorialBlock[],
+                  richContent: it.richContentJson ?? null,
+                  seoTitle: it.seoTitle,
+                  seoDescription: it.seoDescription,
+                },
+              }
+            : {}),
+        },
+      });
+    });
+  }
+
+  async upsertBlogPost(input: UpsertBlogPostRepoInput): Promise<Result<AdminBlogPostRecord, AppError>> {
+    try {
+      await this.db().transaction(async (tx) => {
+        const existingRows = await tx
+          .select({ id: blogPosts.id, publishedAt: blogPosts.publishedAt })
+          .from(blogPosts)
+          .where(eq(blogPosts.id, input.id))
+          .limit(1);
+
+        const publishedAt =
+          input.status === "PUBLISHED"
+            ? (existingRows[0]?.publishedAt ?? input.now)
+            : (existingRows[0]?.publishedAt ?? null);
+
+        if (existingRows.length === 0) {
+          await tx.insert(blogPosts).values({
+            id: input.id,
+            discipline: input.discipline,
+            disciplineId: input.disciplineId ?? null,
+            status: input.status,
+            isFreeArea: input.isFreeArea ?? false,
+            freeAccessGate: input.freeAccessGate ?? "PUBLIC",
+            coverImagePath: input.coverImagePath,
+            readingMinutes: input.readingMinutes,
+            authorUserId: input.authorUserId,
+            publishedAt,
+            createdAt: input.now,
+            updatedAt: input.now,
+          });
+        } else {
+          await tx
+            .update(blogPosts)
+            .set({
+              discipline: input.discipline,
+              ...(input.disciplineId !== undefined ? { disciplineId: input.disciplineId } : {}),
+              status: input.status,
+              ...(input.isFreeArea !== undefined ? { isFreeArea: input.isFreeArea } : {}),
+              ...(input.freeAccessGate !== undefined ? { freeAccessGate: input.freeAccessGate } : {}),
+              coverImagePath: input.coverImagePath,
+              readingMinutes: input.readingMinutes,
+              publishedAt,
+              updatedAt: input.now,
+            })
+            .where(eq(blogPosts.id, input.id));
+        }
+
+        for (const [locale, tr] of [
+          ["pt", input.pt],
+          ["it", input.it],
+        ] as const) {
+          if (!tr) continue;
+          const existingTr = await tx
+            .select({ id: blogPostTranslations.id })
+            .from(blogPostTranslations)
+            .where(
+              and(
+                eq(blogPostTranslations.postId, input.id),
+                eq(blogPostTranslations.locale, locale),
+              ),
+            )
+            .limit(1);
+
+          if (existingTr.length === 0) {
+            await tx.insert(blogPostTranslations).values({
+              id: generateUuidV7(input.now.getTime()),
+              postId: input.id,
+              locale,
+              slug: tr.slug,
+              title: tr.title,
+              excerpt: tr.excerpt,
+              contentJson: tr.content as unknown as readonly Record<string, unknown>[],
+              richContentJson: tr.richContent ?? null,
+              seoTitle: tr.seoTitle,
+              seoDescription: tr.seoDescription,
+              createdAt: input.now,
+              updatedAt: input.now,
+            });
+          } else {
+            await tx
+              .update(blogPostTranslations)
+              .set({
+                slug: tr.slug,
+                title: tr.title,
+                excerpt: tr.excerpt,
+                contentJson: tr.content as unknown as readonly Record<string, unknown>[],
+                ...(tr.richContent !== undefined ? { richContentJson: tr.richContent } : {}),
+                seoTitle: tr.seoTitle,
+                seoDescription: tr.seoDescription,
+                updatedAt: input.now,
+              })
+              .where(eq(blogPostTranslations.id, existingTr[0]!.id));
+          }
+        }
+
+        if (input.categoryIds) {
+          await tx
+            .delete(entityCategories)
+            .where(
+              and(
+                eq(entityCategories.entityType, "BLOG_POST"),
+                eq(entityCategories.entityId, input.id),
+              ),
+            );
+          const uniqueCats = [...new Set(input.categoryIds)];
+          if (uniqueCats.length > 0) {
+            await tx
+              .insert(entityCategories)
+              .values(
+                uniqueCats.map((categoryId) => ({
+                  entityType: "BLOG_POST" as const,
+                  entityId: input.id,
+                  categoryId,
+                })),
+              )
+              .onConflictDoNothing();
+          }
+        }
+
+        if (input.tagIds) {
+          await tx
+            .delete(entityTags)
+            .where(
+              and(
+                eq(entityTags.entityType, "BLOG_POST"),
+                eq(entityTags.entityId, input.id),
+              ),
+            );
+          const uniqueTags = [...new Set(input.tagIds)];
+          if (uniqueTags.length > 0) {
+            await tx
+              .insert(entityTags)
+              .values(
+                uniqueTags.map((tagId) => ({
+                  entityType: "BLOG_POST" as const,
+                  entityId: input.id,
+                  tagId,
+                })),
+              )
+              .onConflictDoNothing();
+          }
+        }
+
+        // Sincroniza toggle de inclusão na base de estudos do Tutor IA (ADR-0004)
+        const existingRag = await tx
+          .select({ id: ragDocuments.id })
+          .from(ragDocuments)
+          .where(
+            and(
+              eq(ragDocuments.sourceType, "MANUAL_NOTE"),
+              eq(ragDocuments.sourceRefId, input.id),
+            ),
+          )
+          .limit(1);
+
+        const ragDiscipline =
+          input.discipline === "PORTUGUESE" ? "PORTUGUESE" : "ITALIAN";
+
+        if (input.indexInTutor && input.status === "PUBLISHED") {
+          const contentHash = computeDocumentContentHash(input.ragMarkdown);
+          if (existingRag.length === 0) {
+            await tx.insert(ragDocuments).values({
+              id: generateUuidV7(input.now.getTime()),
+              title: `Blog · ${input.ragTitle}`,
+              discipline: ragDiscipline,
+              locale: input.ragLocale,
+              scopeType: "GLOBAL_PAID",
+              productId: null,
+              sourceType: "MANUAL_NOTE",
+              sourceRefId: input.id,
+              rawContent: input.ragMarkdown,
+              indexStatus: "PENDING",
+              contentHash,
+              isEnabled: true,
+              createdAt: input.now,
+              updatedAt: input.now,
+            });
+          } else {
+            await tx
+              .update(ragDocuments)
+              .set({
+                title: `Blog · ${input.ragTitle}`,
+                discipline: ragDiscipline,
+                locale: input.ragLocale,
+                rawContent: input.ragMarkdown,
+                contentHash,
+                indexStatus: "PENDING",
+                isEnabled: true,
+                updatedAt: input.now,
+              })
+              .where(eq(ragDocuments.id, existingRag[0]!.id));
+          }
+        } else if (existingRag.length > 0) {
+          await tx
+            .update(ragDocuments)
+            .set({ isEnabled: false, updatedAt: input.now })
+            .where(eq(ragDocuments.id, existingRag[0]!.id));
+        }
+      });
+
+      const list = await this.listBlogPosts();
+      const saved = list.find((p) => p.id === input.id);
+      if (!saved) {
+        return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
+      }
+      return ok(saved);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.slugAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  async deleteBlogPost(postId: string, now = new Date()): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: blogPosts.id })
+        .from(blogPosts)
+        .where(and(eq(blogPosts.id, postId), isNull(blogPosts.deletedAt)))
+        .limit(1);
+      if (existing.length === 0) return false;
+
+      await tx
+        .update(ragDocuments)
+        .set({ isEnabled: false, updatedAt: now })
+        .where(eq(ragDocuments.sourceRefId, postId));
+
+      const trs = await tx
+        .select({ id: blogPostTranslations.id, slug: blogPostTranslations.slug })
+        .from(blogPostTranslations)
+        .where(eq(blogPostTranslations.postId, postId));
+      for (const tr of trs) {
+        await tx
+          .update(blogPostTranslations)
+          .set({ slug: tombstoneSlug(tr.slug, postId), updatedAt: now })
+          .where(eq(blogPostTranslations.id, tr.id));
+      }
+
+      await tx
+        .update(blogPosts)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(eq(blogPosts.id, postId));
+      return true;
+    });
+  }
+
+  async restoreBlogPost(postId: string, now: Date): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: blogPosts.id })
+        .from(blogPosts)
+        .where(eq(blogPosts.id, postId))
+        .limit(1);
+      if (existing.length === 0) return false;
+
+      const trs = await tx
+        .select({
+          id: blogPostTranslations.id,
+          locale: blogPostTranslations.locale,
+          slug: blogPostTranslations.slug,
+        })
+        .from(blogPostTranslations)
+        .where(eq(blogPostTranslations.postId, postId));
+
+      for (const tr of trs) {
+        const baseSlug = restoreSlugCandidate(tr.slug, postId, false);
+        const conflict = await tx
+          .select({ id: blogPostTranslations.id })
+          .from(blogPostTranslations)
+          .where(
+            and(
+              eq(blogPostTranslations.locale, tr.locale),
+              eq(blogPostTranslations.slug, baseSlug),
+              ne(blogPostTranslations.postId, postId),
+            ),
+          )
+          .limit(1);
+        const finalSlug = restoreSlugCandidate(tr.slug, postId, conflict.length > 0);
+        await tx
+          .update(blogPostTranslations)
+          .set({ slug: finalSlug, updatedAt: now })
+          .where(eq(blogPostTranslations.id, tr.id));
+      }
+
+      await tx
+        .update(blogPosts)
+        .set({ deletedAt: null, updatedAt: now })
+        .where(eq(blogPosts.id, postId));
+      return true;
+    });
+  }
+
+  // ==========================================================================
+  // Área Gratuita
+  // ==========================================================================
+
+  async listFreeResources(includeDeleted = false): Promise<readonly AdminFreeResourceRecord[]> {
+    const rows = includeDeleted
+      ? await this.db().select().from(freeResources).orderBy(desc(freeResources.updatedAt))
+      : await this.db()
+          .select()
+          .from(freeResources)
+          .where(isNull(freeResources.deletedAt))
+          .orderBy(desc(freeResources.updatedAt));
+    if (rows.length === 0) return [];
+
+    const trRows = await this.db()
+      .select()
+      .from(freeResourceTranslations)
+      .where(inArray(freeResourceTranslations.resourceId, rows.map((r) => r.id)));
+
+    const trByRes = new Map<string, (typeof trRows)[number][]>();
+    for (const tr of trRows) {
+      const list = trByRes.get(tr.resourceId) ?? [];
+      list.push(tr);
+      trByRes.set(tr.resourceId, list);
+    }
+
+    return rows.map((r) => {
+      const trs = trByRes.get(r.id) ?? [];
+      const pt = trs.find((t) => t.locale === "pt");
+      const it = trs.find((t) => t.locale === "it");
+
+      return Object.freeze({
+        id: r.id,
+        discipline: r.discipline,
+        levelLabel: r.levelLabel,
+        resourceType: r.resourceType,
+        accessGate: r.accessGate,
+        status: r.status,
+        coverImagePath: r.coverImagePath,
+        videoProvider: r.videoProvider,
+        videoExternalId: r.videoExternalId,
+        durationLabel: r.durationLabel,
+        r2ObjectKey: r.r2ObjectKey,
+        downloadFileName: r.downloadFileName,
+        downloadCount: r.downloadCount,
+        translations: {
+          ...(pt ? { pt: { slug: pt.slug, title: pt.title, summary: pt.summary } } : {}),
+          ...(it ? { it: { slug: it.slug, title: it.title, summary: it.summary } } : {}),
+        },
+      });
+    });
+  }
+
+  async upsertFreeResource(
+    input: UpsertFreeResourceRepoInput,
+  ): Promise<Result<AdminFreeResourceRecord, AppError>> {
+    try {
+      await this.db().transaction(async (tx) => {
+        const existingRows = await tx
+          .select({ id: freeResources.id, publishedAt: freeResources.publishedAt })
+          .from(freeResources)
+          .where(eq(freeResources.id, input.id))
+          .limit(1);
+
+        const publishedAt =
+          input.status === "PUBLISHED"
+            ? (existingRows[0]?.publishedAt ?? input.now)
+            : (existingRows[0]?.publishedAt ?? null);
+
+        if (existingRows.length === 0) {
+          await tx.insert(freeResources).values({
+            id: input.id,
+            discipline: input.discipline,
+            levelLabel: input.levelLabel,
+            resourceType: input.resourceType,
+            accessGate: input.accessGate,
+            status: input.status,
+            coverImagePath: input.coverImagePath,
+            videoProvider: input.videoProvider,
+            videoExternalId: input.videoExternalId,
+            durationLabel: input.durationLabel,
+            r2ObjectKey: input.r2ObjectKey,
+            downloadFileName: input.downloadFileName,
+            publishedAt,
+            createdAt: input.now,
+            updatedAt: input.now,
+          });
+        } else {
+          await tx
+            .update(freeResources)
+            .set({
+              discipline: input.discipline,
+              levelLabel: input.levelLabel,
+              resourceType: input.resourceType,
+              accessGate: input.accessGate,
+              status: input.status,
+              coverImagePath: input.coverImagePath,
+              videoProvider: input.videoProvider,
+              videoExternalId: input.videoExternalId,
+              durationLabel: input.durationLabel,
+              publishedAt,
+              updatedAt: input.now,
+            })
+            .where(eq(freeResources.id, input.id));
+        }
+
+        for (const [locale, tr] of [
+          ["pt", input.pt],
+          ["it", input.it],
+        ] as const) {
+          if (!tr) continue;
+          const existingTr = await tx
+            .select({ id: freeResourceTranslations.id })
+            .from(freeResourceTranslations)
+            .where(
+              and(
+                eq(freeResourceTranslations.resourceId, input.id),
+                eq(freeResourceTranslations.locale, locale),
+              ),
+            )
+            .limit(1);
+
+          if (existingTr.length === 0) {
+            await tx.insert(freeResourceTranslations).values({
+              id: generateUuidV7(input.now.getTime()),
+              resourceId: input.id,
+              locale,
+              slug: tr.slug,
+              title: tr.title,
+              summary: tr.summary,
+              createdAt: input.now,
+              updatedAt: input.now,
+            });
+          } else {
+            await tx
+              .update(freeResourceTranslations)
+              .set({
+                slug: tr.slug,
+                title: tr.title,
+                summary: tr.summary,
+                updatedAt: input.now,
+              })
+              .where(eq(freeResourceTranslations.id, existingTr[0]!.id));
+          }
+        }
+      });
+
+      const list = await this.listFreeResources();
+      const saved = list.find((r) => r.id === input.id);
+      if (!saved) return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
+      return ok(saved);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.slugAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  async deleteFreeResource(resourceId: string, now = new Date()): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: freeResources.id })
+        .from(freeResources)
+        .where(and(eq(freeResources.id, resourceId), isNull(freeResources.deletedAt)))
+        .limit(1);
+      if (existing.length === 0) return false;
+
+      const trs = await tx
+        .select({ id: freeResourceTranslations.id, slug: freeResourceTranslations.slug })
+        .from(freeResourceTranslations)
+        .where(eq(freeResourceTranslations.resourceId, resourceId));
+      for (const tr of trs) {
+        await tx
+          .update(freeResourceTranslations)
+          .set({ slug: tombstoneSlug(tr.slug, resourceId), updatedAt: now })
+          .where(eq(freeResourceTranslations.id, tr.id));
+      }
+
+      await tx
+        .update(freeResources)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(eq(freeResources.id, resourceId));
+      return true;
+    });
+  }
+
+  async restoreFreeResource(resourceId: string, now: Date): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: freeResources.id })
+        .from(freeResources)
+        .where(eq(freeResources.id, resourceId))
+        .limit(1);
+      if (existing.length === 0) return false;
+
+      const trs = await tx
+        .select({
+          id: freeResourceTranslations.id,
+          locale: freeResourceTranslations.locale,
+          slug: freeResourceTranslations.slug,
+        })
+        .from(freeResourceTranslations)
+        .where(eq(freeResourceTranslations.resourceId, resourceId));
+      for (const tr of trs) {
+        const baseSlug = restoreSlugCandidate(tr.slug, resourceId, false);
+        const conflict = await tx
+          .select({ id: freeResourceTranslations.id })
+          .from(freeResourceTranslations)
+          .where(
+            and(
+              eq(freeResourceTranslations.locale, tr.locale),
+              eq(freeResourceTranslations.slug, baseSlug),
+              ne(freeResourceTranslations.resourceId, resourceId),
+            ),
+          )
+          .limit(1);
+        const finalSlug = restoreSlugCandidate(tr.slug, resourceId, conflict.length > 0);
+        await tx
+          .update(freeResourceTranslations)
+          .set({ slug: finalSlug, updatedAt: now })
+          .where(eq(freeResourceTranslations.id, tr.id));
+      }
+
+      await tx
+        .update(freeResources)
+        .set({ deletedAt: null, updatedAt: now })
+        .where(eq(freeResources.id, resourceId));
+      return true;
+    });
+  }
+
+  // ==========================================================================
+  // Biblioteca de Mídia (`media_assets`) — Soft delete preserva arquivo no R2
+  // ==========================================================================
+
+  async listMediaAssets(limit = 60, includeDeleted = false): Promise<readonly MediaAssetRecord[]> {
+    const safeLimit = Math.max(1, Math.min(limit, 120));
+    const rows = includeDeleted
+      ? await this.db().select().from(mediaAssets).orderBy(desc(mediaAssets.createdAt)).limit(safeLimit)
+      : await this.db()
+          .select()
+          .from(mediaAssets)
+          .where(isNull(mediaAssets.deletedAt))
+          .orderBy(desc(mediaAssets.createdAt))
+          .limit(safeLimit);
+    return rows.map(mapMediaAsset);
+  }
+
+  async findMediaAssetById(assetId: string): Promise<MediaAssetRecord | null> {
+    const rows = await this.db()
+      .select()
+      .from(mediaAssets)
+      .where(eq(mediaAssets.id, assetId))
+      .limit(1);
+    return rows[0] ? mapMediaAsset(rows[0]) : null;
+  }
+
+  async createMediaAsset(input: {
+    readonly id: string;
+    readonly kind: MediaAssetKind;
+    readonly sourceProvider: MediaSourceProvider;
+    readonly externalId: string | null;
+    readonly r2ObjectKey: string;
+    readonly fileName: string;
+    readonly mimeType: string;
+    readonly fileSizeBytes: number;
+    readonly width: number | null;
+    readonly height: number | null;
+    readonly altPt: string;
+    readonly altIt: string | null;
+    readonly authorName: string | null;
+    readonly authorUrl: string | null;
+    readonly licenseLabel: string | null;
+    readonly uploadedByUserId: string;
+    readonly now: Date;
+  }): Promise<MediaAssetRecord> {
+    const [row] = await this.db()
+      .insert(mediaAssets)
+      .values({
+        id: input.id,
+        kind: input.kind,
+        sourceProvider: input.sourceProvider,
+        externalId: input.externalId,
+        r2ObjectKey: input.r2ObjectKey,
+        fileName: input.fileName,
+        mimeType: input.mimeType,
+        fileSizeBytes: input.fileSizeBytes,
+        width: input.width,
+        height: input.height,
+        altPt: input.altPt,
+        altIt: input.altIt,
+        authorName: input.authorName,
+        authorUrl: input.authorUrl,
+        licenseLabel: input.licenseLabel,
+        uploadedByUserId: input.uploadedByUserId,
+        createdAt: input.now,
+      })
+      .returning();
+
+    return mapMediaAsset(row!);
+  }
+
+  async deleteMediaAsset(assetId: string, now = new Date()): Promise<MediaAssetRecord | null> {
+    const rows = await this.db()
+      .update(mediaAssets)
+      .set({ deletedAt: now })
+      .where(and(eq(mediaAssets.id, assetId), isNull(mediaAssets.deletedAt)))
+      .returning();
+    return rows[0] ? mapMediaAsset(rows[0]) : null;
+  }
+
+  async restoreMediaAsset(assetId: string): Promise<boolean> {
+    const rows = await this.db()
+      .update(mediaAssets)
+      .set({ deletedAt: null })
+      .where(eq(mediaAssets.id, assetId))
+      .returning({ id: mediaAssets.id });
+    return rows.length > 0;
+  }
+
+  // ==========================================================================
+  // Catálogo / Cursos / Módulos / Aulas / Turmas
+  // ==========================================================================
+
+  async listProductsAndCourses(
+    includeDeleted = false,
+  ): Promise<readonly AdminProductCourseSummary[]> {
+    const prodRows = includeDeleted
+      ? await this.db().select().from(products).orderBy(asc(products.position))
+      : await this.db()
+          .select()
+          .from(products)
+          .where(isNull(products.deletedAt))
+          .orderBy(asc(products.position));
+    if (prodRows.length === 0) return [];
+    const productIds = prodRows.map((p) => p.id);
+
+    const [prodTrRows, courseRows, cohortRows] = await Promise.all([
+      this.db()
+        .select()
+        .from(productTranslations)
+        .where(inArray(productTranslations.productId, productIds)),
+      this.db().select().from(courses).where(inArray(courses.productId, productIds)),
+      this.db().select().from(cohorts).where(inArray(cohorts.productId, productIds)),
+    ]);
+
+    const courseIds = courseRows.map((c) => c.id);
+    const modRows =
+      courseIds.length > 0
+        ? await this.db()
+            .select()
+            .from(modules)
+            .where(inArray(modules.courseId, courseIds))
+            .orderBy(asc(modules.position))
+        : [];
+    const moduleIds = modRows.map((m) => m.id);
+    const lessonRows =
+      moduleIds.length > 0
+        ? await this.db()
+            .select()
+            .from(lessons)
+            .where(inArray(lessons.moduleId, moduleIds))
+            .orderBy(asc(lessons.position))
+        : [];
+    const lessonIds = lessonRows.map((l) => l.id);
+    const [lessonTrRows, lessonRagRows] =
+      lessonIds.length > 0
+        ? await Promise.all([
+            this.db()
+              .select()
+              .from(lessonTranslations)
+              .where(inArray(lessonTranslations.lessonId, lessonIds)),
+            this.db()
+              .select({ sourceRefId: ragDocuments.sourceRefId, isEnabled: ragDocuments.isEnabled })
+              .from(ragDocuments)
+              .where(
+                and(
+                  eq(ragDocuments.sourceType, "LESSON_CONTENT"),
+                  inArray(ragDocuments.sourceRefId, lessonIds),
+                ),
+              ),
+          ])
+        : [[], []];
+
+    const ragLessonMap = new Map<string, boolean>();
+    for (const r of lessonRagRows) {
+      if (r.sourceRefId) ragLessonMap.set(r.sourceRefId, r.isEnabled);
+    }
+
+    return prodRows.map((p) => {
+      const trs = prodTrRows.filter((t) => t.productId === p.id);
+      const pt = trs.find((t) => t.locale === "pt");
+      const it = trs.find((t) => t.locale === "it");
+      const course = courseRows.find((c) => c.productId === p.id) ?? null;
+
+      const courseModules = course
+        ? modRows
+            .filter((m) => m.courseId === course.id)
+            .map((m) => ({
+              id: m.id,
+              courseId: m.courseId,
+              position: m.position,
+              titlePt: m.titlePt,
+              titleIt: m.titleIt,
+              lessons: lessonRows
+                .filter((l) => l.moduleId === m.id)
+                .map((l) => {
+                  const lTrs = lessonTrRows.filter((lt) => lt.lessonId === l.id);
+                  const lPt = lTrs.find((lt) => lt.locale === "pt");
+                  const lIt = lTrs.find((lt) => lt.locale === "it");
+                  return Object.freeze({
+                    id: l.id,
+                    moduleId: l.moduleId,
+                    position: l.position,
+                    videoProvider: l.videoProvider,
+                    videoExternalId: l.videoExternalId,
+                    durationSeconds: l.durationSeconds,
+                    isFreePreview: l.isFreePreview,
+                    titlePt: lPt?.title ?? "",
+                    titleIt: lIt?.title ?? "",
+                    summaryPt: lPt?.summary ?? "",
+                    summaryIt: lIt?.summary ?? "",
+                    contentNotesPt: lPt?.contentNotes ?? "",
+                    contentNotesIt: lIt?.contentNotes ?? "",
+                    indexInTutor: ragLessonMap.get(l.id) ?? false,
+                  });
+                }),
+            }))
+        : [];
+
+      const prodCohorts = cohortRows
+        .filter((c) => c.productId === p.id)
+        .map((c) =>
+          Object.freeze({
+            id: c.id,
+            productId: c.productId,
+            name: c.name,
+            maxSeats: c.maxSeats,
+            enrolledCount: c.enrolledCount,
+            startsAt: c.startsAt.toISOString(),
+            endsAt: c.endsAt.toISOString(),
+            meetingProvider: c.meetingProvider,
+            meetingUrl: c.meetingUrl,
+            scheduleDescriptionPt: c.scheduleDescriptionPt,
+            scheduleDescriptionIt: c.scheduleDescriptionIt,
+          }),
+        );
+
+      const cefrLevels =
+        p.cefrLevelsJson && p.cefrLevelsJson.length > 0
+          ? normalizeCefrLevels(p.cefrLevelsJson)
+          : p.level !== "ALL"
+            ? normalizeCefrLevels([p.level])
+            : [];
+
+      return Object.freeze({
+        id: p.id,
+        productType: p.productType,
+        discipline: p.discipline,
+        level: p.level,
+        cefrLevels,
+        commercialRuleId: p.commercialRuleId,
+        priceCents: p.priceCents,
+        billingInterval: p.billingInterval,
+        maxInstallments: p.maxInstallments,
+        creditsGranted: p.creditsGranted,
+        includesAiTutor: p.includesAiTutor,
+        status: p.status,
+        coverImagePath: p.coverImagePath,
+        slugPt: pt?.slug ?? "",
+        titlePt: pt?.title ?? "",
+        subtitlePt: pt?.subtitle ?? "",
+        slugIt: it?.slug ?? "",
+        titleIt: it?.title ?? "",
+        subtitleIt: it?.subtitle ?? "",
+        courseId: course?.id ?? null,
+        workloadHours: course?.workloadHours ?? 0,
+        certificateEnabled: course?.certificateEnabled ?? false,
+        modules: courseModules,
+        cohorts: prodCohorts,
+        deletedAt: p.deletedAt ? p.deletedAt.toISOString() : null,
+      });
+    });
+  }
+
+  async upsertProductAndCourse(input: UpsertProductRepoInput): Promise<Result<string, AppError>> {
+    try {
+      await this.db().transaction(async (tx) => {
+        const existing = await tx
+          .select({ id: products.id })
+          .from(products)
+          .where(eq(products.id, input.id))
+          .limit(1);
+
+        if (existing.length === 0) {
+          await tx.insert(products).values({
+            id: input.id,
+            productType: input.productType,
+            discipline: input.discipline,
+            level: input.level,
+            cefrLevelsJson: [...input.cefrLevels],
+            commercialRuleId: input.commercialRuleId,
+            priceCents: input.priceCents,
+            billingInterval: input.billingInterval,
+            maxInstallments: input.maxInstallments,
+            creditsGranted: input.creditsGranted,
+            includesAiTutor: input.includesAiTutor,
+            status: input.status,
+            coverImagePath: input.coverImagePath,
+            createdAt: input.now,
+            updatedAt: input.now,
+          });
+        } else {
+          await tx
+            .update(products)
+            .set({
+              productType: input.productType,
+              discipline: input.discipline,
+              level: input.level,
+              cefrLevelsJson: [...input.cefrLevels],
+              commercialRuleId: input.commercialRuleId,
+              priceCents: input.priceCents,
+              billingInterval: input.billingInterval,
+              maxInstallments: input.maxInstallments,
+              creditsGranted: input.creditsGranted,
+              includesAiTutor: input.includesAiTutor,
+              status: input.status,
+              coverImagePath: input.coverImagePath,
+              updatedAt: input.now,
+            })
+            .where(eq(products.id, input.id));
+        }
+
+        for (const tr of [
+          {
+            locale: "pt" as const,
+            slug: input.slugPt,
+            title: input.titlePt,
+            subtitle: input.subtitlePt,
+          },
+          {
+            locale: "it" as const,
+            slug: input.slugIt,
+            title: input.titleIt,
+            subtitle: input.subtitleIt,
+          },
+        ]) {
+          const exTr = await tx
+            .select({ id: productTranslations.id })
+            .from(productTranslations)
+            .where(
+              and(
+                eq(productTranslations.productId, input.id),
+                eq(productTranslations.locale, tr.locale),
+              ),
+            )
+            .limit(1);
+
+          if (exTr.length === 0) {
+            await tx.insert(productTranslations).values({
+              id: generateUuidV7(input.now.getTime()),
+              productId: input.id,
+              locale: tr.locale,
+              slug: tr.slug,
+              title: tr.title,
+              subtitle: tr.subtitle,
+              description: tr.subtitle,
+              highlightsJson: [],
+              createdAt: input.now,
+              updatedAt: input.now,
+            });
+          } else {
+            await tx
+              .update(productTranslations)
+              .set({
+                slug: tr.slug,
+                title: tr.title,
+                subtitle: tr.subtitle,
+                updatedAt: input.now,
+              })
+              .where(eq(productTranslations.id, exTr[0]!.id));
+          }
+        }
+
+        if (input.productType !== "PRIVATE_LESSON_PACK") {
+          const exCourse = await tx
+            .select({ id: courses.id })
+            .from(courses)
+            .where(eq(courses.productId, input.id))
+            .limit(1);
+          if (exCourse.length === 0) {
+            await tx.insert(courses).values({
+              id: generateUuidV7(input.now.getTime()),
+              productId: input.id,
+              workloadHours: input.workloadHours,
+              certificateEnabled: input.certificateEnabled,
+              createdAt: input.now,
+              updatedAt: input.now,
+            });
+          } else {
+            await tx
+              .update(courses)
+              .set({
+                workloadHours: input.workloadHours,
+                certificateEnabled: input.certificateEnabled,
+                updatedAt: input.now,
+              })
+              .where(eq(courses.id, exCourse[0]!.id));
+          }
+        }
+      });
+
+      return ok(input.id);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.slugAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  async updateProductStatus(
+    productId: string,
+    status: ContentStatus,
+    now: Date,
+  ): Promise<boolean> {
+    const rows = await this.db()
+      .update(products)
+      .set({ status, updatedAt: now })
+      .where(eq(products.id, productId))
+      .returning({ id: products.id });
+    return rows.length > 0;
+  }
+
+  async deleteProductAndCourse(
+    productId: string,
+    now = new Date(),
+  ): Promise<Result<boolean, AppError>> {
+    const deleted = await this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(and(eq(products.id, productId), isNull(products.deletedAt)))
+        .limit(1);
+      if (existing.length === 0) return false;
+
+      const trs = await tx
+        .select({ id: productTranslations.id, slug: productTranslations.slug })
+        .from(productTranslations)
+        .where(eq(productTranslations.productId, productId));
+      for (const tr of trs) {
+        await tx
+          .update(productTranslations)
+          .set({ slug: tombstoneSlug(tr.slug, productId), updatedAt: now })
+          .where(eq(productTranslations.id, tr.id));
+      }
+
+      await tx
+        .update(products)
+        .set({ status: "ARCHIVED", deletedAt: now, updatedAt: now })
+        .where(eq(products.id, productId));
+      return true;
+    });
+
+    return ok(deleted);
+  }
+
+  async restoreProductAndCourse(productId: string, now: Date): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.id, productId))
+        .limit(1);
+      if (existing.length === 0) return false;
+
+      const trs = await tx
+        .select({
+          id: productTranslations.id,
+          locale: productTranslations.locale,
+          slug: productTranslations.slug,
+        })
+        .from(productTranslations)
+        .where(eq(productTranslations.productId, productId));
+
+      for (const tr of trs) {
+        const baseSlug = restoreSlugCandidate(tr.slug, productId, false);
+        const conflict = await tx
+          .select({ id: productTranslations.id })
+          .from(productTranslations)
+          .where(
+            and(
+              eq(productTranslations.locale, tr.locale),
+              eq(productTranslations.slug, baseSlug),
+              ne(productTranslations.productId, productId),
+            ),
+          )
+          .limit(1);
+        const finalSlug = restoreSlugCandidate(tr.slug, productId, conflict.length > 0);
+        await tx
+          .update(productTranslations)
+          .set({ slug: finalSlug, updatedAt: now })
+          .where(eq(productTranslations.id, tr.id));
+      }
+
+      await tx
+        .update(products)
+        .set({ deletedAt: null, updatedAt: now })
+        .where(eq(products.id, productId));
+      return true;
+    });
+  }
+
+  async createModule(input: {
+    readonly id: string;
+    readonly courseId: string;
+    readonly titlePt: string;
+    readonly titleIt: string;
+    readonly position: number;
+    readonly now: Date;
+  }): Promise<Result<void, AppError>> {
+    const courseExists = await this.db()
+      .select({ id: courses.id })
+      .from(courses)
+      .where(eq(courses.id, input.courseId))
+      .limit(1);
+    if (courseExists.length === 0) {
+      return err(createAppError("NOT_FOUND", 404, "lms.errors.courseNotFound"));
+    }
+
+    await this.db().insert(modules).values({
+      id: input.id,
+      courseId: input.courseId,
+      titlePt: input.titlePt,
+      titleIt: input.titleIt,
+      position: input.position,
+      createdAt: input.now,
+    });
+    return ok(undefined);
+  }
+
+  async upsertLesson(input: {
+    readonly id: string;
+    readonly moduleId: string;
+    readonly position: number;
+    readonly videoProvider: "YOUTUBE" | "BUNNY_STREAM" | "CLOUDFLARE_STREAM" | null;
+    readonly videoExternalId: string | null;
+    readonly durationSeconds: number;
+    readonly isFreePreview: boolean;
+    readonly titlePt: string;
+    readonly titleIt: string;
+    readonly summaryPt: string;
+    readonly summaryIt: string;
+    readonly contentNotesPt: string;
+    readonly contentNotesIt: string;
+    readonly indexInTutor: boolean;
+    readonly now: Date;
+  }): Promise<Result<void, AppError>> {
+    const modMeta = await this.db()
+      .select({
+        moduleId: modules.id,
+        productId: courses.productId,
+        discipline: products.discipline,
+      })
+      .from(modules)
+      .innerJoin(courses, eq(modules.courseId, courses.id))
+      .innerJoin(products, eq(courses.productId, products.id))
+      .where(eq(modules.id, input.moduleId))
+      .limit(1);
+
+    const owner = modMeta[0];
+    if (!owner) {
+      return err(createAppError("NOT_FOUND", 404, "lms.errors.lessonNotFound"));
+    }
+
+    await this.db().transaction(async (tx) => {
+      const exLesson = await tx
+        .select({ id: lessons.id })
+        .from(lessons)
+        .where(eq(lessons.id, input.id))
+        .limit(1);
+
+      if (exLesson.length === 0) {
+        await tx.insert(lessons).values({
+          id: input.id,
+          moduleId: input.moduleId,
+          position: input.position,
+          videoProvider: input.videoProvider,
+          videoExternalId: input.videoExternalId,
+          durationSeconds: input.durationSeconds,
+          isFreePreview: input.isFreePreview,
+          createdAt: input.now,
+        });
+        await tx
+          .insert(moduleItems)
+          .values({
+            id: generateUuidV7(input.now.getTime() + 1),
+            moduleId: input.moduleId,
+            position: input.position,
+            itemType: "LESSON",
+            lessonId: input.id,
+          })
+          .onConflictDoNothing();
+      } else {
+        await tx
+          .update(lessons)
+          .set({
+            position: input.position,
+            videoProvider: input.videoProvider,
+            videoExternalId: input.videoExternalId,
+            durationSeconds: input.durationSeconds,
+            isFreePreview: input.isFreePreview,
+          })
+          .where(eq(lessons.id, input.id));
+      }
+
+      for (const tr of [
+        {
+          locale: "pt" as const,
+          title: input.titlePt,
+          summary: input.summaryPt,
+          contentNotes: input.contentNotesPt,
+        },
+        {
+          locale: "it" as const,
+          title: input.titleIt,
+          summary: input.summaryIt,
+          contentNotes: input.contentNotesIt,
+        },
+      ]) {
+        const exTr = await tx
+          .select({ id: lessonTranslations.id })
+          .from(lessonTranslations)
+          .where(
+            and(
+              eq(lessonTranslations.lessonId, input.id),
+              eq(lessonTranslations.locale, tr.locale),
+            ),
+          )
+          .limit(1);
+
+        if (exTr.length === 0) {
+          await tx.insert(lessonTranslations).values({
+            id: generateUuidV7(input.now.getTime()),
+            lessonId: input.id,
+            locale: tr.locale,
+            title: tr.title,
+            summary: tr.summary,
+            contentNotes: tr.contentNotes,
+          });
+        } else {
+          await tx
+            .update(lessonTranslations)
+            .set({
+              title: tr.title,
+              summary: tr.summary,
+              contentNotes: tr.contentNotes,
+            })
+            .where(eq(lessonTranslations.id, exTr[0]!.id));
+        }
+      }
+
+      const exRag = await tx
+        .select({ id: ragDocuments.id })
+        .from(ragDocuments)
+        .where(
+          and(
+            eq(ragDocuments.sourceType, "LESSON_CONTENT"),
+            eq(ragDocuments.sourceRefId, input.id),
+          ),
+        )
+        .limit(1);
+
+      if (input.indexInTutor) {
+        const rawContent = `## ${input.titlePt}\n${input.summaryPt}\n\n${input.contentNotesPt}`;
+        const contentHash = computeDocumentContentHash(rawContent);
+        if (exRag.length === 0) {
+          await tx.insert(ragDocuments).values({
+            id: generateUuidV7(input.now.getTime()),
+            title: `Aula · ${input.titlePt}`,
+            discipline: owner.discipline,
+            locale: "pt",
+            scopeType: "PRODUCT_SPECIFIC",
+            productId: owner.productId,
+            sourceType: "LESSON_CONTENT",
+            sourceRefId: input.id,
+            rawContent,
+            indexStatus: "PENDING",
+            contentHash,
+            isEnabled: true,
+            createdAt: input.now,
+            updatedAt: input.now,
+          });
+        } else {
+          await tx
+            .update(ragDocuments)
+            .set({
+              title: `Aula · ${input.titlePt}`,
+              discipline: owner.discipline,
+              productId: owner.productId,
+              rawContent,
+              contentHash,
+              indexStatus: "PENDING",
+              isEnabled: true,
+              updatedAt: input.now,
+            })
+            .where(eq(ragDocuments.id, exRag[0]!.id));
+        }
+      } else if (exRag.length > 0) {
+        await tx
+          .update(ragDocuments)
+          .set({ isEnabled: false, updatedAt: input.now })
+          .where(eq(ragDocuments.id, exRag[0]!.id));
+      }
+    });
+
+    return ok(undefined);
+  }
+
+  async upsertCohort(input: {
+    readonly id: string;
+    readonly productId: string;
+    readonly name: string;
+    readonly maxSeats: number;
+    readonly startsAt: Date;
+    readonly endsAt: Date;
+    readonly meetingProvider: "ZOOM" | "GOOGLE_MEET";
+    readonly meetingUrl: string | null;
+    readonly scheduleDescriptionPt: string;
+    readonly scheduleDescriptionIt: string;
+    readonly now: Date;
+  }): Promise<Result<AdminCohortSummary, AppError>> {
+    if (input.endsAt.getTime() <= input.startsAt.getTime()) {
+      return err(createAppError("VALIDATION_ERROR", 400, "booking.errors.invalidDateRange"));
+    }
+
+    const ex = await this.db().select().from(cohorts).where(eq(cohorts.id, input.id)).limit(1);
+    if (ex.length === 0) {
+      const [inserted] = await this.db()
+        .insert(cohorts)
+        .values({
+          id: input.id,
+          productId: input.productId,
+          name: input.name,
+          maxSeats: input.maxSeats,
+          enrolledCount: 0,
+          startsAt: input.startsAt,
+          endsAt: input.endsAt,
+          meetingProvider: input.meetingProvider,
+          meetingUrl: input.meetingUrl,
+          scheduleDescriptionPt: input.scheduleDescriptionPt,
+          scheduleDescriptionIt: input.scheduleDescriptionIt,
+          createdAt: input.now,
+          updatedAt: input.now,
+        })
+        .returning();
+
+      return ok({
+        id: inserted!.id,
+        productId: inserted!.productId,
+        name: inserted!.name,
+        maxSeats: inserted!.maxSeats,
+        enrolledCount: inserted!.enrolledCount,
+        startsAt: inserted!.startsAt.toISOString(),
+        endsAt: inserted!.endsAt.toISOString(),
+        meetingProvider: inserted!.meetingProvider,
+        meetingUrl: inserted!.meetingUrl,
+        scheduleDescriptionPt: inserted!.scheduleDescriptionPt,
+        scheduleDescriptionIt: inserted!.scheduleDescriptionIt,
+      });
+    }
+
+    const current = ex[0]!;
+    if (input.maxSeats < current.enrolledCount) {
+      return err(createAppError("CONFLICT_COHORT_FULL", 409, "adminStudio.errors.cohortSeatsBelowEnrolled"));
+    }
+
+    const [updated] = await this.db()
+      .update(cohorts)
+      .set({
+        name: input.name,
+        maxSeats: input.maxSeats,
+        startsAt: input.startsAt,
+        endsAt: input.endsAt,
+        meetingProvider: input.meetingProvider,
+        meetingUrl: input.meetingUrl,
+        scheduleDescriptionPt: input.scheduleDescriptionPt,
+        scheduleDescriptionIt: input.scheduleDescriptionIt,
+        updatedAt: input.now,
+      })
+      .where(eq(cohorts.id, input.id))
+      .returning();
+
+    return ok({
+      id: updated!.id,
+      productId: updated!.productId,
+      name: updated!.name,
+      maxSeats: updated!.maxSeats,
+      enrolledCount: updated!.enrolledCount,
+      startsAt: updated!.startsAt.toISOString(),
+      endsAt: updated!.endsAt.toISOString(),
+      meetingProvider: updated!.meetingProvider,
+      meetingUrl: updated!.meetingUrl,
+      scheduleDescriptionPt: updated!.scheduleDescriptionPt,
+      scheduleDescriptionIt: updated!.scheduleDescriptionIt,
+    });
+  }
+
+  // ==========================================================================
+  // Fila de Correções & Moderação de Comentários (`FLAGGED`)
+  // ==========================================================================
+
+  async listSubmissionsQueue(locale: SupportedLocale): Promise<readonly AdminSubmissionQueueItem[]> {
+    const rows = await this.db()
+      .select({
+        sub: assignmentSubmissions,
+        assignment: assignments,
+        studentName: users.name,
+        studentEmail: users.email,
+        productId: courses.productId,
+      })
+      .from(assignmentSubmissions)
+      .innerJoin(assignments, eq(assignmentSubmissions.assignmentId, assignments.id))
+      .innerJoin(lessons, eq(assignments.lessonId, lessons.id))
+      .innerJoin(modules, eq(lessons.moduleId, modules.id))
+      .innerJoin(courses, eq(modules.courseId, courses.id))
+      .innerJoin(users, eq(assignmentSubmissions.userId, users.id))
+      .orderBy(desc(assignmentSubmissions.submittedAt))
+      .limit(80);
+
+    const productIds = [...new Set(rows.map((r) => r.productId))];
+    const prodTrs =
+      productIds.length > 0
+        ? await this.db()
+            .select({
+              productId: productTranslations.productId,
+              locale: productTranslations.locale,
+              title: productTranslations.title,
+            })
+            .from(productTranslations)
+            .where(inArray(productTranslations.productId, productIds))
+        : [];
+
+    return rows.map((r) => {
+      const courseTr =
+        prodTrs.find((t) => t.productId === r.productId && t.locale === locale) ??
+        prodTrs.find((t) => t.productId === r.productId);
+      return Object.freeze({
+        id: r.sub.id,
+        assignmentId: r.assignment.id,
+        assignmentTitle: locale === "it" ? r.assignment.titleIt : r.assignment.titlePt,
+        courseTitle: courseTr?.title ?? "Curso",
+        studentName: r.studentName,
+        studentEmail: r.studentEmail,
+        submissionText: r.sub.submissionText,
+        attachmentFileName: r.sub.attachmentFileName,
+        status: r.sub.status,
+        teacherFeedbackText: r.sub.teacherFeedbackText,
+        grade: r.sub.grade,
+        submittedAt: r.sub.submittedAt.toISOString(),
+        gradedAt: r.sub.gradedAt ? r.sub.gradedAt.toISOString() : null,
+      });
+    });
+  }
+
+  async listCommentsForModeration(
+    locale: SupportedLocale,
+  ): Promise<readonly AdminCommentModerationItem[]> {
+    const rows = await this.db()
+      .select({
+        comment: lessonComments,
+        authorName: users.name,
+        authorRole: users.role,
+        lessonId: lessons.id,
+        productId: courses.productId,
+      })
+      .from(lessonComments)
+      .innerJoin(users, eq(lessonComments.userId, users.id))
+      .innerJoin(lessons, eq(lessonComments.lessonId, lessons.id))
+      .innerJoin(modules, eq(lessons.moduleId, modules.id))
+      .innerJoin(courses, eq(modules.courseId, courses.id))
+      .orderBy(
+        sql`CASE WHEN ${lessonComments.status} = 'FLAGGED' THEN 0 ELSE 1 END`,
+        desc(lessonComments.createdAt),
+      )
+      .limit(100);
+
+    const lessonIds = [...new Set(rows.map((r) => r.lessonId))];
+    const productIds = [...new Set(rows.map((r) => r.productId))];
+
+    const [lessonTrs, prodTrs] = await Promise.all([
+      lessonIds.length > 0
+        ? this.db()
+            .select()
+            .from(lessonTranslations)
+            .where(inArray(lessonTranslations.lessonId, lessonIds))
+        : Promise.resolve([]),
+      productIds.length > 0
+        ? this.db()
+            .select()
+            .from(productTranslations)
+            .where(inArray(productTranslations.productId, productIds))
+        : Promise.resolve([]),
+    ]);
+
+    return rows.map((r) => {
+      const lTr =
+        lessonTrs.find((t) => t.lessonId === r.lessonId && t.locale === locale) ??
+        lessonTrs.find((t) => t.lessonId === r.lessonId);
+      const pTr =
+        prodTrs.find((t) => t.productId === r.productId && t.locale === locale) ??
+        prodTrs.find((t) => t.productId === r.productId);
+
+      return Object.freeze({
+        id: r.comment.id,
+        lessonId: r.lessonId,
+        lessonTitle: lTr?.title ?? "Aula",
+        courseTitle: pTr?.title ?? "Curso",
+        authorName: r.authorName,
+        authorRole: r.authorRole,
+        body: r.comment.body,
+        status: r.comment.status,
+        answeredByTeacherAt: r.comment.answeredByTeacherAt
+          ? r.comment.answeredByTeacherAt.toISOString()
+          : null,
+        createdAt: r.comment.createdAt.toISOString(),
+      });
+    });
+  }
+
+  async moderateComment(input: {
+    readonly commentId: string;
+    readonly status: CommentModerationStatus;
+    readonly replyBody?: string | null;
+    readonly teacherUserId: string;
+    readonly replyId: string;
+    readonly now: Date;
+  }): Promise<Result<void, AppError>> {
+    const existing = await this.db()
+      .select()
+      .from(lessonComments)
+      .where(eq(lessonComments.id, input.commentId))
+      .limit(1);
+
+    const target = existing[0];
+    if (!target) {
+      return err(createAppError("NOT_FOUND", 404, "lms.errors.commentNotFound"));
+    }
+
+    await this.db().transaction(async (tx) => {
+      const reply = input.replyBody?.trim();
+      await tx
+        .update(lessonComments)
+        .set({
+          status: input.status,
+          ...(reply ? { answeredByTeacherAt: input.now } : {}),
+        })
+        .where(eq(lessonComments.id, target.id));
+
+      if (reply && target.parentCommentId === null) {
+        await tx.insert(lessonComments).values({
+          id: input.replyId,
+          lessonId: target.lessonId,
+          userId: input.teacherUserId,
+          parentCommentId: target.id,
+          body: reply,
+          status: "VISIBLE",
+          answeredByTeacherAt: input.now,
+          createdAt: input.now,
+        });
+      }
+    });
+
+    return ok(undefined);
+  }
+
+  // ==========================================================================
+  // Condições Comerciais, Campanhas, Cupons, Alunos, Matrículas Manuais, Pedidos e Contatos
+  // ==========================================================================
+
+  async listCommercialRules(
+    includeDeleted = false,
+  ): Promise<readonly AdminCommercialRuleRecord[]> {
+    const [ruleRows, prodRows] = await Promise.all([
+      includeDeleted
+        ? this.db()
+            .select()
+            .from(commercialRules)
+            .orderBy(desc(commercialRules.isDefault), asc(commercialRules.name))
+        : this.db()
+            .select()
+            .from(commercialRules)
+            .where(isNull(commercialRules.deletedAt))
+            .orderBy(desc(commercialRules.isDefault), asc(commercialRules.name)),
+      this.db()
+        .select({ id: products.id, commercialRuleId: products.commercialRuleId })
+        .from(products)
+        .where(isNull(products.deletedAt)),
+    ]);
+
+    const linkedCountMap = new Map<string, number>();
+    let inheritedCount = 0;
+    for (const p of prodRows) {
+      if (p.commercialRuleId) {
+        linkedCountMap.set(p.commercialRuleId, (linkedCountMap.get(p.commercialRuleId) ?? 0) + 1);
+      } else {
+        inheritedCount += 1;
+      }
+    }
+
+    return ruleRows.map((r) =>
+      Object.freeze({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        acceptedPaymentMethods: Object.freeze([...(r.acceptedPaymentMethodsJson ?? ["PIX", "CREDIT_CARD", "BOLETO"])]),
+        maxInstallments: r.maxInstallments,
+        minInstallmentCents: r.minInstallmentCents,
+        pixDiscountPct: r.pixDiscountPct,
+        isDefault: r.isDefault,
+        isActive: r.isActive,
+        linkedProductsCount:
+          (linkedCountMap.get(r.id) ?? 0) + (r.isDefault && !r.deletedAt ? inheritedCount : 0),
+        createdAt: r.createdAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+        deletedAt: r.deletedAt ? r.deletedAt.toISOString() : null,
+      }),
+    );
+  }
+
+  async upsertCommercialRule(
+    input: UpsertCommercialRuleRepoInput,
+  ): Promise<Result<AdminCommercialRuleRecord, AppError>> {
+    await this.db().transaction(async (tx) => {
+      if (input.isDefault) {
+        await tx
+          .update(commercialRules)
+          .set({ isDefault: false, updatedAt: input.now })
+          .where(and(eq(commercialRules.isDefault, true), ne(commercialRules.id, input.id)));
+      }
+
+      const existing = await tx
+        .select({ id: commercialRules.id })
+        .from(commercialRules)
+        .where(eq(commercialRules.id, input.id))
+        .limit(1);
+
+      if (existing.length === 0) {
+        await tx.insert(commercialRules).values({
+          id: input.id,
+          name: input.name,
+          description: input.description,
+          acceptedPaymentMethodsJson: [...input.acceptedPaymentMethods],
+          maxInstallments: input.maxInstallments,
+          minInstallmentCents: input.minInstallmentCents,
+          pixDiscountPct: input.pixDiscountPct,
+          isDefault: input.isDefault,
+          isActive: input.isActive,
+          createdAt: input.now,
+          updatedAt: input.now,
+        });
+      } else {
+        await tx
+          .update(commercialRules)
+          .set({
+            name: input.name,
+            description: input.description,
+            acceptedPaymentMethodsJson: [...input.acceptedPaymentMethods],
+            maxInstallments: input.maxInstallments,
+            minInstallmentCents: input.minInstallmentCents,
+            pixDiscountPct: input.pixDiscountPct,
+            isDefault: input.isDefault,
+            isActive: input.isActive,
+            updatedAt: input.now,
+          })
+          .where(eq(commercialRules.id, input.id));
+      }
+    });
+
+    const list = await this.listCommercialRules(true);
+    const saved = list.find((r) => r.id === input.id);
+    if (!saved) return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
+    return ok(saved);
+  }
+
+  async deleteCommercialRule(ruleId: string, now: Date): Promise<boolean> {
+    const rows = await this.db()
+      .update(commercialRules)
+      .set({ deletedAt: now, isActive: false, isDefault: false, updatedAt: now })
+      .where(and(eq(commercialRules.id, ruleId), isNull(commercialRules.deletedAt)))
+      .returning({ id: commercialRules.id });
+    return rows.length > 0;
+  }
+
+  async restoreCommercialRule(ruleId: string, now: Date): Promise<boolean> {
+    const rows = await this.db()
+      .update(commercialRules)
+      .set({ deletedAt: null, isActive: true, updatedAt: now })
+      .where(eq(commercialRules.id, ruleId))
+      .returning({ id: commercialRules.id });
+    return rows.length > 0;
+  }
+
+  async listOfferCampaigns(
+    includeDeleted = false,
+  ): Promise<readonly AdminOfferCampaignRecord[]> {
+    const rows = includeDeleted
+      ? await this.db().select().from(offerCampaigns).orderBy(desc(offerCampaigns.startsAt))
+      : await this.db()
+          .select()
+          .from(offerCampaigns)
+          .where(isNull(offerCampaigns.deletedAt))
+          .orderBy(desc(offerCampaigns.startsAt));
+
+    return rows.map((c) =>
+      Object.freeze({
+        id: c.id,
+        name: c.name,
+        badgePt: c.badgePt,
+        badgeIt: c.badgeIt,
+        discountType: c.discountType,
+        discountValue: c.discountValue,
+        overrideCommercialRuleId: c.overrideCommercialRuleId,
+        applicableProductIds: c.applicableProductIds ? Object.freeze([...c.applicableProductIds]) : null,
+        startsAt: c.startsAt.toISOString(),
+        endsAt: c.endsAt.toISOString(),
+        isActive: c.isActive,
+        createdAt: c.createdAt.toISOString(),
+        updatedAt: c.updatedAt.toISOString(),
+        deletedAt: c.deletedAt ? c.deletedAt.toISOString() : null,
+      }),
+    );
+  }
+
+  async upsertOfferCampaign(
+    input: UpsertOfferCampaignRepoInput,
+  ): Promise<Result<AdminOfferCampaignRecord, AppError>> {
+    await this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: offerCampaigns.id })
+        .from(offerCampaigns)
+        .where(eq(offerCampaigns.id, input.id))
+        .limit(1);
+
+      const productIds =
+        input.applicableProductIds && input.applicableProductIds.length > 0
+          ? [...input.applicableProductIds]
+          : null;
+
+      if (existing.length === 0) {
+        await tx.insert(offerCampaigns).values({
+          id: input.id,
+          name: input.name,
+          badgePt: input.badgePt,
+          badgeIt: input.badgeIt,
+          discountType: input.discountType,
+          discountValue: input.discountValue,
+          overrideCommercialRuleId: input.overrideCommercialRuleId,
+          applicableProductIds: productIds,
+          startsAt: input.startsAt,
+          endsAt: input.endsAt,
+          isActive: input.isActive,
+          createdAt: input.now,
+          updatedAt: input.now,
+        });
+      } else {
+        await tx
+          .update(offerCampaigns)
+          .set({
+            name: input.name,
+            badgePt: input.badgePt,
+            badgeIt: input.badgeIt,
+            discountType: input.discountType,
+            discountValue: input.discountValue,
+            overrideCommercialRuleId: input.overrideCommercialRuleId,
+            applicableProductIds: productIds,
+            startsAt: input.startsAt,
+            endsAt: input.endsAt,
+            isActive: input.isActive,
+            updatedAt: input.now,
+          })
+          .where(eq(offerCampaigns.id, input.id));
+      }
+    });
+
+    const list = await this.listOfferCampaigns(true);
+    const saved = list.find((c) => c.id === input.id);
+    if (!saved) return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
+    return ok(saved);
+  }
+
+  async setOfferCampaignActive(
+    campaignId: string,
+    isActive: boolean,
+    now: Date,
+  ): Promise<boolean> {
+    const rows = await this.db()
+      .update(offerCampaigns)
+      .set({ isActive, updatedAt: now })
+      .where(and(eq(offerCampaigns.id, campaignId), isNull(offerCampaigns.deletedAt)))
+      .returning({ id: offerCampaigns.id });
+    return rows.length > 0;
+  }
+
+  async deleteOfferCampaign(campaignId: string, now: Date): Promise<boolean> {
+    const rows = await this.db()
+      .update(offerCampaigns)
+      .set({ deletedAt: now, isActive: false, updatedAt: now })
+      .where(and(eq(offerCampaigns.id, campaignId), isNull(offerCampaigns.deletedAt)))
+      .returning({ id: offerCampaigns.id });
+    return rows.length > 0;
+  }
+
+  async restoreOfferCampaign(campaignId: string, now: Date): Promise<boolean> {
+    const rows = await this.db()
+      .update(offerCampaigns)
+      .set({ deletedAt: null, updatedAt: now })
+      .where(eq(offerCampaigns.id, campaignId))
+      .returning({ id: offerCampaigns.id });
+    return rows.length > 0;
+  }
+
+  async listCoupons(includeDeleted = false): Promise<readonly AdminCouponRecord[]> {
+    const rows = includeDeleted
+      ? await this.db().select().from(coupons).orderBy(desc(coupons.createdAt))
+      : await this.db()
+          .select()
+          .from(coupons)
+          .where(isNull(coupons.deletedAt))
+          .orderBy(desc(coupons.createdAt));
+    return rows.map((c) =>
+      Object.freeze({
+        id: c.id,
+        code: c.code,
+        discountType: c.discountType,
+        discountValue: c.discountValue,
+        maxUses: c.maxUses,
+        currentUses: c.currentUses,
+        validUntil: c.validUntil ? c.validUntil.toISOString() : null,
+        stackableWithCampaign: c.stackableWithCampaign,
+        isActive: c.isActive,
+        createdAt: c.createdAt.toISOString(),
+        deletedAt: c.deletedAt ? c.deletedAt.toISOString() : null,
+      }),
+    );
+  }
+
+  async createCoupon(input: {
+    readonly id: string;
+    readonly code: string;
+    readonly discountType: CouponDiscountType;
+    readonly discountValue: number;
+    readonly maxUses: number | null;
+    readonly validUntil: Date | null;
+    readonly stackableWithCampaign: boolean;
+    readonly now: Date;
+  }): Promise<Result<AdminCouponRecord, AppError>> {
+    try {
+      const [inserted] = await this.db()
+        .insert(coupons)
+        .values({
+          id: input.id,
+          code: input.code,
+          discountType: input.discountType,
+          discountValue: input.discountValue,
+          maxUses: input.maxUses,
+          validUntil: input.validUntil,
+          stackableWithCampaign: input.stackableWithCampaign,
+          currentUses: 0,
+          isActive: true,
+          createdAt: input.now,
+        })
+        .returning();
+
+      return ok({
+        id: inserted!.id,
+        code: inserted!.code,
+        discountType: inserted!.discountType,
+        discountValue: inserted!.discountValue,
+        maxUses: inserted!.maxUses,
+        currentUses: inserted!.currentUses,
+        validUntil: inserted!.validUntil ? inserted!.validUntil.toISOString() : null,
+        stackableWithCampaign: inserted!.stackableWithCampaign,
+        isActive: inserted!.isActive,
+        createdAt: inserted!.createdAt.toISOString(),
+        deletedAt: null,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.couponAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  async updateCoupon(input: {
+    readonly id: string;
+    readonly code: string;
+    readonly discountType: CouponDiscountType;
+    readonly discountValue: number;
+    readonly maxUses: number | null;
+    readonly validUntil: Date | null;
+    readonly stackableWithCampaign: boolean;
+  }): Promise<Result<AdminCouponRecord, AppError>> {
+    try {
+      const [updated] = await this.db()
+        .update(coupons)
+        .set({
+          code: input.code,
+          discountType: input.discountType,
+          discountValue: input.discountValue,
+          maxUses: input.maxUses,
+          validUntil: input.validUntil,
+          stackableWithCampaign: input.stackableWithCampaign,
+        })
+        .where(and(eq(coupons.id, input.id), isNull(coupons.deletedAt)))
+        .returning();
+
+      if (!updated) {
+        return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+      }
+
+      return ok({
+        id: updated.id,
+        code: updated.code,
+        discountType: updated.discountType,
+        discountValue: updated.discountValue,
+        maxUses: updated.maxUses,
+        currentUses: updated.currentUses,
+        validUntil: updated.validUntil ? updated.validUntil.toISOString() : null,
+        stackableWithCampaign: updated.stackableWithCampaign,
+        isActive: updated.isActive,
+        createdAt: updated.createdAt.toISOString(),
+        deletedAt: null,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.couponAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  async setCouponActive(couponId: string, isActive: boolean): Promise<boolean> {
+    const rows = await this.db()
+      .update(coupons)
+      .set({ isActive })
+      .where(and(eq(coupons.id, couponId), isNull(coupons.deletedAt)))
+      .returning({ id: coupons.id });
+    return rows.length > 0;
+  }
+
+  async deleteCoupon(couponId: string, now: Date): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: coupons.id, code: coupons.code })
+        .from(coupons)
+        .where(and(eq(coupons.id, couponId), isNull(coupons.deletedAt)))
+        .limit(1);
+      if (existing.length === 0) return false;
+      await tx
+        .update(coupons)
+        .set({
+          code: tombstoneCouponCode(existing[0]!.code, couponId),
+          isActive: false,
+          deletedAt: now,
+        })
+        .where(eq(coupons.id, couponId));
+      return true;
+    });
+  }
+
+  async restoreCoupon(couponId: string): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: coupons.id, code: coupons.code })
+        .from(coupons)
+        .where(eq(coupons.id, couponId))
+        .limit(1);
+      if (existing.length === 0) return false;
+      const baseCode = restoreCouponCodeCandidate(existing[0]!.code, couponId, false);
+      const conflict = await tx
+        .select({ id: coupons.id })
+        .from(coupons)
+        .where(and(eq(coupons.code, baseCode), ne(coupons.id, couponId)))
+        .limit(1);
+      const finalCode = restoreCouponCodeCandidate(existing[0]!.code, couponId, conflict.length > 0);
+      await tx
+        .update(coupons)
+        .set({ code: finalCode, deletedAt: null })
+        .where(eq(coupons.id, couponId));
+      return true;
+    });
+  }
+
+  async listStudents(locale: SupportedLocale, search?: string): Promise<readonly AdminStudentRecord[]> {
+    const userRows = await this.db()
+      .select()
+      .from(users)
+      .where(isNull(users.anonymizedAt))
+      .orderBy(desc(users.createdAt))
+      .limit(120);
+
+    const q = search?.trim().toLowerCase();
+    const filtered = q
+      ? userRows.filter(
+          (u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q),
+        )
+      : userRows;
+
+    if (filtered.length === 0) return [];
+    const userIds = filtered.map((u) => u.id);
+
+    const [entRows, ledgerRows, prodTrs] = await Promise.all([
+      this.db().select().from(entitlements).where(inArray(entitlements.userId, userIds)),
+      this.db()
+        .select({
+          userId: lessonCreditLedger.userId,
+          balance: sql<number>`COALESCE(SUM(${lessonCreditLedger.delta}), 0)::int`,
+        })
+        .from(lessonCreditLedger)
+        .where(inArray(lessonCreditLedger.userId, userIds))
+        .groupBy(lessonCreditLedger.userId),
+      this.db().select().from(productTranslations),
+    ]);
+
+    const balanceMap = new Map(ledgerRows.map((l) => [l.userId, Number(l.balance)]));
+
+    return filtered.map((u) => {
+      const userEnts = entRows
+        .filter((e) => e.userId === u.id)
+        .map((e) => {
+          const tr =
+            prodTrs.find((t) => t.productId === e.productId && t.locale === locale) ??
+            prodTrs.find((t) => t.productId === e.productId);
+          return Object.freeze({
+            id: e.id,
+            productId: e.productId,
+            productTitle: tr?.title ?? "Produto",
+            sourceType: e.sourceType,
+            status: e.status,
+          });
+        });
+
+      return Object.freeze({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        preferredLocale: u.preferredLocale,
+        creditBalance: balanceMap.get(u.id) ?? 0,
+        activeEntitlements: userEnts,
+        createdAt: u.createdAt.toISOString(),
+      });
+    });
+  }
+
+  async listOrders(): Promise<readonly AdminOrderSummary[]> {
+    const orderRows = await this.db()
+      .select({
+        order: orders,
+        studentName: users.name,
+        studentEmail: users.email,
+      })
+      .from(orders)
+      .innerJoin(users, eq(orders.userId, users.id))
+      .orderBy(desc(orders.createdAt))
+      .limit(80);
+
+    if (orderRows.length === 0) return [];
+    const orderIds = orderRows.map((o) => o.order.id);
+    const [itemRows, prodTrs] = await Promise.all([
+      this.db().select().from(orderItems).where(inArray(orderItems.orderId, orderIds)),
+      this.db().select().from(productTranslations),
+    ]);
+
+    return orderRows.map((row) => {
+      const titles = itemRows
+        .filter((i) => i.orderId === row.order.id)
+        .map((i) => {
+          const tr =
+            prodTrs.find((t) => t.productId === i.productId && t.locale === "pt") ??
+            prodTrs.find((t) => t.productId === i.productId);
+          return tr?.title ?? "Produto";
+        });
+      return Object.freeze({
+        id: row.order.id,
+        studentName: row.studentName,
+        studentEmail: row.studentEmail,
+        productTitles: titles.join(", ") || "—",
+        status: row.order.status,
+        totalCents: row.order.totalCents,
+        paymentMethod: row.order.paymentMethod,
+        createdAt: row.order.createdAt.toISOString(),
+      });
+    });
+  }
+
+  async listContactMessages(): Promise<readonly AdminContactMessageRecord[]> {
+    const rows = await this.db()
+      .select()
+      .from(contactMessages)
+      .orderBy(desc(contactMessages.createdAt))
+      .limit(60);
+
+    return rows.map((m) =>
+      Object.freeze({
+        id: m.id,
+        name: m.name,
+        email: m.email,
+        locale: m.locale,
+        subject: m.subject,
+        message: m.message,
+        createdAt: m.createdAt.toISOString(),
+      }),
+    );
+  }
+
+  async grantManualEnrollment(input: {
+    readonly id: string;
+    readonly userId: string;
+    readonly productId: string;
+    readonly cohortId: string | null;
+    readonly grantCredits: number;
+    readonly adminUserId: string;
+    readonly now: Date;
+  }): Promise<Result<void, AppError>> {
+    const [userExists, prodExists] = await Promise.all([
+      this.db().select({ id: users.id }).from(users).where(eq(users.id, input.userId)).limit(1),
+      this.db()
+        .select({ id: products.id, creditsGranted: products.creditsGranted })
+        .from(products)
+        .where(eq(products.id, input.productId))
+        .limit(1),
+    ]);
+
+    if (userExists.length === 0 || prodExists.length === 0) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.studentOrProductNotFound"));
+    }
+
+    await this.db().transaction(async (tx) => {
+      await tx.insert(entitlements).values({
+        id: input.id,
+        userId: input.userId,
+        productId: input.productId,
+        cohortId: input.cohortId,
+        sourceType: "MANUAL_GRANT",
+        sourceId: input.id,
+        status: "ACTIVE",
+        grantedAt: input.now,
+        grantedByAdminId: input.adminUserId,
+      });
+
+      const creditsToAdd =
+        input.grantCredits > 0 ? input.grantCredits : prodExists[0]!.creditsGranted;
+      if (creditsToAdd > 0) {
+        await tx.insert(lessonCreditLedger).values({
+          id: generateUuidV7(input.now.getTime()),
+          userId: input.userId,
+          delta: creditsToAdd,
+          reason: "ADMIN_MANUAL_GRANT",
+          referenceId: input.id,
+          createdAt: input.now,
+        });
+      }
+    });
+
+    return ok(undefined);
+  }
+
+  async updateEntitlementStatus(
+    entitlementId: string,
+    status: "ACTIVE" | "REVOKED",
+  ): Promise<boolean> {
+    const rows = await this.db()
+      .update(entitlements)
+      .set({ status })
+      .where(eq(entitlements.id, entitlementId))
+      .returning({ id: entitlements.id });
+    return rows.length > 0;
+  }
+
+  async updateUserRole(userId: string, role: UserRole): Promise<boolean> {
+    const rows = await this.db()
+      .update(users)
+      .set({ role, updatedAt: new Date() })
+      .where(and(eq(users.id, userId), isNull(users.anonymizedAt)))
+      .returning({ id: users.id });
+    return rows.length > 0;
+  }
+
+  // ==========================================================================
+  // Configurações & Auditoria
+  // ==========================================================================
+
+  async getSiteSettings(): Promise<PublicSiteSettings> {
+    const rows = await this.db()
+      .select()
+      .from(siteSettings)
+      .where(eq(siteSettings.key, "public_site_settings"))
+      .limit(1);
+
+    const raw = (rows[0]?.valueJson ?? {}) as Partial<PublicSiteSettings>;
+    return Object.freeze({
+      whatsappEnabled:
+        typeof raw.whatsappEnabled === "boolean"
+          ? raw.whatsappEnabled
+          : DEFAULT_SETTINGS.whatsappEnabled,
+      whatsappNumber:
+        typeof raw.whatsappNumber === "string" || raw.whatsappNumber === null
+          ? raw.whatsappNumber
+          : DEFAULT_SETTINGS.whatsappNumber,
+      whatsappMessagePt:
+        typeof raw.whatsappMessagePt === "string" && raw.whatsappMessagePt.trim()
+          ? raw.whatsappMessagePt
+          : DEFAULT_SETTINGS.whatsappMessagePt,
+      whatsappMessageIt:
+        typeof raw.whatsappMessageIt === "string" && raw.whatsappMessageIt.trim()
+          ? raw.whatsappMessageIt
+          : DEFAULT_SETTINGS.whatsappMessageIt,
+      contactEmail:
+        typeof raw.contactEmail === "string" && raw.contactEmail.trim()
+          ? raw.contactEmail
+          : DEFAULT_SETTINGS.contactEmail,
+    });
+  }
+
+  async saveSiteSettings(
+    settings: PublicSiteSettings,
+    adminUserId: string,
+    now: Date,
+  ): Promise<void> {
+    await this.db()
+      .insert(siteSettings)
+      .values({
+        key: "public_site_settings",
+        valueJson: settings,
+        updatedByUserId: adminUserId,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: siteSettings.key,
+        set: {
+          valueJson: settings,
+          updatedByUserId: adminUserId,
+          updatedAt: now,
+        },
+      });
+  }
+
+  async listAuditLogs(
+    limit: number,
+    actionFilter?: string,
+  ): Promise<readonly AdminAuditLogRecord[]> {
+    const rows = await this.db()
+      .select({
+        log: auditLogs,
+        actorEmail: users.email,
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(auditLogs.actorUserId, users.id))
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(Math.max(1, Math.min(limit, 150)));
+
+    const filtered = actionFilter?.trim()
+      ? rows.filter((r) => r.log.action.toLowerCase().includes(actionFilter.trim().toLowerCase()))
+      : rows;
+
+    return filtered.map((r) =>
+      Object.freeze({
+        id: r.log.id,
+        actorEmail: r.actorEmail,
+        action: r.log.action,
+        resourceType: r.log.resourceType,
+        resourceId: r.log.resourceId,
+        metadataSafe: r.log.metadataSafe,
+        createdAt: r.log.createdAt.toISOString(),
+      }),
+    );
+  }
+
+  // ==========================================================================
+  // Chaves de Bancos de Mídia em `integration_secrets`
+  // ==========================================================================
+
+  async listMediaIntegrationSecrets(): Promise<
+    readonly { readonly provider: string; readonly apiKeyEncrypted: string | null; readonly keyHint: string | null }[]
+  > {
+    const rows = await this.db()
+      .select({
+        provider: integrationSecrets.provider,
+        apiKeyEncrypted: integrationSecrets.apiKeyEncrypted,
+        keyHint: integrationSecrets.keyHint,
+      })
+      .from(integrationSecrets)
+      .where(inArray(integrationSecrets.provider, ["UNSPLASH", "PEXELS", "PIXABAY"]));
+    return rows;
+  }
+
+  async upsertMediaIntegrationSecret(input: {
+    readonly provider: StockMediaProvider;
+    readonly apiKeyEncrypted: string;
+    readonly keyHint: string;
+    readonly adminUserId: string;
+    readonly now: Date;
+  }): Promise<void> {
+    await this.db()
+      .insert(integrationSecrets)
+      .values({
+        provider: input.provider,
+        apiKeyEncrypted: input.apiKeyEncrypted,
+        keyHint: input.keyHint,
+        configJson: {},
+        updatedByUserId: input.adminUserId,
+        updatedAt: input.now,
+      })
+      .onConflictDoUpdate({
+        target: integrationSecrets.provider,
+        set: {
+          apiKeyEncrypted: input.apiKeyEncrypted,
+          keyHint: input.keyHint,
+          updatedByUserId: input.adminUserId,
+          updatedAt: input.now,
+        },
+      });
+  }
+
+  async deleteMediaIntegrationSecret(provider: StockMediaProvider): Promise<void> {
+    await this.db()
+      .delete(integrationSecrets)
+      .where(eq(integrationSecrets.provider, provider));
+  }
+
+  async appendAuditLog(entry: {
+    readonly id: string;
+    readonly actorUserId: string;
+    readonly action: string;
+    readonly resourceType: string;
+    readonly resourceId: string | null;
+    readonly metadataSafe: Readonly<Record<string, unknown>>;
+    readonly ipHash: string | null;
+  }): Promise<void> {
+    await this.db().insert(auditLogs).values({
+      id: entry.id,
+      actorUserId: entry.actorUserId,
+      action: entry.action,
+      resourceType: entry.resourceType,
+      resourceId: entry.resourceId,
+      metadataSafe: entry.metadataSafe,
+      ipHash: entry.ipHash,
+    });
+  }
+}

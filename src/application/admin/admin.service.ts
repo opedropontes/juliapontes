@@ -1,0 +1,1546 @@
+import type {
+  CreateCouponInput,
+  CreateModuleInput,
+  ImportStockMediaInput,
+  ManualEnrollmentInput,
+  ModerateCommentInput,
+  StockMediaSearchQuery,
+  UpdateSiteSettingsInput,
+  UpsertBlogPostInput,
+  UpsertCohortInput,
+  UpsertCommercialRuleInput,
+  UpsertFreeResourceInput,
+  UpsertLessonInput,
+  UpsertOfferCampaignInput,
+  UpsertProductInput,
+} from "@/application/contracts/admin.contracts";
+import type { RequestContext } from "@/application/identity/identity.service";
+import { maskApiKey } from "@/domain/ai-tutor/types";
+import type {
+  AdminAuditLogRecord,
+  AdminBlogPostRecord,
+  AdminCohortSummary,
+  AdminCommentModerationItem,
+  AdminCommercialRuleRecord,
+  AdminContactMessageRecord,
+  AdminCouponRecord,
+  AdminDashboardSnapshot,
+  AdminFreeResourceRecord,
+  AdminOfferCampaignRecord,
+  AdminOrderSummary,
+  AdminProductCourseSummary,
+  AdminSiteSettingsView,
+  AdminStudentRecord,
+  AdminSubmissionQueueItem,
+  MediaAssetRecord,
+  MediaProviderKeyStatus,
+  StockMediaProvider,
+  StockMediaSearchResult,
+} from "@/domain/admin/types";
+import {
+  computeEditorialMetrics,
+  richTextDocToRagMarkdown,
+  type RichTextDoc,
+} from "@/domain/content/rich-doc";
+import { editorialBlocksToRagMarkdown } from "@/domain/content/tiptap-converter";
+import type { ContentStatus } from "@/domain/content/types";
+import { assertPermission } from "@/domain/identity/rbac";
+import type { AuthenticatedActor, SupportedLocale, UserRole } from "@/domain/identity/types";
+import {
+  slugifyEditorialText,
+  validateMediaUploadBytes,
+} from "@/domain/media/media-security";
+import type {
+  AdminRepositoryPort,
+  ImageOptimizerPort,
+  StockMediaProviderPort,
+} from "@/domain/ports/admin.ports";
+import type { ObjectStoragePort } from "@/domain/ports/content.ports";
+import type { ClockPort } from "@/domain/ports/health-check.port";
+import type { SecretCipherPort } from "@/domain/ports/security.ports";
+import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { deriveLegacyLanguageLevel, normalizeCefrLevels } from "@/domain/shared/soft-delete";
+import { generateUuidV7 } from "@/domain/shared/uuid";
+
+export interface AdminServiceDeps {
+  readonly repo: AdminRepositoryPort;
+  readonly storage: ObjectStoragePort & {
+    deleteObject?(key: string): Promise<Result<void, AppError>>;
+  };
+  readonly optimizer: ImageOptimizerPort;
+  readonly stockMedia: StockMediaProviderPort;
+  readonly cipher: SecretCipherPort;
+  readonly clock: ClockPort;
+  readonly envMediaKeys: Readonly<Partial<Record<StockMediaProvider, string | undefined>>>;
+  readonly resendConfigured: boolean;
+}
+
+const STOCK_PROVIDER_NAMES: Readonly<Record<StockMediaProvider, string>> = {
+  UNSPLASH: "Unsplash",
+  PEXELS: "Pexels",
+  PIXABAY: "Pixabay",
+};
+
+/**
+ * Casos de uso do Estúdio Administrativo (Fase 9 — Issues #10 e #26).
+ * - Toda ação executa `assertPermission(actor, ...)` na camada de aplicação (defesa em profundidade);
+ * - `EDITOR` acessa Blog, Área Gratuita, Biblioteca de Mídia e Moderação de Comentários;
+ * - Somente `ADMIN` com 2FA verificado acessa Cursos/Produtos, Comercial, Cupons, Matrículas Manuais,
+ *   Configurações, Segredos de Mídia e Registro de Auditoria.
+ */
+export class AdminService {
+  constructor(private readonly deps: AdminServiceDeps) {}
+
+  private async logAudit(
+    actor: AuthenticatedActor,
+    action: string,
+    resourceType: string,
+    resourceId: string | null,
+    metadataSafe: Readonly<Record<string, unknown>>,
+    reqCtx?: RequestContext,
+  ): Promise<void> {
+    await this.deps.repo.appendAuditLog({
+      id: generateUuidV7(this.deps.clock.now().getTime()),
+      actorUserId: actor.user.id,
+      action,
+      resourceType,
+      resourceId,
+      metadataSafe,
+      ipHash: reqCtx ? this.deps.cipher.hmacHex(reqCtx.clientIp) : null,
+    });
+  }
+
+  private async resolveStockMediaApiKeys(): Promise<{
+    readonly effectiveKeys: Partial<Record<StockMediaProvider, string>>;
+    readonly statuses: readonly MediaProviderKeyStatus[];
+  }> {
+    const storedRows = await this.deps.repo.listMediaIntegrationSecrets();
+    const map = new Map(storedRows.map((r) => [r.provider, r]));
+    const effectiveKeys: Partial<Record<StockMediaProvider, string>> = {};
+    const statuses: MediaProviderKeyStatus[] = [];
+
+    for (const provider of ["UNSPLASH", "PEXELS", "PIXABAY"] as const) {
+      const stored = map.get(provider);
+      if (stored?.apiKeyEncrypted) {
+        const decrypted = this.deps.cipher.decrypt(stored.apiKeyEncrypted);
+        if (decrypted.ok && decrypted.data.trim()) {
+          effectiveKeys[provider] = decrypted.data.trim();
+          statuses.push({
+            provider,
+            displayName: STOCK_PROVIDER_NAMES[provider],
+            configured: true,
+            source: "DATABASE",
+            keyHint: stored.keyHint ?? maskApiKey(decrypted.data),
+          });
+          continue;
+        }
+      }
+
+      const envVal = this.deps.envMediaKeys[provider]?.trim();
+      if (envVal) {
+        effectiveKeys[provider] = envVal;
+        statuses.push({
+          provider,
+          displayName: STOCK_PROVIDER_NAMES[provider],
+          configured: true,
+          source: "ENV",
+          keyHint: maskApiKey(envVal),
+        });
+        continue;
+      }
+
+      statuses.push({
+        provider,
+        displayName: STOCK_PROVIDER_NAMES[provider],
+        configured: false,
+        source: "NONE",
+        keyHint: null,
+      });
+    }
+
+    return { effectiveKeys, statuses };
+  }
+
+  // ==========================================================================
+  // Dashboard & Auditoria
+  // ==========================================================================
+
+  async getDashboard(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<AdminDashboardSnapshot, AppError>> {
+    const auth = assertPermission(actor, "admin:access_studio");
+    if (!auth.ok) return auth;
+    const includeFinance = auth.data.user.role === "ADMIN";
+    const snapshot = await this.deps.repo.getDashboardSnapshot(
+      this.deps.clock.now(),
+      includeFinance,
+    );
+    return ok(snapshot);
+  }
+
+  async listAuditLogs(
+    actor: AuthenticatedActor | null,
+    limit = 60,
+    actionFilter?: string,
+  ): Promise<Result<readonly AdminAuditLogRecord[], AppError>> {
+    const auth = assertPermission(actor, "audit:read_logs");
+    if (!auth.ok) return auth;
+    const logs = await this.deps.repo.listAuditLogs(limit, actionFilter);
+    return ok(logs);
+  }
+
+  // ==========================================================================
+  // Blog Bilíngue + Toggle Tutor IA
+  // ==========================================================================
+
+  async listBlogPosts(
+    actor: AuthenticatedActor | null,
+    includeDeleted = false,
+  ): Promise<Result<readonly AdminBlogPostRecord[], AppError>> {
+    const auth = assertPermission(actor, "content:manage_blog");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listBlogPosts(includeDeleted));
+  }
+
+  async upsertBlogPost(
+    actor: AuthenticatedActor | null,
+    input: UpsertBlogPostInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminBlogPostRecord, AppError>> {
+    const auth = assertPermission(actor, "content:manage_blog");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const primaryTr = input.pt ?? input.it!;
+    const primaryRich = primaryTr.richContent as RichTextDoc | null | undefined;
+    const ragMarkdown = primaryRich
+      ? richTextDocToRagMarkdown(primaryTr.title, primaryRich)
+      : editorialBlocksToRagMarkdown(primaryTr.title, primaryTr.content);
+    const readingMinutes = primaryRich
+      ? computeEditorialMetrics(primaryRich).readingMinutes
+      : input.readingMinutes;
+
+    const saved = await this.deps.repo.upsertBlogPost({
+      id,
+      discipline: input.discipline,
+      disciplineId: input.disciplineId ?? null,
+      status: input.status,
+      isFreeArea: input.isFreeArea,
+      freeAccessGate: input.freeAccessGate,
+      categoryIds: input.categoryIds,
+      tagIds: input.tagIds,
+      coverImagePath: input.coverImagePath || null,
+      readingMinutes,
+      authorUserId: auth.data.user.id,
+      indexInTutor: input.indexInTutor,
+      ragTitle: primaryTr.title,
+      ragMarkdown,
+      ragLocale: input.pt ? "pt" : "it",
+      pt: input.pt
+        ? {
+            slug: input.pt.slug,
+            title: input.pt.title,
+            excerpt: input.pt.excerpt,
+            content: input.pt.content,
+            richContent: (input.pt.richContent as Readonly<Record<string, unknown>> | null) ?? null,
+            seoTitle: input.pt.seoTitle || null,
+            seoDescription: input.pt.seoDescription || null,
+          }
+        : undefined,
+      it: input.it
+        ? {
+            slug: input.it.slug,
+            title: input.it.title,
+            excerpt: input.it.excerpt,
+            content: input.it.content,
+            richContent: (input.it.richContent as Readonly<Record<string, unknown>> | null) ?? null,
+            seoTitle: input.it.seoTitle || null,
+            seoDescription: input.it.seoDescription || null,
+          }
+        : undefined,
+      now,
+    });
+    if (!saved.ok) return saved;
+
+    await this.logAudit(
+      auth.data,
+      input.id ? "BLOG_POST_UPDATED" : "BLOG_POST_CREATED",
+      "blog_post",
+      saved.data.id,
+      {
+        status: saved.data.status,
+        discipline: saved.data.discipline,
+        indexInTutor: saved.data.indexInTutor,
+      },
+      reqCtx,
+    );
+
+    return saved;
+  }
+
+  async deleteBlogPost(
+    actor: AuthenticatedActor | null,
+    postId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_blog");
+    if (!auth.ok) return auth;
+    const deleted = await this.deps.repo.deleteBlogPost(postId, this.deps.clock.now());
+    if (!deleted) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "BLOG_POST_DELETED", "blog_post", postId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async restoreBlogPost(
+    actor: AuthenticatedActor | null,
+    postId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_blog");
+    if (!auth.ok) return auth;
+    const restored = await this.deps.repo.restoreBlogPost(postId, this.deps.clock.now());
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "BLOG_POST_RESTORED", "blog_post", postId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  // ==========================================================================
+  // Área Gratuita
+  // ==========================================================================
+
+  async listFreeResources(
+    actor: AuthenticatedActor | null,
+    includeDeleted = false,
+  ): Promise<Result<readonly AdminFreeResourceRecord[], AppError>> {
+    const auth = assertPermission(actor, "content:manage_free_area");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listFreeResources(includeDeleted));
+  }
+
+  async upsertFreeResource(
+    actor: AuthenticatedActor | null,
+    input: UpsertFreeResourceInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminFreeResourceRecord, AppError>> {
+    const auth = assertPermission(actor, "content:manage_free_area");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const saved = await this.deps.repo.upsertFreeResource({
+      id,
+      discipline: input.discipline,
+      levelLabel: input.levelLabel,
+      resourceType: input.resourceType,
+      accessGate: input.accessGate,
+      status: input.status,
+      coverImagePath: input.coverImagePath || null,
+      videoProvider: input.videoProvider ?? null,
+      videoExternalId: input.videoExternalId || null,
+      durationLabel: input.durationLabel || null,
+      r2ObjectKey: null,
+      downloadFileName: null,
+      pt: input.pt,
+      it: input.it,
+      now,
+    });
+    if (!saved.ok) return saved;
+
+    await this.logAudit(
+      auth.data,
+      input.id ? "FREE_RESOURCE_UPDATED" : "FREE_RESOURCE_CREATED",
+      "free_resource",
+      saved.data.id,
+      { accessGate: saved.data.accessGate, status: saved.data.status },
+      reqCtx,
+    );
+
+    return saved;
+  }
+
+  async deleteFreeResource(
+    actor: AuthenticatedActor | null,
+    resourceId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_free_area");
+    if (!auth.ok) return auth;
+    const deleted = await this.deps.repo.deleteFreeResource(resourceId, this.deps.clock.now());
+    if (!deleted) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(
+      auth.data,
+      "FREE_RESOURCE_DELETED",
+      "free_resource",
+      resourceId,
+      {},
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  async restoreFreeResource(
+    actor: AuthenticatedActor | null,
+    resourceId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_free_area");
+    if (!auth.ok) return auth;
+    const restored = await this.deps.repo.restoreFreeResource(resourceId, this.deps.clock.now());
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(
+      auth.data,
+      "FREE_RESOURCE_RESTORED",
+      "free_resource",
+      resourceId,
+      {},
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  // ==========================================================================
+  // Biblioteca de Mídia & Bancos Royalty-Free (ADR-0008)
+  // ==========================================================================
+
+  async listMediaAssets(
+    actor: AuthenticatedActor | null,
+    includeDeleted = false,
+  ): Promise<Result<readonly MediaAssetRecord[], AppError>> {
+    const auth = assertPermission(actor, "content:manage_media");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listMediaAssets(80, includeDeleted));
+  }
+
+  async getPublicMediaAssetBytes(
+    assetId: string,
+  ): Promise<
+    Result<{ readonly bytes: Uint8Array; readonly mimeType: string; readonly fileName: string }, AppError>
+  > {
+    const asset = await this.deps.repo.findMediaAssetById(assetId);
+    if (!asset) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const readRes = await this.deps.storage.readObjectBytes({
+      objectKey: asset.r2ObjectKey,
+      fallbackTitle: asset.altPt,
+    });
+    if (!readRes.ok) return readRes;
+
+    return ok({
+      bytes: readRes.data,
+      mimeType: asset.mimeType,
+      fileName: asset.fileName,
+    });
+  }
+
+  async uploadMediaAsset(
+    actor: AuthenticatedActor | null,
+    input: {
+      readonly bytes: Uint8Array;
+      readonly altPt: string;
+      readonly altIt?: string | null;
+      readonly originalName?: string | null;
+    },
+    reqCtx?: RequestContext,
+  ): Promise<Result<MediaAssetRecord, AppError>> {
+    const auth = assertPermission(actor, "content:manage_media");
+    if (!auth.ok) return auth;
+
+    const format = validateMediaUploadBytes(input.bytes);
+    if (!format.ok) return format;
+
+    return this.storeProcessedMediaAsset({
+      actor: auth.data,
+      rawBytes: input.bytes,
+      detectedKind: format.data.kind,
+      rawMimeType: format.data.mimeType,
+      rawExt: format.data.extension,
+      sourceProvider: "UPLOAD",
+      externalId: null,
+      baseName: slugifyEditorialText(input.originalName || input.altPt) || "midia",
+      altPt: input.altPt.trim(),
+      altIt: input.altIt?.trim() || null,
+      authorName: null,
+      authorUrl: null,
+      licenseLabel: "Acervo próprio Júlia Pontes",
+      reqCtx,
+    });
+  }
+
+  async listConfiguredStockProviders(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<readonly StockMediaProvider[], AppError>> {
+    const auth = assertPermission(actor, "content:manage_media");
+    if (!auth.ok) return auth;
+    const { effectiveKeys } = await this.resolveStockMediaApiKeys();
+    const providers = (["UNSPLASH", "PEXELS", "PIXABAY"] as const).filter((p) =>
+      Boolean(effectiveKeys[p]),
+    );
+    return ok(providers);
+  }
+
+  async searchStockMedia(
+    actor: AuthenticatedActor | null,
+    query: StockMediaSearchQuery,
+  ): Promise<Result<{ readonly items: readonly StockMediaSearchResult[]; readonly demoMode: boolean }, AppError>> {
+    const auth = assertPermission(actor, "content:manage_media");
+    if (!auth.ok) return auth;
+
+    const { effectiveKeys } = await this.resolveStockMediaApiKeys();
+    return this.deps.stockMedia.search({
+      query: query.q,
+      provider: query.provider,
+      kind: query.kind,
+      orientation: query.orientation,
+      page: query.page,
+      apiKeys: effectiveKeys,
+    });
+  }
+
+  async importStockMedia(
+    actor: AuthenticatedActor | null,
+    input: ImportStockMediaInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<MediaAssetRecord, AppError>> {
+    const auth = assertPermission(actor, "content:manage_media");
+    if (!auth.ok) return auth;
+
+    const { effectiveKeys } = await this.resolveStockMediaApiKeys();
+    const downloaded = await this.deps.stockMedia.downloadVerifiedAsset({
+      downloadUrl: input.downloadUrl,
+      provider: input.provider,
+      unsplashDownloadLocation: input.unsplashDownloadLocation,
+      unsplashApiKey: effectiveKeys.UNSPLASH,
+    });
+    if (!downloaded.ok) return downloaded;
+
+    const format = validateMediaUploadBytes(downloaded.data);
+    if (!format.ok) return format;
+
+    return this.storeProcessedMediaAsset({
+      actor: auth.data,
+      rawBytes: downloaded.data,
+      detectedKind: format.data.kind,
+      rawMimeType: format.data.mimeType,
+      rawExt: format.data.extension,
+      sourceProvider: input.provider,
+      externalId: input.externalId,
+      baseName: slugifyEditorialText(`${input.provider}-${input.externalId}`) || "stock",
+      altPt: input.altPt.trim(),
+      altIt: input.altIt?.trim() || null,
+      authorName: input.authorName.trim(),
+      authorUrl: input.authorUrl?.trim() || null,
+      licenseLabel: input.licenseLabel.trim(),
+      reqCtx,
+    });
+  }
+
+  private async storeProcessedMediaAsset(input: {
+    readonly actor: AuthenticatedActor;
+    readonly rawBytes: Uint8Array;
+    readonly detectedKind: "IMAGE" | "VIDEO_CLIP" | "AUDIO_CLIP";
+    readonly rawMimeType: string;
+    readonly rawExt: string;
+    readonly sourceProvider: "UPLOAD" | StockMediaProvider;
+    readonly externalId: string | null;
+    readonly baseName: string;
+    readonly altPt: string;
+    readonly altIt: string | null;
+    readonly authorName: string | null;
+    readonly authorUrl: string | null;
+    readonly licenseLabel: string | null;
+    readonly reqCtx?: RequestContext;
+  }): Promise<Result<MediaAssetRecord, AppError>> {
+    const now = this.deps.clock.now();
+    const assetId = generateUuidV7(now.getTime());
+
+    let finalBytes = input.rawBytes;
+    let finalMime = input.rawMimeType;
+    let finalExt = input.rawExt;
+    let width: number | null = null;
+    let height: number | null = null;
+
+    if (input.detectedKind === "IMAGE") {
+      const optimized = await this.deps.optimizer.optimizeToWebp({ bytes: input.rawBytes });
+      if (!optimized.ok) return optimized;
+      finalBytes = optimized.data.bytes;
+      finalMime = optimized.data.mimeType;
+      finalExt = optimized.data.extension;
+      width = optimized.data.width;
+      height = optimized.data.height;
+    }
+
+    const fileName = `${input.baseName}-${assetId.slice(-8)}.${finalExt}`;
+    const folder =
+      input.detectedKind === "AUDIO_CLIP"
+        ? `media/audio/${now.getUTCFullYear()}`
+        : `media/${now.getUTCFullYear()}`;
+    const objectKey = `${folder}/${fileName}`;
+
+    const putRes = await this.deps.storage.putObjectBytes({
+      objectKey,
+      bytes: finalBytes,
+      contentType: finalMime,
+    });
+    if (!putRes.ok) return putRes;
+
+    const record = await this.deps.repo.createMediaAsset({
+      id: assetId,
+      kind: input.detectedKind,
+      sourceProvider: input.sourceProvider,
+      externalId: input.externalId,
+      r2ObjectKey: objectKey,
+      fileName,
+      mimeType: finalMime,
+      fileSizeBytes: finalBytes.byteLength,
+      width,
+      height,
+      altPt: input.altPt,
+      altIt: input.altIt,
+      authorName: input.authorName,
+      authorUrl: input.authorUrl,
+      licenseLabel: input.licenseLabel,
+      uploadedByUserId: input.actor.user.id,
+      now,
+    });
+
+    await this.logAudit(
+      input.actor,
+      input.sourceProvider === "UPLOAD" ? "MEDIA_ASSET_UPLOADED" : "MEDIA_ASSET_IMPORTED",
+      "media_asset",
+      record.id,
+      {
+        sourceProvider: record.sourceProvider,
+        kind: record.kind,
+        sizeBytes: record.fileSizeBytes,
+      },
+      input.reqCtx,
+    );
+
+    return ok(record);
+  }
+
+  async deleteMediaAsset(
+    actor: AuthenticatedActor | null,
+    assetId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_media");
+    if (!auth.ok) return auth;
+
+    // Soft delete preserva o objeto físico no R2 para restauração e integridade histórica (ADR-0010)
+    const deleted = await this.deps.repo.deleteMediaAsset(assetId, this.deps.clock.now());
+    if (!deleted) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+
+    await this.logAudit(auth.data, "MEDIA_ASSET_DELETED", "media_asset", assetId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async restoreMediaAsset(
+    actor: AuthenticatedActor | null,
+    assetId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_media");
+    if (!auth.ok) return auth;
+
+    const restored = await this.deps.repo.restoreMediaAsset(assetId);
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+
+    await this.logAudit(auth.data, "MEDIA_ASSET_RESTORED", "media_asset", assetId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async listMediaProviderStatuses(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<readonly MediaProviderKeyStatus[], AppError>> {
+    const auth = assertPermission(actor, "integrations:manage_secrets");
+    if (!auth.ok) return auth;
+    const { statuses } = await this.resolveStockMediaApiKeys();
+    return ok(statuses);
+  }
+
+  async upsertMediaProviderKey(
+    actor: AuthenticatedActor | null,
+    provider: StockMediaProvider,
+    apiKey: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<readonly MediaProviderKeyStatus[], AppError>> {
+    const auth = assertPermission(actor, "integrations:manage_secrets");
+    if (!auth.ok) return auth;
+
+    const clean = apiKey.trim();
+    const encrypted = this.deps.cipher.encrypt(clean);
+    await this.deps.repo.upsertMediaIntegrationSecret({
+      provider,
+      apiKeyEncrypted: encrypted,
+      keyHint: maskApiKey(clean),
+      adminUserId: auth.data.user.id,
+      now: this.deps.clock.now(),
+    });
+
+    await this.logAudit(
+      auth.data,
+      "MEDIA_PROVIDER_KEY_SAVED",
+      "integration_secret",
+      provider,
+      { provider, keyHint: maskApiKey(clean) },
+      reqCtx,
+    );
+
+    const { statuses } = await this.resolveStockMediaApiKeys();
+    return ok(statuses);
+  }
+
+  async deleteMediaProviderKey(
+    actor: AuthenticatedActor | null,
+    provider: StockMediaProvider,
+    reqCtx?: RequestContext,
+  ): Promise<Result<readonly MediaProviderKeyStatus[], AppError>> {
+    const auth = assertPermission(actor, "integrations:manage_secrets");
+    if (!auth.ok) return auth;
+
+    await this.deps.repo.deleteMediaIntegrationSecret(provider);
+    await this.logAudit(
+      auth.data,
+      "MEDIA_PROVIDER_KEY_REMOVED",
+      "integration_secret",
+      provider,
+      { provider },
+      reqCtx,
+    );
+
+    const { statuses } = await this.resolveStockMediaApiKeys();
+    return ok(statuses);
+  }
+
+  // ==========================================================================
+  // Cursos, Módulos, Aulas, Turmas (`ADMIN` + 2FA)
+  // ==========================================================================
+
+  async listProductsAndCourses(
+    actor: AuthenticatedActor | null,
+    includeDeleted = false,
+  ): Promise<Result<readonly AdminProductCourseSummary[], AppError>> {
+    const auth = assertPermission(actor, "lms:manage_courses");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listProductsAndCourses(includeDeleted));
+  }
+
+  async upsertProductAndCourse(
+    actor: AuthenticatedActor | null,
+    input: UpsertProductInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<string, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_courses");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const normalizedLevels = normalizeCefrLevels(input.cefrLevels);
+    const derivedLevel =
+      normalizedLevels.length > 0 ? deriveLegacyLanguageLevel(normalizedLevels) : input.level;
+
+    const saved = await this.deps.repo.upsertProductAndCourse({
+      id,
+      productType: input.productType,
+      discipline: input.discipline,
+      level: derivedLevel,
+      cefrLevels: normalizedLevels,
+      commercialRuleId: input.commercialRuleId ?? null,
+      priceCents: input.priceCents,
+      billingInterval: input.billingInterval,
+      maxInstallments: input.maxInstallments,
+      creditsGranted: input.creditsGranted,
+      includesAiTutor: input.includesAiTutor,
+      status: input.status,
+      coverImagePath: input.coverImagePath || null,
+      slugPt: input.slugPt,
+      titlePt: input.titlePt,
+      subtitlePt: input.subtitlePt,
+      slugIt: input.slugIt,
+      titleIt: input.titleIt,
+      subtitleIt: input.subtitleIt,
+      workloadHours: input.workloadHours,
+      certificateEnabled: input.certificateEnabled,
+      now,
+    });
+    if (!saved.ok) return saved;
+
+    await this.logAudit(
+      auth.data,
+      input.id ? "PRODUCT_UPDATED" : "PRODUCT_CREATED",
+      "product",
+      id,
+      {
+        productType: input.productType,
+        priceCents: input.priceCents,
+        status: input.status,
+        commercialRuleId: input.commercialRuleId ?? null,
+      },
+      reqCtx,
+    );
+
+    return saved;
+  }
+
+  async updateProductStatus(
+    actor: AuthenticatedActor | null,
+    productId: string,
+    status: ContentStatus,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_courses");
+    if (!auth.ok) return auth;
+
+    const updated = await this.deps.repo.updateProductStatus(
+      productId,
+      status,
+      this.deps.clock.now(),
+    );
+    if (!updated) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+
+    await this.logAudit(
+      auth.data,
+      "PRODUCT_STATUS_UPDATED",
+      "product",
+      productId,
+      { status },
+      reqCtx,
+    );
+
+    return ok(undefined);
+  }
+
+  async deleteProductAndCourse(
+    actor: AuthenticatedActor | null,
+    productId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_courses");
+    if (!auth.ok) return auth;
+
+    const deleted = await this.deps.repo.deleteProductAndCourse(productId, this.deps.clock.now());
+    if (!deleted.ok) return deleted;
+    if (!deleted.data) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+
+    await this.logAudit(auth.data, "PRODUCT_DELETED", "product", productId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async restoreProductAndCourse(
+    actor: AuthenticatedActor | null,
+    productId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_courses");
+    if (!auth.ok) return auth;
+
+    const restored = await this.deps.repo.restoreProductAndCourse(productId, this.deps.clock.now());
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+
+    await this.logAudit(auth.data, "PRODUCT_RESTORED", "product", productId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async createModule(
+    actor: AuthenticatedActor | null,
+    courseId: string,
+    input: CreateModuleInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_courses");
+    if (!auth.ok) return auth;
+
+    const id = generateUuidV7(this.deps.clock.now().getTime());
+    const res = await this.deps.repo.createModule({
+      id,
+      courseId,
+      titlePt: input.titlePt,
+      titleIt: input.titleIt,
+      position: input.position,
+      now: this.deps.clock.now(),
+    });
+    if (!res.ok) return res;
+
+    await this.logAudit(auth.data, "MODULE_CREATED", "module", id, { courseId }, reqCtx);
+    return ok(undefined);
+  }
+
+  async upsertLesson(
+    actor: AuthenticatedActor | null,
+    input: UpsertLessonInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_courses");
+    if (!auth.ok) return auth;
+
+    const id = input.id ?? generateUuidV7(this.deps.clock.now().getTime());
+    const res = await this.deps.repo.upsertLesson({
+      id,
+      moduleId: input.moduleId,
+      position: input.position,
+      videoProvider: input.videoProvider ?? null,
+      videoExternalId: input.videoExternalId || null,
+      durationSeconds: input.durationSeconds,
+      isFreePreview: input.isFreePreview,
+      titlePt: input.titlePt,
+      titleIt: input.titleIt,
+      summaryPt: input.summaryPt,
+      summaryIt: input.summaryIt,
+      contentNotesPt: input.contentNotesPt,
+      contentNotesIt: input.contentNotesIt,
+      indexInTutor: input.indexInTutor,
+      now: this.deps.clock.now(),
+    });
+    if (!res.ok) return res;
+
+    await this.logAudit(
+      auth.data,
+      input.id ? "LESSON_UPDATED" : "LESSON_CREATED",
+      "lesson",
+      id,
+      { moduleId: input.moduleId, indexInTutor: input.indexInTutor },
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  async upsertCohort(
+    actor: AuthenticatedActor | null,
+    input: UpsertCohortInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminCohortSummary, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_courses");
+    if (!auth.ok) return auth;
+
+    const id = input.id ?? generateUuidV7(this.deps.clock.now().getTime());
+    const res = await this.deps.repo.upsertCohort({
+      id,
+      productId: input.productId,
+      name: input.name,
+      maxSeats: input.maxSeats,
+      startsAt: new Date(input.startsAt),
+      endsAt: new Date(input.endsAt),
+      meetingProvider: input.meetingProvider,
+      meetingUrl: input.meetingUrl || null,
+      scheduleDescriptionPt: input.scheduleDescriptionPt,
+      scheduleDescriptionIt: input.scheduleDescriptionIt,
+      now: this.deps.clock.now(),
+    });
+    if (!res.ok) return res;
+
+    await this.logAudit(
+      auth.data,
+      input.id ? "COHORT_UPDATED" : "COHORT_CREATED",
+      "cohort",
+      id,
+      { productId: input.productId, maxSeats: input.maxSeats },
+      reqCtx,
+    );
+    return res;
+  }
+
+  // ==========================================================================
+  // Fila de Correções (`ADMIN`) & Moderação de Comentários (`ADMIN`/`EDITOR`)
+  // ==========================================================================
+
+  async listSubmissionsQueue(
+    actor: AuthenticatedActor | null,
+    locale: SupportedLocale,
+  ): Promise<Result<readonly AdminSubmissionQueueItem[], AppError>> {
+    const auth = assertPermission(actor, "lms:grade_assignments");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listSubmissionsQueue(locale));
+  }
+
+  async listCommentsForModeration(
+    actor: AuthenticatedActor | null,
+    locale: SupportedLocale,
+  ): Promise<Result<readonly AdminCommentModerationItem[], AppError>> {
+    const auth = assertPermission(actor, "lms:moderate_comments");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listCommentsForModeration(locale));
+  }
+
+  async moderateComment(
+    actor: AuthenticatedActor | null,
+    commentId: string,
+    input: ModerateCommentInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "lms:moderate_comments");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const res = await this.deps.repo.moderateComment({
+      commentId,
+      status: input.status,
+      replyBody: input.replyBody,
+      teacherUserId: auth.data.user.id,
+      replyId: generateUuidV7(now.getTime()),
+      now,
+    });
+    if (!res.ok) return res;
+
+    await this.logAudit(
+      auth.data,
+      "COMMENT_MODERATED",
+      "lesson_comment",
+      commentId,
+      { status: input.status, replied: Boolean(input.replyBody?.trim()) },
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  // ==========================================================================
+  // Comercial: Condições Comerciais, Campanhas, Cupons, Alunos, Pedidos e Mensagens (`ADMIN`)
+  // ==========================================================================
+
+  async getCommercialOverview(
+    actor: AuthenticatedActor | null,
+    locale: SupportedLocale,
+    search?: string,
+    includeDeleted = false,
+  ): Promise<
+    Result<
+      {
+        readonly commercialRules: readonly AdminCommercialRuleRecord[];
+        readonly offerCampaigns: readonly AdminOfferCampaignRecord[];
+        readonly coupons: readonly AdminCouponRecord[];
+        readonly students: readonly AdminStudentRecord[];
+        readonly orders: readonly AdminOrderSummary[];
+        readonly contacts: readonly AdminContactMessageRecord[];
+        readonly products: readonly AdminProductCourseSummary[];
+      },
+      AppError
+    >
+  > {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+
+    const [commercialRules, offerCampaigns, coupons, students, orders, contacts, products] =
+      await Promise.all([
+        this.deps.repo.listCommercialRules(includeDeleted),
+        this.deps.repo.listOfferCampaigns(includeDeleted),
+        this.deps.repo.listCoupons(includeDeleted),
+        this.deps.repo.listStudents(locale, search),
+        this.deps.repo.listOrders(),
+        this.deps.repo.listContactMessages(),
+        this.deps.repo.listProductsAndCourses(false),
+      ]);
+
+    return ok(
+      Object.freeze({
+        commercialRules,
+        offerCampaigns,
+        coupons,
+        students,
+        orders,
+        contacts,
+        products,
+      }),
+    );
+  }
+
+  async listCommercialRules(
+    actor: AuthenticatedActor | null,
+    includeDeleted = false,
+  ): Promise<Result<readonly AdminCommercialRuleRecord[], AppError>> {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listCommercialRules(includeDeleted));
+  }
+
+  /**
+   * Cria ou atualiza uma condição comercial, impedindo que a condição padrão da escola seja
+   * desmarcada (`isDefault: false`) ou desativada (`isActive: false`).
+   *
+   * A troca de padrão continua permitida: ao salvar outra regra com `isDefault: true`, o
+   * repositório rebaixa a padrão anterior na mesma transação.
+   *
+   * @param actor - Ator autenticado; exige permissão `billing:manage_finance_settings`.
+   * @param input - Payload validado pelo contrato `upsertCommercialRuleContractSchema`.
+   * @param reqCtx - Contexto da requisição para o registro de auditoria (opcional).
+   * @returns `ok` com a regra salva, ou `err` 409 `VALIDATION_ERROR` com
+   *   `adminStudio.errors.cannotUnsetDefaultRule` quando tenta remover/desativar a padrão.
+   * @example
+   * const res = await adminService.upsertCommercialRule(actor, { ...input, isDefault: false });
+   * if (!res.ok) console.error(res.error.messageKey);
+   */
+  async upsertCommercialRule(
+    actor: AuthenticatedActor | null,
+    input: UpsertCommercialRuleInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminCommercialRuleRecord, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+
+    if (input.id) {
+      const existingRules = await this.deps.repo.listCommercialRules(false);
+      const existing = existingRules.find((r) => r.id === input.id);
+      if (existing?.isDefault && (!input.isDefault || !input.isActive)) {
+        return err(
+          createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.cannotUnsetDefaultRule"),
+        );
+      }
+    }
+
+    const now = this.deps.clock.now();
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const saved = await this.deps.repo.upsertCommercialRule({
+      id,
+      name: input.name,
+      description: input.description || null,
+      acceptedPaymentMethods: input.acceptedPaymentMethods,
+      maxInstallments: input.maxInstallments,
+      minInstallmentCents: input.minInstallmentCents,
+      pixDiscountPct: input.pixDiscountPct,
+      isDefault: input.isDefault,
+      isActive: input.isActive,
+      now,
+    });
+    if (!saved.ok) return saved;
+
+    await this.logAudit(
+      auth.data,
+      input.id ? "COMMERCIAL_RULE_UPDATED" : "COMMERCIAL_RULE_CREATED",
+      "commercial_rule",
+      saved.data.id,
+      {
+        name: saved.data.name,
+        maxInstallments: saved.data.maxInstallments,
+        pixDiscountPct: saved.data.pixDiscountPct,
+        isDefault: saved.data.isDefault,
+      },
+      reqCtx,
+    );
+    return saved;
+  }
+
+  async deleteCommercialRule(
+    actor: AuthenticatedActor | null,
+    ruleId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+
+    const existingRules = await this.deps.repo.listCommercialRules(false);
+    const target = existingRules.find((r) => r.id === ruleId);
+    if (!target) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    if (target.isDefault) {
+      return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.cannotDeleteDefaultRule"));
+    }
+
+    const deleted = await this.deps.repo.deleteCommercialRule(ruleId, this.deps.clock.now());
+    if (!deleted) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "COMMERCIAL_RULE_DELETED", "commercial_rule", ruleId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async restoreCommercialRule(
+    actor: AuthenticatedActor | null,
+    ruleId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+    const restored = await this.deps.repo.restoreCommercialRule(ruleId, this.deps.clock.now());
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "COMMERCIAL_RULE_RESTORED", "commercial_rule", ruleId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async listOfferCampaigns(
+    actor: AuthenticatedActor | null,
+    includeDeleted = false,
+  ): Promise<Result<readonly AdminOfferCampaignRecord[], AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listOfferCampaigns(includeDeleted));
+  }
+
+  async upsertOfferCampaign(
+    actor: AuthenticatedActor | null,
+    input: UpsertOfferCampaignInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminOfferCampaignRecord, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const saved = await this.deps.repo.upsertOfferCampaign({
+      id,
+      name: input.name,
+      badgePt: input.badgePt || null,
+      badgeIt: input.badgeIt || null,
+      discountType: input.discountType,
+      discountValue: input.discountValue,
+      overrideCommercialRuleId: input.overrideCommercialRuleId ?? null,
+      applicableProductIds: input.applicableProductIds ?? null,
+      startsAt: new Date(input.startsAt),
+      endsAt: new Date(input.endsAt),
+      isActive: input.isActive,
+      now,
+    });
+    if (!saved.ok) return saved;
+
+    await this.logAudit(
+      auth.data,
+      input.id ? "OFFER_CAMPAIGN_UPDATED" : "OFFER_CAMPAIGN_CREATED",
+      "offer_campaign",
+      saved.data.id,
+      { name: saved.data.name, discountType: saved.data.discountType, discountValue: saved.data.discountValue },
+      reqCtx,
+    );
+    return saved;
+  }
+
+  async toggleOfferCampaign(
+    actor: AuthenticatedActor | null,
+    campaignId: string,
+    isActive: boolean,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+    const updated = await this.deps.repo.setOfferCampaignActive(
+      campaignId,
+      isActive,
+      this.deps.clock.now(),
+    );
+    if (!updated) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(
+      auth.data,
+      "OFFER_CAMPAIGN_TOGGLED",
+      "offer_campaign",
+      campaignId,
+      { isActive },
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  async deleteOfferCampaign(
+    actor: AuthenticatedActor | null,
+    campaignId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+    const deleted = await this.deps.repo.deleteOfferCampaign(campaignId, this.deps.clock.now());
+    if (!deleted) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "OFFER_CAMPAIGN_DELETED", "offer_campaign", campaignId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async restoreOfferCampaign(
+    actor: AuthenticatedActor | null,
+    campaignId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+    const restored = await this.deps.repo.restoreOfferCampaign(campaignId, this.deps.clock.now());
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "OFFER_CAMPAIGN_RESTORED", "offer_campaign", campaignId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async createCoupon(
+    actor: AuthenticatedActor | null,
+    input: CreateCouponInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminCouponRecord, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+
+    const res = await this.deps.repo.createCoupon({
+      id: generateUuidV7(this.deps.clock.now().getTime()),
+      code: input.code,
+      discountType: input.discountType,
+      discountValue: input.discountValue,
+      maxUses: input.maxUses ?? null,
+      validUntil: input.validUntil ? new Date(input.validUntil) : null,
+      stackableWithCampaign: input.stackableWithCampaign ?? false,
+      now: this.deps.clock.now(),
+    });
+    if (!res.ok) return res;
+
+    await this.logAudit(
+      auth.data,
+      "COUPON_CREATED",
+      "coupon",
+      res.data.id,
+      {
+        code: res.data.code,
+        discountType: res.data.discountType,
+        stackableWithCampaign: res.data.stackableWithCampaign,
+      },
+      reqCtx,
+    );
+    return res;
+  }
+
+  async updateCoupon(
+    actor: AuthenticatedActor | null,
+    couponId: string,
+    input: CreateCouponInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminCouponRecord, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+    if (!this.deps.repo.updateCoupon) {
+      return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
+    }
+
+    const res = await this.deps.repo.updateCoupon({
+      id: couponId,
+      code: input.code,
+      discountType: input.discountType,
+      discountValue: input.discountValue,
+      maxUses: input.maxUses ?? null,
+      validUntil: input.validUntil ? new Date(input.validUntil) : null,
+      stackableWithCampaign: input.stackableWithCampaign ?? false,
+    });
+    if (!res.ok) return res;
+
+    await this.logAudit(
+      auth.data,
+      "COUPON_UPDATED",
+      "coupon",
+      res.data.id,
+      {
+        code: res.data.code,
+        discountType: res.data.discountType,
+        stackableWithCampaign: res.data.stackableWithCampaign,
+      },
+      reqCtx,
+    );
+    return res;
+  }
+
+  async deleteCoupon(
+    actor: AuthenticatedActor | null,
+    couponId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+    const deleted = await this.deps.repo.deleteCoupon(couponId, this.deps.clock.now());
+    if (!deleted) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "COUPON_DELETED", "coupon", couponId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async restoreCoupon(
+    actor: AuthenticatedActor | null,
+    couponId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+    const restored = await this.deps.repo.restoreCoupon(couponId, this.deps.clock.now());
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "COUPON_RESTORED", "coupon", couponId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  async toggleCoupon(
+    actor: AuthenticatedActor | null,
+    couponId: string,
+    isActive: boolean,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_coupons");
+    if (!auth.ok) return auth;
+
+    const updated = await this.deps.repo.setCouponActive(couponId, isActive);
+    if (!updated) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+
+    await this.logAudit(auth.data, "COUPON_TOGGLED", "coupon", couponId, { isActive }, reqCtx);
+    return ok(undefined);
+  }
+
+  async grantManualEnrollment(
+    actor: AuthenticatedActor | null,
+    input: ManualEnrollmentInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:grant_manual_enrollment");
+    if (!auth.ok) return auth;
+
+    const entitlementId = generateUuidV7(this.deps.clock.now().getTime());
+    const res = await this.deps.repo.grantManualEnrollment({
+      id: entitlementId,
+      userId: input.userId,
+      productId: input.productId,
+      cohortId: input.cohortId ?? null,
+      grantCredits: input.grantCredits,
+      adminUserId: auth.data.user.id,
+      now: this.deps.clock.now(),
+    });
+    if (!res.ok) return res;
+
+    await this.logAudit(
+      auth.data,
+      "MANUAL_ENROLLMENT_GRANTED",
+      "entitlement",
+      entitlementId,
+      {
+        targetUserId: input.userId,
+        productId: input.productId,
+        grantCredits: input.grantCredits,
+      },
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  async updateEntitlementStatus(
+    actor: AuthenticatedActor | null,
+    entitlementId: string,
+    status: "ACTIVE" | "REVOKED",
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "billing:grant_manual_enrollment");
+    if (!auth.ok) return auth;
+
+    const okUpdate = await this.deps.repo.updateEntitlementStatus(entitlementId, status);
+    if (!okUpdate) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+
+    await this.logAudit(
+      auth.data,
+      "ENTITLEMENT_STATUS_UPDATED",
+      "entitlement",
+      entitlementId,
+      { status },
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  async updateUserRole(
+    actor: AuthenticatedActor | null,
+    targetUserId: string,
+    role: UserRole,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "users:manage_roles_and_delete");
+    if (!auth.ok) return auth;
+
+    if (auth.data.user.id === targetUserId && role !== "ADMIN") {
+      return err(createAppError("VALIDATION_ERROR", 400, "adminStudio.errors.cannotDemoteSelf"));
+    }
+
+    const updated = await this.deps.repo.updateUserRole(targetUserId, role);
+    if (!updated) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+
+    await this.logAudit(
+      auth.data,
+      "USER_ROLE_UPDATED",
+      "user",
+      targetUserId,
+      { newRole: role },
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  // ==========================================================================
+  // Configurações do Site (`ADMIN` + 2FA)
+  // ==========================================================================
+
+  async getSiteSettings(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<AdminSiteSettingsView, AppError>> {
+    const auth = assertPermission(actor, "settings:manage_site");
+    if (!auth.ok) return auth;
+    const settings = await this.deps.repo.getSiteSettings();
+    return ok({
+      ...settings,
+      resendConfigured: this.deps.resendConfigured,
+    });
+  }
+
+  async saveSiteSettings(
+    actor: AuthenticatedActor | null,
+    input: UpdateSiteSettingsInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminSiteSettingsView, AppError>> {
+    const auth = assertPermission(actor, "settings:manage_site");
+    if (!auth.ok) return auth;
+
+    const cleanSettings = {
+      whatsappEnabled: input.whatsappEnabled,
+      whatsappNumber: input.whatsappNumber?.trim() || null,
+      whatsappMessagePt: input.whatsappMessagePt,
+      whatsappMessageIt: input.whatsappMessageIt,
+      contactEmail: input.contactEmail,
+    };
+
+    await this.deps.repo.saveSiteSettings(
+      cleanSettings,
+      auth.data.user.id,
+      this.deps.clock.now(),
+    );
+
+    await this.logAudit(
+      auth.data,
+      "SITE_SETTINGS_UPDATED",
+      "site_settings",
+      "public_site_settings",
+      { whatsappEnabled: cleanSettings.whatsappEnabled },
+      reqCtx,
+    );
+
+    return ok({
+      ...cleanSettings,
+      resendConfigured: this.deps.resendConfigured,
+    });
+  }
+}

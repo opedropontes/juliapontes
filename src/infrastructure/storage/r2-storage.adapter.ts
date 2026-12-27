@@ -1,9 +1,25 @@
 import { createHash, createHmac } from "node:crypto";
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
 import type {
   ObjectStoragePort,
   StorageDownloadResolution,
 } from "@/domain/ports/content.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+
+const LOCAL_STORAGE_ROOT = path.resolve(process.cwd(), ".local-storage");
+
+function resolveSafeLocalPath(cleanKey: string): string | null {
+  const normalized = cleanKey.replace(/\\/gu, "/").replace(/^\/+/u, "");
+  if (!normalized || normalized.includes("..") || normalized.includes("\0")) {
+    return null;
+  }
+  const resolved = path.resolve(LOCAL_STORAGE_ROOT, normalized);
+  if (!resolved.startsWith(`${LOCAL_STORAGE_ROOT}${path.sep}`)) {
+    return null;
+  }
+  return resolved;
+}
 
 function sha256Hex(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
@@ -185,6 +201,15 @@ export class CloudflareR2StorageAdapter implements ObjectStoragePort {
       if (this.config.isProductionHttps) {
         return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
       }
+      const localPath = resolveSafeLocalPath(cleanKey);
+      if (localPath) {
+        try {
+          const data = await readFile(localPath);
+          return ok(new Uint8Array(data));
+        } catch {
+          // arquivo ainda não existe localmente — tenta fallback em memória / PDF demo
+        }
+      }
       const stored = CloudflareR2StorageAdapter.devObjectStore.get(cleanKey);
       if (stored) {
         return ok(stored);
@@ -233,6 +258,16 @@ export class CloudflareR2StorageAdapter implements ObjectStoragePort {
     if (!this.isConfigured()) {
       if (this.config.isProductionHttps) {
         return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+      }
+      const localPath = resolveSafeLocalPath(cleanKey);
+      if (!localPath) {
+        return err(createAppError("VALIDATION_ERROR", 400, "errors.generic"));
+      }
+      try {
+        await mkdir(path.dirname(localPath), { recursive: true });
+        await writeFile(localPath, Buffer.from(input.bytes));
+      } catch {
+        return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
       }
       if (CloudflareR2StorageAdapter.devObjectStore.size > 200) {
         CloudflareR2StorageAdapter.devObjectStore.clear();
@@ -305,6 +340,96 @@ export class CloudflareR2StorageAdapter implements ObjectStoragePort {
         signal: AbortSignal.timeout(15_000),
       });
       if (!response.ok) {
+        return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+      }
+      return ok(undefined);
+    } catch {
+      return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+    }
+  }
+
+  async deleteObject(objectKey: string): Promise<Result<void, AppError>> {
+    const cleanKey = objectKey.replace(/^\/+/u, "");
+    if (!cleanKey || cleanKey.includes("..")) {
+      return err(createAppError("VALIDATION_ERROR", 400, "errors.generic"));
+    }
+
+    if (!this.isConfigured()) {
+      if (this.config.isProductionHttps) {
+        return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
+      }
+      CloudflareR2StorageAdapter.devObjectStore.delete(cleanKey);
+      const localPath = resolveSafeLocalPath(cleanKey);
+      if (localPath) {
+        try {
+          await unlink(localPath);
+        } catch {
+          // ignora se já não existir
+        }
+      }
+      return ok(undefined);
+    }
+
+    const accountId = this.config.accountId!;
+    const accessKeyId = this.config.accessKeyId!;
+    const secretAccessKey = this.config.secretAccessKey!;
+    const bucket = this.config.bucket!;
+
+    const host = `${accountId}.r2.cloudflarestorage.com`;
+    const now = new Date();
+    const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/gu, "");
+    const dateStamp = amzDate.slice(0, 8);
+    const region = "auto";
+    const service = "s3";
+    const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
+    const payloadHash = sha256Hex("");
+
+    const canonicalUri = `/${encodeRfc3986(bucket)}/${cleanKey
+      .split("/")
+      .map(encodeRfc3986)
+      .join("/")}`;
+
+    const canonicalHeaders = [
+      `host:${host}`,
+      `x-amz-content-sha256:${payloadHash}`,
+      `x-amz-date:${amzDate}`,
+    ].join("\n");
+    const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+
+    const canonicalRequest = [
+      "DELETE",
+      canonicalUri,
+      "",
+      `${canonicalHeaders}\n`,
+      signedHeaders,
+      payloadHash,
+    ].join("\n");
+
+    const stringToSign = [
+      "AWS4-HMAC-SHA256",
+      amzDate,
+      credentialScope,
+      sha256Hex(canonicalRequest),
+    ].join("\n");
+
+    const kDate = hmac(`AWS4${secretAccessKey}`, dateStamp);
+    const kRegion = hmac(kDate, region);
+    const kService = hmac(kRegion, service);
+    const kSigning = hmac(kService, "aws4_request");
+    const signature = createHmac("sha256", kSigning).update(stringToSign, "utf8").digest("hex");
+    const authorization = `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
+
+    try {
+      const response = await fetch(`https://${host}${canonicalUri}`, {
+        method: "DELETE",
+        headers: {
+          "x-amz-content-sha256": payloadHash,
+          "x-amz-date": amzDate,
+          Authorization: authorization,
+        },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!response.ok && response.status !== 404) {
         return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
       }
       return ok(undefined);

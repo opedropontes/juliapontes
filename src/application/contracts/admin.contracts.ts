@@ -1,0 +1,428 @@
+import { z } from "zod";
+import { richTextDocSchema } from "@/domain/content/rich-doc";
+
+const slugSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+
+const safeLocalOrEmptyImageSchema = z
+  .string()
+  .trim()
+  .max(300)
+  .refine(
+    (v) => v === "" || v.startsWith("/images/") || v.startsWith("/api/media/"),
+    "A imagem deve vir da biblioteca interna.",
+  )
+  .optional()
+  .nullable();
+
+export const editorialBlockSchema = z.discriminatedUnion("type", [
+  z
+    .object({
+      type: z.literal("paragraph"),
+      text: z.string().min(1).max(4000),
+      marginalNote: z
+        .object({
+          label: z.string().min(1).max(80),
+          text: z.string().min(1).max(600),
+        })
+        .strict()
+        .optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("heading"),
+      level: z.union([z.literal(2), z.literal(3)]),
+      text: z.string().min(1).max(200),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("quote"),
+      text: z.string().min(1).max(1500),
+      attribution: z.string().max(160).optional(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("callout"),
+      tone: z.enum(["grammar", "culture"]),
+      title: z.string().min(1).max(120),
+      text: z.string().min(1).max(1500),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("comparisonTable"),
+      caption: z.string().min(1).max(200),
+      leftHeader: z.string().min(1).max(80),
+      rightHeader: z.string().min(1).max(80),
+      rows: z
+        .array(
+          z
+            .object({
+              left: z.string().min(1).max(240),
+              right: z.string().min(1).max(240),
+              note: z.string().max(240).optional(),
+            })
+            .strict(),
+        )
+        .min(1)
+        .max(40),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("media"),
+      assetId: z.string().uuid().optional(),
+      src: z
+        .string()
+        .trim()
+        .refine((v) => v.startsWith("/api/media/") || v.startsWith("/images/")),
+      kind: z.enum(["IMAGE", "VIDEO_CLIP"]),
+      alt: z.string().min(1).max(240),
+      caption: z.string().max(300).optional(),
+      credit: z.string().max(200).optional(),
+    })
+    .strict(),
+]);
+
+const blogTranslationInputSchema = z
+  .object({
+    slug: slugSchema,
+    title: z.string().trim().min(3).max(180),
+    excerpt: z.string().trim().min(10).max(500),
+    content: z.array(editorialBlockSchema).min(1).max(120),
+    richContent: richTextDocSchema.optional().nullable(),
+    seoTitle: z.string().trim().max(120).optional().nullable(),
+    seoDescription: z.string().trim().max(240).optional().nullable(),
+  })
+  .strict();
+
+export const upsertBlogPostContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    discipline: z.enum(["ITALIAN", "PORTUGUESE", "CULTURE"]),
+    disciplineId: z.string().uuid().optional().nullable(),
+    status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
+    isFreeArea: z.boolean().optional(),
+    freeAccessGate: z.enum(["PUBLIC", "FREE_ACCOUNT"]).optional(),
+    categoryIds: z.array(z.string().uuid()).max(20).optional(),
+    tagIds: z.array(z.string().uuid()).max(30).optional(),
+    coverImagePath: safeLocalOrEmptyImageSchema,
+    readingMinutes: z.coerce.number().int().min(1).max(90).default(5),
+    indexInTutor: z.boolean().default(false),
+    pt: blogTranslationInputSchema.optional(),
+    it: blogTranslationInputSchema.optional(),
+  })
+  .strict()
+  .refine((data) => Boolean(data.pt || data.it), {
+    message: "Informe pelo menos a versão em Português ou Italiano.",
+  });
+
+const freeResourceTranslationInputSchema = z
+  .object({
+    slug: slugSchema,
+    title: z.string().trim().min(3).max(180),
+    summary: z.string().trim().min(10).max(600),
+  })
+  .strict();
+
+export const upsertFreeResourceContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    discipline: z.enum(["ITALIAN", "PORTUGUESE", "CULTURE"]),
+    levelLabel: z.string().trim().min(2).max(40),
+    resourceType: z.enum(["VIDEO_LESSON", "PDF_GUIDE", "AUDIO", "EXERCISE_SHEET"]),
+    accessGate: z.enum(["PUBLIC", "FREE_ACCOUNT"]).default("PUBLIC"),
+    status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
+    coverImagePath: safeLocalOrEmptyImageSchema,
+    videoProvider: z.enum(["YOUTUBE", "BUNNY_STREAM", "CLOUDFLARE_STREAM"]).optional().nullable(),
+    videoExternalId: z.string().trim().max(120).optional().nullable(),
+    durationLabel: z.string().trim().max(40).optional().nullable(),
+    pt: freeResourceTranslationInputSchema.optional(),
+    it: freeResourceTranslationInputSchema.optional(),
+  })
+  .strict()
+  .refine((data) => Boolean(data.pt || data.it), {
+    message: "Informe pelo menos a versão em Português ou Italiano.",
+  });
+
+export const stockMediaSearchQuerySchema = z
+  .object({
+    q: z.string().trim().min(1).max(80),
+    provider: z.enum(["ALL", "UNSPLASH", "PEXELS", "PIXABAY"]).default("ALL"),
+    kind: z.enum(["photo", "video", "illustration"]).default("photo"),
+    orientation: z.enum(["all", "landscape", "portrait"]).default("all"),
+    page: z.coerce.number().int().min(1).max(10).default(1),
+  })
+  .strict();
+
+export const importStockMediaContractSchema = z
+  .object({
+    provider: z.enum(["UNSPLASH", "PEXELS", "PIXABAY"]),
+    externalId: z.string().trim().min(1).max(120),
+    downloadUrl: z.string().url().max(600),
+    kind: z.enum(["IMAGE", "VIDEO_CLIP"]),
+    altPt: z.string().trim().min(2).max(240),
+    altIt: z.string().trim().max(240).optional().nullable(),
+    authorName: z.string().trim().min(1).max(140),
+    authorUrl: z.string().url().max(400).optional().nullable(),
+    licenseLabel: z.string().trim().min(1).max(120),
+    unsplashDownloadLocation: z.string().url().max(600).optional().nullable(),
+  })
+  .strict();
+
+const cefrLevelSchema = z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]);
+const paymentMethodSchema = z.enum(["PIX", "CREDIT_CARD", "BOLETO"]);
+
+export const upsertCommercialRuleContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    name: z.string().trim().min(2).max(120),
+    description: z.string().trim().max(400).optional().nullable(),
+    acceptedPaymentMethods: z
+      .array(paymentMethodSchema)
+      .min(1)
+      .max(3)
+      .transform((arr) => Array.from(new Set(arr))),
+    maxInstallments: z.coerce.number().int().min(1).max(12).default(1),
+    minInstallmentCents: z.coerce.number().int().min(0).max(5_000_000).default(0),
+    pixDiscountPct: z.coerce.number().int().min(0).max(50).default(0),
+    isDefault: z.boolean().default(false),
+    isActive: z.boolean().default(true),
+  })
+  .strict();
+
+export const upsertOfferCampaignContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    name: z.string().trim().min(2).max(140),
+    badgePt: z.string().trim().max(80).optional().nullable(),
+    badgeIt: z.string().trim().max(80).optional().nullable(),
+    discountType: z.enum(["PERCENTAGE", "FIXED_CENTS"]).default("PERCENTAGE"),
+    discountValue: z.coerce.number().int().min(0).max(5_000_000).default(0),
+    overrideCommercialRuleId: z.string().uuid().optional().nullable(),
+    applicableProductIds: z.array(z.string().uuid()).max(200).optional().nullable(),
+    startsAt: z.string().datetime(),
+    endsAt: z.string().datetime(),
+    isActive: z.boolean().default(true),
+  })
+  .strict()
+  .refine((data) => new Date(data.endsAt).getTime() > new Date(data.startsAt).getTime(), {
+    message: "A data de término deve ser posterior à data de início.",
+  })
+  .refine((data) => (data.discountType === "PERCENTAGE" ? data.discountValue <= 100 : true), {
+    message: "Desconto percentual deve ser entre 0 e 100.",
+  });
+
+export const toggleOfferCampaignContractSchema = z
+  .object({
+    isActive: z.boolean(),
+  })
+  .strict();
+
+export const upsertProductContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    productType: z.enum([
+      "RECORDED_COURSE",
+      "DIGITAL_MATERIAL",
+      "LIVE_COHORT",
+      "SUBSCRIPTION_PLAN",
+      "PRIVATE_LESSON_PACK",
+    ]),
+    discipline: z.enum(["ITALIAN", "PORTUGUESE", "BOTH"]),
+    level: z.enum(["A1", "A2", "B1", "B2", "C1", "ALL"]).default("ALL"),
+    cefrLevels: z.array(cefrLevelSchema).max(6).default([]),
+    commercialRuleId: z.string().uuid().optional().nullable(),
+    priceCents: z.coerce.number().int().min(0).max(5_000_000),
+    billingInterval: z.enum(["ONE_TIME", "MONTHLY", "ANNUAL"]).default("ONE_TIME"),
+    maxInstallments: z.coerce.number().int().min(1).max(12).default(1),
+    creditsGranted: z.coerce.number().int().min(0).max(200).default(0),
+    includesAiTutor: z.boolean().default(false),
+    status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("PUBLISHED"),
+    coverImagePath: safeLocalOrEmptyImageSchema,
+    slugPt: slugSchema,
+    titlePt: z.string().trim().min(3).max(180),
+    subtitlePt: z.string().trim().min(3).max(320),
+    slugIt: slugSchema,
+    titleIt: z.string().trim().min(3).max(180),
+    subtitleIt: z.string().trim().min(3).max(320),
+    workloadHours: z.coerce.number().int().min(0).max(500).default(10),
+    certificateEnabled: z.boolean().default(true),
+  })
+  .strict();
+
+export const updateProductStatusContractSchema = z
+  .object({
+    status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]),
+  })
+  .strict();
+
+export const createModuleContractSchema = z
+  .object({
+    titlePt: z.string().trim().min(2).max(180),
+    titleIt: z.string().trim().min(2).max(180),
+    position: z.coerce.number().int().min(1).max(200).default(1),
+  })
+  .strict();
+
+export const upsertLessonContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    moduleId: z.string().uuid(),
+    position: z.coerce.number().int().min(1).max(200).default(1),
+    videoProvider: z.enum(["YOUTUBE", "BUNNY_STREAM", "CLOUDFLARE_STREAM"]).optional().nullable(),
+    videoExternalId: z.string().trim().max(120).optional().nullable(),
+    durationSeconds: z.coerce.number().int().min(0).max(36_000).default(600),
+    isFreePreview: z.boolean().default(false),
+    titlePt: z.string().trim().min(2).max(180),
+    titleIt: z.string().trim().min(2).max(180),
+    summaryPt: z.string().trim().min(2).max(600),
+    summaryIt: z.string().trim().min(2).max(600),
+    contentNotesPt: z.string().trim().min(2).max(8000),
+    contentNotesIt: z.string().trim().min(2).max(8000),
+    indexInTutor: z.boolean().default(false),
+  })
+  .strict();
+
+export const upsertCohortContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    productId: z.string().uuid(),
+    name: z.string().trim().min(3).max(140),
+    maxSeats: z.coerce.number().int().min(1).max(200),
+    startsAt: z.string().datetime(),
+    endsAt: z.string().datetime(),
+    meetingProvider: z.enum(["ZOOM", "GOOGLE_MEET"]).default("ZOOM"),
+    meetingUrl: z
+      .string()
+      .trim()
+      .url()
+      .refine((u) => u.startsWith("https://"))
+      .optional()
+      .nullable(),
+    scheduleDescriptionPt: z.string().trim().min(3).max(240),
+    scheduleDescriptionIt: z.string().trim().min(3).max(240),
+  })
+  .strict();
+
+export const moderateCommentContractSchema = z
+  .object({
+    status: z.enum(["VISIBLE", "HIDDEN", "FLAGGED"]),
+    replyBody: z.string().trim().max(2000).optional().nullable(),
+  })
+  .strict();
+
+export const createCouponContractSchema = z
+  .object({
+    code: z
+      .string()
+      .trim()
+      .min(3)
+      .max(32)
+      .transform((v) => v.toUpperCase())
+      .refine((v) => /^[A-Z0-9_-]+$/u.test(v)),
+    discountType: z.enum(["PERCENTAGE", "FIXED_CENTS"]),
+    discountValue: z.coerce.number().int().min(1).max(500_000),
+    maxUses: z.coerce.number().int().min(1).max(100_000).optional().nullable(),
+    validUntil: z.string().datetime().optional().nullable(),
+    stackableWithCampaign: z.boolean().default(false),
+  })
+  .strict()
+  .refine((data) => (data.discountType === "PERCENTAGE" ? data.discountValue <= 100 : true), {
+    message: "Desconto percentual deve ser entre 1 e 100.",
+  });
+
+export const toggleCouponContractSchema = z
+  .object({
+    isActive: z.boolean(),
+  })
+  .strict();
+
+export const manualEnrollmentContractSchema = z
+  .object({
+    userId: z.string().uuid(),
+    productId: z.string().uuid(),
+    cohortId: z.string().uuid().optional().nullable(),
+    grantCredits: z.coerce.number().int().min(0).max(100).default(0),
+  })
+  .strict();
+
+export const updateEntitlementStatusContractSchema = z
+  .object({
+    status: z.enum(["ACTIVE", "REVOKED"]),
+  })
+  .strict();
+
+export const updateUserRoleContractSchema = z
+  .object({
+    role: z.enum(["STUDENT", "EDITOR", "ADMIN"]),
+  })
+  .strict();
+
+export const updateSiteSettingsContractSchema = z
+  .object({
+    whatsappEnabled: z.boolean(),
+    whatsappNumber: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9]{10,15}$/u)
+      .optional()
+      .nullable(),
+    whatsappMessagePt: z.string().trim().min(3).max(400),
+    whatsappMessageIt: z.string().trim().min(3).max(400),
+    contactEmail: z.string().trim().email().max(180),
+  })
+  .strict();
+
+export const upsertMediaKeyContractSchema = z
+  .object({
+    apiKey: z.string().trim().min(8).max(400),
+  })
+  .strict();
+
+export const restoreTrashEntityContractSchema = z
+  .object({
+    entityType: z.enum([
+      "PRODUCT",
+      "COMMERCIAL_RULE",
+      "OFFER_CAMPAIGN",
+      "COUPON",
+      "BLOG_POST",
+      "SUPPORT_MATERIAL",
+      "FREE_RESOURCE",
+      "MEDIA_ASSET",
+      "QUESTION",
+      "ASSESSMENT",
+      "DISCIPLINE",
+      "CATEGORY",
+      "TAG",
+      "AVAILABILITY_RULE",
+      "AVAILABILITY_BLOCK",
+    ]),
+    id: z.string().uuid(),
+  })
+  .strict();
+
+export type UpsertBlogPostInput = z.infer<typeof upsertBlogPostContractSchema>;
+export type UpsertFreeResourceInput = z.infer<typeof upsertFreeResourceContractSchema>;
+export type StockMediaSearchQuery = z.infer<typeof stockMediaSearchQuerySchema>;
+export type ImportStockMediaInput = z.infer<typeof importStockMediaContractSchema>;
+export type UpsertCommercialRuleInput = z.infer<typeof upsertCommercialRuleContractSchema>;
+export type UpsertOfferCampaignInput = z.infer<typeof upsertOfferCampaignContractSchema>;
+export type ToggleOfferCampaignInput = z.infer<typeof toggleOfferCampaignContractSchema>;
+export type UpsertProductInput = z.infer<typeof upsertProductContractSchema>;
+export type UpdateProductStatusInput = z.infer<typeof updateProductStatusContractSchema>;
+export type CreateModuleInput = z.infer<typeof createModuleContractSchema>;
+export type UpsertLessonInput = z.infer<typeof upsertLessonContractSchema>;
+export type UpsertCohortInput = z.infer<typeof upsertCohortContractSchema>;
+export type ModerateCommentInput = z.infer<typeof moderateCommentContractSchema>;
+export type CreateCouponInput = z.infer<typeof createCouponContractSchema>;
+export type ManualEnrollmentInput = z.infer<typeof manualEnrollmentContractSchema>;
+export type UpdateSiteSettingsInput = z.infer<typeof updateSiteSettingsContractSchema>;

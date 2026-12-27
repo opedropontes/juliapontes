@@ -1,0 +1,820 @@
+import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import type { RichTextDoc } from "@/domain/content/rich-doc";
+import { getDb } from "@/infrastructure/db/client";
+import { slugifyEditorialText } from "@/domain/media/media-security";
+import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { restoreSlugCandidate, tombstoneSlug } from "@/domain/shared/soft-delete";
+import { generateUuidV7 } from "@/domain/shared/uuid";
+import type {
+  CreateTagInput,
+  UpsertCategoryInput,
+  UpsertDisciplineInput,
+  UpsertSupportMaterialInput,
+} from "@/domain/taxonomy/contracts";
+import type {
+  CategoryRecord,
+  DisciplineRecord,
+  EntityTaxonomyLinks,
+  SupportMaterialRecord,
+  SupportMaterialReference,
+  TagRecord,
+  TaxonomyEntityType,
+  TaxonomySnapshot,
+} from "@/domain/taxonomy/types";
+import {
+  categories,
+  courses,
+  disciplines,
+  entityCategories,
+  entityTags,
+  moduleItems,
+  modules,
+  productTranslations,
+  supportMaterials,
+  supportMaterialTranslations,
+  tags,
+} from "@/infrastructure/db/schema";
+
+function isUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as { code?: string; cause?: { code?: string } }).code ??
+    (error as { cause?: { code?: string } }).cause?.code;
+  return code === "23505";
+}
+
+export class PgTaxonomyRepository {
+  private readonly db;
+
+  constructor(databaseUrl: string) {
+    this.db = getDb(databaseUrl).db;
+  }
+
+  async getTaxonomySnapshot(includeDeleted = false): Promise<TaxonomySnapshot> {
+    const [discRows, catRows, tagRows] = await Promise.all([
+      includeDeleted
+        ? this.db.select().from(disciplines).orderBy(asc(disciplines.position), asc(disciplines.namePt))
+        : this.db
+            .select()
+            .from(disciplines)
+            .where(isNull(disciplines.deletedAt))
+            .orderBy(asc(disciplines.position), asc(disciplines.namePt)),
+      includeDeleted
+        ? this.db.select().from(categories).orderBy(asc(categories.position), asc(categories.namePt))
+        : this.db
+            .select()
+            .from(categories)
+            .where(isNull(categories.deletedAt))
+            .orderBy(asc(categories.position), asc(categories.namePt)),
+      includeDeleted
+        ? this.db.select().from(tags).orderBy(asc(tags.namePt))
+        : this.db.select().from(tags).where(isNull(tags.deletedAt)).orderBy(asc(tags.namePt)),
+    ]);
+
+    return {
+      disciplines: discRows.map((d) => ({
+        id: d.id,
+        slug: d.slug,
+        legacyCode: d.legacyCode,
+        namePt: d.namePt,
+        nameIt: d.nameIt,
+        descriptionPt: d.descriptionPt,
+        descriptionIt: d.descriptionIt,
+        position: d.position,
+        isActive: d.isActive,
+        deletedAt: d.deletedAt ? d.deletedAt.toISOString() : null,
+      })),
+      categories: catRows.map((c) => ({
+        id: c.id,
+        disciplineId: c.disciplineId,
+        slug: c.slug,
+        namePt: c.namePt,
+        nameIt: c.nameIt,
+        descriptionPt: c.descriptionPt,
+        descriptionIt: c.descriptionIt,
+        position: c.position,
+        deletedAt: c.deletedAt ? c.deletedAt.toISOString() : null,
+      })),
+      tags: tagRows.map((t) => ({
+        id: t.id,
+        slug: t.slug,
+        namePt: t.namePt,
+        nameIt: t.nameIt,
+        deletedAt: t.deletedAt ? t.deletedAt.toISOString() : null,
+      })),
+    };
+  }
+
+  async upsertDiscipline(input: UpsertDisciplineInput, now: Date): Promise<Result<DisciplineRecord, AppError>> {
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const slug = input.slug || slugifyEditorialText(input.namePt) || `disc-${id.slice(-6)}`;
+
+    try {
+      if (input.id) {
+        const [updated] = await this.db
+          .update(disciplines)
+          .set({
+            slug,
+            namePt: input.namePt,
+            nameIt: input.nameIt,
+            descriptionPt: input.descriptionPt ?? null,
+            descriptionIt: input.descriptionIt ?? null,
+            position: input.position,
+            isActive: input.isActive,
+            updatedAt: now,
+          })
+          .where(eq(disciplines.id, id))
+          .returning();
+        if (!updated) {
+          return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+        }
+        return ok({
+          id: updated.id,
+          slug: updated.slug,
+          legacyCode: updated.legacyCode,
+          namePt: updated.namePt,
+          nameIt: updated.nameIt,
+          descriptionPt: updated.descriptionPt,
+          descriptionIt: updated.descriptionIt,
+          position: updated.position,
+          isActive: updated.isActive,
+        });
+      }
+
+      const [inserted] = await this.db
+        .insert(disciplines)
+        .values({
+          id,
+          slug,
+          namePt: input.namePt,
+          nameIt: input.nameIt,
+          descriptionPt: input.descriptionPt ?? null,
+          descriptionIt: input.descriptionIt ?? null,
+          position: input.position,
+          isActive: input.isActive,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+
+      return ok({
+        id: inserted!.id,
+        slug: inserted!.slug,
+        legacyCode: inserted!.legacyCode,
+        namePt: inserted!.namePt,
+        nameIt: inserted!.nameIt,
+        descriptionPt: inserted!.descriptionPt,
+        descriptionIt: inserted!.descriptionIt,
+        position: inserted!.position,
+        isActive: inserted!.isActive,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.slugAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  async deleteDiscipline(id: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: disciplines.id, slug: disciplines.slug })
+        .from(disciplines)
+        .where(and(eq(disciplines.id, id), isNull(disciplines.deletedAt)))
+        .limit(1);
+      if (!row) return false;
+      const now = new Date();
+      await tx
+        .update(disciplines)
+        .set({
+          slug: tombstoneSlug(row.slug, row.id),
+          isActive: false,
+          deletedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(disciplines.id, id));
+      return true;
+    });
+  }
+
+  async restoreDiscipline(id: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: disciplines.id, slug: disciplines.slug })
+        .from(disciplines)
+        .where(eq(disciplines.id, id))
+        .limit(1);
+      if (!row) return false;
+      const baseSlug = restoreSlugCandidate(row.slug, row.id, false);
+      const [conflict] = await tx
+        .select({ id: disciplines.id })
+        .from(disciplines)
+        .where(and(eq(disciplines.slug, baseSlug), ne(disciplines.id, id)))
+        .limit(1);
+      const finalSlug = restoreSlugCandidate(row.slug, row.id, Boolean(conflict));
+      await tx
+        .update(disciplines)
+        .set({ slug: finalSlug, isActive: true, deletedAt: null, updatedAt: new Date() })
+        .where(eq(disciplines.id, id));
+      return true;
+    });
+  }
+
+  async upsertCategory(input: UpsertCategoryInput, now: Date): Promise<Result<CategoryRecord, AppError>> {
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const slug = input.slug || slugifyEditorialText(input.namePt) || `cat-${id.slice(-6)}`;
+
+    try {
+      if (input.id) {
+        const [updated] = await this.db
+          .update(categories)
+          .set({
+            disciplineId: input.disciplineId ?? null,
+            slug,
+            namePt: input.namePt,
+            nameIt: input.nameIt,
+            descriptionPt: input.descriptionPt ?? null,
+            descriptionIt: input.descriptionIt ?? null,
+            position: input.position,
+            updatedAt: now,
+          })
+          .where(eq(categories.id, id))
+          .returning();
+        if (!updated) {
+          return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+        }
+        return ok({
+          id: updated.id,
+          disciplineId: updated.disciplineId,
+          slug: updated.slug,
+          namePt: updated.namePt,
+          nameIt: updated.nameIt,
+          descriptionPt: updated.descriptionPt,
+          descriptionIt: updated.descriptionIt,
+          position: updated.position,
+        });
+      }
+
+      const [inserted] = await this.db
+        .insert(categories)
+        .values({
+          id,
+          disciplineId: input.disciplineId ?? null,
+          slug,
+          namePt: input.namePt,
+          nameIt: input.nameIt,
+          descriptionPt: input.descriptionPt ?? null,
+          descriptionIt: input.descriptionIt ?? null,
+          position: input.position,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+
+      return ok({
+        id: inserted!.id,
+        disciplineId: inserted!.disciplineId,
+        slug: inserted!.slug,
+        namePt: inserted!.namePt,
+        nameIt: inserted!.nameIt,
+        descriptionPt: inserted!.descriptionPt,
+        descriptionIt: inserted!.descriptionIt,
+        position: inserted!.position,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.slugAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  async deleteCategory(id: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: categories.id, slug: categories.slug })
+        .from(categories)
+        .where(and(eq(categories.id, id), isNull(categories.deletedAt)))
+        .limit(1);
+      if (!row) return false;
+      const now = new Date();
+      await tx
+        .update(categories)
+        .set({ slug: tombstoneSlug(row.slug, row.id), deletedAt: now, updatedAt: now })
+        .where(eq(categories.id, id));
+      return true;
+    });
+  }
+
+  async restoreCategory(id: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: categories.id, slug: categories.slug })
+        .from(categories)
+        .where(eq(categories.id, id))
+        .limit(1);
+      if (!row) return false;
+      const baseSlug = restoreSlugCandidate(row.slug, row.id, false);
+      const [conflict] = await tx
+        .select({ id: categories.id })
+        .from(categories)
+        .where(and(eq(categories.slug, baseSlug), ne(categories.id, id)))
+        .limit(1);
+      const finalSlug = restoreSlugCandidate(row.slug, row.id, Boolean(conflict));
+      await tx
+        .update(categories)
+        .set({ slug: finalSlug, deletedAt: null, updatedAt: new Date() })
+        .where(eq(categories.id, id));
+      return true;
+    });
+  }
+
+  async findOrCreateTag(input: CreateTagInput, now: Date): Promise<TagRecord> {
+    const slug = input.slug || slugifyEditorialText(input.namePt) || `tag-${now.getTime()}`;
+    const [existing] = await this.db.select().from(tags).where(eq(tags.slug, slug)).limit(1);
+    if (existing) {
+      return {
+        id: existing.id,
+        slug: existing.slug,
+        namePt: existing.namePt,
+        nameIt: existing.nameIt,
+      };
+    }
+
+    const id = generateUuidV7(now.getTime());
+    const nameIt = input.nameIt?.trim() || input.namePt.trim();
+    const [inserted] = await this.db
+      .insert(tags)
+      .values({
+        id,
+        slug,
+        namePt: input.namePt.trim(),
+        nameIt,
+        createdAt: now,
+      })
+      .onConflictDoNothing()
+      .returning();
+
+    if (inserted) {
+      return {
+        id: inserted.id,
+        slug: inserted.slug,
+        namePt: inserted.namePt,
+        nameIt: inserted.nameIt,
+      };
+    }
+
+    const [fallback] = await this.db.select().from(tags).where(eq(tags.slug, slug)).limit(1);
+    return {
+      id: fallback!.id,
+      slug: fallback!.slug,
+      namePt: fallback!.namePt,
+      nameIt: fallback!.nameIt,
+    };
+  }
+
+  async updateTag(id: string, input: CreateTagInput): Promise<Result<TagRecord, AppError>> {
+    const slug = input.slug || slugifyEditorialText(input.namePt) || `tag-${id.slice(-6)}`;
+    const nameIt = input.nameIt?.trim() || input.namePt.trim();
+    try {
+      const [updated] = await this.db
+        .update(tags)
+        .set({
+          slug,
+          namePt: input.namePt.trim(),
+          nameIt,
+        })
+        .where(and(eq(tags.id, id), isNull(tags.deletedAt)))
+        .returning();
+      if (!updated) {
+        return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+      }
+      return ok({
+        id: updated.id,
+        slug: updated.slug,
+        namePt: updated.namePt,
+        nameIt: updated.nameIt,
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.slugAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  async deleteTag(id: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: tags.id, slug: tags.slug })
+        .from(tags)
+        .where(and(eq(tags.id, id), isNull(tags.deletedAt)))
+        .limit(1);
+      if (!row) return false;
+      await tx
+        .update(tags)
+        .set({ slug: tombstoneSlug(row.slug, row.id), deletedAt: new Date() })
+        .where(eq(tags.id, id));
+      return true;
+    });
+  }
+
+  async restoreTag(id: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: tags.id, slug: tags.slug })
+        .from(tags)
+        .where(eq(tags.id, id))
+        .limit(1);
+      if (!row) return false;
+      const baseSlug = restoreSlugCandidate(row.slug, row.id, false);
+      const [conflict] = await tx
+        .select({ id: tags.id })
+        .from(tags)
+        .where(and(eq(tags.slug, baseSlug), ne(tags.id, id)))
+        .limit(1);
+      const finalSlug = restoreSlugCandidate(row.slug, row.id, Boolean(conflict));
+      await tx
+        .update(tags)
+        .set({ slug: finalSlug, deletedAt: null })
+        .where(eq(tags.id, id));
+      return true;
+    });
+  }
+
+  async setEntityTaxonomy(
+    entityType: TaxonomyEntityType,
+    entityId: string,
+    categoryIds: readonly string[],
+    tagIds: readonly string[],
+  ): Promise<void> {
+    const uniqueCats = [...new Set(categoryIds)];
+    const uniqueTags = [...new Set(tagIds)];
+
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(entityCategories)
+        .where(and(eq(entityCategories.entityType, entityType), eq(entityCategories.entityId, entityId)));
+      if (uniqueCats.length > 0) {
+        await tx
+          .insert(entityCategories)
+          .values(uniqueCats.map((categoryId) => ({ entityType, entityId, categoryId })))
+          .onConflictDoNothing();
+      }
+
+      await tx
+        .delete(entityTags)
+        .where(and(eq(entityTags.entityType, entityType), eq(entityTags.entityId, entityId)));
+      if (uniqueTags.length > 0) {
+        await tx
+          .insert(entityTags)
+          .values(uniqueTags.map((tagId) => ({ entityType, entityId, tagId })))
+          .onConflictDoNothing();
+      }
+    });
+  }
+
+  async getEntitiesTaxonomy(
+    entityType: TaxonomyEntityType,
+    entityIds: readonly string[],
+  ): Promise<ReadonlyMap<string, EntityTaxonomyLinks>> {
+    const map = new Map<string, { categoryIds: string[]; tagIds: string[] }>();
+    if (entityIds.length === 0) return map;
+
+    const [catRows, tagRows] = await Promise.all([
+      this.db
+        .select()
+        .from(entityCategories)
+        .where(
+          and(
+            eq(entityCategories.entityType, entityType),
+            inArray(entityCategories.entityId, [...entityIds]),
+          ),
+        ),
+      this.db
+        .select()
+        .from(entityTags)
+        .where(
+          and(
+            eq(entityTags.entityType, entityType),
+            inArray(entityTags.entityId, [...entityIds]),
+          ),
+        ),
+    ]);
+
+    for (const id of entityIds) {
+      map.set(id, { categoryIds: [], tagIds: [] });
+    }
+    for (const row of catRows) {
+      map.get(row.entityId)?.categoryIds.push(row.categoryId);
+    }
+    for (const row of tagRows) {
+      map.get(row.entityId)?.tagIds.push(row.tagId);
+    }
+    return map;
+  }
+
+  // ==========================================================================
+  // Materiais de Apoio Unificados
+  // ==========================================================================
+
+  async listSupportMaterials(includeDeleted = false): Promise<readonly SupportMaterialRecord[]> {
+    const rows = includeDeleted
+      ? await this.db.select().from(supportMaterials).orderBy(desc(supportMaterials.updatedAt))
+      : await this.db
+          .select()
+          .from(supportMaterials)
+          .where(isNull(supportMaterials.deletedAt))
+          .orderBy(desc(supportMaterials.updatedAt));
+    if (rows.length === 0) return [];
+
+    const ids = rows.map((r) => r.id);
+    const [trRows, taxMap, linkedRows] = await Promise.all([
+      this.db
+        .select()
+        .from(supportMaterialTranslations)
+        .where(inArray(supportMaterialTranslations.materialId, ids)),
+      this.getEntitiesTaxonomy("SUPPORT_MATERIAL", ids),
+      this.db
+        .select({
+          materialId: moduleItems.materialId,
+          productId: courses.productId,
+          moduleTitle: modules.titlePt,
+          courseTitle: productTranslations.title,
+          locale: productTranslations.locale,
+        })
+        .from(moduleItems)
+        .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
+        .innerJoin(courses, eq(modules.courseId, courses.id))
+        .leftJoin(productTranslations, eq(productTranslations.productId, courses.productId))
+        .where(
+          and(
+            eq(moduleItems.itemType, "MATERIAL"),
+            inArray(moduleItems.materialId, ids),
+          ),
+        ),
+    ]);
+
+    const refsByMat = new Map<string, Map<string, SupportMaterialReference>>();
+    for (const row of linkedRows) {
+      if (!row.materialId) continue;
+      let byProduct = refsByMat.get(row.materialId);
+      if (!byProduct) {
+        byProduct = new Map();
+        refsByMat.set(row.materialId, byProduct);
+      }
+      const existing = byProduct.get(row.productId);
+      if (!existing || row.locale === "pt") {
+        byProduct.set(row.productId, {
+          id: row.productId,
+          kind: "COURSE",
+          title: row.courseTitle ?? row.productId,
+          moduleTitle: row.moduleTitle,
+        });
+      }
+    }
+
+    const trByMat = new Map<
+      string,
+      {
+        pt?: { slug: string; title: string; summary: string; richContent: RichTextDoc | null };
+        it?: { slug: string; title: string; summary: string; richContent: RichTextDoc | null };
+      }
+    >();
+
+    for (const tr of trRows) {
+      const current = trByMat.get(tr.materialId) ?? {};
+      const entry = {
+        slug: tr.slug,
+        title: tr.title,
+        summary: tr.summary,
+        richContent: (tr.richContentJson as RichTextDoc | null) ?? null,
+      };
+      if (tr.locale === "pt") current.pt = entry;
+      else current.it = entry;
+      trByMat.set(tr.materialId, current);
+    }
+
+    return rows.map((row) => {
+      const links = taxMap.get(row.id) ?? { categoryIds: [], tagIds: [] };
+      return {
+        id: row.id,
+        disciplineId: row.disciplineId,
+        legacyDiscipline: row.legacyDiscipline,
+        cefrLevel: row.cefrLevel,
+        levelLabel: row.levelLabel,
+        resourceType: row.resourceType,
+        isFreeArea: row.isFreeArea,
+        freeAccessGate: row.freeAccessGate,
+        status: row.status,
+        coverImagePath: row.coverImagePath,
+        mediaAssetId: row.mediaAssetId,
+        videoProvider: row.videoProvider,
+        videoExternalId: row.videoExternalId,
+        externalUrl: row.externalUrl,
+        durationLabel: row.durationLabel,
+        r2ObjectKey: row.r2ObjectKey,
+        downloadFileName: row.downloadFileName,
+        downloadCount: row.downloadCount,
+        publishedAt: row.publishedAt?.toISOString() ?? null,
+        updatedAt: row.updatedAt.toISOString(),
+        deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
+        categoryIds: links.categoryIds,
+        tagIds: links.tagIds,
+        linkedReferences: [...(refsByMat.get(row.id)?.values() ?? [])],
+        translations: trByMat.get(row.id) ?? {},
+      };
+    });
+  }
+
+  async upsertSupportMaterial(
+    input: UpsertSupportMaterialInput,
+    now: Date,
+  ): Promise<Result<SupportMaterialRecord, AppError>> {
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const publishedAt = input.status === "PUBLISHED" ? now : null;
+
+    try {
+      await this.db.transaction(async (tx) => {
+        const [existing] = await tx
+          .select({ id: supportMaterials.id, publishedAt: supportMaterials.publishedAt })
+          .from(supportMaterials)
+          .where(eq(supportMaterials.id, id))
+          .limit(1);
+
+        if (existing) {
+          await tx
+            .update(supportMaterials)
+            .set({
+              disciplineId: input.disciplineId ?? null,
+              legacyDiscipline: input.legacyDiscipline,
+              cefrLevel: input.cefrLevel ?? null,
+              levelLabel: input.levelLabel,
+              resourceType: input.resourceType,
+              isFreeArea: input.isFreeArea,
+              freeAccessGate: input.freeAccessGate,
+              status: input.status,
+              coverImagePath: input.coverImagePath || null,
+              mediaAssetId: input.mediaAssetId ?? null,
+              videoProvider: input.videoProvider ?? null,
+              videoExternalId: input.videoExternalId || null,
+              externalUrl: input.externalUrl || null,
+              durationLabel: input.durationLabel || null,
+              publishedAt: existing.publishedAt ?? publishedAt,
+              updatedAt: now,
+            })
+            .where(eq(supportMaterials.id, id));
+        } else {
+          await tx.insert(supportMaterials).values({
+            id,
+            disciplineId: input.disciplineId ?? null,
+            legacyDiscipline: input.legacyDiscipline,
+            cefrLevel: input.cefrLevel ?? null,
+            levelLabel: input.levelLabel,
+            resourceType: input.resourceType,
+            isFreeArea: input.isFreeArea,
+            freeAccessGate: input.freeAccessGate,
+            status: input.status,
+            coverImagePath: input.coverImagePath || null,
+            mediaAssetId: input.mediaAssetId ?? null,
+            videoProvider: input.videoProvider ?? null,
+            videoExternalId: input.videoExternalId || null,
+            externalUrl: input.externalUrl || null,
+            durationLabel: input.durationLabel || null,
+            publishedAt,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
+
+        for (const [locale, tr] of [
+          ["pt", input.pt],
+          ["it", input.it],
+        ] as const) {
+          if (!tr) continue;
+          const slug = tr.slug || slugifyEditorialText(tr.title) || `material-${locale}-${id.slice(-6)}`;
+          const [existingTr] = await tx
+            .select({ id: supportMaterialTranslations.id })
+            .from(supportMaterialTranslations)
+            .where(
+              and(
+                eq(supportMaterialTranslations.materialId, id),
+                eq(supportMaterialTranslations.locale, locale),
+              ),
+            )
+            .limit(1);
+
+          if (existingTr) {
+            await tx
+              .update(supportMaterialTranslations)
+              .set({
+                slug,
+                title: tr.title,
+                summary: tr.summary,
+                richContentJson: (tr.richContent as Record<string, unknown> | null) ?? null,
+                updatedAt: now,
+              })
+              .where(eq(supportMaterialTranslations.id, existingTr.id));
+          } else {
+            await tx.insert(supportMaterialTranslations).values({
+              id: generateUuidV7(now.getTime()),
+              materialId: id,
+              locale,
+              slug,
+              title: tr.title,
+              summary: tr.summary,
+              richContentJson: (tr.richContent as Record<string, unknown> | null) ?? null,
+              createdAt: now,
+              updatedAt: now,
+            });
+          }
+        }
+      });
+
+      await this.setEntityTaxonomy("SUPPORT_MATERIAL", id, input.categoryIds, input.tagIds);
+
+      const all = await this.listSupportMaterials();
+      const saved = all.find((m) => m.id === id);
+      if (!saved) {
+        return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
+      }
+      return ok(saved);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.slugAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  async deleteSupportMaterial(id: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: supportMaterials.id })
+        .from(supportMaterials)
+        .where(and(eq(supportMaterials.id, id), isNull(supportMaterials.deletedAt)))
+        .limit(1);
+      if (!row) return false;
+      const now = new Date();
+      const trs = await tx
+        .select({ id: supportMaterialTranslations.id, slug: supportMaterialTranslations.slug })
+        .from(supportMaterialTranslations)
+        .where(eq(supportMaterialTranslations.materialId, id));
+      for (const tr of trs) {
+        await tx
+          .update(supportMaterialTranslations)
+          .set({ slug: tombstoneSlug(tr.slug, id), updatedAt: now })
+          .where(eq(supportMaterialTranslations.id, tr.id));
+      }
+      await tx
+        .update(supportMaterials)
+        .set({ deletedAt: now, updatedAt: now })
+        .where(eq(supportMaterials.id, id));
+      return true;
+    });
+  }
+
+  async restoreSupportMaterial(id: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ id: supportMaterials.id })
+        .from(supportMaterials)
+        .where(eq(supportMaterials.id, id))
+        .limit(1);
+      if (!row) return false;
+      const now = new Date();
+      const trs = await tx
+        .select({
+          id: supportMaterialTranslations.id,
+          locale: supportMaterialTranslations.locale,
+          slug: supportMaterialTranslations.slug,
+        })
+        .from(supportMaterialTranslations)
+        .where(eq(supportMaterialTranslations.materialId, id));
+      for (const tr of trs) {
+        const baseSlug = restoreSlugCandidate(tr.slug, id, false);
+        const [conflict] = await tx
+          .select({ id: supportMaterialTranslations.id })
+          .from(supportMaterialTranslations)
+          .where(
+            and(
+              eq(supportMaterialTranslations.locale, tr.locale),
+              eq(supportMaterialTranslations.slug, baseSlug),
+              ne(supportMaterialTranslations.materialId, id),
+            ),
+          )
+          .limit(1);
+        const finalSlug = restoreSlugCandidate(tr.slug, id, Boolean(conflict));
+        await tx
+          .update(supportMaterialTranslations)
+          .set({ slug: finalSlug, updatedAt: now })
+          .where(eq(supportMaterialTranslations.id, tr.id));
+      }
+      await tx
+        .update(supportMaterials)
+        .set({ deletedAt: null, updatedAt: now })
+        .where(eq(supportMaterials.id, id));
+      return true;
+    });
+  }
+}

@@ -192,6 +192,13 @@ Use Lei na terceira pessoa do singular para cortesia.`;
     expect((geminiInit?.headers as Record<string, string>)["x-goog-api-key"]).toBe(
       "fake-gemini-key-for-unit-test",
     );
+    const geminiBody = JSON.parse(String(geminiInit?.body)) as {
+      readonly safetySettings?: readonly { readonly category: string; readonly threshold: string }[];
+    };
+    expect(geminiBody.safetySettings?.length).toBe(4);
+    expect(
+      geminiBody.safetySettings?.every((s) => s.threshold === "BLOCK_MEDIUM_AND_ABOVE"),
+    ).toBe(true);
 
     // 2. OpenRouter: usa Authorization Bearer + HTTP-Referer + X-Title
     fetchMock.mockResolvedValueOnce(

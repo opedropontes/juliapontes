@@ -18,7 +18,11 @@ export async function GET(request: NextRequest) {
   if (!bookingContainer.ok) return errorToJsonResponse(bookingContainer.error);
 
   const { actor } = await resolveAuthenticatedActorFromCookies(idContainer.data);
-  const result = await bookingContainer.data.bookingService.getAdminScheduleOverview(actor);
+  const includeDeleted = request.nextUrl.searchParams.get("includeDeleted") === "1";
+  const result = await bookingContainer.data.bookingService.getAdminScheduleOverview(
+    actor,
+    includeDeleted,
+  );
   if (!result.ok) return errorToJsonResponse(result.error);
 
   return NextResponse.json(result.data, {

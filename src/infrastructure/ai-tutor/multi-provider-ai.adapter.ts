@@ -10,6 +10,7 @@ import {
   LOCAL_DEV_EMBEDDING_SIGNATURE,
   type AiProviderId,
 } from "@/domain/ai-tutor/types";
+import { getModerationBlockedMessage } from "@/domain/moderation/content-moderator";
 import type {
   AiTutorPort,
   EmbedTextInput,
@@ -412,6 +413,12 @@ export class MultiProviderAiAdapter implements AiTutorPort {
           parts: [{ text: input.systemPrompt }],
         },
         contents,
+        safetySettings: [
+          { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+          { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+          { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+          { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
+        ],
         generationConfig: {
           temperature: 0.25,
           maxOutputTokens: 2048,
@@ -434,7 +441,9 @@ export class MultiProviderAiAdapter implements AiTutorPort {
     }
 
     const payload = (await response.json()) as {
+      readonly promptFeedback?: { readonly blockReason?: string };
       readonly candidates?: readonly {
+        readonly finishReason?: string;
         readonly content?: { readonly parts?: readonly { readonly text?: string }[] };
       }[];
       readonly usageMetadata?: {
@@ -442,6 +451,18 @@ export class MultiProviderAiAdapter implements AiTutorPort {
         readonly candidatesTokenCount?: number;
       };
     };
+
+    if (
+      payload.promptFeedback?.blockReason ||
+      payload.candidates?.[0]?.finishReason === "SAFETY"
+    ) {
+      return ok({
+        answer: getModerationBlockedMessage(input.locale),
+        tokensIn: payload.usageMetadata?.promptTokenCount ?? 0,
+        tokensOut: 0,
+        usedLocalDemo: false,
+      });
+    }
 
     const answerText = (payload.candidates?.[0]?.content?.parts ?? [])
       .map((part) => part.text ?? "")

@@ -128,6 +128,7 @@ export interface LmsRepositoryPort {
     readonly parentCommentId: string | null;
     readonly body: string;
     readonly isTeacher: boolean;
+    readonly status?: "VISIBLE" | "HIDDEN" | "FLAGGED";
     readonly now: Date;
   }): Promise<Result<LessonCommentView, AppError>>;
 

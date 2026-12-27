@@ -23,6 +23,7 @@ import type {
   PublicCertificateVerification,
   StudentDashboardView,
 } from "@/domain/lms/types";
+import { moderateStudentText } from "@/domain/moderation/content-moderator";
 import type { ObjectStoragePort } from "@/domain/ports/content.ports";
 import type { ClockPort } from "@/domain/ports/health-check.port";
 import type { LmsRepositoryPort, PdfProcessorPort } from "@/domain/ports/lms.ports";
@@ -310,14 +311,27 @@ export class LmsService {
 
     const now = this.deps.clock.now();
     const isTeacher = auth.data.user.role === "ADMIN" || auth.data.user.role === "EDITOR";
+    const trimmedBody = input.body.trim();
+
+    let commentStatus: "VISIBLE" | "FLAGGED" = "VISIBLE";
+    if (!isTeacher) {
+      const moderation = moderateStudentText(trimmedBody);
+      if (moderation.action === "BLOCK_SEVERE") {
+        return err(createAppError("VALIDATION_ERROR", 422, "lms.errors.commentBlockedModeration"));
+      }
+      if (moderation.action === "FLAG_FOR_REVIEW") {
+        commentStatus = "FLAGGED";
+      }
+    }
 
     return this.deps.repo.createLessonComment({
       id: generateUuidV7(now.getTime()),
       lessonId,
       userId: auth.data.user.id,
       parentCommentId: input.parentCommentId ?? null,
-      body: input.body.trim(),
+      body: trimmedBody,
       isTeacher,
+      status: commentStatus,
       now,
     });
   }

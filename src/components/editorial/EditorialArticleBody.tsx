@@ -2,11 +2,14 @@
 
 import { useState } from "react";
 import { ReadingComfortBar } from "@/components/editorial/ReadingComfortBar";
+import { RichContentRenderer } from "@/components/editorial/RichContentRenderer";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import type { RichTextDoc } from "@/domain/content/rich-doc";
 import type { EditorialBlock } from "@/domain/content/types";
 
 export interface EditorialArticleBodyProps {
   readonly blocks: readonly EditorialBlock[];
+  readonly richContent?: Readonly<Record<string, unknown>> | null;
 }
 
 /**
@@ -15,8 +18,17 @@ export interface EditorialArticleBodyProps {
  * - Notas marginais (*sidenotes*) na coluna lateral direita no desktop e expansíveis no mobile;
  * - Tabelas comparativas PT / IT e Modo Foco (`F`).
  */
-export function EditorialArticleBody({ blocks }: EditorialArticleBodyProps) {
+export function EditorialArticleBody({ blocks, richContent }: EditorialArticleBodyProps) {
   const [focusMode, setFocusMode] = useState(false);
+
+  if (richContent && (richContent as { type?: string }).type === "doc") {
+    return (
+      <div className="flex flex-col gap-8">
+        <ReadingComfortBar onFocusModeChange={setFocusMode} />
+        <RichContentRenderer doc={richContent as unknown as RichTextDoc} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -64,6 +76,43 @@ export function EditorialArticleBody({ blocks }: EditorialArticleBodyProps) {
                   {block.text}
                 </EditorialCallout>
               </div>
+            );
+          }
+
+          if (block.type === "media") {
+            const safeSrc =
+              block.src.startsWith("/api/media/") || block.src.startsWith("/images/")
+                ? block.src
+                : null;
+            if (!safeSrc) return null;
+            return (
+              <figure key={key} className="max-w-[68ch]">
+                <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
+                  {block.kind === "VIDEO_CLIP" ? (
+                    <video
+                      src={safeSrc}
+                      controls
+                      preload="metadata"
+                      aria-label={block.alt}
+                      className="max-h-[420px] w-full bg-black"
+                    />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={safeSrc}
+                      alt={block.alt}
+                      loading="lazy"
+                      className="max-h-[460px] w-full object-cover"
+                    />
+                  )}
+                </div>
+                {block.caption || block.credit ? (
+                  <figcaption className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-secondary)]">
+                    <span>{block.caption ?? ""}</span>
+                    {block.credit ? <span className="italic">{block.credit}</span> : null}
+                  </figcaption>
+                ) : null}
+              </figure>
             );
           }
 

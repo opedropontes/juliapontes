@@ -7,6 +7,7 @@ import { isValidCpfOrCnpj, stripDocumentDigits } from "@/domain/billing/cpf-cnpj
 import {
   calculateOrderPricing,
   normalizeCouponCode,
+  resolveEffectiveCommercialConditions,
   type PricingCalculation,
 } from "@/domain/billing/pricing";
 import type {
@@ -127,15 +128,46 @@ export class CatalogBillingService {
       }
     }
 
+    const now = this.deps.clock.now();
+    const [activeRules, activeCampaigns] = await Promise.all([
+      this.deps.repo.listActiveCommercialRules
+        ? this.deps.repo.listActiveCommercialRules()
+        : Promise.resolve([]),
+      this.deps.repo.listActiveOfferCampaigns
+        ? this.deps.repo.listActiveOfferCampaigns(now)
+        : Promise.resolve([]),
+    ]);
+
+    const rulesById = new Map(activeRules.map((r) => [r.id, r]));
+    const defaultRule = activeRules.find((r) => r.isDefault) ?? null;
+    const resolvedCommercial =
+      activeRules.length > 0 || activeCampaigns.length > 0
+        ? resolveEffectiveCommercialConditions({
+            productId: product.id,
+            unitPriceCents: product.priceCents,
+            fallbackMaxInstallments: product.maxInstallments,
+            productRule: product.commercialRuleId
+              ? rulesById.get(product.commercialRuleId) ?? null
+              : null,
+            defaultRule,
+            allRulesById: rulesById,
+            activeCampaigns,
+            locale,
+            now,
+          })
+        : null;
+
     const pricingResult = calculateOrderPricing({
       unitPriceCents: product.priceCents,
       productId: product.id,
       billingInterval: product.billingInterval,
-      maxInstallments: product.maxInstallments,
+      maxInstallments: resolvedCommercial?.conditions.maxInstallments ?? product.maxInstallments,
       paymentMethod: input.paymentMethod,
       requestedInstallments: input.installments,
       coupon,
-      now: this.deps.clock.now(),
+      commercialRule: resolvedCommercial?.conditions ?? product.effectiveConditions ?? null,
+      campaign: resolvedCommercial?.campaign ?? null,
+      now,
     });
 
     if (!pricingResult.ok) {
@@ -213,7 +245,8 @@ export class CatalogBillingService {
       userId: actor.user.id,
       productId: product.id,
       cohortId: cohort?.id ?? null,
-      couponId: coupon?.id ?? null,
+      couponId: pricing.couponCode ? coupon?.id ?? null : null,
+      campaignId: pricing.campaignId,
       subtotalCents: pricing.subtotalCents,
       discountCents: pricing.discountCents,
       totalCents: pricing.totalCents,

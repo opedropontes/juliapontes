@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt } from "drizzle-orm";
 import type {
   AvailabilityBlockRecord,
   AvailabilityRuleRecord,
@@ -52,6 +52,7 @@ function mapRule(row: typeof availabilityRules.$inferSelect): AvailabilityRuleRe
     isActive: row.isActive,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    deletedAt: row.deletedAt,
   });
 }
 
@@ -63,6 +64,7 @@ function mapBlock(row: typeof availabilityBlocks.$inferSelect): AvailabilityBloc
     reason: row.reason,
     createdByUserId: row.createdByUserId,
     createdAt: row.createdAt,
+    deletedAt: row.deletedAt,
   });
 }
 
@@ -212,18 +214,26 @@ export class PgBookingRepository implements BookingRepositoryPort {
       });
   }
 
-  async listAvailabilityRules(activeOnly = false): Promise<readonly AvailabilityRuleRecord[]> {
+  async listAvailabilityRules(
+    activeOnly = false,
+    includeDeleted = false,
+  ): Promise<readonly AvailabilityRuleRecord[]> {
     const { db } = getDb(this.databaseUrl);
-    const rows = activeOnly
-      ? await db
-          .select()
-          .from(availabilityRules)
-          .where(eq(availabilityRules.isActive, true))
-          .orderBy(asc(availabilityRules.weekday), asc(availabilityRules.startTimeLocal))
-      : await db
-          .select()
-          .from(availabilityRules)
-          .orderBy(asc(availabilityRules.weekday), asc(availabilityRules.startTimeLocal));
+    const conditions = [];
+    if (!includeDeleted) conditions.push(isNull(availabilityRules.deletedAt));
+    if (activeOnly) conditions.push(eq(availabilityRules.isActive, true));
+
+    const rows =
+      conditions.length > 0
+        ? await db
+            .select()
+            .from(availabilityRules)
+            .where(and(...conditions))
+            .orderBy(asc(availabilityRules.weekday), asc(availabilityRules.startTimeLocal))
+        : await db
+            .select()
+            .from(availabilityRules)
+            .orderBy(asc(availabilityRules.weekday), asc(availabilityRules.startTimeLocal));
 
     return Object.freeze(rows.map(mapRule));
   }
@@ -260,11 +270,24 @@ export class PgBookingRepository implements BookingRepositoryPort {
 
   async deleteAvailabilityRule(ruleId: string): Promise<boolean> {
     const { db } = getDb(this.databaseUrl);
+    const now = new Date();
     const deleted = await db
-      .delete(availabilityRules)
-      .where(eq(availabilityRules.id, ruleId))
+      .update(availabilityRules)
+      .set({ deletedAt: now, isActive: false, updatedAt: now })
+      .where(and(eq(availabilityRules.id, ruleId), isNull(availabilityRules.deletedAt)))
       .returning({ id: availabilityRules.id });
     return deleted.length > 0;
+  }
+
+  async restoreAvailabilityRule(ruleId: string): Promise<boolean> {
+    const { db } = getDb(this.databaseUrl);
+    const now = new Date();
+    const restored = await db
+      .update(availabilityRules)
+      .set({ deletedAt: null, isActive: true, updatedAt: now })
+      .where(eq(availabilityRules.id, ruleId))
+      .returning({ id: availabilityRules.id });
+    return restored.length > 0;
   }
 
   async listAvailabilityBlocks(
@@ -275,20 +298,41 @@ export class PgBookingRepository implements BookingRepositoryPort {
     const rows = await db
       .select()
       .from(availabilityBlocks)
-      .where(and(lt(availabilityBlocks.startsAt, toUtc), gt(availabilityBlocks.endsAt, fromUtc)))
+      .where(
+        and(
+          isNull(availabilityBlocks.deletedAt),
+          lt(availabilityBlocks.startsAt, toUtc),
+          gt(availabilityBlocks.endsAt, fromUtc),
+        ),
+      )
       .orderBy(asc(availabilityBlocks.startsAt));
 
     return Object.freeze(rows.map(mapBlock));
   }
 
-  async listUpcomingAvailabilityBlocks(limit = 30): Promise<readonly AvailabilityBlockRecord[]> {
+  async listUpcomingAvailabilityBlocks(
+    limit = 30,
+    includeDeleted = false,
+  ): Promise<readonly AvailabilityBlockRecord[]> {
     const { db } = getDb(this.databaseUrl);
-    const rows = await db
-      .select()
-      .from(availabilityBlocks)
-      .where(gt(availabilityBlocks.endsAt, new Date()))
-      .orderBy(asc(availabilityBlocks.startsAt))
-      .limit(limit);
+    const conditions = [];
+    if (!includeDeleted) {
+      conditions.push(isNull(availabilityBlocks.deletedAt));
+      conditions.push(gt(availabilityBlocks.endsAt, new Date()));
+    }
+    const rows =
+      conditions.length > 0
+        ? await db
+            .select()
+            .from(availabilityBlocks)
+            .where(and(...conditions))
+            .orderBy(asc(availabilityBlocks.startsAt))
+            .limit(limit)
+        : await db
+            .select()
+            .from(availabilityBlocks)
+            .orderBy(desc(availabilityBlocks.startsAt))
+            .limit(limit);
 
     return Object.freeze(rows.map(mapBlock));
   }
@@ -321,10 +365,21 @@ export class PgBookingRepository implements BookingRepositoryPort {
   async deleteAvailabilityBlock(blockId: string): Promise<boolean> {
     const { db } = getDb(this.databaseUrl);
     const deleted = await db
-      .delete(availabilityBlocks)
-      .where(eq(availabilityBlocks.id, blockId))
+      .update(availabilityBlocks)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(availabilityBlocks.id, blockId), isNull(availabilityBlocks.deletedAt)))
       .returning({ id: availabilityBlocks.id });
     return deleted.length > 0;
+  }
+
+  async restoreAvailabilityBlock(blockId: string): Promise<boolean> {
+    const { db } = getDb(this.databaseUrl);
+    const restored = await db
+      .update(availabilityBlocks)
+      .set({ deletedAt: null })
+      .where(eq(availabilityBlocks.id, blockId))
+      .returning({ id: availabilityBlocks.id });
+    return restored.length > 0;
   }
 
   async getCreditBalance(userId: string): Promise<number> {

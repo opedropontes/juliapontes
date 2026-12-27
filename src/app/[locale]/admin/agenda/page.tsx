@@ -97,6 +97,8 @@ export default async function AdminSchedulePage({
       locale={resolvedLocale}
       currentSection="schedule"
       actorRole={auth.data.user.role}
+      actorName={auth.data.user.name}
+      actorEmail={auth.data.user.email}
       eyebrow={tBook("eyebrow")}
       title={tBook("adminTitle")}
       subtitle={tBook("adminSubtitle")}

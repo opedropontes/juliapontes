@@ -758,8 +758,10 @@ export class PgLmsRepository implements LmsRepositoryPort {
     readonly parentCommentId: string | null;
     readonly body: string;
     readonly isTeacher: boolean;
+    readonly status?: "VISIBLE" | "HIDDEN" | "FLAGGED";
     readonly now: Date;
   }): Promise<Result<LessonCommentView, AppError>> {
+    const resolvedStatus = input.status ?? "VISIBLE";
     if (input.parentCommentId) {
       const parentRows = await this.db()
         .select()
@@ -794,7 +796,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
       userId: input.userId,
       parentCommentId: input.parentCommentId,
       body: input.body,
-      status: "VISIBLE",
+      status: resolvedStatus,
       answeredByTeacherAt: input.isTeacher ? input.now : null,
       createdAt: input.now,
     });
@@ -812,6 +814,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
         authorName: userRows[0]?.name ?? "Estudante",
         authorRole: userRows[0]?.role ?? "STUDENT",
         body: input.body,
+        status: resolvedStatus,
         answeredByTeacherAt: input.isTeacher ? input.now : null,
         createdAt: input.now,
       }),

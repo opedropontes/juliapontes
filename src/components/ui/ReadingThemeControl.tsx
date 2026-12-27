@@ -12,6 +12,7 @@ interface ReadingThemeControlProps {
   readonly sepiaLabel: string;
   readonly darkLabel: string;
   readonly systemLabel: string;
+  readonly variant?: "editorial" | "studio";
 }
 
 function applyTheme(next: ThemeOption): void {
@@ -50,6 +51,7 @@ export function ReadingThemeControl({
   sepiaLabel,
   darkLabel,
   systemLabel,
+  variant = "editorial",
 }: ReadingThemeControlProps) {
   const [selected, setSelected] = useState<ThemeOption>("system");
 
@@ -81,13 +83,27 @@ export function ReadingThemeControl({
     { value: "system", text: systemLabel },
   ];
 
+  const isStudio = variant === "studio";
+
   return (
     <div
       role="group"
       aria-label={label}
-      className="inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-1 text-xs"
+      className={
+        isStudio
+          ? "inline-flex min-h-[40px] items-center gap-0.5 rounded-[10px] border border-[var(--admin-border)] bg-[var(--admin-surface)] p-1 text-xs shadow-[var(--admin-shadow)]"
+          : "inline-flex items-center gap-1 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-1 text-xs"
+      }
     >
-      <span className="px-2 font-semibold text-[var(--color-secondary)]">{label}:</span>
+      <span
+        className={
+          isStudio
+            ? "px-2 font-medium text-[var(--admin-text-muted)]"
+            : "px-2 font-semibold text-[var(--color-secondary)]"
+        }
+      >
+        {label}:
+      </span>
       {options.map((opt) => {
         const active = selected === opt.value;
         return (
@@ -100,9 +116,13 @@ export function ReadingThemeControl({
               applyTheme(opt.value);
             }}
             className={
-              active
-                ? "rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-2.5 py-1 font-semibold text-[var(--color-primary)]"
-                : "rounded-[var(--radius-sm)] px-2.5 py-1 font-medium text-[var(--color-secondary)] hover:text-[var(--color-primary)]"
+              isStudio
+                ? active
+                  ? "inline-flex min-h-[30px] cursor-pointer items-center rounded-[7px] bg-[var(--admin-accent-soft)] px-2.5 py-1 font-semibold text-[var(--admin-accent)] transition-colors"
+                  : "inline-flex min-h-[30px] cursor-pointer items-center rounded-[7px] px-2.5 py-1 font-medium text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                : active
+                  ? "rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-surface)] px-2.5 py-1 font-semibold text-[var(--color-primary)]"
+                  : "rounded-[var(--radius-sm)] px-2.5 py-1 font-medium text-[var(--color-secondary)] hover:text-[var(--color-primary)]"
             }
           >
             {opt.text}

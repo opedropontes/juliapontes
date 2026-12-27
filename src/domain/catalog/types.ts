@@ -1,4 +1,5 @@
 import type { SupportedLocale } from "@/domain/identity/types";
+import type { CefrLevel } from "@/domain/taxonomy/types";
 
 export type ProductType =
   | "RECORDED_COURSE"
@@ -30,11 +31,68 @@ export interface CohortSummary {
   readonly scheduleDescription: string;
 }
 
+export interface CommercialRuleRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string | null;
+  readonly acceptedPaymentMethods: readonly PaymentMethod[];
+  readonly maxInstallments: number;
+  readonly minInstallmentCents: number;
+  readonly pixDiscountPct: number;
+  readonly isDefault: boolean;
+  readonly isActive: boolean;
+  readonly deletedAt: Date | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface OfferCampaignRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly badgePt: string | null;
+  readonly badgeIt: string | null;
+  readonly discountType: CouponDiscountType;
+  readonly discountValue: number;
+  readonly overrideCommercialRuleId: string | null;
+  readonly applicableProductIds: readonly string[] | null;
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+  readonly isActive: boolean;
+  readonly deletedAt: Date | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface EffectiveCommercialConditions {
+  readonly ruleId: string | null;
+  readonly ruleName: string | null;
+  readonly acceptedPaymentMethods: readonly PaymentMethod[];
+  readonly maxInstallments: number;
+  readonly minInstallmentCents: number;
+  readonly pixDiscountPct: number;
+  readonly overriddenByCampaign: boolean;
+}
+
+export interface ActiveCampaignSummary {
+  readonly id: string;
+  readonly name: string;
+  readonly badge: string | null;
+  readonly discountType: CouponDiscountType;
+  readonly discountValue: number;
+  readonly promotionalPriceCents: number;
+  readonly discountCents: number;
+  readonly endsAt: Date;
+}
+
 export interface CatalogProductSummary {
   readonly id: string;
   readonly productType: ProductType;
   readonly discipline: ProductDiscipline;
   readonly level: LanguageLevel;
+  readonly cefrLevels: readonly CefrLevel[];
+  readonly commercialRuleId: string | null;
+  readonly effectiveConditions?: EffectiveCommercialConditions;
+  readonly activeCampaign?: ActiveCampaignSummary | null;
   readonly priceCents: number;
   readonly currency: string;
   readonly billingInterval: BillingInterval;
@@ -66,6 +124,7 @@ export interface CouponRecord {
   readonly validFrom: Date | null;
   readonly validUntil: Date | null;
   readonly applicableProductIds: readonly string[] | null;
+  readonly stackableWithCampaign?: boolean;
   readonly isActive: boolean;
 }
 
@@ -73,6 +132,7 @@ export interface OrderRecord {
   readonly id: string;
   readonly userId: string;
   readonly couponId: string | null;
+  readonly campaignId?: string | null;
   readonly status: OrderStatus;
   readonly subtotalCents: number;
   readonly discountCents: number;

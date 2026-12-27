@@ -134,6 +134,7 @@ export default async function BlogIndexPage({
                       src={post.coverImagePath}
                       alt={post.title}
                       fill
+                      unoptimized={post.coverImagePath.startsWith("/api/media/")}
                       sizes="(max-width: 768px) 100vw, 380px"
                       className="object-cover transition-transform duration-200 ease-out group-hover:scale-[1.02] motion-reduce:transform-none"
                     />

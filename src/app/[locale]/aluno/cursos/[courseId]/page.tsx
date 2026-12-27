@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createContentContainer } from "@/application/content/container";
+import { parseEnv } from "@/application/env";
 import { createLmsContainer } from "@/application/lms/container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
@@ -9,6 +10,10 @@ import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import type { PublicSiteSettings } from "@/domain/content/types";
 import { Link } from "@/i18n/navigation";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
+import {
+  listCourseModuleItems,
+  type HydratedModuleItem,
+} from "@/infrastructure/lms/module-items.repository";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +60,19 @@ export default async function CourseWorkspacePage({
         )
       : null;
 
+  let moduleItems: Readonly<Record<string, readonly HydratedModuleItem[]>> = {};
+  const envRes = parseEnv(process.env);
+  if (workspaceRes?.ok && envRes.ok && envRes.data.DATABASE_URL) {
+    try {
+      moduleItems = await listCourseModuleItems(
+        envRes.data.DATABASE_URL,
+        workspaceRes.data.courseId,
+      );
+    } catch {
+      moduleItems = {};
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col">
       <SiteHeader locale={resolvedLocale} currentPath={`/aluno/cursos/${courseId}`} />
@@ -85,6 +103,7 @@ export default async function CourseWorkspacePage({
             key={workspaceRes.data.activeLesson?.id ?? workspaceRes.data.courseId}
             locale={resolvedLocale}
             workspace={workspaceRes.data}
+            moduleItems={moduleItems}
           />
         )}
       </main>

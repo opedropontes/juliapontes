@@ -6,8 +6,9 @@ import { createCatalogBillingContainer } from "@/application/billing/container";
 import { createContentContainer } from "@/application/content/container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
-import { formatBrlCents } from "@/domain/billing/pricing";
+import { computeMaxInstallmentsForPrice, formatBrlCents } from "@/domain/billing/pricing";
 import type { PublicSiteSettings } from "@/domain/content/types";
+import { formatCourseCefrLevelsLabel } from "@/domain/shared/soft-delete";
 import { Link } from "@/i18n/navigation";
 
 export const dynamic = "force-dynamic";
@@ -81,6 +82,28 @@ export default async function ProductDetailPage({
   const otherLocale = resolvedLocale === "pt" ? "it" : "pt";
   const alternateSlug = product.alternateSlugs[otherLocale] ?? product.slug;
 
+  const effectivePriceCents = product.activeCampaign?.promotionalPriceCents ?? product.priceCents;
+  const effectiveRule = product.effectiveConditions;
+  const effectiveMaxInstallments =
+    product.billingInterval === "ONE_TIME"
+      ? effectiveRule
+        ? effectiveRule.acceptedPaymentMethods.includes("CREDIT_CARD")
+          ? computeMaxInstallmentsForPrice(
+              effectivePriceCents,
+              effectiveRule.maxInstallments,
+              effectiveRule.minInstallmentCents,
+            )
+          : 1
+        : product.maxInstallments
+      : 1;
+  const pixDiscountPct =
+    effectiveRule &&
+    effectiveRule.acceptedPaymentMethods.includes("PIX") &&
+    effectiveRule.pixDiscountPct > 0
+      ? effectiveRule.pixDiscountPct
+      : 0;
+  const levelDisplay = formatCourseCefrLevelsLabel(product.cefrLevels, t("levelAll"));
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -89,7 +112,7 @@ export default async function ProductDetailPage({
     offers: {
       "@type": "Offer",
       priceCurrency: product.currency,
-      price: (product.priceCents / 100).toFixed(2),
+      price: (effectivePriceCents / 100).toFixed(2),
       availability:
         product.productType === "LIVE_COHORT" &&
         product.activeCohorts.every((c) => c.remainingSeats <= 0)
@@ -125,13 +148,18 @@ export default async function ProductDetailPage({
           <div className="flex flex-col gap-5 lg:col-span-7">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="rounded-full bg-[var(--color-subtle)] px-3 py-1 font-semibold text-[var(--color-brand-primary)]">
-                {product.level === "ALL"
+                {product.cefrLevels.length === 0
                   ? t("levelAll")
-                  : `${t("levelPrefix")} ${product.level}`}
+                  : `${t("levelPrefix")} ${levelDisplay}`}
               </span>
               {product.includesAiTutor ? (
                 <span className="rounded-full bg-[var(--color-success-bg)] px-3 py-1 font-medium text-[var(--color-success-text)]">
                   {t("includesTutor")}
+                </span>
+              ) : null}
+              {product.activeCampaign?.badge ? (
+                <span className="rounded-full bg-[var(--color-brand-primary)]/12 px-3 py-1 font-semibold text-[var(--color-brand-primary)]">
+                  {product.activeCampaign.badge}
                 </span>
               ) : null}
             </div>
@@ -180,8 +208,18 @@ export default async function ProductDetailPage({
 
             <div className="flex flex-col gap-4 rounded-[var(--radius-md)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-6">
               <div>
+                {product.activeCampaign?.badge ? (
+                  <p className="mb-1 inline-flex rounded-full bg-[var(--color-brand-primary)]/12 px-2.5 py-0.5 text-xs font-semibold text-[var(--color-brand-primary)]">
+                    {product.activeCampaign.badge}
+                  </p>
+                ) : null}
+                {product.activeCampaign && product.activeCampaign.discountCents > 0 ? (
+                  <p className="text-sm tabular-nums text-[var(--color-secondary)] line-through">
+                    {formatBrlCents(product.priceCents, resolvedLocale)}
+                  </p>
+                ) : null}
                 <p className="font-[family-name:var(--font-serif)] text-3xl font-medium tabular-nums text-[var(--color-primary)]">
-                  {formatBrlCents(product.priceCents, resolvedLocale)}
+                  {formatBrlCents(effectivePriceCents, resolvedLocale)}
                   {product.billingInterval === "MONTHLY" ? (
                     <span className="ml-1 font-sans text-sm font-normal text-[var(--color-secondary)]">
                       {t("perMonth")}
@@ -192,9 +230,14 @@ export default async function ProductDetailPage({
                     </span>
                   ) : null}
                 </p>
-                {product.billingInterval === "ONE_TIME" && product.maxInstallments > 1 ? (
+                {product.billingInterval === "ONE_TIME" && effectiveMaxInstallments > 1 ? (
                   <p className="mt-1 text-xs text-[var(--color-secondary)]">
-                    {t("installmentsHint", { count: product.maxInstallments })}
+                    {t("installmentsHint", { count: effectiveMaxInstallments })}
+                  </p>
+                ) : null}
+                {pixDiscountPct > 0 ? (
+                  <p className="mt-1 text-xs font-medium text-[var(--color-success-text)]">
+                    {t("pixDiscountHint", { pct: pixDiscountPct })}
                   </p>
                 ) : null}
               </div>

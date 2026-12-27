@@ -1,28 +1,53 @@
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
-import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
+import {
+  AdminStudioFrame,
+  type AdminBreadcrumbItem,
+  type AdminNavGroup,
+  type AdminNavItem,
+} from "@/components/admin/ui";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
-import { Link } from "@/i18n/navigation";
 
 export interface AdminStudioShellProps {
   readonly locale: SupportedLocale;
-  readonly currentSection: "overview" | "integrations" | "schedule";
+  readonly currentSection:
+    | "overview"
+    | "content"
+    | "courses"
+    | "exercises"
+    | "commercial"
+    | "schedule"
+    | "integrations"
+    | "settings";
   readonly actorRole: UserRole;
-  readonly eyebrow: string;
+  readonly actorName?: string;
+  readonly actorEmail?: string;
+  readonly pendingCoursesCount?: number;
+  readonly eyebrow?: string;
   readonly title: string;
   readonly subtitle?: string;
   readonly children: ReactNode;
 }
 
+function getInitials(name?: string, fallback = "JP"): string {
+  if (!name?.trim()) return fallback;
+  const parts = name.trim().split(/\s+/);
+  const first = parts[0]?.[0] ?? "";
+  const second = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";
+  return `${first}${second}`.toUpperCase() || fallback;
+}
+
 /**
- * Moldura reutilizável do Estúdio Administrativo com navegação dedicada
- * (Visão geral · Integrações), seguindo o Design System editorial bilíngue.
+ * Moldura servidora do Estúdio Administrativo (*Caderno Modular*):
+ * monta grupos de navegação com ícones seriais, badge de pendências e metadados de sessão.
  */
 export async function AdminStudioShell({
   locale,
   currentSection,
   actorRole,
-  eyebrow,
+  actorName,
+  actorEmail,
+  pendingCoursesCount = 0,
   title,
   subtitle,
   children,
@@ -31,112 +56,198 @@ export async function AdminStudioShell({
   const tTheme = await getTranslations("theme");
   const tInt = await getTranslations("integrations");
   const tBook = await getTranslations("booking");
+  const tStudio = await getTranslations("adminStudio");
   const otherLocale = locale === "pt" ? "it" : "pt";
-  const currentPath =
-    currentSection === "integrations"
-      ? "/admin/integracoes"
-      : currentSection === "schedule"
-        ? "/admin/agenda"
-        : "/admin";
+
+  const pathMap: Readonly<Record<AdminStudioShellProps["currentSection"], string>> = {
+    overview: "/admin",
+    content: "/admin/conteudo",
+    courses: "/admin/cursos",
+    exercises: "/admin/exercicios",
+    commercial: "/admin/comercial",
+    schedule: "/admin/agenda",
+    integrations: "/admin/integracoes",
+    settings: "/admin/configuracoes",
+  };
+  const currentPath = pathMap[currentSection];
+
+  const sectionLabelMap: Readonly<Record<AdminStudioShellProps["currentSection"], string>> = {
+    overview: tStudio("shell.navDashboard"),
+    content: tStudio("navContent"),
+    courses: actorRole === "ADMIN" ? tStudio("navCourses") : tStudio("navModeration"),
+    exercises: tStudio("exercises.navLabel"),
+    commercial: tStudio("navCommercial"),
+    schedule: tBook("navSchedule"),
+    integrations: tInt("navIntegrations"),
+    settings: tStudio("navSettings"),
+  };
+
+  const navGroups: readonly AdminNavGroup[] =
+    actorRole === "ADMIN"
+      ? [
+          {
+            id: "studio",
+            heading: tStudio("shell.groupStudio"),
+            items: [
+              {
+                key: "overview",
+                href: "/admin",
+                label: tStudio("shell.navDashboard"),
+                iconKey: "overview",
+              },
+            ],
+          },
+          {
+            id: "teaching",
+            heading: tStudio("shell.groupTeaching"),
+            items: [
+              {
+                key: "content",
+                href: "/admin/conteudo",
+                label: tStudio("navContent"),
+                iconKey: "content",
+              },
+              {
+                key: "courses",
+                href: "/admin/cursos",
+                label: tStudio("navCourses"),
+                iconKey: "courses",
+                badge: pendingCoursesCount > 0 ? pendingCoursesCount : undefined,
+              },
+              {
+                key: "exercises",
+                href: "/admin/exercicios",
+                label: tStudio("exercises.navLabel"),
+                iconKey: "exercises",
+              },
+              {
+                key: "schedule",
+                href: "/admin/agenda",
+                label: tBook("navSchedule"),
+                iconKey: "schedule",
+              },
+            ],
+          },
+          {
+            id: "system",
+            heading: tStudio("shell.groupSystem"),
+            items: [
+              {
+                key: "commercial",
+                href: "/admin/comercial",
+                label: tStudio("navCommercial"),
+                iconKey: "commercial",
+              },
+              {
+                key: "integrations",
+                href: "/admin/integracoes",
+                label: tInt("navIntegrations"),
+                iconKey: "integrations",
+              },
+            ],
+          },
+        ]
+      : [
+          {
+            id: "studio",
+            heading: tStudio("shell.groupStudio"),
+            items: [
+              {
+                key: "overview",
+                href: "/admin",
+                label: tStudio("shell.navDashboard"),
+                iconKey: "overview",
+              },
+            ],
+          },
+          {
+            id: "teaching",
+            heading: tStudio("shell.groupTeaching"),
+            items: [
+              {
+                key: "content",
+                href: "/admin/conteudo",
+                label: tStudio("navContent"),
+                iconKey: "content",
+              },
+              {
+                key: "courses",
+                href: "/admin/cursos",
+                label: tStudio("navModeration"),
+                iconKey: "courses",
+                badge: pendingCoursesCount > 0 ? pendingCoursesCount : undefined,
+              },
+              {
+                key: "exercises",
+                href: "/admin/exercicios",
+                label: tStudio("exercises.navLabel"),
+                iconKey: "exercises",
+              },
+            ],
+          },
+        ];
+
+  const footerItem: AdminNavItem | undefined =
+    actorRole === "ADMIN"
+      ? {
+          key: "settings",
+          href: "/admin/configuracoes",
+          label: tStudio("navSettings"),
+          iconKey: "settings",
+        }
+      : undefined;
+
+  const breadcrumbItems: readonly AdminBreadcrumbItem[] =
+    currentSection === "overview"
+      ? [
+          { label: tStudio("shell.breadcrumbRoot") },
+          { label: sectionLabelMap.overview },
+        ]
+      : [
+          { label: tStudio("shell.breadcrumbRoot"), href: "/admin" },
+          { label: sectionLabelMap[currentSection] },
+        ];
+
+  const roleBadge =
+    actorRole === "ADMIN"
+      ? tStudio("shell.roleAdminBadge")
+      : tStudio("shell.roleSupportBadge");
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--color-canvas)]">
-      <header className="border-b border-[var(--color-hairline)] bg-[var(--color-surface)]">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-6">
-            <Link href="/" className="group focus-visible:rounded-[var(--radius-sm)]">
-              <p className="font-[family-name:var(--font-serif)] text-lg font-semibold leading-6 text-[var(--color-primary)] group-hover:text-[var(--color-brand-primary)]">
-                {tNav("brandName")}
-              </p>
-              <p className="text-xs text-[var(--color-secondary)]">{tInt("eyebrow")}</p>
-            </Link>
-
-            <nav aria-label={tInt("navAriaLabel")} className="flex items-center gap-1">
-              <Link
-                href="/admin"
-                aria-current={currentSection === "overview" ? "page" : undefined}
-                className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors ${
-                  currentSection === "overview"
-                    ? "bg-[var(--color-subtle)] text-[var(--color-brand-primary)]"
-                    : "text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
-                }`}
-              >
-                {tInt("navOverview")}
-              </Link>
-              {actorRole === "ADMIN" ? (
-                <>
-                  <Link
-                    href="/admin/agenda"
-                    aria-current={currentSection === "schedule" ? "page" : undefined}
-                    className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors ${
-                      currentSection === "schedule"
-                        ? "bg-[var(--color-subtle)] text-[var(--color-brand-primary)]"
-                        : "text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
-                    }`}
-                  >
-                    {tBook("navSchedule")}
-                  </Link>
-                  <Link
-                    href="/admin/integracoes"
-                    aria-current={currentSection === "integrations" ? "page" : undefined}
-                    className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-medium transition-colors ${
-                      currentSection === "integrations"
-                        ? "bg-[var(--color-subtle)] text-[var(--color-brand-primary)]"
-                        : "text-[var(--color-secondary)] hover:bg-[var(--color-subtle)] hover:text-[var(--color-primary)]"
-                    }`}
-                  >
-                    {tInt("navIntegrations")}
-                  </Link>
-                </>
-              ) : null}
-            </nav>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="hidden sm:block">
-              <ReadingThemeControl
-                label={tTheme("label")}
-                lightLabel={tTheme("light")}
-                sepiaLabel={tTheme("sepia")}
-                darkLabel={tTheme("dark")}
-                systemLabel={tTheme("system")}
-              />
-            </div>
-            <Link
-              href={currentPath}
-              locale={otherLocale}
-              aria-label={`${locale === "pt" ? "PT / IT" : "IT / PT"} — ${tNav("switchLanguageLabel")}`}
-              className="rounded-full bg-[var(--color-subtle)] px-3 py-1.5 text-xs font-semibold text-[var(--color-primary)] hover:bg-[var(--color-hairline)]"
-            >
-              {locale === "pt" ? "PT / IT" : "IT / PT"}
-            </Link>
-            <Link
-              href="/aluno"
-              className="rounded-[var(--radius-sm)] border border-[var(--color-hairline)] bg-[var(--color-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
-            >
-              {tNav("studentArea")}
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-[1200px] flex-1 flex-col gap-8 px-6 py-10">
-        <header className="border-b border-[var(--color-hairline)] pb-6">
-          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-[var(--color-brand-primary)]">
-            {eyebrow}
-          </p>
-          <h1 className="mt-2 font-[family-name:var(--font-serif)] text-3xl font-medium text-[var(--color-primary)]">
-            {title}
-          </h1>
-          {subtitle ? (
-            <p className="mt-2 max-w-[74ch] text-sm leading-6 text-[var(--color-secondary)]">
-              {subtitle}
-            </p>
-          ) : null}
-        </header>
-
-        {children}
-      </main>
-    </div>
+    <AdminStudioFrame
+      locale={locale}
+      otherLocale={otherLocale}
+      currentSection={currentSection}
+      currentPath={currentPath}
+      brandName={tNav("brandName")}
+      brandSubtitle={tStudio("shell.brandSubtitle")}
+      roleBadge={roleBadge}
+      actorInitials={getInitials(actorName)}
+      actorLabel={actorName ?? actorEmail ?? roleBadge}
+      navAriaLabel={tInt("navAriaLabel")}
+      navGroups={navGroups}
+      footerItem={footerItem}
+      breadcrumbAriaLabel={tStudio("shell.breadcrumbLabel")}
+      breadcrumbItems={breadcrumbItems}
+      title={title}
+      subtitle={subtitle}
+      collapseSidebarLabel={tStudio("shell.collapseSidebar")}
+      expandSidebarLabel={tStudio("shell.expandSidebar")}
+      menuButtonLabel={tStudio("shell.menuButton")}
+      closeMenuLabel={tStudio("shell.closeMenu")}
+      viewSiteLabel={tStudio("shell.viewSite")}
+      studentAreaLabel={tNav("studentArea")}
+      switchLanguageAriaLabel={`${locale === "pt" ? "PT / IT" : "IT / PT"} — ${tNav("switchLanguageLabel")}`}
+      switchLanguageText={locale === "pt" ? "PT / IT" : "IT / PT"}
+      themeLabels={{
+        label: tTheme("label"),
+        light: tTheme("light"),
+        sepia: tTheme("sepia"),
+        dark: tTheme("dark"),
+        system: tTheme("system"),
+      }}
+    >
+      {children}
+    </AdminStudioFrame>
   );
 }

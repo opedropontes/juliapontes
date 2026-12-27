@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
 import { VideoPlayerFrame } from "@/components/editorial/VideoPlayerFrame";
+import { AssessmentRunner } from "@/components/lms/AssessmentRunner";
 import { Button } from "@/components/ui/Button";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { FieldError } from "@/components/ui/FieldError";
@@ -16,17 +17,24 @@ import type {
   CourseWorkspaceView,
   LessonCommentView,
 } from "@/domain/lms/types";
+import type { HydratedModuleItem } from "@/infrastructure/lms/module-items.repository";
 import { Link, useRouter } from "@/i18n/navigation";
 
 export interface CourseWorkspaceClientProps {
   readonly locale: SupportedLocale;
   readonly workspace: CourseWorkspaceView;
+  readonly moduleItems?: Readonly<Record<string, readonly HydratedModuleItem[]>>;
 }
 
-export function CourseWorkspaceClient({ locale, workspace }: CourseWorkspaceClientProps) {
+export function CourseWorkspaceClient({
+  locale,
+  workspace,
+  moduleItems = {},
+}: CourseWorkspaceClientProps) {
   const t = useTranslations();
   const router = useRouter();
   const lesson = workspace.activeLesson;
+  const [activeAssessmentItem, setActiveAssessmentItem] = useState<HydratedModuleItem | null>(null);
 
   const [completed, setCompleted] = useState<boolean>(lesson?.completed ?? false);
   const [completedLessons, setCompletedLessons] = useState<number>(workspace.completedLessons);
@@ -56,6 +64,7 @@ export function CourseWorkspaceClient({ locale, workspace }: CourseWorkspaceClie
   const [commentBody, setCommentBody] = useState("");
   const [commentFormKey, setCommentFormKey] = useState(0);
   const [commentPostedNow, setCommentPostedNow] = useState(false);
+  const [commentFlaggedNotice, setCommentFlaggedNotice] = useState(false);
   const [postingComment, setPostingComment] = useState(false);
 
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -237,10 +246,19 @@ export function CourseWorkspaceClient({ locale, workspace }: CourseWorkspaceClie
         setErrorKey(data.error?.messageKey ?? "errors.generic");
         return;
       }
+      if (data.comment.status === "FLAGGED") {
+        form.reset();
+        setCommentBody("");
+        setCommentFormKey((prev) => prev + 1);
+        setCommentPostedNow(true);
+        setCommentFlaggedNotice(true);
+        return;
+      }
       setComments((prev) => [...prev, data.comment!]);
       form.reset();
       setCommentBody("");
       setCommentFormKey((prev) => prev + 1);
+      setCommentFlaggedNotice(false);
       setCommentPostedNow(true);
     } catch {
       setErrorKey("errors.generic");
@@ -342,7 +360,37 @@ export function CourseWorkspaceClient({ locale, workspace }: CourseWorkspaceClie
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
         {/* Coluna principal de estudo */}
         <div className="flex flex-col gap-8 lg:col-span-8">
-          {lesson ? (
+          {activeAssessmentItem && activeAssessmentItem.assessmentId ? (
+            <section className="flex flex-col gap-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-hairline)] pb-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--color-brand-primary)]">
+                    {activeAssessmentItem.itemType === "QUIZ"
+                      ? "Quiz"
+                      : locale === "it"
+                        ? "Lista di esercizi"
+                        : "Lista de exercícios"}
+                  </p>
+                  <h2 className="font-[family-name:var(--font-serif)] text-2xl font-medium text-[var(--color-primary)]">
+                    {locale === "it" ? activeAssessmentItem.titleIt : activeAssessmentItem.titlePt}
+                  </h2>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActiveAssessmentItem(null)}
+                >
+                  ← {locale === "it" ? "Torna alla lezione" : "Voltar para a aula"}
+                </Button>
+              </div>
+              <AssessmentRunner
+                assessmentId={activeAssessmentItem.assessmentId}
+                courseId={workspace.courseId}
+                locale={locale}
+              />
+            </section>
+          ) : lesson ? (
             <>
               {lesson.videoExternalId ? (
                 <VideoPlayerFrame
@@ -643,8 +691,11 @@ export function CourseWorkspaceClient({ locale, workspace }: CourseWorkspaceClie
                 </h3>
 
                 {commentPostedNow ? (
-                  <EditorialCallout tone="success" role="status">
-                    {t("lms.commentSuccess")}
+                  <EditorialCallout
+                    tone={commentFlaggedNotice ? "info" : "success"}
+                    role="status"
+                  >
+                    {commentFlaggedNotice ? t("lms.commentPendingReview") : t("lms.commentSuccess")}
                   </EditorialCallout>
                 ) : null}
 
@@ -736,12 +787,13 @@ export function CourseWorkspaceClient({ locale, workspace }: CourseWorkspaceClie
                   </h3>
                   <ul className="flex flex-col gap-1">
                     {mod.lessons.map((item) => {
-                      const isActive = item.id === lesson?.id;
+                      const isActive = !activeAssessmentItem && item.id === lesson?.id;
                       const isDone = isActive ? completed : item.completed;
                       return (
                         <li key={item.id}>
                           <Link
                             href={`/aluno/cursos/${workspace.courseId}?aula=${item.id}`}
+                            onClick={() => setActiveAssessmentItem(null)}
                             aria-current={isActive ? "page" : undefined}
                             className={
                               isActive
@@ -757,6 +809,45 @@ export function CourseWorkspaceClient({ locale, workspace }: CourseWorkspaceClie
                         </li>
                       );
                     })}
+                    {(moduleItems[mod.id] ?? [])
+                      .filter((mi) => mi.itemType !== "LESSON")
+                      .map((mi) => {
+                        const title = locale === "it" ? mi.titleIt : mi.titlePt;
+                        if (mi.itemType === "MATERIAL" && mi.materialId) {
+                          return (
+                            <li key={mi.id}>
+                              <a
+                                href={`/api/free-resources/${mi.materialId}/download?locale=${locale}`}
+                                className="flex items-start justify-between gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-xs text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                              >
+                                <span>{title}</span>
+                                <span className="shrink-0 rounded bg-[var(--color-subtle)] px-1.5 py-0.5 text-[10px] font-medium">
+                                  {locale === "it" ? "Materiale" : "Material"}
+                                </span>
+                              </a>
+                            </li>
+                          );
+                        }
+                        const isSelected = activeAssessmentItem?.id === mi.id;
+                        return (
+                          <li key={mi.id}>
+                            <button
+                              type="button"
+                              onClick={() => setActiveAssessmentItem(mi)}
+                              className={
+                                isSelected
+                                  ? "flex w-full cursor-pointer items-start justify-between gap-2 rounded-[var(--radius-sm)] bg-[var(--color-subtle)] px-3 py-2 text-left text-xs font-semibold text-[var(--color-brand-primary)]"
+                                  : "flex w-full cursor-pointer items-start justify-between gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-left text-xs text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                              }
+                            >
+                              <span>{title}</span>
+                              <span className="shrink-0 rounded bg-[var(--color-info-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-brand-accent)]">
+                                {mi.itemType === "QUIZ" ? "Quiz" : locale === "it" ? "Lista" : "Lista"}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
                   </ul>
                 </div>
               ))}

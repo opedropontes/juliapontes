@@ -51,7 +51,30 @@ export class OutboxProcessorService {
   async processPendingJobs(limit = 10): Promise<OutboxBatchSummary> {
     const now = this.deps.clock.now();
     const jobs = await this.deps.repo.claimDueOutboxJobs(now, limit);
+    return this.runJobs(jobs);
+  }
 
+  /**
+   * Reivindica e executa apenas os jobs indicados, sem passar pela fila FIFO.
+   * O dreno imediato das ações de booking usa este caminho para o job recém-criado
+   * (`CREATE_MEETING_LINK`, e-mail da ação) não ficar faminto atrás do backlog de
+   * e-mails `ORDER_PAID` de checkouts antigos.
+   *
+   * @param jobIds Ids dos jobs criados na transação da ação (duplicados/vazios são ignorados).
+   * @returns Resumo do lote; ids já processados ou ausentes não entram em `claimed`.
+   * @throws Propaga erros de infraestrutura do repositório (claim/marcação).
+   * @example
+   * const summary = await outboxProcessor.processJobsByIds([createMeetingJobId]);
+   * // => { claimed: 1, completed: 1, failed: 0 }
+   */
+  async processJobsByIds(jobIds: readonly string[]): Promise<OutboxBatchSummary> {
+    const ids = [...new Set(jobIds.filter((id) => id.length > 0))];
+    if (ids.length === 0) return Object.freeze({ claimed: 0, completed: 0, failed: 0 });
+    const jobs = await this.deps.repo.claimOutboxJobsByIds(ids, this.deps.clock.now());
+    return this.runJobs(jobs);
+  }
+
+  private async runJobs(jobs: readonly OutboxJobRecord[]): Promise<OutboxBatchSummary> {
     let completed = 0;
     let failed = 0;
 

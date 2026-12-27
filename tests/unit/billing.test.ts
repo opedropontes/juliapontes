@@ -566,6 +566,7 @@ describe("E-mail pós-pagamento no outbox (ORDER_PAID)", () => {
     };
     const repo = {
       claimDueOutboxJobs: vi.fn().mockResolvedValue([job]),
+      claimOutboxJobsByIds: vi.fn().mockResolvedValue([job]),
       markOutboxJobCompleted: vi.fn().mockResolvedValue(undefined),
       markOutboxJobFailed: vi.fn().mockResolvedValue(undefined),
     };
@@ -635,8 +636,7 @@ describe("E-mail pós-pagamento no outbox (ORDER_PAID)", () => {
     expect(repo.markOutboxJobFailed).not.toHaveBeenCalled();
   });
 
-  it("não envia e conclui sem erro quando o pedido já não está PAID (contexto ausente)", async () => {
-    const { processor, repo, sendOrderPaidEmail } = createOutboxStack({ context: null });
+  it("não envia e conclui sem erro quando o pedido já não está PAID (contexto ausente)", async () => {    const { processor, repo, sendOrderPaidEmail } = createOutboxStack({ context: null });
 
     const summary = await processor.processPendingJobs(5);
 
@@ -737,5 +737,43 @@ describe("E-mail pós-pagamento no outbox (ORDER_PAID)", () => {
     } finally {
       infoSpy.mockRestore();
     }
+  });
+
+  it("dreno direcionado por id não é faminto pelo backlog FIFO de outros jobs", async () => {
+    const { processor, repo, sendOrderPaidEmail } = createOutboxStack();
+
+    const summary = await processor.processJobsByIds([JOB_ID]);
+
+    expect(summary).toEqual({ claimed: 1, completed: 1, failed: 0 });
+    expect(repo.claimOutboxJobsByIds).toHaveBeenCalledWith([JOB_ID], BASE_NOW);
+    expect(repo.claimDueOutboxJobs).not.toHaveBeenCalled();
+    expect(sendOrderPaidEmail).toHaveBeenCalledTimes(1);
+    expect(repo.markOutboxJobCompleted).toHaveBeenCalledWith(JOB_ID, BASE_NOW);
+  });
+
+  it("processJobsByIds devolve resumo vazio para job já processado e ignora lista vazia", async () => {
+    const { processor, repo } = createOutboxStack();
+    repo.claimOutboxJobsByIds.mockResolvedValueOnce([]);
+
+    const alreadyDone = await processor.processJobsByIds([JOB_ID]);
+    expect(alreadyDone).toEqual({ claimed: 0, completed: 0, failed: 0 });
+    expect(repo.markOutboxJobCompleted).not.toHaveBeenCalled();
+
+    repo.claimOutboxJobsByIds.mockClear();
+    const empty = await processor.processJobsByIds([]);
+    expect(empty).toEqual({ claimed: 0, completed: 0, failed: 0 });
+    expect(repo.claimOutboxJobsByIds).not.toHaveBeenCalled();
+  });
+
+  it("processJobsByIds aplica o mesmo retry com backoff quando o job falha", async () => {
+    const { processor, repo } = createOutboxStack({ emailFails: true });
+
+    const summary = await processor.processJobsByIds([JOB_ID]);
+
+    expect(summary).toEqual({ claimed: 1, completed: 0, failed: 1 });
+    expect(repo.markOutboxJobCompleted).not.toHaveBeenCalled();
+    expect(repo.markOutboxJobFailed).toHaveBeenCalledWith(
+      expect.objectContaining({ jobId: JOB_ID, nextRunAt: expect.any(Date) }),
+    );
   });
 });

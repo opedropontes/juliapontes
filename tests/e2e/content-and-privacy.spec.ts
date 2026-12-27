@@ -98,6 +98,19 @@ test.describe("Site Público, Blog, Área Gratuita e Privacidade ANPD/Garante (F
     await expect(
       page.locator('iframe[src*="https://www.youtube-nocookie.com/embed/"]'),
     ).toBeVisible();
+    // O clique abre o player na hora (`setLoadedOnce`) e persiste a escolha em
+    // segundo plano (`POST /api/privacy/consent`). Sem esperar o cookie `jp_consent`
+    // refletir `externalMedia:true`, o reload cancela o POST em voo e a fachada volta
+    // para "Carregar este vídeo" (falha intermitente sob carga paralela).
+    await expect
+      .poll(
+        async () => {
+          const consent = (await context.cookies()).find((c) => c.name === "jp_consent");
+          return consent ? decodeURIComponent(consent.value) : "";
+        },
+        { timeout: 10_000 },
+      )
+      .toContain('"externalMedia":true');
 
     await page.reload();
     expect(await page.locator("iframe").count()).toBe(0);
@@ -118,6 +131,9 @@ test.describe("Site Público, Blog, Área Gratuita e Privacidade ANPD/Garante (F
 
     // 2. Artigo publicado apenas em PT acessado em /it exibe aviso de fallback e nota marginal
     await page.goto("/it/blog/o-ritmo-da-leitura-no-aprendizado-de-linguas");
+    // O streaming do Next mantém o fallback + conteúdo em `<div hidden>` por instantes;
+    // aguarda o DOM estabilizar (1 <main>) antes de consultar textos (evita duplicata transitória).
+    await expect(page.locator("main")).toHaveCount(1);
     await expect(page.getByText("Contenuto mostrato nella lingua originale")).toBeVisible();
     await expect(page.getByText("Método USP")).toBeVisible();
 

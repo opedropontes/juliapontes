@@ -3,6 +3,16 @@ import { expect, test } from "@playwright/test";
 import { blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
 
+/** Títulos dos 6 produtos publicados no catálogo seedado (5 formatos comerciais). */
+const CATALOG_PRODUCT_TITLES = [
+  "Italiano Essencial (A1–A2)",
+  "Caderno Editorial de Conjugação e Preposições",
+  "Turma ao Vivo de Conversação Italiana (B1)",
+  "Clube de Leitura e Estudos em Italiano (Assinatura Mensal)",
+  "Pacote 4 Aulas Particulares 1-a-1 (Online)",
+  "Português: Gramática, Leitura e Escrita Clara",
+] as const;
+
 test.describe("Catálogo (5 Formatos), Checkout SAQ-A, Cupom e Acessos (Fase 5)", () => {
   test.use({
     extraHTTPHeaders: {
@@ -29,16 +39,18 @@ test.describe("Catálogo (5 Formatos), Checkout SAQ-A, Cupom e Acessos (Fase 5)"
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
       "Cursos, materiais e aulas",
     );
-    await expect(page.getByText("Italiano Essencial (A1–A2)")).toBeVisible();
-    await expect(
-      page.getByText("Caderno Editorial de Conjugação e Preposições"),
-    ).toBeVisible();
-    await expect(page.getByText("Turma ao Vivo de Conversação Italiana (B1)")).toBeVisible();
-    await expect(
-      page.getByText("Clube de Leitura e Estudos em Italiano (Assinatura Mensal)"),
-    ).toBeVisible();
-    await expect(page.getByText("Pacote 4 Aulas Particulares 1-a-1 (Online)")).toBeVisible();
-    await expect(page.getByText("Português: Gramática, Leitura e Escrita Clara")).toBeVisible();
+    // Títulos pelo `<h2>` de cada card (`getByRole`, level 2): durante o streaming o
+    // Next mantém a página resolvida em `<div hidden id="S:…">` antes da troca
+    // (`$RC`/`$RV`), então há dois `<a href="/cursos/…">` com o mesmo texto no DOM e
+    // `getByText` falha por strict mode violation (visto no CI do PR #62). `getByRole`
+    // não casa elementos ocultos, então só resolve o heading visível.
+    for (const title of CATALOG_PRODUCT_TITLES) {
+      // `exact` mantém a asserção do título literal (sem aceitar superstring/caixa
+      // diferente).
+      await expect(
+        page.getByRole("heading", { level: 2, name: title, exact: true }),
+      ).toBeVisible();
+    }
 
     const catalogAudit = await new AxeBuilder({ page }).analyze();
     expect(

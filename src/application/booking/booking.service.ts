@@ -192,6 +192,7 @@ export class BookingService {
     }
 
     const bookingId = generateUuidV7();
+    const createMeetingJobId = generateUuidV7();
     const reminders = computeReminderSchedule(startsAt, now).map((item) => ({
       id: generateUuidV7(),
       kind: item.kind,
@@ -212,18 +213,22 @@ export class BookingService {
       idempotencyKey: input.idempotencyKey,
       locale: input.locale,
       reminderJobs: reminders,
-      createMeetingJobId: generateUuidV7(),
+      createMeetingJobId,
       confirmationEmailJobId: generateUuidV7(),
       ledgerDebitId: generateUuidV7(),
     });
 
     if (!txRes.ok) return txRes;
 
-    // Dreno imediato em melhor esforço para gerar link da sala mesmo sem worker separado em dev
+    // Dreno imediato em melhor esforço para gerar link da sala mesmo sem worker separado
+    // em dev: primeiro o job desta reserva (o FIFO pode ser faminto pelo backlog de
+    // e-mails ORDER_PAID antigos), depois o backlog geral.
     try {
+      await this.deps.outboxProcessor.processJobsByIds([createMeetingJobId]);
       await this.deps.outboxProcessor.processPendingJobs(4);
-    } catch {
+    } catch (error) {
       // Worker retomará o job pendente via backoff exponencial
+      console.warn("[booking] dreno do outbox falhou após reservar; worker retomará", error);
     }
 
     const refreshed =
@@ -289,6 +294,9 @@ export class BookingService {
     }
 
     const newBookingId = generateUuidV7();
+    const cancelOldMeetingJobId = generateUuidV7();
+    const createMeetingJobId = generateUuidV7();
+    const emailJobId = generateUuidV7();
     const reminders = computeReminderSchedule(newStartsAt, now).map((item) => ({
       id: generateUuidV7(),
       kind: item.kind,
@@ -308,17 +316,19 @@ export class BookingService {
       locale: input.locale,
       newIdempotencyKey: generateUuidV7(),
       reminderJobs: reminders,
-      cancelOldMeetingJobId: generateUuidV7(),
-      createMeetingJobId: generateUuidV7(),
-      emailJobId: generateUuidV7(),
+      cancelOldMeetingJobId,
+      createMeetingJobId,
+      emailJobId,
     });
 
     if (!txRes.ok) return txRes;
 
     try {
+      await this.deps.outboxProcessor.processJobsByIds([cancelOldMeetingJobId, createMeetingJobId]);
       await this.deps.outboxProcessor.processPendingJobs(5);
-    } catch {
+    } catch (error) {
       // Worker retomará
+      console.warn("[booking] dreno do outbox falhou após reagendar; worker retomará", error);
     }
 
     const refreshed =
@@ -359,6 +369,8 @@ export class BookingService {
     }
 
     const fullBooking = await this.deps.repo.getBookingWithStudentById(existing.id);
+    const cancelMeetingJobId = generateUuidV7();
+    const emailJobId = generateUuidV7();
 
     const txRes = await this.deps.repo.cancelBookingWithRefundTransaction({
       bookingId: existing.id,
@@ -370,17 +382,19 @@ export class BookingService {
       refundLedgerId: generateUuidV7(),
       reason: input.reason?.trim() ? input.reason.trim() : null,
       locale: input.locale,
-      cancelMeetingJobId: generateUuidV7(),
-      emailJobId: generateUuidV7(),
+      cancelMeetingJobId,
+      emailJobId,
       now,
     });
 
     if (!txRes.ok) return txRes;
 
     try {
+      await this.deps.outboxProcessor.processJobsByIds([cancelMeetingJobId, emailJobId]);
       await this.deps.outboxProcessor.processPendingJobs(4);
-    } catch {
+    } catch (error) {
       // Worker retomará
+      console.warn("[booking] dreno do outbox falhou após cancelar; worker retomará", error);
     }
 
     return txRes;

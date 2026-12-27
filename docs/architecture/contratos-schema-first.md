@@ -91,7 +91,7 @@ Todo endpoint público listado na issue #40 consome `RateLimiterPort` (tabela `a
 - `POST /api/auth/2fa/verify`: `{ code: /^\d{6}$/ | backupCode }` → marca `two_factor_verified_at` na sessão atual
 - `POST /api/account/lgpd/export`: gera JSON com dados pessoais do titular autenticado
 - `POST /api/account/lgpd/delete`: exige reautenticação + executa anonimização PII preservando registros fiscais obrigatórios
-- **Retenção e expurgo (`identity`, worker):** `RetentionService.purgeExpiredData()` roda no `src/worker/index.ts` (`runRetentionPurge`) no startup e a cada `WORKER_RETENTION_INTERVAL_MS` (default 1h), removendo sessões expiradas/revogadas, tokens descartáveis e `auth_rate_limits` após **30 dias** e `audit_logs` após **180 dias** (6 meses) — `RETENTION_POLICY` em `src/domain/identity/retention-policy.ts` e detalhamento no `docs/operations/dia-2-runbook.md` §7.
+- **Retenção e expurgo (`identity`, worker):** `RetentionService.purgeExpiredData()` roda no `src/worker/index.ts` (`runRetentionPurge`) no startup e a cada `WORKER_RETENTION_INTERVAL_MS` (default 1h), removendo sessões expiradas/revogadas, tokens descartáveis e `auth_rate_limits` após **30 dias** e `audit_logs` após **180 dias** (6 meses) — `RETENTION_POLICY` em `src/domain/identity/retention-policy.ts` e detalhamento no runbook de operação (doc interno) §7.
 - **Gestão de Consentimento de Cookies (ANPD / GDPR):**
   - Cookie técnico `jp_consent` (`SameSite=Lax; Secure; Max-Age=15552000` — 180 dias / 6 meses) validado via Zod:
     `{ policyVersion: string, decidedAtUtc: ISO, categories: { necessary: true, externalMedia: boolean, analytics: boolean, marketing: boolean } }`

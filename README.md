@@ -81,10 +81,9 @@ node scripts/serve-standalone.mjs
 
 ## Documentação Viva
 
-Toda a arquitetura, decisões técnicas (ADRs), modelagem de ameaças (STRIDE), DER, contratos, Design System, plano de fases, dívidas técnicas, operação Dia 2 e handoffs residem em [`docs/`](./docs/README.md).
+Toda a arquitetura, decisões técnicas (ADRs), DER, contratos, Design System, plano de fases, dívidas técnicas e handoffs residem em [`docs/`](./docs/README.md). Os documentos internos de segurança (threat model STRIDE/LGPD) e de operação (runbook Dia 2) são mantidos fora do repositório público.
 
 - [Índice da Documentação (`docs/README.md`)](./docs/README.md)
 - [Roadmap de Fases](./docs/planning/roadmap-fases.md)
 - [Registro de Dívidas Técnicas](./docs/planning/dividas-tecnicas.md)
 - [Design System (Especificação)](./docs/design/design-system.md)
-- [Runbook de Operação Dia 2](./docs/operations/dia-2-runbook.md)

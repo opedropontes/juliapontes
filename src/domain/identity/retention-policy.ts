@@ -1,6 +1,6 @@
 /**
  * Política de retenção e expurgo de dados operacionais (LGPD — necessidade/minimização;
- * `docs/security/threat-model-stride.md` §2: 30 dias para logs técnicos e 6 meses para
+ * threat model STRIDE interno §2: 30 dias para logs técnicos e 6 meses para
  * registros mínimos exigidos). Consumida pelo job de retenção do worker
  * (`src/worker/index.ts` → `RetentionService.purgeExpiredData`).
  */

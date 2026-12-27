@@ -4,7 +4,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 /**
- * Cabeçalhos HTTP de segurança estáticos (docs/security/threat-model-stride.md).
+ * Cabeçalhos HTTP de segurança estáticos (threat model STRIDE — doc interno).
  * Reforçados em produção pela borda Cloudflare WAF.
  *
  * A `Content-Security-Policy` não vive aqui: é gerada por requisição (nonce +

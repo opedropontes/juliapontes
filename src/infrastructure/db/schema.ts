@@ -500,6 +500,9 @@ export const commercialRules = pgTable(
       "commercial_rules_pix_discount_range",
       sql`${table.pixDiscountPct} >= 0 AND ${table.pixDiscountPct} <= 50`,
     ),
+    uniqueIndex("commercial_rules_single_default_idx")
+      .on(table.isDefault)
+      .where(sql`${table.isDefault} = true AND ${table.deletedAt} IS NULL`),
     index("commercial_rules_active_idx").on(table.isActive, table.deletedAt),
   ],
 );
@@ -532,6 +535,9 @@ export const offerCampaigns = pgTable(
   (table) => [
     check("offer_campaigns_valid_window", sql`${table.endsAt} > ${table.startsAt}`),
     check("offer_campaigns_discount_non_negative", sql`${table.discountValue} >= 0`),
+    index("offer_campaigns_window_idx")
+      .on(table.isActive, table.startsAt, table.endsAt)
+      .where(sql`${table.deletedAt} IS NULL`),
   ],
 );
 
@@ -1403,8 +1409,14 @@ export const availabilityBlocks = pgTable(
 
 /**
  * Reservas de aulas particulares 1-a-1.
- * A constraint física `EXCLUDE USING gist (slot_range WITH &&) WHERE (status IN ('HOLD', 'CONFIRMED'))`
- * é adicionada explicitamente na migração SQL `0006_booking_and_notifications.sql`.
+ *
+ * A constraint física `private_lesson_bookings_no_overlap_active`
+ * (`EXCLUDE USING gist (slot_range WITH &&) WHERE (status IN ('HOLD', 'CONFIRMED'))`) é criada
+ * manualmente na migração SQL `0006_booking_and_notifications.sql` e **não** é declarável aqui:
+ * o drizzle-orm/drizzle-kit (0.45 / 0.31) não modela exclusion constraints em `pgTable` nem em
+ * snapshots, e a introspecção do drizzle-kit ignora índices lastreados por `pg_constraint`
+ * (`conindid`), portanto `drizzle-kit generate/push` não a remove. Qualquer alteração nessa
+ * regra deve entrar por migração SQL manual acompanhada do snapshot correspondente.
  */
 export const privateLessonBookings = pgTable(
   "private_lesson_bookings",
@@ -1729,6 +1741,10 @@ export const questionBankItems = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
+    check(
+      "question_bank_items_prompt_required",
+      sql`COALESCE(btrim(${table.promptPt}), '') <> '' OR COALESCE(btrim(${table.promptIt}), '') <> ''`,
+    ),
     index("question_bank_filter_idx").on(
       table.isActive,
       table.disciplineId,
@@ -1755,7 +1771,10 @@ export const questionBankMedia = pgTable(
     position: integer("position").notNull().default(1),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("question_bank_media_question_idx").on(table.questionId, table.position)],
+  (table) => [
+    check("question_bank_media_kind_check", sql`${table.mediaKind} IN ('AUDIO', 'IMAGE', 'VIDEO')`),
+    index("question_bank_media_question_idx").on(table.questionId, table.position),
+  ],
 );
 
 export const assessments = pgTable(
@@ -1783,6 +1802,14 @@ export const assessments = pgTable(
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (table) => [
+    check(
+      "assessments_passing_score_range",
+      sql`${table.passingScorePct} >= 0 AND ${table.passingScorePct} <= 100`,
+    ),
+    check(
+      "assessments_title_required",
+      sql`COALESCE(btrim(${table.titlePt}), '') <> '' OR COALESCE(btrim(${table.titleIt}), '') <> ''`,
+    ),
     uniqueIndex("assessments_slug_unique_idx").on(table.slug),
     uniqueIndex("assessments_legacy_quiz_unique_idx").on(table.legacyQuizId),
     index("assessments_status_free_idx").on(table.status, table.isFreeArea, table.kind),
@@ -1803,6 +1830,7 @@ export const assessmentItems = pgTable(
     points: integer("points").notNull().default(1),
   },
   (table) => [
+    check("assessment_items_points_positive", sql`${table.points} > 0`),
     uniqueIndex("assessment_items_unique_pair_idx").on(table.assessmentId, table.questionId),
     index("assessment_items_pos_idx").on(table.assessmentId, table.position),
   ],
@@ -1824,7 +1852,13 @@ export const assessmentRandomRules = pgTable(
     tagIdsJson: jsonb("tag_ids_json").$type<readonly string[]>().notNull().default([]),
     questionCount: integer("question_count").notNull().default(5),
   },
-  (table) => [index("assessment_random_rules_assessment_idx").on(table.assessmentId, table.position)],
+  (table) => [
+    check(
+      "assessment_random_rules_count_range",
+      sql`${table.questionCount} >= 1 AND ${table.questionCount} <= 100`,
+    ),
+    index("assessment_random_rules_assessment_idx").on(table.assessmentId, table.position),
+  ],
 );
 
 export const assessmentAttempts = pgTable(
@@ -1850,7 +1884,10 @@ export const assessmentAttempts = pgTable(
     startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     submittedAt: timestamp("submitted_at", { withTimezone: true }),
   },
-  (table) => [index("assessment_attempts_user_idx").on(table.userId, table.assessmentId)],
+  (table) => [
+    check("assessment_attempts_context_check", sql`${table.contextMode} IN ('ENROLLED', 'FREE_AREA')`),
+    index("assessment_attempts_user_idx").on(table.userId, table.assessmentId),
+  ],
 );
 
 export const assessmentEssayAnswers = pgTable(
@@ -1894,5 +1931,16 @@ export const moduleItems = pgTable(
     materialId: uuid("material_id").references(() => supportMaterials.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("module_items_module_pos_idx").on(table.moduleId, table.position)],
+  (table) => [
+    index("module_items_module_pos_idx").on(table.moduleId, table.position),
+    uniqueIndex("module_items_lesson_unique_idx")
+      .on(table.moduleId, table.lessonId)
+      .where(sql`${table.lessonId} IS NOT NULL`),
+    uniqueIndex("module_items_assessment_unique_idx")
+      .on(table.moduleId, table.assessmentId)
+      .where(sql`${table.assessmentId} IS NOT NULL`),
+    uniqueIndex("module_items_material_unique_idx")
+      .on(table.moduleId, table.materialId)
+      .where(sql`${table.materialId} IS NOT NULL`),
+  ],
 );

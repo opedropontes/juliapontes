@@ -1,0 +1,159 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { generateDrizzleJson, generateMigration, type DrizzleSnapshotJSON } from "drizzle-kit/api";
+import { describe, expect, it } from "vitest";
+import * as schema from "@/infrastructure/db/schema";
+
+/**
+ * Governança de schema (issue #45): `src/infrastructure/db/schema.ts` precisa refletir
+ * fielmente as migrações SQL físicas (inclusive índices parciais e checks declarados em
+ * SQL manual) e a cadeia `drizzle/meta/NNNN_snapshot.json` precisa acompanhar cada
+ * entrada do `_journal.json`, para que `drizzle-kit generate` seja um no-op.
+ */
+const repoRoot = resolve(import.meta.dirname, "../..");
+const drizzleDir = join(repoRoot, "drizzle");
+const metaDir = join(drizzleDir, "meta");
+const schemaSource = readFileSync(join(repoRoot, "src/infrastructure/db/schema.ts"), "utf8");
+
+interface JournalEntry {
+  readonly idx: number;
+  readonly tag: string;
+}
+
+const readJournal = (): { readonly entries: readonly JournalEntry[] } =>
+  JSON.parse(readFileSync(join(metaDir, "_journal.json"), "utf8")) as {
+    readonly entries: readonly JournalEntry[];
+  };
+
+const snapshotFile = (idx: number): string => join(metaDir, `${String(idx).padStart(4, "0")}_snapshot.json`);
+
+const readSnapshot = (idx: number): DrizzleSnapshotJSON =>
+  JSON.parse(readFileSync(snapshotFile(idx), "utf8")) as DrizzleSnapshotJSON;
+
+const latestIdx = (): number => Math.max(...readJournal().entries.map((entry) => entry.idx));
+
+const PARTIAL_INDEXES: ReadonlyArray<readonly [table: string, index: string, predicate: RegExp, unique: boolean]> =
+  [
+    ["module_items", "module_items_lesson_unique_idx", /"lesson_id" IS NOT NULL/u, true],
+    ["module_items", "module_items_assessment_unique_idx", /"assessment_id" IS NOT NULL/u, true],
+    ["module_items", "module_items_material_unique_idx", /"material_id" IS NOT NULL/u, true],
+    [
+      "commercial_rules",
+      "commercial_rules_single_default_idx",
+      /"is_default" = true AND "commercial_rules"\."deleted_at" IS NULL/u,
+      true,
+    ],
+    ["offer_campaigns", "offer_campaigns_window_idx", /"deleted_at" IS NULL/u, false],
+  ];
+
+const PHYSICAL_CHECKS: ReadonlyArray<readonly [table: string, check: string]> = [
+  ["question_bank_items", "question_bank_items_prompt_required"],
+  ["question_bank_media", "question_bank_media_kind_check"],
+  ["assessments", "assessments_passing_score_range"],
+  ["assessments", "assessments_title_required"],
+  ["assessment_items", "assessment_items_points_positive"],
+  ["assessment_random_rules", "assessment_random_rules_count_range"],
+  ["assessment_attempts", "assessment_attempts_context_check"],
+];
+
+describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
+  it("registra um snapshot versionado e encadeado para cada entrada do _journal.json", () => {
+    const journal = readJournal();
+    let previous: DrizzleSnapshotJSON | undefined;
+
+    for (const entry of journal.entries) {
+      const file = snapshotFile(entry.idx);
+      expect(existsSync(file), `snapshot ausente para ${entry.tag} (${file})`).toBe(true);
+      const snapshot = readSnapshot(entry.idx);
+      expect(snapshot.version, `versão do snapshot de ${entry.tag}`).toBe("7");
+      expect(snapshot.dialect, `dialeto do snapshot de ${entry.tag}`).toBe("postgresql");
+      if (previous) {
+        expect(snapshot.prevId, `prevId do snapshot de ${entry.tag} deve encadear o anterior`).toBe(previous.id);
+      }
+      previous = snapshot;
+    }
+  });
+
+  it("declara no schema.ts os índices parciais e checks físicos das migrações 0008/0010", () => {
+    for (const [, index] of PARTIAL_INDEXES) {
+      const declaration = new RegExp(`(?:uniqueIndex|index)\\(\\s*"${index}"\\s*\\)[\\s\\S]{0,240}?\\.where\\(`, "u");
+      expect(schemaSource, `índice parcial ${index} deve ser declarado com .where(...) em schema.ts`).toMatch(
+        declaration,
+      );
+    }
+    for (const [, checkName] of PHYSICAL_CHECKS) {
+      expect(schemaSource, `check ${checkName} deve ser declarado em schema.ts`).toContain(`"${checkName}"`);
+    }
+  });
+
+  it("documenta explicitamente por que o EXCLUDE USING gist não é declarável no schema.ts", () => {
+    const start = schemaSource.indexOf("Reservas de aulas particulares");
+    const end = schemaSource.indexOf("export const privateLessonBookings");
+    expect(start, "comentário de private_lesson_bookings ausente").toBeGreaterThan(-1);
+    const note = schemaSource.slice(start, end);
+    expect(note).toContain("private_lesson_bookings_no_overlap_active");
+    expect(note).toContain("EXCLUDE USING gist");
+    expect(note).toMatch(/drizzle-kit[\s\S]*não|não[\s\S]*drizzle-kit/u);
+  });
+
+  it("mantém no último snapshot os predicados parciais e checks físicos que o push/generate não pode remover", () => {
+    const latest = readSnapshot(latestIdx());
+
+    for (const [table, index, predicate, unique] of PARTIAL_INDEXES) {
+      const declared = latest.tables[`public.${table}`]?.indexes[index];
+      expect(declared, `${table}.${index} ausente no snapshot`).toBeDefined();
+      expect(declared?.isUnique).toBe(unique);
+      expect(declared?.where ?? "", `predicado de ${index}`).toMatch(predicate);
+    }
+    for (const [table, checkName] of PHYSICAL_CHECKS) {
+      expect(latest.tables[`public.${table}`]?.checkConstraints[checkName], `${table}.${checkName}`).toBeDefined();
+    }
+  });
+
+  it("os saltos de snapshot 0007→0012 são aditivos e coerentes com as migrações SQL manuais", async () => {
+    const diff = async (from: number, to: number): Promise<readonly string[]> =>
+      generateMigration(readSnapshot(from), readSnapshot(to));
+
+    const d8 = (await diff(7, 8)).join("\n");
+    expect((d8.match(/CREATE TABLE "/gu) ?? []).length).toBe(15);
+    for (const [, index, , ] of PARTIAL_INDEXES.slice(0, 3)) {
+      expect(d8).toMatch(new RegExp(`CREATE UNIQUE INDEX "${index}"[^;]*WHERE[^;]*IS NOT NULL`, "su"));
+    }
+    for (const [, checkName] of PHYSICAL_CHECKS) {
+      expect(d8).toContain(checkName);
+    }
+    expect(d8).toContain('ALTER TYPE "public"."media_asset_kind" ADD VALUE');
+    expect(d8).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
+
+    const d9 = await diff(8, 9);
+    expect(d9).toHaveLength(2);
+    const d9Text = d9.join("\n");
+    expect(d9Text).toContain(`ALTER TYPE "public"."free_resource_type" ADD VALUE 'EXTERNAL_LINK'`);
+    expect(d9Text).toContain(`ALTER TABLE "support_materials" ADD COLUMN "external_url" text`);
+
+    const d10 = (await diff(9, 10)).join("\n");
+    expect(d10).toContain(`CREATE TABLE "commercial_rules"`);
+    expect(d10).toContain(`CREATE TABLE "offer_campaigns"`);
+    for (const [, index, , ] of PARTIAL_INDEXES.slice(3)) {
+      expect(d10).toMatch(new RegExp(`INDEX "${index}"[^;]*WHERE[^;]*`, "su"));
+    }
+    expect(d10).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
+
+    const d11 = await diff(10, 11);
+    expect(d11).toHaveLength(3);
+    for (const index of ["users_created_at_idx", "audit_logs_created_at_idx", "orders_created_at_idx"]) {
+      expect(d11.join("\n")).toContain(`CREATE INDEX "${index}"`);
+    }
+
+    const d12 = await diff(11, 12);
+    expect(d12.filter((stmt) => stmt.startsWith("ALTER TABLE"))).toHaveLength(4);
+    expect(d12.filter((stmt) => stmt.startsWith("CREATE INDEX"))).toHaveLength(4);
+  });
+
+  it("é no-op: drizzle-kit generate não propõe mudanças entre o último snapshot e o schema.ts", async () => {
+    const lastIdx = latestIdx();
+    const latest = readSnapshot(lastIdx);
+    const current = generateDrizzleJson({ ...schema }, latest.id);
+    await expect(generateMigration(latest, current)).resolves.toEqual([]);
+  });
+});

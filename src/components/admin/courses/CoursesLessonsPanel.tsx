@@ -110,6 +110,7 @@ export function CoursesLessonsPanel({
 
   return (
     <section className="flex flex-col gap-4">
+      <h2 className="visually-hidden">{t("sectionTitle")}</h2>
       <section className="jp-bento-card overflow-hidden">
         <AdminListToolbar
           searchValue={search}

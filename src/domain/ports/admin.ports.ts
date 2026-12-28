@@ -349,6 +349,12 @@ export interface AdminRepositoryPort {
   listContactMessages(
     query?: AdminContactMessagesQuery,
   ): Promise<AdminPagedResult<AdminContactMessageRecord>>;
+  markContactMessageRead(
+    messageId: string,
+    read: boolean,
+    adminUserId: string,
+    now: Date,
+  ): Promise<boolean>;
   grantManualEnrollment(input: {
     readonly id: string;
     readonly userId: string;

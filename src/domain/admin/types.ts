@@ -298,6 +298,8 @@ export interface AdminContactMessageRecord {
   readonly locale: SupportedLocale;
   readonly subject: string;
   readonly message: string;
+  readonly readAt: string | null;
+  readonly readByUserId: string | null;
   readonly createdAt: string;
 }
 

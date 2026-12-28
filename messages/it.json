@@ -1763,7 +1763,15 @@
     "navClients": "Clienti",
     "navAdminUsers": "Utenti admin",
     "navReports": "Report",
-    "navSubscriptions": "Abbonamenti"
+    "navSubscriptions": "Abbonamenti",
+    "contacts": {
+      "readBadge": "Letta",
+      "unreadBadge": "Non letta",
+      "markRead": "Segna come letta",
+      "markUnread": "Segna come non letta",
+      "markedRead": "Messaggio segnato come letto.",
+      "markedUnread": "Messaggio segnato come non letto."
+    }
   },
   "assessmentRunner": {
     "authRequired": "Accedi con un account gratuito per iniziare questo esercizio.",

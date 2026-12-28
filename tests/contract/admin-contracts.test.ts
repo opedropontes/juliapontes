@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createCouponContractSchema,
   importStockMediaContractSchema,
+  markContactMessageReadContractSchema,
   restoreTrashEntityContractSchema,
   updateProductStatusContractSchema,
   upsertBlogPostContractSchema,
@@ -177,5 +178,15 @@ describe("Contratos Zod `.strict()` do Estúdio Administrativo (Fase 9)", () => 
         id: "01950300-0000-7000-8000-000000000001",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("Contrato de mensagens de contato — marcar como lida (item 10 do PO)", () => {
+  it("aceita { read: boolean } e rejeita corpo vazio, tipo errado ou chaves extras", () => {
+    expect(markContactMessageReadContractSchema.safeParse({ read: true }).success).toBe(true);
+    expect(markContactMessageReadContractSchema.safeParse({ read: false }).success).toBe(true);
+    expect(markContactMessageReadContractSchema.safeParse({}).success).toBe(false);
+    expect(markContactMessageReadContractSchema.safeParse({ read: "true" }).success).toBe(false);
+    expect(markContactMessageReadContractSchema.safeParse({ read: true, extra: 1 }).success).toBe(false);
   });
 });

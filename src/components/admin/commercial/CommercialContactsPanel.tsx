@@ -1,12 +1,16 @@
 "use client";
 
-import { Mail } from "lucide-react";
+import { Check, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useState } from "react";
 import {
+  AdminActionButton,
   AdminActionLink,
   AdminListToolbar,
   AdminPagination,
   EmptyStateCard,
+  adminApiFetch,
+  useAdminToast,
 } from "@/components/admin/ui";
 import type { AdminContactMessageRecord } from "@/domain/admin/types";
 import type { SupportedLocale } from "@/domain/identity/types";
@@ -47,9 +51,30 @@ export function CommercialContactsPanel({
   locale,
 }: CommercialContactsPanelProps) {
   const t = useTranslations();
+  const { pushToast } = useAdminToast();
+  const [busyMessageId, setBusyMessageId] = useState<string | null>(null);
 
   const filteredContacts = contactsList.data.items;
   const formatShortDate = (iso: string) => formatAdminShortDate(iso, locale);
+
+  async function toggleContactRead(msg: AdminContactMessageRecord) {
+    setBusyMessageId(msg.id);
+    const nextRead = msg.readAt === null;
+    const res = await adminApiFetch(`/api/admin/contacts/${msg.id}`, {
+      method: "PATCH",
+      body: { read: nextRead },
+    });
+    setBusyMessageId(null);
+    if (!res.ok) {
+      pushToast({ tone: "error", title: t(res.messageKey ?? "errors.generic") });
+      return;
+    }
+    pushToast({
+      tone: "success",
+      title: t(nextRead ? "adminStudio.contacts.markedRead" : "adminStudio.contacts.markedUnread"),
+    });
+    contactsList.reload();
+  }
 
   return (
         <section className="jp-bento-card overflow-hidden">
@@ -83,7 +108,13 @@ export function CommercialContactsPanel({
                 aria-busy={contactsList.loading}
               >
                 {filteredContacts.map((msg) => (
-                  <li key={msg.id} className="flex flex-col gap-3 p-5 sm:p-6">
+                  <li
+                    key={msg.id}
+                    data-read={msg.readAt !== null ? "true" : "false"}
+                    className={`flex flex-col gap-3 p-5 sm:p-6 ${
+                      msg.readAt !== null ? "" : "bg-[var(--admin-alert-soft)]/25"
+                    }`}
+                  >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-0.5">
                         <p className="text-meta font-semibold uppercase tracking-[0.07em] text-[var(--color-brand-secondary)]">
@@ -96,12 +127,43 @@ export function CommercialContactsPanel({
                           {msg.email} · <span className="tabular-nums">{formatShortDate(msg.createdAt)}</span>
                         </p>
                       </div>
-                      <AdminActionLink
-                        href={`mailto:${encodeURIComponent(msg.email)}?subject=${encodeURIComponent(`Re: ${msg.subject}`)}`}
-                        icon={<Mail className="h-3.5 w-3.5" />}
-                        label={t("adminStudio.replyByEmailCta")}
-                        tooltip={`${t("adminStudio.replyByEmailCta")}: ${msg.email}`}
-                      />
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <span
+                          className={`inline-flex items-center rounded-pill px-2 py-0.5 text-meta font-semibold ${
+                            msg.readAt !== null
+                              ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
+                              : "bg-[var(--admin-alert-soft)] text-[var(--admin-alert)]"
+                          }`}
+                        >
+                          {msg.readAt !== null
+                            ? t("adminStudio.contacts.readBadge")
+                            : t("adminStudio.contacts.unreadBadge")}
+                        </span>
+                        <AdminActionButton
+                          icon={<Check className="h-3.5 w-3.5" />}
+                          label={
+                            msg.readAt !== null
+                              ? t("adminStudio.contacts.markUnread")
+                              : t("adminStudio.contacts.markRead")
+                          }
+                          tooltip={
+                            msg.readAt !== null
+                              ? t("adminStudio.contacts.markUnread")
+                              : t("adminStudio.contacts.markRead")
+                          }
+                          onClick={() => {
+                            void toggleContactRead(msg);
+                          }}
+                          disabled={busyMessageId === msg.id}
+                          ariaPressed={msg.readAt !== null}
+                        />
+                        <AdminActionLink
+                          href={`mailto:${encodeURIComponent(msg.email)}?subject=${encodeURIComponent(`Re: ${msg.subject}`)}`}
+                          icon={<Mail className="h-3.5 w-3.5" />}
+                          label={t("adminStudio.replyByEmailCta")}
+                          tooltip={`${t("adminStudio.replyByEmailCta")}: ${msg.email}`}
+                        />
+                      </div>
                     </div>
 
                     <blockquote className="max-w-[70ch] whitespace-pre-wrap border-l-2 border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/55 py-2 pl-4 pr-3 text-body leading-relaxed text-[var(--admin-text)]">

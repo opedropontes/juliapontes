@@ -211,7 +211,10 @@ export class PgAdminRepository implements AdminRepositoryPort {
         .select({ count: sql<number>`COUNT(*)::int` })
         .from(mediaAssets)
         .where(isNull(mediaAssets.deletedAt)),
-      this.db().select({ count: sql<number>`COUNT(*)::int` }).from(contactMessages),
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(contactMessages)
+        .where(isNull(contactMessages.readAt)),
       includeFinance ? this.listAuditLogs({ pageSize: 12 }).then((pageResult) => pageResult.items) : Promise.resolve([]),
     ]);
 
@@ -2601,6 +2604,8 @@ export class PgAdminRepository implements AdminRepositoryPort {
           locale: m.locale,
           subject: m.subject,
           message: m.message,
+          readAt: m.readAt ? m.readAt.toISOString() : null,
+          readByUserId: m.readByUserId,
           createdAt: m.createdAt.toISOString(),
         }),
       ),
@@ -2608,6 +2613,29 @@ export class PgAdminRepository implements AdminRepositoryPort {
       page: pagination.page,
       pageSize: pagination.pageSize,
     });
+  }
+
+  /**
+   * Marca/desmarca uma mensagem de contato como lida.
+   *
+   * @param messageId Id da mensagem.
+   * @param read `true` grava `read_at` + `read_by_user_id`; `false` limpa os dois.
+   * @param adminUserId Ator que marcou como lida.
+   * @param now Instante da marcação.
+   * @returns `true` se a mensagem existia e foi atualizada.
+   */
+  async markContactMessageRead(
+    messageId: string,
+    read: boolean,
+    adminUserId: string,
+    now: Date,
+  ): Promise<boolean> {
+    const rows = await this.db()
+      .update(contactMessages)
+      .set({ readAt: read ? now : null, readByUserId: read ? adminUserId : null })
+      .where(eq(contactMessages.id, messageId))
+      .returning({ id: contactMessages.id });
+    return rows.length > 0;
   }
 
   async grantManualEnrollment(input: {

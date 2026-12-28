@@ -92,6 +92,13 @@
       "when": 1798353317452,
       "tag": "0012_lgpd_age_gate_and_retention_purge",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798440451328,
+      "tag": "0013_contact_messages_read_at",
+      "breakpoints": true
     }
   ]
 }

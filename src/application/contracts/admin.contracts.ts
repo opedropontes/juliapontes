@@ -319,6 +319,13 @@ export const moderateCommentContractSchema = z
   })
   .strict();
 
+/** Marca ou desmarca uma mensagem de contato como lida (Fila de Atenção só conta não lidas). */
+export const markContactMessageReadContractSchema = z
+  .object({
+    read: z.boolean(),
+  })
+  .strict();
+
 export const createCouponContractSchema = z
   .object({
     code: z

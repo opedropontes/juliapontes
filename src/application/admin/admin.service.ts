@@ -1153,6 +1153,50 @@ export class AdminService {
   }
 
   /**
+   * Marca ou desmarca uma mensagem de contato como lida — a Fila de Atenção do Painel do Dia
+   * conta apenas mensagens com `read_at IS NULL`.
+   *
+   * @param actor Ator autenticado; exige `billing:manage_finance_settings` (ADMIN com 2FA).
+   * @param messageId Id da mensagem de contato.
+   * @param read `true` marca como lida; `false` desmarca.
+   * @param reqCtx Contexto da requisição (auditoria).
+   * @returns `{ updated: true }` ou `404 NOT_FOUND` se a mensagem não existir.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.markContactMessageRead(admin2fa, msgId, true);
+   * if (res.ok) logger.info("contact.read", { msgId });
+   */
+  async markContactMessageRead(
+    actor: AuthenticatedActor | null,
+    messageId: string,
+    read: boolean,
+    reqCtx?: RequestContext,
+  ): Promise<Result<{ readonly updated: true }, AppError>> {
+    const auth = assertPermission(actor, "billing:manage_finance_settings");
+    if (!auth.ok) return auth;
+
+    const updated = await this.deps.repo.markContactMessageRead(
+      messageId,
+      read,
+      auth.data.user.id,
+      this.deps.clock.now(),
+    );
+    if (!updated) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+
+    await this.logAudit(
+      auth.data,
+      read ? "CONTACT_MESSAGE_READ" : "CONTACT_MESSAGE_UNREAD",
+      "contact_message",
+      messageId,
+      { read },
+      reqCtx,
+    );
+    return ok({ updated: true });
+  }
+
+  /**
    * Lista cupons (incluindo a lixeira quando `includeDeleted`).
    *
    * @param actor Ator autenticado; exige `billing:manage_finance_settings`.

@@ -1763,7 +1763,15 @@
     "navClients": "Clientes",
     "navAdminUsers": "Usuários do admin",
     "navReports": "Relatórios",
-    "navSubscriptions": "Assinaturas"
+    "navSubscriptions": "Assinaturas",
+    "contacts": {
+      "readBadge": "Lida",
+      "unreadBadge": "Não lida",
+      "markRead": "Marcar como lida",
+      "markUnread": "Marcar como não lida",
+      "markedRead": "Mensagem marcada como lida.",
+      "markedUnread": "Mensagem marcada como não lida."
+    }
   },
   "assessmentRunner": {
     "authRequired": "Entre com uma conta gratuita para iniciar este exercício.",

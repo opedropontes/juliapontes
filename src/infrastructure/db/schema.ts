@@ -395,6 +395,9 @@ export const contactMessages = pgTable(
     subject: text("subject").notNull(),
     message: text("message").notNull(),
     ipHash: text("ip_hash").notNull(),
+    /** Quando a mensagem foi marcada como lida no Estúdio (Fila de Atenção só conta `read_at IS NULL`). */
+    readAt: timestamp("read_at", { withTimezone: true }),
+    readByUserId: uuid("read_by_user_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("contact_messages_created_idx").on(table.createdAt)],

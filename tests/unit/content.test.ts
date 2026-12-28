@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ContentService } from "@/application/content/content.service";
+import { DEFAULT_UI_THEME } from "@/domain/content/theme";
 import {
   COOKIE_CONSENT_MAX_AGE_SECONDS,
   COOKIE_CONSENT_POLICY_VERSION,
@@ -110,6 +111,7 @@ describe("Domínio de conteúdo, fallback bilíngue e consentimento ANPD/Garante
       incrementFreeResourceDownloadCount: async (id) => {
         incremented.push(id);
       },
+      getUiTheme: async () => DEFAULT_UI_THEME,
       getPublicSiteSettings: async () => ({
         whatsappEnabled: false,
         whatsappNumber: null,

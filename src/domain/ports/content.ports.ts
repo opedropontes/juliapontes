@@ -8,6 +8,7 @@ import type {
   PublicSiteSettings,
   SitemapPostEntry,
   StoredNavigationRow,
+  UiThemeConfig,
   VideoProvider,
 } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
@@ -61,6 +62,12 @@ export interface ContentRepositoryPort {
   incrementFreeResourceDownloadCount(resourceId: string): Promise<void>;
 
   getPublicSiteSettings(): Promise<PublicSiteSettings>;
+
+  /**
+   * Tema configurável do site/admin (`site_settings` key `ui_theme` — ADR-0011 §4); sem
+   * linha (ou JSON inválido) devolve `DEFAULT_UI_THEME`.
+   */
+  getUiTheme(): Promise<UiThemeConfig>;
 
   /**
    * Itens visíveis dos menus do site público (`navigation_items`), com rótulo no locale

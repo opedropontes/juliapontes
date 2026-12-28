@@ -39,11 +39,13 @@ import {
   normalizeSearchTerm,
 } from "@/domain/admin/pagination";
 import type { CouponDiscountType } from "@/domain/catalog/types";
+import { UI_THEME_SETTING_KEY } from "@/domain/content/theme";
 import type {
   ContentStatus,
   EditorialBlock,
   NavigationArea,
   PublicSiteSettings,
+  UiThemeConfig,
 } from "@/domain/content/types";
 import { computeDocumentContentHash } from "@/domain/ai-tutor/chunking";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
@@ -1489,6 +1491,15 @@ export class PgAdminRepository implements AdminRepositoryPort {
             WHERE qm.media_asset_id = ${assetId}::uuid
               AND q.is_active = true AND q.deleted_at IS NULL
           )
+        )
+        OR EXISTS (
+          SELECT 1 FROM site_settings ss
+          WHERE ss.key = 'ui_theme'
+            AND (
+              ss.value_json->'brand'->>'logoLightAssetId' = ${assetId}
+              OR ss.value_json->'brand'->>'logoDarkAssetId' = ${assetId}
+              OR ss.value_json->'brand'->>'faviconAssetId' = ${assetId}
+            )
         )
       ) AS found
     `);
@@ -3261,6 +3272,32 @@ export class PgAdminRepository implements AdminRepositoryPort {
           updatedByUserId: adminUserId,
           updatedAt: now,
         },
+      });
+  }
+
+  /** Lê o valor bruto do tema configurável (`site_settings.ui_theme`) ou `undefined` se ausente. */
+  async getUiThemeValue(): Promise<unknown> {
+    const rows = await this.db()
+      .select({ valueJson: siteSettings.valueJson })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, UI_THEME_SETTING_KEY))
+      .limit(1);
+    return rows[0]?.valueJson;
+  }
+
+  /** Grava o tema configurável (`site_settings.ui_theme`) com upsert por chave. */
+  async saveUiThemeValue(theme: UiThemeConfig, adminUserId: string, now: Date): Promise<void> {
+    await this.db()
+      .insert(siteSettings)
+      .values({
+        key: UI_THEME_SETTING_KEY,
+        valueJson: theme,
+        updatedByUserId: adminUserId,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: siteSettings.key,
+        set: { valueJson: theme, updatedByUserId: adminUserId, updatedAt: now },
       });
   }
 

@@ -60,6 +60,11 @@ export const GET = withRouteHandler(async (
     "X-Content-Type-Options": "nosniff",
     "Cross-Origin-Resource-Policy": "same-origin",
   };
+  // SVG é documento ativo (logo/favicon configurável — ADR-0011 §4): além do sanitizador no
+  // upload, a resposta trafega com CSP própria que bloqueia scripts e recursos externos.
+  if (res.data.mimeType === "image/svg+xml") {
+    baseHeaders["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'";
+  }
 
   // Suporte a HTTP Range (206 Partial Content) para seeking suave em <audio> e <video>
   const rangeHeader = request.headers.get("range");

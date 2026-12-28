@@ -12,6 +12,30 @@
   accent-color: var(--color-brand-primary);
 }
 
+/* Logo configurável (ADR-0011 §4 — /admin/aparencia): com logo claro e escuro cadastrados,
+   o tema de leitura (data-theme explícito ou preferência do sistema) decide qual aparece. */
+.jp-brand-logo-dark {
+  display: none;
+}
+
+:root[data-theme="escuro"] .jp-brand-logo-dark {
+  display: inline-block;
+}
+
+:root[data-theme="escuro"] .jp-brand-logo-light {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .jp-brand-logo-dark {
+    display: inline-block;
+  }
+
+  :root:not([data-theme]) .jp-brand-logo-light {
+    display: none;
+  }
+}
+
 body {
   background-color: var(--color-canvas);
   color: var(--color-primary);

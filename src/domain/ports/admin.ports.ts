@@ -51,6 +51,7 @@ import type {
   FreeResourceType,
   NavigationArea,
   PublicSiteSettings,
+  UiThemeConfig,
   VideoProvider,
 } from "@/domain/content/types";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
@@ -439,6 +440,10 @@ export interface AdminRepositoryPort {
   // Configurações & Auditoria
   getSiteSettings(): Promise<PublicSiteSettings>;
   saveSiteSettings(settings: PublicSiteSettings, adminUserId: string, now: Date): Promise<void>;
+
+  // Aparência configurável (site_settings key 'ui_theme' — item 4 do PO)
+  getUiThemeValue(): Promise<unknown>;
+  saveUiThemeValue(theme: UiThemeConfig, adminUserId: string, now: Date): Promise<void>;
   listAuditLogs(query?: AdminAuditLogsQuery): Promise<AdminPagedResult<AdminAuditLogRecord>>;
 
   // Chaves de mídia em integration_secrets

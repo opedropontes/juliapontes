@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { selectTranslationWithFallback } from "@/domain/content/locale-fallback";
+import { parseStoredUiTheme, UI_THEME_SETTING_KEY } from "@/domain/content/theme";
 import type {
   BlogPostDetail,
   BlogPostSummary,
@@ -11,6 +12,7 @@ import type {
   PublicSiteSettings,
   SitemapPostEntry,
   StoredNavigationRow,
+  UiThemeConfig,
 } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type {
@@ -468,6 +470,19 @@ export class PgContentRepository implements ContentRepositoryPort {
       whatsappMessageIt,
       contactEmail,
     });
+  }
+
+  /**
+   * Lê o tema configurável em `site_settings` (`key = 'ui_theme'`); ausência ou JSON
+   * inválido cai em `DEFAULT_UI_THEME` (o CSS estático de `tokens.css` segue no HTML).
+   */
+  async getUiTheme(): Promise<UiThemeConfig> {
+    const rows = await this.db()
+      .select({ valueJson: siteSettings.valueJson })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, UI_THEME_SETTING_KEY))
+      .limit(1);
+    return parseStoredUiTheme(rows[0]?.valueJson);
   }
 
   async saveContactMessage(input: {

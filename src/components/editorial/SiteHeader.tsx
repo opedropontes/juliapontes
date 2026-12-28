@@ -4,6 +4,7 @@ import type { PublicNavigationLink } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
 import { loadPublicNavigation } from "./public-navigation";
+import { loadPublicUiTheme } from "./public-theme";
 
 export interface SiteHeaderProps {
   readonly locale: SupportedLocale;
@@ -13,6 +14,25 @@ export interface SiteHeaderProps {
 
 function linkKey(link: PublicNavigationLink): string {
   return link.source === "db" ? `db-${link.id}` : `default-${link.labelKey}`;
+}
+
+/**
+ * Logo da marca configurado em `/admin/aparencia` (asset da biblioteca de mídia servido por
+ * `/api/media/<id>`); `className` alterna claro/escuro via CSS (`jp-brand-logo-*`).
+ */
+function BrandLogo({
+  assetId,
+  alt,
+  className,
+}: {
+  readonly assetId: string;
+  readonly alt: string;
+  readonly className: string;
+}) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/api/media/${assetId}`} alt={alt} className={className} />
+  );
 }
 
 /**
@@ -30,6 +50,13 @@ export async function SiteHeader({
   const tTheme = await getTranslations("theme");
   const otherLocale = locale === "pt" ? "it" : "pt";
   const navigation = await loadPublicNavigation(locale);
+  const { brand } = await loadPublicUiTheme();
+  const hasBrandLogo = brand.logoLightAssetId !== null || brand.logoDarkAssetId !== null;
+  const bothLogos = brand.logoLightAssetId !== null && brand.logoDarkAssetId !== null;
+  const brandAlt =
+    (locale === "it"
+      ? brand.logoAltIt || brand.logoAltPt
+      : brand.logoAltPt || brand.logoAltIt) || tNav("brandName");
 
   const labelOf = (link: PublicNavigationLink): string =>
     link.source === "db" ? link.label : tNav(link.labelKey);
@@ -38,10 +65,31 @@ export async function SiteHeader({
     <header className="border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-6 py-4">
         <Link href="/" className="group focus-visible:rounded-sm">
-          <p className="font-serif text-reading font-semibold leading-6 text-[var(--color-primary)] group-hover:text-[var(--color-brand-primary)]">
-            {tNav("brandName")}
-          </p>
-          <p className="text-meta text-[var(--color-secondary)]">{tNav("brandSubtitle")}</p>
+          {hasBrandLogo ? (
+            <span className="flex items-center">
+              {brand.logoLightAssetId ? (
+                <BrandLogo
+                  assetId={brand.logoLightAssetId}
+                  alt={brandAlt}
+                  className={bothLogos ? "jp-brand-logo-light h-8 w-auto" : "h-8 w-auto"}
+                />
+              ) : null}
+              {brand.logoDarkAssetId ? (
+                <BrandLogo
+                  assetId={brand.logoDarkAssetId}
+                  alt={brandAlt}
+                  className={bothLogos ? "jp-brand-logo-dark h-8 w-auto" : "h-8 w-auto"}
+                />
+              ) : null}
+            </span>
+          ) : (
+            <>
+              <p className="font-serif text-reading font-semibold leading-6 text-[var(--color-primary)] group-hover:text-[var(--color-brand-primary)]">
+                {tNav("brandName")}
+              </p>
+              <p className="text-meta text-[var(--color-secondary)]">{tNav("brandSubtitle")}</p>
+            </>
+          )}
         </Link>
 
         <nav

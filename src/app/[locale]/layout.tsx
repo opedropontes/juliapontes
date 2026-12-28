@@ -8,7 +8,9 @@ import type { ReactNode } from "react";
 import { routing } from "@/i18n/routing";
 import { pickMessages, PUBLIC_CLIENT_NAMESPACES } from "@/i18n/client-messages";
 import { CookieConsentProvider } from "@/components/privacy/CookieConsentProvider";
+import { loadPublicUiTheme } from "@/components/editorial/public-theme";
 import { ThemeInitScript } from "@/components/ui/ThemeInitScript";
+import { buildThemeCss } from "@/infrastructure/content/theme-css";
 import "../globals.css";
 
 const sourceSerif4 = Source_Serif_4({
@@ -39,6 +41,8 @@ export async function generateMetadata({
   }
 
   const t = await getTranslations({ locale, namespace: "meta" });
+  // Favicon configurável em /admin/aparencia (ADR-0011 §4): sem asset, mantém src/app/icon.svg.
+  const faviconAssetId = (await loadPublicUiTheme()).brand.faviconAssetId;
   return {
     title: t("title"),
     description: t("description"),
@@ -49,6 +53,7 @@ export async function generateMetadata({
         "x-default": "/pt",
       },
     },
+    ...(faviconAssetId ? { icons: { icon: [{ url: `/api/media/${faviconAssetId}` }] } } : {}),
   };
 }
 
@@ -73,6 +78,10 @@ export default async function LocaleLayout({
   // gerada no proxy (`src/proxy.ts`) ao único script inline do layout.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const htmlLang = locale === "it" ? "it" : "pt-BR";
+  // Tema configurável (ADR-0011 §4): CSS vars dinâmicas vencem tokens.css por especificidade
+  // (`:root:root`), valendo para site público e admin; sem tema salvo, o DEFAULT_UI_THEME
+  // reemite exatamente os valores de docs/design/tokens.css.
+  const theme = await loadPublicUiTheme();
 
   return (
     <html
@@ -82,6 +91,7 @@ export default async function LocaleLayout({
     >
       <head>
         <meta name="color-scheme" content="light dark" />
+        <style nonce={nonce}>{buildThemeCss(theme)}</style>
         <ThemeInitScript nonce={nonce} />
       </head>
       <body className="min-h-screen antialiased">

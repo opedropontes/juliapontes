@@ -92,6 +92,22 @@ export async function cleanupE2eSiteTexts(keys: readonly string[]): Promise<void
 }
 
 /**
+ * Remove o tema sintético gravado pelos E2E de `/admin/aparencia` (`site_settings.ui_theme`),
+ * devolvendo o site ao `DEFAULT_UI_THEME` (tokens.css).
+ */
+export async function cleanupE2eUiTheme(): Promise<void> {
+  const dbUrl = resolveLocalDbUrl();
+  if (!dbUrl) return;
+
+  const pool = new Pool({ connectionString: dbUrl, max: 1 });
+  try {
+    await pool.query("DELETE FROM site_settings WHERE key = 'ui_theme'");
+  } finally {
+    await pool.end();
+  }
+}
+
+/**
  * Remove itens de menu sintéticos (`navigation_items`) cujo `href` começa com o prefixo E2E.
  */
 export async function cleanupE2eNavigationItems(hrefPrefix: string): Promise<void> {

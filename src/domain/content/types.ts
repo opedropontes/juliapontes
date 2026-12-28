@@ -164,3 +164,15 @@ export interface StoredNavigationRow {
   readonly href: string;
   readonly label: string;
 }
+
+// Tema configurável (`/admin/aparencia` — ADR-0011 §4): tipos inferidos do contrato Zod
+// em `theme-schema.ts` (mesmo schema usado pelo default, pelo parser do banco e pela API).
+export type {
+  UiAdminPalette,
+  UiFontFamily,
+  UiPalette,
+  UiThemeBrand,
+  UiThemeConfig,
+  UiThemeFonts,
+  UiThemePaletteName,
+} from "./theme-schema";

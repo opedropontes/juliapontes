@@ -84,6 +84,38 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     } catch {
       // Durante builds sem banco disponível, retorna apenas as rotas institucionais
     }
+
+    // Páginas institucionais publicadas no Estúdio (ADR-0011 — item 2 do PO): slug único
+    // compartilhado entre PT e IT. As rotas legadas /sobre, /privacidade e /termos já estão
+    // em STATIC_PATHS, então só entram slugs novos/fora dessa lista.
+    try {
+      const legacySlugs = new Set(["sobre", "privacidade", "termos"]);
+      const slugs = await containerResult.data.contentService.listPublishedInstitutionalPageSlugs();
+      for (const slug of slugs) {
+        if (legacySlugs.has(slug)) continue;
+        const ptUrl = `${baseUrl}/pt/paginas/${slug}`;
+        const itUrl = `${baseUrl}/it/paginas/${slug}`;
+        const languages = { "pt-BR": ptUrl, it: itUrl };
+        entries.push(
+          {
+            url: ptUrl,
+            lastModified: now,
+            changeFrequency: "monthly",
+            priority: 0.6,
+            alternates: { languages },
+          },
+          {
+            url: itUrl,
+            lastModified: now,
+            changeFrequency: "monthly",
+            priority: 0.55,
+            alternates: { languages },
+          },
+        );
+      }
+    } catch {
+      // Mantém sitemap funcional se a leitura das páginas institucionais falhar
+    }
   }
 
   const billingResult = createCatalogBillingContainer();

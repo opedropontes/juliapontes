@@ -7,6 +7,7 @@ import {
   updateProductStatusContractSchema,
   upsertBlogPostContractSchema,
   upsertCommercialRuleContractSchema,
+  upsertInstitutionalPageContractSchema,
   upsertOfferCampaignContractSchema,
   upsertProductContractSchema,
   createAdminUserContractSchema,
@@ -223,5 +224,144 @@ describe("Contratos de usuários do admin — item 5 do PO", () => {
     expect(updateAdminUserContractSchema.safeParse({ role: "STUDENT" }).success).toBe(false);
     expect(updateAdminUserContractSchema.safeParse({ name: "A" }).success).toBe(false);
     expect(updateAdminUserContractSchema.safeParse({ unknown: 1 }).success).toBe(false);
+  });
+});
+
+describe("Contrato de páginas institucionais — item 2 do PO", () => {
+  const richDoc = {
+    type: "doc" as const,
+    content: [
+      { type: "paragraph", content: [{ type: "text", text: "Texto institucional válido." }] },
+    ],
+  };
+
+  it("aceita PT ou IT, aplica status default DRAFT e preserva richContent/SEO", () => {
+    const ptOnly = upsertInstitutionalPageContractSchema.safeParse({
+      slug: "imprensa",
+      pt: { title: "Imprensa", summary: "Materiais e contatos para jornalistas." },
+    });
+    expect(ptOnly.success).toBe(true);
+    if (ptOnly.success) {
+      expect(ptOnly.data.status).toBe("DRAFT");
+      expect(ptOnly.data.pt?.richContent ?? null).toBeNull();
+      expect(ptOnly.data.it).toBeUndefined();
+    }
+
+    const both = upsertInstitutionalPageContractSchema.safeParse({
+      id: "01950300-0000-7000-8000-000000000010",
+      slug: "imprensa",
+      status: "PUBLISHED",
+      pt: {
+        title: "Imprensa",
+        summary: "Materiais e contatos para jornalistas.",
+        richContent: richDoc,
+        seoTitle: "Imprensa — Júlia Pontes",
+        seoDescription: "Fale com a assessoria e baixe materiais de imprensa.",
+      },
+      it: {
+        title: "Stampa",
+        summary: "Materiali e contatti per i giornalisti.",
+        richContent: richDoc,
+      },
+    });
+    expect(both.success).toBe(true);
+    if (both.success) {
+      expect(both.data.status).toBe("PUBLISHED");
+      expect(both.data.pt?.richContent?.type).toBe("doc");
+      expect(both.data.it?.seoTitle ?? null).toBeNull();
+    }
+  });
+
+  it("rejeita payload sem tradução, slug com maiúscula/barra e chaves extras", () => {
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({ slug: "imprensa" }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "Imprensa",
+        pt: { title: "Imprensa", summary: "Resumo com mais de dez caracteres." },
+      }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa/brasil",
+        pt: { title: "Imprensa", summary: "Resumo com mais de dez caracteres." },
+      }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa",
+        status: "DELETED",
+        pt: { title: "Imprensa", summary: "Resumo com mais de dez caracteres." },
+      }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa",
+        pt: { title: "Imprensa", summary: "Resumo com mais de dez caracteres." },
+        extra: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa",
+        pt: { title: "Imprensa", summary: "Resumo com mais de dez caracteres.", extra: 1 },
+      }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa",
+        pt: { title: "I", summary: "Resumo com mais de dez caracteres." },
+      }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa",
+        pt: { title: "Imprensa", summary: "curto" },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("valida limites de SEO e rejeita richContent fora da allowlist do editor", () => {
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa",
+        pt: {
+          title: "Imprensa",
+          summary: "Resumo com mais de dez caracteres.",
+          seoTitle: "x".repeat(181),
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa",
+        pt: {
+          title: "Imprensa",
+          summary: "Resumo com mais de dez caracteres.",
+          seoDescription: "x".repeat(321),
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa",
+        pt: {
+          title: "Imprensa",
+          summary: "Resumo com mais de dez caracteres.",
+          richContent: { type: "doc", content: [{ type: "script", text: "alert(1)" }] },
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      upsertInstitutionalPageContractSchema.safeParse({
+        slug: "imprensa",
+        pt: {
+          title: "Imprensa",
+          summary: "Resumo com mais de dez caracteres.",
+          richContent: { type: "html", content: [] },
+        },
+      }).success,
+    ).toBe(false);
   });
 });

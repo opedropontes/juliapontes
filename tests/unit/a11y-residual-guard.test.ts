@@ -244,11 +244,11 @@ describe("A11y residual (issue #52)", () => {
   });
 
   describe("tabelas", () => {
-    it("todo <th> declara scope=\"col\" (35 células em 9 tabelas)", () => {
+    it("todo <th> declara scope=\"col\" (40 células em 10 tabelas)", () => {
       const ths = parsedFiles.flatMap((file) =>
         file.elements.filter((el) => el.tag === "th").map((el) => ({ file: file.relative, el })),
       );
-      expect(ths.length).toBe(35);
+      expect(ths.length).toBe(40);
       for (const { file, el } of ths) {
         expect(el.attrs.get("scope"), `${file}: <th> sem scope="col"`).toBe("col");
       }
@@ -260,7 +260,7 @@ describe("A11y residual (issue #52)", () => {
           .filter((el) => el.tag === "table")
           .map((el) => ({ file: file.relative, sf: file.sf, el })),
       );
-      expect(tables.length).toBe(9);
+      expect(tables.length).toBe(10);
       for (const { file, sf, el } of tables) {
         expect(el.element, `${file}: <table> deve ser um elemento JSX`).not.toBeNull();
         const hasCaption = el.element?.children.some(

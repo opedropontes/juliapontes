@@ -120,6 +120,21 @@ export interface PublicSiteSettings {
   readonly contactEmail: string;
 }
 
+/**
+ * Página institucional publicada (ADR-0011 — item 2 do PO) resolvida para um idioma
+ * (com fallback automático de tradução) e pronta para render no site público.
+ */
+export interface InstitutionalPageView {
+  readonly slug: string;
+  readonly status: ContentStatus;
+  readonly title: string;
+  readonly summary: string;
+  readonly richContent: Readonly<Record<string, unknown>> | null;
+  readonly seoTitle: string | null;
+  readonly seoDescription: string | null;
+  readonly updatedAt: Date;
+}
+
 export interface SitemapPostEntry {
   readonly postId: string;
   readonly updatedAt: Date;

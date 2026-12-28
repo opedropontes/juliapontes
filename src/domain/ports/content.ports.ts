@@ -4,6 +4,7 @@ import type {
   ContentDiscipline,
   FreeResourceItem,
   FreeResourceType,
+  InstitutionalPageView,
   PublicSiteSettings,
   SitemapPostEntry,
   VideoProvider,
@@ -32,6 +33,18 @@ export interface ContentRepositoryPort {
   ): Promise<BlogPostDetail | null>;
 
   listPublishedBlogSitemapEntries(): Promise<readonly SitemapPostEntry[]>;
+
+  /**
+   * Busca uma página institucional `PUBLISHED` e não excluída pelo slug único, aplicando
+   * fallback de tradução para o locale pedido.
+   */
+  getPublishedInstitutionalPage(
+    locale: SupportedLocale,
+    slug: string,
+  ): Promise<InstitutionalPageView | null>;
+
+  /** Lista os slugs das páginas institucionais publicadas e não excluídas (sitemap). */
+  listPublishedInstitutionalPageSlugs(): Promise<readonly string[]>;
 
   listPublishedFreeResources(input: {
     readonly locale: SupportedLocale;

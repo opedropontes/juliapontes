@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { InstitutionalPageArticle } from "@/components/editorial/InstitutionalPageArticle";
+import { buildInstitutionalPageMetadata } from "@/components/editorial/institutional-page-meta";
 import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
@@ -16,6 +18,19 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const resolvedLocale = locale === "it" ? "it" : "pt";
+
+  // Página editada no Estúdio (ADR-0011) tem prioridade sobre o JSX legado.
+  const container = createContentContainer();
+  if (container.ok) {
+    const page = await container.data.contentService.getPublishedInstitutionalPage(
+      resolvedLocale,
+      "sobre",
+    );
+    if (page) {
+      return buildInstitutionalPageMetadata(page, { pt: "/pt/sobre", it: "/it/sobre" });
+    }
+  }
+
   const t = await getTranslations({ locale: resolvedLocale, namespace: "about" });
 
   return {
@@ -40,18 +55,27 @@ export default async function AboutPage({
   const resolvedLocale = locale === "it" ? "it" : "pt";
   setRequestLocale(resolvedLocale);
 
-  const t = await getTranslations("about");
-  const tExt = await getTranslations("homeExtended");
-
   let settings: PublicSiteSettings | null = null;
   const container = createContentContainer();
   if (container.ok) {
+    const page = await container.data.contentService.getPublishedInstitutionalPage(
+      resolvedLocale,
+      "sobre",
+    );
+    if (page) {
+      return (
+        <InstitutionalPageArticle locale={resolvedLocale} page={page} currentPath="/sobre" />
+      );
+    }
     try {
       settings = await container.data.contentService.getPublicSettings();
     } catch {
       // fallback gracioso
     }
   }
+
+  const t = await getTranslations("about");
+  const tExt = await getTranslations("homeExtended");
 
   const timeline = [
     { period: t("t1Period"), title: t("t1Title"), desc: t("t1Desc") },

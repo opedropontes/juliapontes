@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { InstitutionalPageArticle } from "@/components/editorial/InstitutionalPageArticle";
+import { buildInstitutionalPageMetadata } from "@/components/editorial/institutional-page-meta";
 import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
+import { createContentContainer } from "@/infrastructure/bootstrap/content.container";
 
 export async function generateMetadata({
   params,
@@ -10,6 +13,19 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { locale } = await params;
   const resolvedLocale = locale === "it" ? "it" : "pt";
+
+  // Página editada no Estúdio (ADR-0011) tem prioridade sobre o JSX legado.
+  const container = createContentContainer();
+  if (container.ok) {
+    const page = await container.data.contentService.getPublishedInstitutionalPage(
+      resolvedLocale,
+      "termos",
+    );
+    if (page) {
+      return buildInstitutionalPageMetadata(page, { pt: "/pt/termos", it: "/it/termos" });
+    }
+  }
+
   const t = await getTranslations({ locale: resolvedLocale, namespace: "legal" });
 
   return {
@@ -33,6 +49,20 @@ export default async function TermsOfUsePage({
   const { locale } = await params;
   const resolvedLocale = locale === "it" ? "it" : "pt";
   setRequestLocale(resolvedLocale);
+
+  const container = createContentContainer();
+  if (container.ok) {
+    const page = await container.data.contentService.getPublishedInstitutionalPage(
+      resolvedLocale,
+      "termos",
+    );
+    if (page) {
+      return (
+        <InstitutionalPageArticle locale={resolvedLocale} page={page} currentPath="/termos" />
+      );
+    }
+  }
+
   const t = await getTranslations("legal");
 
   return (

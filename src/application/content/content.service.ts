@@ -10,6 +10,7 @@ import type {
   ContentDiscipline,
   FreeResourceItem,
   FreeResourceType,
+  InstitutionalPageView,
   PublicSiteSettings,
   SitemapPostEntry,
 } from "@/domain/content/types";
@@ -70,6 +71,41 @@ export class ContentService {
 
   async listSitemapPosts(): Promise<readonly SitemapPostEntry[]> {
     return this.deps.repo.listPublishedBlogSitemapEntries();
+  }
+
+  /**
+   * Carrega uma página institucional publicada pelo slug (404 quando ausente, rascunho,
+   * arquivada ou excluída). Slug vazio ou acima de 100 caracteres nem consulta o banco.
+   *
+   * @param locale Idioma pedido (`pt`/`it`); tradução ausente cai no fallback automático.
+   * @param slug Slug único da página (ex.: `imprensa`, `sobre`).
+   * @returns A página resolvida ou `null` quando não existe página publicada com o slug.
+   * @throws Propaga erro de infraestrutura do repositório (tratado pela rota como 500).
+   * @example
+   * const page = await contentService.getPublishedInstitutionalPage("pt", "imprensa");
+   * if (!page) notFound();
+   */
+  async getPublishedInstitutionalPage(
+    locale: SupportedLocale,
+    slug: string,
+  ): Promise<InstitutionalPageView | null> {
+    const clean = slug.trim();
+    if (!clean || clean.length > 100) {
+      return null;
+    }
+    return this.deps.repo.getPublishedInstitutionalPage(locale, clean);
+  }
+
+  /**
+   * Lista os slugs das páginas institucionais publicadas e não excluídas (entrada no sitemap).
+   *
+   * @returns Slugs em ordem alfabética.
+   * @throws Propaga erro de infraestrutura do repositório.
+   * @example
+   * const slugs = await contentService.listPublishedInstitutionalPageSlugs(); // ["imprensa"]
+   */
+  async listPublishedInstitutionalPageSlugs(): Promise<readonly string[]> {
+    return this.deps.repo.listPublishedInstitutionalPageSlugs();
   }
 
   async listFreeResources(input: {

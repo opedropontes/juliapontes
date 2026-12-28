@@ -55,3 +55,22 @@ export async function cleanupE2eContactMessage(email: string): Promise<void> {
     await pool.end();
   }
 }
+
+/**
+ * Remove a página institucional sintética criada pelo E2E (slug exato ou variante de soft
+ * delete `--del-*`), preservando o restante do conteúdo do banco local.
+ */
+export async function cleanupE2eInstitutionalPage(slug: string): Promise<void> {
+  const dbUrl = resolveLocalDbUrl();
+  if (!dbUrl) return;
+
+  const pool = new Pool({ connectionString: dbUrl, max: 1 });
+  try {
+    await pool.query(
+      "DELETE FROM institutional_pages WHERE slug = $1 OR slug LIKE $2 OR slug LIKE $3",
+      [slug, `${slug}--del-%`, `${slug}-restaurado-%`],
+    );
+  } finally {
+    await pool.end();
+  }
+}

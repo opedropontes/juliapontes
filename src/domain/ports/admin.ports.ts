@@ -10,6 +10,8 @@ import type {
   AdminCouponRecord,
   AdminDashboardSnapshot,
   AdminFreeResourceRecord,
+  AdminInstitutionalPageRecord,
+  AdminInstitutionalPagesQuery,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
   AdminOrdersQuery,
@@ -130,6 +132,27 @@ export interface UpsertBlogPostRepoInput {
   readonly now: Date;
 }
 
+export interface UpsertInstitutionalPageRepoInput {
+  readonly id: string;
+  readonly slug: string;
+  readonly status: ContentStatus;
+  readonly pt?: {
+    readonly title: string;
+    readonly summary: string;
+    readonly richContent?: Readonly<Record<string, unknown>> | null;
+    readonly seoTitle: string | null;
+    readonly seoDescription: string | null;
+  };
+  readonly it?: {
+    readonly title: string;
+    readonly summary: string;
+    readonly richContent?: Readonly<Record<string, unknown>> | null;
+    readonly seoTitle: string | null;
+    readonly seoDescription: string | null;
+  };
+  readonly now: Date;
+}
+
 export interface UpsertFreeResourceRepoInput {
   readonly id: string;
   readonly discipline: ContentDiscipline;
@@ -209,6 +232,16 @@ export interface AdminRepositoryPort {
   upsertBlogPost(input: UpsertBlogPostRepoInput): Promise<Result<AdminBlogPostRecord, AppError>>;
   deleteBlogPost(postId: string, now?: Date): Promise<boolean>;
   restoreBlogPost(postId: string, now: Date): Promise<boolean>;
+
+  // Páginas institucionais (ADR-0011 — item 2 do PO)
+  listInstitutionalPages(
+    query?: AdminInstitutionalPagesQuery,
+  ): Promise<AdminPagedResult<AdminInstitutionalPageRecord>>;
+  upsertInstitutionalPage(
+    input: UpsertInstitutionalPageRepoInput,
+  ): Promise<Result<AdminInstitutionalPageRecord, AppError>>;
+  deleteInstitutionalPage(pageId: string, now?: Date): Promise<boolean>;
+  restoreInstitutionalPage(pageId: string, now: Date): Promise<boolean>;
 
   // Área gratuita
   listFreeResources(includeDeleted?: boolean): Promise<readonly AdminFreeResourceRecord[]>;

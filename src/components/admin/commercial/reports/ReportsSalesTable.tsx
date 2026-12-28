@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import type { AdminReportSalesProductRow } from "@/domain/admin/report-types";
 import { formatBrlCents } from "@/domain/billing/pricing";
 import type { SupportedLocale } from "@/domain/identity/types";
-import { formatReportDeltaView } from "./report-ui";
+import { formatReportDeltaView, formatReportMetricValue } from "./report-ui";
 
 export interface ReportsSalesTableProps {
   readonly locale: SupportedLocale;
@@ -89,7 +89,7 @@ export function ReportsSalesTable({ locale, products, exportUrl }: ReportsSalesT
                       {product.ordersCount}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
-                      {product.sharePct.toFixed(1)}%
+                      {formatReportMetricValue(product.sharePct, "percent", locale)}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
                       {formatBrlCents(product.previousRevenueCents, locale)}

@@ -7,7 +7,7 @@ import type { AbcClass } from "@/domain/admin/abc-curve";
 import type { AdminReportAbc, ReportAbcDimension } from "@/domain/admin/report-types";
 import { formatBrlCents } from "@/domain/billing/pricing";
 import type { SupportedLocale } from "@/domain/identity/types";
-import { formatReportDateRange, formatReportDeltaView } from "./report-ui";
+import { formatReportDateRange, formatReportDeltaView, formatReportMetricValue } from "./report-ui";
 
 export interface ReportsAbcTableProps {
   readonly locale: SupportedLocale;
@@ -89,7 +89,7 @@ export function ReportsAbcTable({
               <span className="text-[var(--admin-text-muted)]">
                 {t("adminStudio.reports.abcSummary", {
                   count: summary.entitiesCount,
-                  share: `${summary.sharePct.toFixed(1)}%`,
+                  share: formatReportMetricValue(summary.sharePct, "percent", locale),
                 })}
               </span>
             </li>
@@ -144,10 +144,10 @@ export function ReportsAbcTable({
                       {item.ordersCount}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
-                      {item.sharePct.toFixed(1)}%
+                      {formatReportMetricValue(item.sharePct, "percent", locale)}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
-                      {item.cumulativePct.toFixed(1)}%
+                      {formatReportMetricValue(item.cumulativePct, "percent", locale)}
                     </td>
                     <td className="px-4 py-3">
                       <span

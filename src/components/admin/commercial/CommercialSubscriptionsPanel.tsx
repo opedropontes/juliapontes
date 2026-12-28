@@ -72,7 +72,7 @@ export function CommercialSubscriptionsPanel({
   }
 
   return (
-    <section className="jp-bento-card overflow-hidden" aria-label={t("adminStudio.navSubscriptions")}>
+    <div className="jp-bento-card overflow-hidden">
       <AdminListToolbar
         searchValue={search}
         onSearchChange={(value) => {
@@ -199,6 +199,6 @@ export function CommercialSubscriptionsPanel({
           />
         </>
       )}
-    </section>
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import type { AdminReportSubscriptions } from "@/domain/admin/report-types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { ReportsKpiCards, type ReportKpiCard } from "./ReportsKpiCards";
+import { formatReportMetricValue } from "./report-ui";
 
 export interface ReportsSubscriptionsSummaryProps {
   readonly locale: SupportedLocale;
@@ -114,7 +115,7 @@ export function ReportsSubscriptionsSummary({
         </a>
       </div>
       <ReportsKpiCards locale={locale} cards={cards} />
-      <section className="jp-bento-card overflow-hidden" aria-label={t("adminStudio.reports.cohortsTitle")}>
+      <div className="jp-bento-card overflow-hidden">
         <h3 className="border-b border-[var(--admin-border)] px-4 py-3 text-meta font-semibold text-[var(--admin-text)] sm:px-5">
           {t("adminStudio.reports.cohortsTitle")}
         </h3>
@@ -146,7 +147,7 @@ export function ReportsSubscriptionsSummary({
                     <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">{cohort.total}</td>
                     <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">{cohort.active}</td>
                     <td className="px-4 py-3 text-right tabular-nums text-[var(--color-primary)]">
-                      {cohort.retentionPct.toFixed(1)}%
+                      {formatReportMetricValue(cohort.retentionPct, "percent", locale)}
                     </td>
                   </tr>
                 ))}
@@ -154,7 +155,7 @@ export function ReportsSubscriptionsSummary({
             </table>
           </div>
         )}
-      </section>
+      </div>
     </section>
   );
 }

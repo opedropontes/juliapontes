@@ -2208,6 +2208,24 @@
       "errors": {
         "inUse": "Questa lezione ha già progressi degli studenti e non può essere eliminata. Scollegala dai moduli invece di eliminarla."
       }
+    },
+    "reports": {
+      "period": {
+        "currentMonth": "Mese corrente",
+        "previousMonth": "Mese precedente",
+        "twoMonthsAgo": "Due mesi fa",
+        "last90Days": "Ultimi 90 giorni",
+        "previous90Days": "90 giorni precedenti",
+        "quarter": "Trimestre selezionato",
+        "previousYearQuarter": "Stesso trimestre dell'anno precedente",
+        "month": "Mese selezionato",
+        "previousYearMonth": "Stesso mese dell'anno precedente",
+        "custom": "Periodo personalizzato",
+        "previousPeriod": "Periodo precedente di pari durata"
+      },
+      "errors": {
+        "invalidRange": "La data finale deve essere successiva alla data iniziale."
+      }
     }
   },
   "assessmentRunner": {

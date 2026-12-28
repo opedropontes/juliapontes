@@ -533,7 +533,7 @@ export class AdminReportsService {
    * @throws Nunca lança — RBAC/2FA retornam `err`; erros de banco propagam para o wrapper 500.
    * @example
    * const res = await reportsService.getOverview(admin2fa, { period: { preset: "current_month" } });
-   * if (res.ok) console.info(res.data.metrics.grossRevenueCents);
+   * const grossRevenueCents = res.ok ? res.data.metrics.grossRevenueCents.value : 0;
    */
   async getOverview(
     actor: AuthenticatedActor | null,

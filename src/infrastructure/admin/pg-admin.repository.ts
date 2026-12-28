@@ -33,6 +33,8 @@ import type {
   AdminStudentRecord,
   AdminStudentsQuery,
   AdminSubmissionQueueItem,
+  AdminSubscriptionRecord,
+  AdminSubscriptionsQuery,
   AdminTeamMemberRecord,
   AdminTeamQuery,
   CommentModerationStatus,
@@ -116,6 +118,7 @@ import {
   sessions,
   siteSettings,
   siteTexts,
+  subscriptions,
   users,
 } from "@/infrastructure/db/schema";
 
@@ -3920,6 +3923,123 @@ export class PgAdminRepository implements AdminRepositoryPort {
 
     return Object.freeze({
       items,
+      total,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    });
+  }
+
+  /**
+   * Lista assinaturas recorrentes paginadas no servidor (T11.2 — ADR-0015): busca `ILIKE`
+   * (curingas escapados) em nome/e-mail do assinante ou título PT/IT do produto, filtro por
+   * status, ordenação `created_at DESC, id DESC` e títulos carregados em lote (sem 1+N).
+   *
+   * @param query Busca, status e paginação (`page`/`pageSize`).
+   * @returns Página de assinaturas com dados do assinante e do plano.
+   * @throws Propaga erro do PostgreSQL.
+   * @example
+   * const page = await repo.listSubscriptions({ status: "ACTIVE", search: "maria", page: 1, pageSize: 20 });
+   */
+  async listSubscriptions(
+    query: AdminSubscriptionsQuery = {},
+  ): Promise<AdminPagedResult<AdminSubscriptionRecord>> {
+    const pagination = normalizeAdminPagination(query);
+    const search = normalizeSearchTerm(query.search);
+    const conditions: SQL[] = [];
+    if (query.status) conditions.push(eq(subscriptions.status, query.status));
+    if (search) {
+      const pattern = buildContainsPattern(search);
+      const searchCondition = or(
+        ilike(users.name, pattern),
+        ilike(users.email, pattern),
+        exists(
+          this.db()
+            .select({ found: sql`1` })
+            .from(productTranslations)
+            .where(
+              and(
+                eq(productTranslations.productId, subscriptions.productId),
+                ilike(productTranslations.title, pattern),
+              ),
+            ),
+        ),
+      );
+      if (searchCondition) conditions.push(searchCondition);
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countRows, rows] = await Promise.all([
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(subscriptions)
+        .innerJoin(users, eq(users.id, subscriptions.userId))
+        .where(where),
+      this.db()
+        .select({
+          subscription: subscriptions,
+          userName: users.name,
+          userEmail: users.email,
+          priceCents: products.priceCents,
+          billingInterval: products.billingInterval,
+        })
+        .from(subscriptions)
+        .innerJoin(users, eq(users.id, subscriptions.userId))
+        .innerJoin(products, eq(products.id, subscriptions.productId))
+        .where(where)
+        .orderBy(desc(subscriptions.createdAt), desc(subscriptions.id))
+        .limit(pagination.pageSize)
+        .offset(pagination.offset),
+    ]);
+
+    const total = Number(countRows[0]?.count ?? 0);
+    if (rows.length === 0) {
+      return Object.freeze({
+        items: [] as readonly AdminSubscriptionRecord[],
+        total,
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+      });
+    }
+
+    const productIds = Array.from(new Set(rows.map((row) => row.subscription.productId)));
+    const translationRows = await this.db()
+      .select({
+        productId: productTranslations.productId,
+        locale: productTranslations.locale,
+        title: productTranslations.title,
+      })
+      .from(productTranslations)
+      .where(inArray(productTranslations.productId, productIds));
+    const titles = new Map<string, string>(
+      translationRows.map((tr) => [`${tr.productId}:${tr.locale}`, tr.title] as const),
+    );
+
+    const items = rows.map((row) =>
+      Object.freeze({
+        id: row.subscription.id,
+        userId: row.subscription.userId,
+        userName: row.userName,
+        userEmail: row.userEmail,
+        productId: row.subscription.productId,
+        productTitlePt: titles.get(`${row.subscription.productId}:pt`) ?? null,
+        productTitleIt: titles.get(`${row.subscription.productId}:it`) ?? null,
+        status: row.subscription.status,
+        priceCents: Number(row.priceCents),
+        billingInterval: row.billingInterval,
+        currentPeriodStart: row.subscription.currentPeriodStart
+          ? row.subscription.currentPeriodStart.toISOString()
+          : null,
+        currentPeriodEnd: row.subscription.currentPeriodEnd
+          ? row.subscription.currentPeriodEnd.toISOString()
+          : null,
+        cancelAtPeriodEnd: row.subscription.cancelAtPeriodEnd,
+        createdAt: row.subscription.createdAt.toISOString(),
+        updatedAt: row.subscription.updatedAt.toISOString(),
+      }),
+    );
+
+    return Object.freeze({
+      items: Object.freeze(items),
       total,
       page: pagination.page,
       pageSize: pagination.pageSize,

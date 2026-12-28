@@ -6,6 +6,7 @@ import type {
   PaymentMethod,
   ProductDiscipline,
   ProductType,
+  SubscriptionStatus,
 } from "@/domain/catalog/types";
 import type { CefrLevel } from "@/domain/taxonomy/types";
 import type {
@@ -576,4 +577,32 @@ export interface AdminNavigationItemRecord {
 
 export interface AdminNavigationQuery {
   readonly area?: NavigationArea;
+}
+
+/**
+ * Assinatura recorrente exibida no admin (T11.2 — ADR-0015): dados do assinante, produto
+ * (títulos PT/IT), status, preço/intervalo do plano, período corrente e cancelamento agendado.
+ */
+export interface AdminSubscriptionRecord {
+  readonly id: string;
+  readonly userId: string;
+  readonly userName: string;
+  readonly userEmail: string;
+  readonly productId: string;
+  readonly productTitlePt: string | null;
+  readonly productTitleIt: string | null;
+  readonly status: SubscriptionStatus;
+  readonly priceCents: number;
+  readonly billingInterval: BillingInterval;
+  readonly currentPeriodStart: string | null;
+  readonly currentPeriodEnd: string | null;
+  readonly cancelAtPeriodEnd: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** Filtros da listagem administrativa de assinaturas (`GET /api/admin/subscriptions`). */
+export interface AdminSubscriptionsQuery extends AdminPaginationQuery {
+  readonly search?: string;
+  readonly status?: SubscriptionStatus;
 }

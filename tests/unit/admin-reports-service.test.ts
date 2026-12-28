@@ -119,8 +119,6 @@ function query(
   return { period, ...(granularity ? { granularity } : {}) };
 }
 
-const iso = (value: Date): string => value.toISOString();
-
 describe("AdminReportsService — relatórios comerciais (ADR-0015)", () => {
   it("exige reports:view_commercial (401/403/TWO_FACTOR_REQUIRED) em todos os métodos", async () => {
     const repo = makeRepo();

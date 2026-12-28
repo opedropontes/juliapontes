@@ -2208,6 +2208,24 @@
       "errors": {
         "inUse": "Esta aula já tem progresso de alunos e não pode ser excluída. Desvincule-a dos módulos em vez de excluir."
       }
+    },
+    "reports": {
+      "period": {
+        "currentMonth": "Mês atual",
+        "previousMonth": "Mês anterior",
+        "twoMonthsAgo": "Mês retrasado",
+        "last90Days": "Últimos 90 dias",
+        "previous90Days": "90 dias anteriores",
+        "quarter": "Trimestre selecionado",
+        "previousYearQuarter": "Mesmo trimestre do ano anterior",
+        "month": "Mês selecionado",
+        "previousYearMonth": "Mesmo mês do ano anterior",
+        "custom": "Período personalizado",
+        "previousPeriod": "Período anterior de mesma duração"
+      },
+      "errors": {
+        "invalidRange": "A data final deve ser posterior à data inicial."
+      }
     }
   },
   "assessmentRunner": {

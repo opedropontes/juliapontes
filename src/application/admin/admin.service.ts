@@ -1,5 +1,6 @@
 import type {
   CreateAdminUserDto,
+  CreateClientInput,
   CreateCouponInput,
   CreateModuleInput,
   ImportStockMediaInput,
@@ -21,10 +22,14 @@ import type {
 } from "@/application/contracts/admin.contracts";
 import type { RequestContext } from "@/application/identity/identity.service";
 import { maskApiKey } from "@/domain/ai-tutor/types";
+import { isValidCpfOrCnpj, stripDocumentDigits } from "@/domain/billing/cpf-cnpj";
 import type {
   AdminAuditLogRecord,
   AdminAuditLogsQuery,
   AdminBlogPostRecord,
+  AdminClientDetailRecord,
+  AdminClientRecord,
+  AdminClientsQuery,
   AdminCohortSummary,
   AdminCommentModerationItem,
   AdminCommercialRuleRecord,
@@ -2343,24 +2348,13 @@ export class AdminService {
       now,
     });
 
-    const rawToken = this.deps.cipher.generateOpaqueToken(32);
-    await this.deps.repo.createPasswordResetToken({
-      id: generateUuidV7(now.getTime()),
+    await this.sendInviteWithPasswordReset({
       userId: created.id,
-      tokenHash: this.deps.cipher.sha256Hex(rawToken),
-      expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+      name: created.name,
+      email,
+      locale: input.locale,
       now,
     });
-
-    if (this.deps.emailProvider && this.deps.appUrl) {
-      const resetUrl = `${this.deps.appUrl.replace(/\/+$/u, "")}/${input.locale}/redefinir-senha?token=${encodeURIComponent(rawToken)}`;
-      await this.deps.emailProvider.sendPasswordResetEmail({
-        toEmail: email,
-        recipientName: created.name,
-        resetUrl,
-        locale: input.locale,
-      });
-    }
 
     await this.logAudit(
       auth.data,
@@ -2371,6 +2365,42 @@ export class AdminService {
       ctx,
     );
     return ok(created);
+  }
+
+  /**
+   * Cria token de redefinição (24h) e envia o e-mail de convite para o usuário definir a senha.
+   * Helper compartilhado entre convite de usuário interno (item 5) e criação manual de cliente (item 6).
+   *
+   * @param input Usuário recém-criado (id, nome, e-mail) + locale do convite + instante atual.
+   * @throws Propaga falha do provedor de e-mail (o chamador decide o tratamento).
+   * @example
+   * await this.sendInviteWithPasswordReset({ userId, name: "Maria", email: "m@x.test", locale: "pt", now });
+   */
+  private async sendInviteWithPasswordReset(input: {
+    readonly userId: string;
+    readonly name: string;
+    readonly email: string;
+    readonly locale: SupportedLocale;
+    readonly now: Date;
+  }): Promise<void> {
+    const rawToken = this.deps.cipher.generateOpaqueToken(32);
+    await this.deps.repo.createPasswordResetToken({
+      id: generateUuidV7(input.now.getTime()),
+      userId: input.userId,
+      tokenHash: this.deps.cipher.sha256Hex(rawToken),
+      expiresAt: new Date(input.now.getTime() + 24 * 60 * 60 * 1000),
+      now: input.now,
+    });
+
+    if (this.deps.emailProvider && this.deps.appUrl) {
+      const resetUrl = `${this.deps.appUrl.replace(/\/+$/u, "")}/${input.locale}/redefinir-senha?token=${encodeURIComponent(rawToken)}`;
+      await this.deps.emailProvider.sendPasswordResetEmail({
+        toEmail: input.email,
+        recipientName: input.name,
+        resetUrl,
+        locale: input.locale,
+      });
+    }
   }
 
   /**
@@ -2442,5 +2472,116 @@ export class AdminService {
       ctx,
     );
     return ok(updated);
+  }
+
+  /** Item 6 do PO — menu Clientes (alunos e gratuitos, `/admin/clientes`). */
+
+  /**
+   * Lista clientes (usuários `STUDENT` não anonimizados) com busca e filtro no servidor.
+   * `type = STUDENT` lista quem tem ao menos um entitlement ativo; `FREE`, quem não tem.
+   *
+   * @param actor Ator autenticado; exige `clients:manage` (ADMIN com 2FA).
+   * @param query Busca textual (`search`), filtro (`type`) e paginação (`page`, `pageSize`).
+   * @returns Página de clientes com `kind` derivado e `total`.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.listClients(admin2fa, { type: "FREE", search: "maria", page: 1, pageSize: 20 });
+   */
+  async listClients(
+    actor: AuthenticatedActor | null,
+    query: AdminClientsQuery = {},
+  ): Promise<Result<AdminPagedResult<AdminClientRecord>, AppError>> {
+    const auth = assertPermission(actor, "clients:manage");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listClients(query));
+  }
+
+  /**
+   * Detalhe do cliente com entitlements (produto/turma/origem/status) e pedidos resumidos.
+   *
+   * @param actor Ator autenticado; exige `clients:manage` (ADMIN com 2FA).
+   * @param userId Id do cliente (UUID).
+   * @param locale Locale dos títulos de produto retornados.
+   * @returns Detalhe do cliente.
+   * @throws Nunca lança — id inválido/inexistente retorna `err` 404 `adminStudio.clients.errors.notFound`.
+   * @example
+   * const res = await adminService.getClientDetail(admin2fa, userId, "pt");
+   */
+  async getClientDetail(
+    actor: AuthenticatedActor | null,
+    userId: string,
+    locale: SupportedLocale,
+  ): Promise<Result<AdminClientDetailRecord, AppError>> {
+    const auth = assertPermission(actor, "clients:manage");
+    if (!auth.ok) return auth;
+    if (!isValidUuid(userId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.clients.errors.notFound"));
+    }
+    const detail = await this.deps.repo.getClientDetail(userId, locale);
+    if (!detail) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.clients.errors.notFound"));
+    }
+    return ok(detail);
+  }
+
+  /**
+   * Cria um cliente manualmente (role `STUDENT`, sem senha): CPF obrigatório e cifrado em
+   * `users.cpf_cnpj_encrypted`, convite por e-mail (token de redefinição de 24h).
+   *
+   * @param actor Ator autenticado; exige `clients:manage` (ADMIN com 2FA).
+   * @param input Nome, e-mail, CPF, telefone opcional e locale do convite.
+   * @param ctx Contexto da requisição para auditoria (IP hash).
+   * @returns Registro do cliente criado (`kind = FREE`).
+   * @throws Nunca lança — CPF inválido → 400 `auth.errors.cpfInvalid`; e-mail em uso → 409.
+   * @example
+   * await adminService.createClient(admin2fa, { name: "Maria", email: "maria@x.test", cpf: "529.982.247-25", locale: "pt" }, ctx);
+   */
+  async createClient(
+    actor: AuthenticatedActor | null,
+    input: CreateClientInput,
+    ctx: RequestContext,
+  ): Promise<Result<AdminClientRecord, AppError>> {
+    const auth = assertPermission(actor, "clients:manage");
+    if (!auth.ok) return auth;
+
+    const cleanCpf = stripDocumentDigits(input.cpf);
+    if (!isValidCpfOrCnpj(cleanCpf)) {
+      return err(createAppError("VALIDATION_ERROR", 400, "auth.errors.cpfInvalid"));
+    }
+
+    const now = this.deps.clock.now();
+    const email = input.email.trim().toLowerCase();
+    const existing = await this.deps.repo.findUserIdByEmail(email);
+    if (existing) {
+      return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.clients.errors.emailTaken"));
+    }
+
+    const created = await this.deps.repo.insertClient({
+      id: generateUuidV7(now.getTime()),
+      name: input.name.trim(),
+      email,
+      phone: input.phone?.trim() || null,
+      cpfCnpjEncrypted: this.deps.cipher.encrypt(cleanCpf),
+      preferredLocale: input.locale,
+      now,
+    });
+
+    await this.sendInviteWithPasswordReset({
+      userId: created.id,
+      name: created.name,
+      email,
+      locale: input.locale,
+      now,
+    });
+
+    await this.logAudit(
+      auth.data,
+      "CLIENT_CREATED",
+      "user",
+      created.id,
+      { locale: input.locale },
+      ctx,
+    );
+    return ok(created);
   }
 }

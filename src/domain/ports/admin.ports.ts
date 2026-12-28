@@ -2,6 +2,9 @@ import type {
   AdminAuditLogRecord,
   AdminAuditLogsQuery,
   AdminBlogPostRecord,
+  AdminClientDetailRecord,
+  AdminClientRecord,
+  AdminClientsQuery,
   AdminCohortSummary,
   AdminCommentModerationItem,
   AdminCommercialRuleRecord,
@@ -494,6 +497,19 @@ export interface AdminRepositoryPort {
     readonly now: Date;
   }): Promise<void>;
   revokeAllSessionsForUser(userId: string, revokedAt: Date): Promise<void>;
+
+  // Clientes — alunos e gratuitos (item 6 do PO)
+  listClients(query?: AdminClientsQuery): Promise<AdminPagedResult<AdminClientRecord>>;
+  getClientDetail(userId: string, locale: SupportedLocale): Promise<AdminClientDetailRecord | null>;
+  insertClient(input: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly phone: string | null;
+    readonly cpfCnpjEncrypted: string;
+    readonly preferredLocale: SupportedLocale;
+    readonly now: Date;
+  }): Promise<AdminClientRecord>;
 
   readonly mediaProviderListPlaceholder?: readonly MediaProviderKeyStatus[];
 }

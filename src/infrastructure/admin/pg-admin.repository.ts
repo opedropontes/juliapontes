@@ -3,6 +3,11 @@ import type {
   AdminAuditLogRecord,
   AdminAuditLogsQuery,
   AdminBlogPostRecord,
+  AdminClientDetailRecord,
+  AdminClientEntitlementRecord,
+  AdminClientOrderSummary,
+  AdminClientRecord,
+  AdminClientsQuery,
   AdminCohortSummary,
   AdminCommentModerationItem,
   AdminCommercialRuleRecord,
@@ -118,6 +123,24 @@ const DEFAULT_SETTINGS: PublicSiteSettings = {
     "Ciao, professoressa Júlia! Vorrei sapere di più sulle lezioni di Italiano e Portoghese.",
   contactEmail: "contato@juliapontes.com.br",
 };
+
+function mapAdminClient(
+  row: typeof users.$inferSelect,
+  activeEntitlementsCount: number,
+  creditBalance: number,
+): AdminClientRecord {
+  return Object.freeze({
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    preferredLocale: row.preferredLocale === "it" ? "it" : "pt",
+    kind: activeEntitlementsCount > 0 ? "STUDENT" : "FREE",
+    activeEntitlementsCount,
+    creditBalance,
+    createdAt: row.createdAt.toISOString(),
+  });
+}
 
 function mapAdminTeamMember(row: typeof users.$inferSelect): AdminTeamMemberRecord {
   return Object.freeze({
@@ -3568,5 +3591,238 @@ export class PgAdminRepository implements AdminRepositoryPort {
       .update(sessions)
       .set({ revokedAt })
       .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+  }
+
+  // Clientes — alunos e gratuitos (item 6 do PO)
+
+  /**
+   * Lista clientes (`STUDENT` não anonimizados) paginados no SQL. `kind` é derivado por
+   * `EXISTS` de entitlement ativo (`STUDENT`) ou ausência dele (`FREE`); contagem de acessos
+   * ativos e saldo de créditos vêm de agregações apenas da página retornada (sem 1+N).
+   *
+   * @param query Busca `ILIKE` (nome/e-mail/telefone), filtro `type` e paginação.
+   * @returns Página determinística (`created_at DESC, id DESC`) com `total`.
+   * @throws Propaga erro do PostgreSQL.
+   * @example
+   * await repo.listClients({ search: "maria", type: "FREE", page: 1, pageSize: 20 });
+   */
+  async listClients(query: AdminClientsQuery = {}): Promise<AdminPagedResult<AdminClientRecord>> {
+    const pagination = normalizeAdminPagination(query);
+    const search = normalizeSearchTerm(query.search);
+    const pattern = search ? buildContainsPattern(search) : null;
+    const activeEntitlementExists = sql`EXISTS (SELECT 1 FROM ${entitlements} e WHERE e.user_id = ${users.id} AND e.status = 'ACTIVE')`;
+    const type = query.type ?? "ALL";
+    const where = and(
+      eq(users.role, "STUDENT"),
+      isNull(users.anonymizedAt),
+      type === "STUDENT"
+        ? activeEntitlementExists
+        : type === "FREE"
+          ? sql`NOT (${activeEntitlementExists})`
+          : undefined,
+      pattern
+        ? or(ilike(users.name, pattern), ilike(users.email, pattern), ilike(users.phone, pattern))
+        : undefined,
+    );
+
+    const [countRows, rows] = await Promise.all([
+      this.db().select({ count: sql<number>`COUNT(*)::int` }).from(users).where(where),
+      this.db()
+        .select()
+        .from(users)
+        .where(where)
+        .orderBy(desc(users.createdAt), desc(users.id))
+        .limit(pagination.pageSize)
+        .offset(pagination.offset),
+    ]);
+
+    const total = Number(countRows[0]?.count ?? 0);
+    if (rows.length === 0) {
+      return Object.freeze({
+        items: [] as readonly AdminClientRecord[],
+        total,
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+      });
+    }
+
+    const userIds = rows.map((u) => u.id);
+    const [entCounts, ledgerRows] = await Promise.all([
+      this.db()
+        .select({ userId: entitlements.userId, count: sql<number>`COUNT(*)::int` })
+        .from(entitlements)
+        .where(and(inArray(entitlements.userId, userIds), eq(entitlements.status, "ACTIVE")))
+        .groupBy(entitlements.userId),
+      this.db()
+        .select({
+          userId: lessonCreditLedger.userId,
+          balance: sql<number>`COALESCE(SUM(${lessonCreditLedger.delta}), 0)::int`,
+        })
+        .from(lessonCreditLedger)
+        .where(inArray(lessonCreditLedger.userId, userIds))
+        .groupBy(lessonCreditLedger.userId),
+    ]);
+
+    const countByUser = new Map(entCounts.map((r) => [r.userId, Number(r.count)] as const));
+    const balanceByUser = new Map(ledgerRows.map((r) => [r.userId, Number(r.balance)] as const));
+    const items = rows.map((row) =>
+      mapAdminClient(row, countByUser.get(row.id) ?? 0, balanceByUser.get(row.id) ?? 0),
+    );
+
+    return Object.freeze({
+      items,
+      total,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    });
+  }
+
+  /**
+   * Detalhe do cliente (`STUDENT` não anonimizado): entitlements com título do produto/turma
+   * e os 10 pedidos mais recentes com títulos dos itens — consultas em lote, sem 1+N.
+   *
+   * @param userId Id do cliente.
+   * @param locale Locale preferido dos títulos de produto (fallback para a outra tradução).
+   * @returns Detalhe completo ou `null` quando não é cliente/inexistente.
+   * @throws Propaga erro do PostgreSQL.
+   * @example
+   * const detail = await repo.getClientDetail(userId, "pt");
+   */
+  async getClientDetail(
+    userId: string,
+    locale: SupportedLocale,
+  ): Promise<AdminClientDetailRecord | null> {
+    const userRows = await this.db()
+      .select()
+      .from(users)
+      .where(and(eq(users.id, userId), eq(users.role, "STUDENT"), isNull(users.anonymizedAt)))
+      .limit(1);
+    const userRow = userRows[0];
+    if (!userRow) return null;
+
+    const [entRows, orderRows, ledgerRows] = await Promise.all([
+      this.db()
+        .select()
+        .from(entitlements)
+        .where(eq(entitlements.userId, userId))
+        .orderBy(desc(entitlements.grantedAt), desc(entitlements.id)),
+      this.db()
+        .select()
+        .from(orders)
+        .where(eq(orders.userId, userId))
+        .orderBy(desc(orders.createdAt), desc(orders.id))
+        .limit(10),
+      this.db()
+        .select({ balance: sql<number>`COALESCE(SUM(${lessonCreditLedger.delta}), 0)::int` })
+        .from(lessonCreditLedger)
+        .where(eq(lessonCreditLedger.userId, userId)),
+    ]);
+
+    const orderIds = orderRows.map((o) => o.id);
+    const orderItemRows =
+      orderIds.length > 0
+        ? await this.db().select().from(orderItems).where(inArray(orderItems.orderId, orderIds))
+        : [];
+
+    const productIds = Array.from(
+      new Set([...entRows.map((e) => e.productId), ...orderItemRows.map((i) => i.productId)]),
+    );
+    const cohortIds = Array.from(
+      new Set(entRows.map((e) => e.cohortId).filter((id): id is string => id !== null)),
+    );
+    const [trRows, cohortRows] = await Promise.all([
+      productIds.length > 0
+        ? this.db().select().from(productTranslations).where(inArray(productTranslations.productId, productIds))
+        : Promise.resolve([] as (typeof productTranslations.$inferSelect)[]),
+      cohortIds.length > 0
+        ? this.db().select({ id: cohorts.id, name: cohorts.name }).from(cohorts).where(inArray(cohorts.id, cohortIds))
+        : Promise.resolve([] as Array<{ readonly id: string; readonly name: string }>),
+    ]);
+
+    const trByProductLocale = new Map(trRows.map((t) => [`${t.productId}:${t.locale}`, t] as const));
+    const trByProductFallback = new Map<string, (typeof trRows)[number]>();
+    for (const tr of trRows) {
+      if (!trByProductFallback.has(tr.productId)) trByProductFallback.set(tr.productId, tr);
+    }
+    const titleFor = (productId: string): string =>
+      (trByProductLocale.get(`${productId}:${locale}`) ?? trByProductFallback.get(productId))?.title ??
+      "Produto";
+    const cohortNameById = new Map(cohortRows.map((c) => [c.id, c.name] as const));
+
+    const entitlementsList: AdminClientEntitlementRecord[] = entRows.map((e) =>
+      Object.freeze({
+        id: e.id,
+        productId: e.productId,
+        productTitle: titleFor(e.productId),
+        cohortId: e.cohortId,
+        cohortName: e.cohortId ? (cohortNameById.get(e.cohortId) ?? null) : null,
+        sourceType: e.sourceType,
+        status: e.status,
+        grantedAt: e.grantedAt.toISOString(),
+        expiresAt: e.expiresAt ? e.expiresAt.toISOString() : null,
+      }),
+    );
+
+    const titlesByOrder = new Map<string, string[]>();
+    for (const item of orderItemRows) {
+      const bucket = titlesByOrder.get(item.orderId);
+      if (bucket) bucket.push(titleFor(item.productId));
+      else titlesByOrder.set(item.orderId, [titleFor(item.productId)]);
+    }
+    const orderSummaries: AdminClientOrderSummary[] = orderRows.map((o) =>
+      Object.freeze({
+        id: o.id,
+        status: o.status,
+        totalCents: o.totalCents,
+        paymentMethod: o.paymentMethod,
+        productTitles: (titlesByOrder.get(o.id) ?? []).join(", "),
+        createdAt: o.createdAt.toISOString(),
+      }),
+    );
+
+    const activeCount = entRows.filter((e) => e.status === "ACTIVE").length;
+    return Object.freeze({
+      ...mapAdminClient(userRow, activeCount, Number(ledgerRows[0]?.balance ?? 0)),
+      contactEmail: userRow.contactEmail,
+      entitlements: entitlementsList,
+      orders: orderSummaries,
+    });
+  }
+
+  /**
+   * Insere um cliente manualmente (`role = STUDENT`, sem senha e sem e-mail verificado).
+   *
+   * @param input Id, nome, e-mail normalizado, telefone, CPF cifrado, locale e instante.
+   * @returns Registro do cliente criado (`kind = FREE`, sem acessos nem créditos).
+   * @throws Propaga erro do PostgreSQL (ex.: e-mail duplicado).
+   * @example
+   * await repo.insertClient({ id, name: "Maria", email: "maria@x.test", phone: null, cpfCnpjEncrypted: "…", preferredLocale: "pt", now });
+   */
+  async insertClient(input: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly phone: string | null;
+    readonly cpfCnpjEncrypted: string;
+    readonly preferredLocale: SupportedLocale;
+    readonly now: Date;
+  }): Promise<AdminClientRecord> {
+    const inserted = await this.db()
+      .insert(users)
+      .values({
+        id: input.id,
+        name: input.name,
+        email: input.email,
+        role: "STUDENT",
+        preferredLocale: input.preferredLocale,
+        passwordHash: null,
+        emailVerifiedAt: null,
+        phone: input.phone,
+        cpfCnpjEncrypted: input.cpfCnpjEncrypted,
+        createdAt: input.now,
+        updatedAt: input.now,
+      })
+      .returning();
+    return mapAdminClient(inserted[0]!, 0, 0);
   }
 }

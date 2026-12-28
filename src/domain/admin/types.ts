@@ -430,6 +430,60 @@ export interface AdminTeamQuery extends AdminPaginationQuery {
   readonly search?: string;
 }
 
+/** Tipo derivado do cliente: `STUDENT` tem ao menos um entitlement ativo; `FREE` não tem. */
+export type AdminClientKind = "STUDENT" | "FREE";
+
+/** Filtro do menu Clientes (`/admin/clientes`): Todos | Alunos | Gratuitos. */
+export type AdminClientsFilterType = "ALL" | AdminClientKind;
+
+export interface AdminClientsQuery extends AdminPaginationQuery {
+  readonly search?: string;
+  readonly type?: AdminClientsFilterType;
+}
+
+/** Linha da listagem de clientes (`/admin/clientes`) — nunca expõe CPF nem hash de senha. */
+export interface AdminClientRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly phone: string | null;
+  readonly preferredLocale: SupportedLocale;
+  readonly kind: AdminClientKind;
+  readonly activeEntitlementsCount: number;
+  readonly creditBalance: number;
+  readonly createdAt: string;
+}
+
+/** Entitlement exibido no detalhe do cliente (produto, turma e origem do acesso). */
+export interface AdminClientEntitlementRecord {
+  readonly id: string;
+  readonly productId: string;
+  readonly productTitle: string;
+  readonly cohortId: string | null;
+  readonly cohortName: string | null;
+  readonly sourceType: "ORDER" | "SUBSCRIPTION" | "MANUAL_GRANT";
+  readonly status: "ACTIVE" | "REVOKED" | "EXPIRED";
+  readonly grantedAt: string;
+  readonly expiresAt: string | null;
+}
+
+/** Pedido resumido exibido no detalhe do cliente. */
+export interface AdminClientOrderSummary {
+  readonly id: string;
+  readonly status: OrderStatus;
+  readonly totalCents: number;
+  readonly paymentMethod: PaymentMethod;
+  readonly productTitles: string;
+  readonly createdAt: string;
+}
+
+/** Detalhe do cliente (`/admin/clientes` drawer): dados + entitlements e pedidos resumidos. */
+export interface AdminClientDetailRecord extends AdminClientRecord {
+  readonly contactEmail: string | null;
+  readonly entitlements: readonly AdminClientEntitlementRecord[];
+  readonly orders: readonly AdminClientOrderSummary[];
+}
+
 /** Override de texto da UI persistido em `site_texts` (chave i18n + locale + valor). */
 export interface AdminSiteTextOverrideRecord {
   readonly key: string;

@@ -51,6 +51,10 @@ describe("Matriz RBAC e exigência de 2FA para ADMIN (STRIDE §1.1)", () => {
     "integrations:manage_secrets",
     "ai_tutor:manage_knowledge",
     "booking:manage_schedule",
+    "content:manage_site_ui",
+    "clients:manage",
+    "users:manage_team",
+    "reports:view_commercial",
   ];
 
   const editorActions: readonly PermissionAction[] = [
@@ -58,7 +62,9 @@ describe("Matriz RBAC e exigência de 2FA para ADMIN (STRIDE §1.1)", () => {
     "content:manage_blog",
     "content:manage_free_area",
     "content:manage_media",
+    "content:manage_pages",
     "lms:moderate_comments",
+    "lms:manage_lessons",
   ];
 
   it("bloqueia ator ausente ou conta anonimizada com 401 UNAUTHORIZED", () => {

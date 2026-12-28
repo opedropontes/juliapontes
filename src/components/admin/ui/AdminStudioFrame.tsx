@@ -8,10 +8,13 @@ import {
   GraduationCap,
   LayoutDashboard,
   Menu,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Puzzle,
   Settings,
+  Type,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -31,7 +34,12 @@ export type AdminNavIconKey =
   | "schedule"
   | "commercial"
   | "integrations"
-  | "settings";
+  | "settings"
+  | "pages"
+  | "texts"
+  | "appearance"
+  | "clients"
+  | "adminUsers";
 
 export interface AdminNavItem {
   readonly key: string;
@@ -133,6 +141,16 @@ function NavIcon({
       return <Puzzle className={className} strokeWidth={1.75} aria-hidden="true" />;
     case "settings":
       return <Settings className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "pages":
+      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "texts":
+      return <Type className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "appearance":
+      return <Palette className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "clients":
+      return <Users className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "adminUsers":
+      return <UserCog className={className} strokeWidth={1.75} aria-hidden="true" />;
   }
 }
 

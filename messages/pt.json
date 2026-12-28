@@ -1381,7 +1381,10 @@
       "sessionLabel": "Sessão:",
       "session2faActive": "Verificação em duas etapas ativa",
       "draftNoticeTitle": "Rascunhos locais",
-      "draftNoticeBody": "Alterações do editor de artigos ficam salvas neste navegador até você publicar ou descartar."
+      "draftNoticeBody": "Alterações do editor de artigos ficam salvas neste navegador até você publicar ou descartar.",
+      "groupPeople": "Pessoas",
+      "groupSite": "Site",
+      "logout": "Sair"
     },
     "toastRegionLabel": "Notificações do painel",
     "toastCloseLabel": "Fechar notificação",
@@ -1753,7 +1756,14 @@
     "scheduleValidation": {
       "rescheduleHours": "Informe um número entre 1 e 168.",
       "minLeadHours": "Informe um número entre 1 e 72."
-    }
+    },
+    "navPages": "Páginas",
+    "navTexts": "Textos e menus",
+    "navAppearance": "Aparência",
+    "navClients": "Clientes",
+    "navAdminUsers": "Usuários do admin",
+    "navReports": "Relatórios",
+    "navSubscriptions": "Assinaturas"
   },
   "assessmentRunner": {
     "authRequired": "Entre com uma conta gratuita para iniciar este exercício.",

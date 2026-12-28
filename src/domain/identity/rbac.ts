@@ -14,7 +14,13 @@ export type PermissionAction =
   | "content:manage_blog"
   | "content:manage_free_area"
   | "content:manage_media"
+  | "content:manage_pages"
+  | "content:manage_site_ui"
+  | "clients:manage"
+  | "users:manage_team"
+  | "reports:view_commercial"
   | "lms:moderate_comments"
+  | "lms:manage_lessons"
   | "lms:manage_courses"
   | "lms:grade_assignments"
   | "billing:manage_coupons"
@@ -35,7 +41,13 @@ const ADMIN_2FA_ENFORCED_ACTIONS: ReadonlySet<PermissionAction> = new Set<Permis
   "content:manage_blog",
   "content:manage_free_area",
   "content:manage_media",
+  "content:manage_pages",
+  "content:manage_site_ui",
+  "clients:manage",
+  "users:manage_team",
+  "reports:view_commercial",
   "lms:moderate_comments",
+  "lms:manage_lessons",
   "lms:manage_courses",
   "lms:grade_assignments",
   "billing:manage_coupons",
@@ -70,7 +82,9 @@ const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<PermissionAction>>
     "content:manage_blog",
     "content:manage_free_area",
     "content:manage_media",
+    "content:manage_pages",
     "lms:moderate_comments",
+    "lms:manage_lessons",
   ]),
   ADMIN: new Set<PermissionAction>([
     "account:read_self",
@@ -81,7 +95,13 @@ const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<PermissionAction>>
     "content:manage_blog",
     "content:manage_free_area",
     "content:manage_media",
+    "content:manage_pages",
+    "content:manage_site_ui",
+    "clients:manage",
+    "users:manage_team",
+    "reports:view_commercial",
     "lms:moderate_comments",
+    "lms:manage_lessons",
     "lms:manage_courses",
     "lms:grade_assignments",
     "billing:manage_coupons",

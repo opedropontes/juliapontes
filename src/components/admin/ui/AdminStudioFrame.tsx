@@ -178,6 +178,7 @@ function NavList({
     return (
       <Link
         href={item.href}
+        prefetch={false}
         aria-current={active ? "page" : undefined}
         aria-label={collapsed ? item.label : undefined}
         title={item.label}

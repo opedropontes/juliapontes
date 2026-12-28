@@ -1,0 +1,136 @@
+name: DAST (OWASP ZAP Baseline)
+
+# Fase 10 (#11) · juliapontes#75 — DAST contra o app REAL (Postgres + migrations + seed)
+# rodando local no próprio runner. O ci.yml já cobre SAST (Semgrep) e SCA (Trivy); o
+# scan passivo de runtime pega o que a análise estática não vê (cabeçalhos, cookies,
+# CSP, respostas de erro, superfície de endpoints). Nada aqui depende de staging externo.
+#
+# Disparo: manual (`workflow_dispatch`) e semanal (segunda-feira, 06:00 UTC = 03:00 em SP).
+#
+# Critério de falha (executado por `scripts/ops/dast-gate.mjs`, fonte única do critério):
+#   REPROVA  — qualquer alerta de risco ALTO (riskcode >= 3) no relatório JSON do ZAP;
+#   PASSA    — apenas alertas MÉDIO/BAIXO/INFO (publicados no artifact e no job summary);
+#   FALHA FECHADA — relatório ausente/vazio/JSON inválido ou scan sem nenhum site coberto.
+#   O container roda com `-I` (não falha em WARN): sem regras, o zap-baseline.py marcaria
+#   todo achado como WARN e sairia com código 2, o que ou seria vacuamente verde com `-I`
+#   ou vermelho em qualquer achado. Por isso o critério NÃO é o código de saída do
+#   container — é o gate em Node, que reprova só no nível ALTO (adoção progressiva:
+#   baixar para MÉDIO depois que o passivo de ALTO estiver queimado).
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+# Menor privilégio: o job só lê o repositório. Sem `secrets` — o app sobe em loopback
+# HTTP e usa os fallbacks de desenvolvimento de `src/application/env.ts`.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zap-baseline:
+    name: OWASP ZAP Baseline (app local + PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # Mesma imagem do ci.yml/docker-compose.yml (vector + btree_gist disponíveis).
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: juliapontes
+          POSTGRES_PASSWORD: juliapontes_ci_only
+          POSTGRES_DB: juliapontes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U juliapontes -d juliapontes"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Senha efêmera do service container acima (`ci_only`) — não é segredo do projeto.
+      DATABASE_URL: postgresql://juliapontes:juliapontes_ci_only@127.0.0.1:5432/juliapontes
+      # App em loopback HTTP: `parseEnv`/`resolveCryptoSecrets` aceitam os fallbacks de
+      # desenvolvimento (não é o modo estrito de produção) — nenhum segredo é necessário.
+      APP_URL: http://127.0.0.1:3000
+      PORT: "3000"
+      HOSTNAME: 127.0.0.1
+      # O server.js standalone roda com NODE_ENV=production: o parseEnv exige
+      # ASAAS_API_BASE_URL explícita (sem default sandbox fora de dev/test).
+      ASAAS_API_BASE_URL: https://api-sandbox.asaas.com/v3
+      ZAP_REPORT_DIR: dast-reports
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          cache: "npm"
+      - name: Install deterministic dependencies
+        run: npm ci
+      - name: Apply Drizzle migrations
+        run: npm run db:migrate
+      - name: Seed baseline content (catálogo, LMS, blog, agenda, tutor)
+        run: npm run db:seed
+      - name: "Production build (output: standalone)"
+        run: npm run build
+      # Sobe o MESMO artefato do Docker/Coolify (standalone). `next start` não é usado:
+      # com `output: "standalone"` o Next 16.5 emite aviso e manda rodar o server.js.
+      - name: Start app on 127.0.0.1:3000
+        run: |
+          set -euo pipefail
+          nohup node scripts/serve-standalone.mjs > "${RUNNER_TEMP}/dast-app.log" 2>&1 &
+          echo "APP_PID=$!" >> "${GITHUB_ENV}"
+      # `/api/health` exige heartbeat do worker (que não sobe neste job) → 503.
+      # A prontidão é medida pela home PT, que é o alvo real do spider.
+      - name: Wait for app readiness (GET /pt)
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if curl -fsS -o /dev/null "http://127.0.0.1:3000/pt"; then
+              echo "App pronto após ${attempt}s (pid ${APP_PID})"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::App não respondeu 200 em http://127.0.0.1:3000/pt em 60s"
+          tail -n 200 "${RUNNER_TEMP}/dast-app.log" || true
+          exit 1
+      - name: Prepare ZAP report directory
+        run: |
+          set -euo pipefail
+          mkdir -p "$ZAP_REPORT_DIR"
+          # O container ZAP escreve em /zap/wrk como uid `zap`; o bind-mount precisa
+          # ser gravável por ele (o runner monta o workspace como outro uid).
+          chmod 777 "$ZAP_REPORT_DIR"
+      # Imagem pinada por DIGEST (índice multi-arch) — não por `:stable`, que é móvel.
+      # `--network host` põe o container no namespace de rede do runner: é assim que
+      # `127.0.0.1:3000` (app local) é alcançável, sem publicar porta nenhuma.
+      - name: OWASP ZAP baseline scan (target local)
+        run: |
+          docker run --rm --network host \
+            -v "$PWD/$ZAP_REPORT_DIR:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy@sha256:7840969c7c9fead565bf9734b12f49f6886db90b1d35b1f74d79710bbd081dab \
+            zap-baseline.py \
+            -t "http://127.0.0.1:3000" \
+            -m 2 -I -s \
+            -r report_html.html -J report_json.json
+      # Auto-verificação: prova que o critério reprova ALTO e falha fechado sem site.
+      - name: Gate fail-closed self-check
+        run: node scripts/ops/dast-gate.mjs --self-test
+      - name: Enforce failure criterion (riskcode ALTO reprova)
+        run: |
+          node scripts/ops/dast-gate.mjs "$ZAP_REPORT_DIR/report_json.json" \
+            --summary-file "$GITHUB_STEP_SUMMARY"
+      # Publica o relatório mesmo quando o gate reprova ou o scan falha.
+      - name: Upload ZAP report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dast-zap-report
+          path: ${{ env.ZAP_REPORT_DIR }}/
+          retention-days: 14
+          if-no-files-found: warn

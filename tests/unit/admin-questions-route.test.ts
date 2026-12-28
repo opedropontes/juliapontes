@@ -160,43 +160,62 @@ describe("Query string de /api/admin/questions validada por Zod (juliapontes#39)
     });
   });
 
-  it("exceção inesperada do serviço vira 500 com envelope e log (rota embrulhada)", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mocks.listQuestions.mockRejectedValue(new Error("connection terminated"));
+  it("exceção inesperada do serviço vira 500 com envelope e log estruturado (rota embrulhada)", async () => {
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      mocks.listQuestions.mockRejectedValue(new Error("connection terminated"));
 
-    const response = await GET(questionsRequest("?cefrLevel=B1"));
+      const response = await GET(questionsRequest("?cefrLevel=B1"));
 
-    expect(response.status).toBe(500);
-    const body = (await response.json()) as {
-      error: { code: string; messageKey: string; details?: { correlationId?: string } };
-    };
-    expect(body.error.code).toBe("INTERNAL_ERROR");
-    expect(body.error.messageKey).toBe("errors.generic");
-    const correlationId = body.error.details?.correlationId;
-    expect(response.headers.get(ROUTE_CORRELATION_ID_HEADER)).toBe(correlationId);
-    expect(JSON.stringify(body)).not.toContain("connection terminated");
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-    expect(String(errorSpy.mock.calls[0]?.[0])).toContain(String(correlationId));
+      expect(response.status).toBe(500);
+      const body = (await response.json()) as {
+        error: { code: string; messageKey: string; details?: { correlationId?: string } };
+      };
+      expect(body.error.code).toBe("INTERNAL_ERROR");
+      expect(body.error.messageKey).toBe("errors.generic");
+      const correlationId = body.error.details?.correlationId;
+      expect(response.headers.get(ROUTE_CORRELATION_ID_HEADER)).toBe(correlationId);
+      expect(JSON.stringify(body)).not.toContain("connection terminated");
+      const errorLogs = stderrSpy.mock.calls
+        .map((call) => String(call[0]))
+        .map((line) => JSON.parse(line) as Record<string, unknown>)
+        .filter((record) => record.msg === "route.handler_unhandled_error");
+      expect(errorLogs).toHaveLength(1);
+      expect(errorLogs[0]).toMatchObject({
+        level: "error",
+        msg: "route.handler_unhandled_error",
+        context: { correlationId },
+      });
+    } finally {
+      stderrSpy.mockRestore();
+    }
   });
 
   it("POST também é embrulhado: exceção no container vira 500 com envelope", async () => {
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    mocks.createAssessmentsContainer.mockImplementation(() => {
-      throw new Error("env inválido no container");
-    });
+    const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      mocks.createAssessmentsContainer.mockImplementation(() => {
+        throw new Error("env inválido no container");
+      });
 
-    const request = new NextRequest("http://localhost/api/admin/questions", {
-      method: "POST",
-      headers: { "content-type": "application/json", origin: "http://localhost" },
-      body: JSON.stringify({ questionType: "ESSAY", promptPt: "Escreva sobre o seu dia." }),
-    });
+      const request = new NextRequest("http://localhost/api/admin/questions", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost" },
+        body: JSON.stringify({ questionType: "ESSAY", promptPt: "Escreva sobre o seu dia." }),
+      });
 
-    const response = await POST(request);
+      const response = await POST(request);
 
-    expect(response.status).toBe(500);
-    const body = (await response.json()) as { error: { code: string; messageKey: string } };
-    expect(body.error).toMatchObject({ code: "INTERNAL_ERROR", messageKey: "errors.generic" });
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-    expect(mocks.upsertQuestion).not.toHaveBeenCalled();
+      expect(response.status).toBe(500);
+      const body = (await response.json()) as { error: { code: string; messageKey: string } };
+      expect(body.error).toMatchObject({ code: "INTERNAL_ERROR", messageKey: "errors.generic" });
+      const errorLogs = stderrSpy.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.includes('"msg":"route.handler_unhandled_error"'));
+      expect(errorLogs).toHaveLength(1);
+      expect(mocks.upsertQuestion).not.toHaveBeenCalled();
+    } finally {
+      stderrSpy.mockRestore();
+    }
   });
 });

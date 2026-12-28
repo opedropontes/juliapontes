@@ -19,6 +19,7 @@ import type {
   TestProviderConnectionInput,
 } from "@/domain/ports/ai-tutor.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { logger } from "@/infrastructure/logging/logger";
 
 const REQUEST_TIMEOUT_MS = 25_000;
 const CHAT_TIMEOUT_MS = 55_000;
@@ -193,9 +194,12 @@ export class MultiProviderAiAdapter implements AiTutorPort {
 
         if (!response.ok) {
           const detail = await readSafeProviderErrorDetail(response);
-          console.warn(
-            `[ai-tutor] embedding failed provider=GEMINI model=${embeddingCfg.model} status=${response.status} detail="${detail}"`,
-          );
+          logger.warn("ai_tutor.embedding_failed", {
+            provider: "GEMINI",
+            model: embeddingCfg.model,
+            status: response.status,
+            detail,
+          });
           return err(
             createAppError("EXTERNAL_PROVIDER_ERROR", 502, "aiTutor.errors.providerFailed", {
               provider: "GEMINI",
@@ -241,9 +245,12 @@ export class MultiProviderAiAdapter implements AiTutorPort {
 
       if (!response.ok) {
         const detail = await readSafeProviderErrorDetail(response);
-        console.warn(
-          `[ai-tutor] embedding failed provider=${embeddingCfg.provider} model=${embeddingCfg.model} status=${response.status} detail="${detail}"`,
-        );
+        logger.warn("ai_tutor.embedding_failed", {
+          provider: embeddingCfg.provider,
+          model: embeddingCfg.model,
+          status: response.status,
+          detail,
+        });
         return err(
           createAppError("EXTERNAL_PROVIDER_ERROR", 502, "aiTutor.errors.providerFailed", {
             provider: embeddingCfg.provider,
@@ -265,9 +272,11 @@ export class MultiProviderAiAdapter implements AiTutorPort {
         signature: embeddingCfg.signature,
       });
     } catch (error) {
-      console.warn(
-        `[ai-tutor] embedding exception provider=${embeddingCfg.provider} model=${embeddingCfg.model} error="${error instanceof Error ? `${error.name}: ${error.message}` : "unknown"}"`,
-      );
+      logger.warn("ai_tutor.embedding_failed", {
+        provider: embeddingCfg.provider,
+        model: embeddingCfg.model,
+        error,
+      });
       return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "aiTutor.errors.providerFailed"));
     }
   }
@@ -303,9 +312,7 @@ export class MultiProviderAiAdapter implements AiTutorPort {
         input,
       );
     } catch (error) {
-      console.warn(
-        `[ai-tutor] chat exception provider=${chatCfg.provider} model=${chatCfg.model} error="${error instanceof Error ? `${error.name}: ${error.message}` : "unknown"}"`,
-      );
+      logger.warn("ai_tutor.chat_failed", { provider: chatCfg.provider, model: chatCfg.model, error });
       return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "aiTutor.errors.providerFailed"));
     }
   }
@@ -429,9 +436,12 @@ export class MultiProviderAiAdapter implements AiTutorPort {
 
     if (!response.ok) {
       const detail = await readSafeProviderErrorDetail(response);
-      console.warn(
-        `[ai-tutor] chat failed provider=GEMINI model=${model} status=${response.status} detail="${detail}"`,
-      );
+      logger.warn("ai_tutor.chat_failed", {
+        provider: "GEMINI",
+        model,
+        status: response.status,
+        detail,
+      });
       return err(
         createAppError("EXTERNAL_PROVIDER_ERROR", 502, "aiTutor.errors.providerFailed", {
           provider: "GEMINI",
@@ -470,7 +480,7 @@ export class MultiProviderAiAdapter implements AiTutorPort {
       .trim();
 
     if (!answerText) {
-      console.warn(`[ai-tutor] empty chat content provider=GEMINI model=${model}`);
+      logger.warn("ai_tutor.chat_empty_content", { provider: "GEMINI", model });
       return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "aiTutor.errors.providerFailed"));
     }
 
@@ -521,9 +531,7 @@ export class MultiProviderAiAdapter implements AiTutorPort {
 
     if (!response.ok) {
       const detail = await readSafeProviderErrorDetail(response);
-      console.warn(
-        `[ai-tutor] chat failed provider=${provider} model=${model} status=${response.status} detail="${detail}"`,
-      );
+      logger.warn("ai_tutor.chat_failed", { provider, model, status: response.status, detail });
       return err(
         createAppError("EXTERNAL_PROVIDER_ERROR", 502, "aiTutor.errors.providerFailed", {
           provider,
@@ -546,9 +554,12 @@ export class MultiProviderAiAdapter implements AiTutorPort {
 
     const answerText = payload.choices?.[0]?.message?.content?.trim() ?? "";
     if (!answerText) {
-      console.warn(
-        `[ai-tutor] empty chat content provider=${provider} requestedModel=${model} resolvedModel=${payload.model ?? "unknown"} finishReason=${payload.choices?.[0]?.finish_reason ?? "unknown"}`,
-      );
+      logger.warn("ai_tutor.chat_empty_content", {
+        provider,
+        requestedModel: model,
+        resolvedModel: payload.model ?? "unknown",
+        finishReason: payload.choices?.[0]?.finish_reason ?? "unknown",
+      });
       return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "aiTutor.errors.providerFailed"));
     }
 
@@ -593,9 +604,12 @@ export class MultiProviderAiAdapter implements AiTutorPort {
 
     if (!response.ok) {
       const detail = await readSafeProviderErrorDetail(response);
-      console.warn(
-        `[ai-tutor] chat failed provider=ANTHROPIC model=${model} status=${response.status} detail="${detail}"`,
-      );
+      logger.warn("ai_tutor.chat_failed", {
+        provider: "ANTHROPIC",
+        model,
+        status: response.status,
+        detail,
+      });
       return err(
         createAppError("EXTERNAL_PROVIDER_ERROR", 502, "aiTutor.errors.providerFailed", {
           provider: "ANTHROPIC",

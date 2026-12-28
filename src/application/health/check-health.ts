@@ -11,10 +11,11 @@ export interface CheckHealthInput {
 
 /**
  * Caso de uso hexagonal de sondagem profunda (`/api/health`).
- * Regras:
- * - Banco indisponível (`down`) → status geral `degraded` (HTTP 503).
- * - Worker indisponível (`down`) → status geral `degraded` (HTTP 503).
- * - Worker em `degraded` (ex.: ambiente sem worker separado) com banco `up` → `ok` (HTTP 200).
+ * Contrato (runbook §2 / juliapontes#64): o status agregado só é `ok` (HTTP 200)
+ * quando o banco está `up` **e** o heartbeat do worker está `up` (dentro de
+ * `WORKER_HEARTBEAT_MAX_AGE_MS`). Qualquer outro estado — banco `down`/`degraded`,
+ * heartbeat ausente (`degraded`) ou expirado (`down`) — resulta em `degraded` (HTTP 503),
+ * para que Coolify/UptimeRobot percebam o worker morto.
  */
 export class CheckHealthUseCase {
   constructor(
@@ -31,7 +32,7 @@ export class CheckHealthUseCase {
       this.healthCheck.checkWorkerHeartbeat(input.workerMaxAgeMs),
     ]);
 
-    const isHealthy = database === "up" && workerHeartbeat !== "down";
+    const isHealthy = database === "up" && workerHeartbeat === "up";
 
     return ok(
       Object.freeze({

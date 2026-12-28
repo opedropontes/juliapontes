@@ -36,12 +36,12 @@ npm run dev                  # http://localhost:3000/pt
 - `docker compose up -d` — sobe `pgvector/pgvector:0.8.0-pg16` em `127.0.0.1:5432` com volume `pgdata`, healthcheck `pg_isready` e as extensões `vector` e `btree_gist` criadas por `docker/postgres/init.sql` na inicialização do volume. Status em `docker compose ps`.
 - `npm run db:migrate` — `drizzle-kit migrate` aplica as migrações de `drizzle/` (lê `DATABASE_URL` de `.env.local`/`.env`).
 - `npm run db:seed` — popula blog, área gratuita, catálogo, cursos EAD, base do Tutor IA e agenda 1-a-1 de forma idempotente.
-- `npm run dev` — `next dev --turbopack`; rotas bilíngues em `/pt` (padrão) e `/it` (`localePrefix: "always"`). Healthcheck: `GET /api/health`.
+- `npm run dev` — `next dev --turbopack`; rotas bilíngues em `/pt` (padrão) e `/it` (`localePrefix: "always"`). Healthcheck: `GET /api/health`. Métricas Prometheus: `GET /api/metrics` (Bearer `METRICS_TOKEN`) e, no worker, `GET http://127.0.0.1:9464/metrics` (`WORKER_METRICS_PORT`).
 - `npm run worker` — worker de background (outbox, indexação RAG, reconciliação e retenção LGPD); rode em outro terminal.
 
 ### Variáveis de ambiente
 
-`.env.example` descreve as variáveis consumidas pelo código: as 42 chaves configuráveis de `envSchema` (`src/application/env.ts`) — a 43ª, `NODE_ENV`, é definida automaticamente pelo Next.js — e os `POSTGRES_*` usados pelo `docker-compose.yml`. Segredos (chaves de API, tokens e `SESSION_SECRET`/`ENCRYPTION_KEY`) ficam vazios e comentados, com a indicação de quando são exigidos. Sem `SESSION_SECRET`/`ENCRYPTION_KEY`, com `APP_URL` em loopback HTTP, o app usa os fallbacks internos de desenvolvimento; em produção HTTPS o boot falha fechado (`resolveCryptoSecrets`).
+`.env.example` descreve as variáveis consumidas pelo código: as 44 chaves configuráveis de `envSchema` (`src/application/env.ts`) — a 45ª, `NODE_ENV`, é definida automaticamente pelo Next.js — e os `POSTGRES_*` usados pelo `docker-compose.yml`. Segredos (chaves de API, tokens e `SESSION_SECRET`/`ENCRYPTION_KEY`) ficam vazios e comentados, com a indicação de quando são exigidos. Sem `SESSION_SECRET`/`ENCRYPTION_KEY`, com `APP_URL` em loopback HTTP, o app usa os fallbacks internos de desenvolvimento; em produção HTTPS o boot falha fechado (`resolveCryptoSecrets`).
 
 ### Build de produção local (standalone)
 
@@ -52,6 +52,27 @@ node scripts/serve-standalone.mjs
 
 `next.config.ts` usa `output: "standalone"`: o build gera `.next/standalone/server.js`, o mesmo artefato do target `runner` do `Dockerfile`. `scripts/serve-standalone.mjs` copia `public/` e `.next/static/` para `.next/standalone/`, carrega `.env.local`/`.env` e inicia o servidor com `PORT`/`HOSTNAME` (defaults `3000`/`0.0.0.0`). Com esse modo, `npm run start` (`next start`) não é suportado — o Next 16.5 emite o aviso `"next start" does not work with "output: standalone" configuration`; use o script.
 
+### Observabilidade (stack de Dia 2)
+
+A stack de observabilidade roda como **perfil `observability`** de `docker-compose.prod.yml` (Prometheus, Loki, Grafana, OpenTelemetry Collector, cAdvisor, node-exporter — memória somando ~2 GB), acessível **apenas** pela rede interna do projeto: nenhuma porta é publicada, a entrada é exclusivamente via **Cloudflare Access (Zero Trust)** ou VPN/Tailscale.
+
+```bash
+# valida a topologia incluindo a stack de observabilidade
+docker compose -f docker-compose.prod.yml --profile observability config -q
+
+# o Prometheus lê o token de scrape deste arquivo (NUNCA versionado — ver
+# docker/observability/secrets/README.md); deve ser o mesmo valor de METRICS_TOKEN
+printf '%s' "$METRICS_TOKEN" > docker/observability/secrets/metrics_token
+
+docker compose -f docker-compose.prod.yml --profile observability up -d
+```
+
+- **Prometheus** (`docker/observability/prometheus.yml`): scrape de `app:3000/api/metrics` e `worker:9464/metrics` (ambos com Bearer `METRICS_TOKEN`, via `secrets/metrics_token`), além de `node-exporter`, `cadvisor` e `otel-collector`. Retenção de 15 dias.
+- **Regras de alerta** (`docker/observability/rules/alerts.yml`): provisionadas como código (runbook Dia 2 §2) — disco > 80%, RAM do host > 80% por 10 min, 5xx > 1% por 5 min, `outbox_jobs` em `DEAD_LETTER`, falha do webhook Asaas e worker sem heartbeat. Validadas com `promtool check config`.
+- **Grafana** (`docker/observability/grafana/provisioning/`): datasources (Prometheus/Loki) e o dashboard **“Júlia Pontes — Visão Geral”** (JSON) provisionados como código. Senha de admin por `GRAFANA_ADMIN_PASSWORD`.
+- **Loki** (`docker/observability/loki-config.yml`): retenção de **30 dias** (compactor com `retention_enabled: true`). Recebe logs/tráceas do OTel Collector.
+- **OpenTelemetry Collector** (`docker/observability/otel-collector.yml`): recebe OTLP (gRPC 4317 / HTTP 4318) e exporta para o Loki.
+
 ### Scripts
 
 | Script | Comando | Função |
@@ -59,7 +80,8 @@ node scripts/serve-standalone.mjs
 | `npm run dev` | `next dev --turbopack` | Servidor de desenvolvimento em `http://localhost:3000` |
 | `npm run build` | `next build` | Build de produção (`output: "standalone"`) |
 | `npm run start` | `next start` | Subir o build; com `output: "standalone"`, usar `node scripts/serve-standalone.mjs` |
-| `npm run worker` | `tsx src/worker/index.ts` | Worker de background |
+| `npm run worker` | `tsx src/worker/index.ts` | Worker de background (dev; recarrega TypeScript direto) |
+| `npm run build:worker` | `esbuild src/worker/index.ts … --outfile=dist/worker.js` | Bundle minificado do worker em `dist/worker.js` (alvo `worker` do `Dockerfile`, sem devDependencies/tsx em runtime) |
 | `npm run lint` | `eslint .` | Lint |
 | `npm run typecheck` | `tsc --noEmit` | Checagem de tipos |
 | `npm test` | `vitest run` | Unitários + contrato (`tests/unit`, `tests/contract`) |

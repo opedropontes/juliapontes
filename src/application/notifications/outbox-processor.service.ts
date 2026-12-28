@@ -17,6 +17,7 @@ import type {
   OrderPaidNotificationPort,
 } from "@/domain/ports/billing.ports";
 import type { ClockPort } from "@/domain/ports/health-check.port";
+import type { LoggerPort } from "@/domain/ports/logger.port";
 
 export interface OutboxProcessorDeps {
   readonly repo: BookingRepositoryPort;
@@ -27,6 +28,8 @@ export interface OutboxProcessorDeps {
   readonly clock: ClockPort;
   readonly appUrl: string;
   readonly defaultPolicy: BookingPolicySettings;
+  /** Logger estruturado injetado pelo container (aplicação não importa infrastructure). */
+  readonly logger: LoggerPort;
 }
 
 export interface OutboxBatchSummary {
@@ -191,9 +194,11 @@ export class OutboxProcessorService {
         });
         if (!emailRes.ok) {
           // Não derruba o job se a sala já foi gravada; apenas registra falha de envio para retry separado
-          console.warn(
-            `[outbox] sala criada para ${booking.id}, mas e-mail ${emailKind} falhou (${emailRes.error.code}).`,
-          );
+          this.deps.logger.warn("outbox.booking_email_failed", {
+            bookingId: booking.id,
+            emailKind,
+            errorCode: emailRes.error.code,
+          });
         }
       }
       return;

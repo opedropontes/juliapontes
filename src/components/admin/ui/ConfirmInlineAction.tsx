@@ -3,6 +3,7 @@
 import { AlertTriangle, Check, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { logger } from "@/infrastructure/logging/logger";
 
 export interface ConfirmInlineActionProps {
   readonly triggerLabel: string;
@@ -101,7 +102,7 @@ export function ConfirmInlineAction({
               (error: unknown) => {
                 // O chamador já exibe o erro (toast/alerta); aqui garantimos que a
                 // promise não fique rejeitada sem tratamento e saímos da confirmação.
-                console.error("[ConfirmInlineAction] onConfirm falhou", error);
+                logger.error("ui.confirm_inline_action_failed", { error });
                 setConfirming(false);
               },
             );

@@ -106,6 +106,9 @@ jobs:
       # APP_URL em loopback HTTP: o app sobe com os segredos de desenvolvimento
       # (src/application/env.ts) sem exigir SESSION_SECRET/ENCRYPTION_KEY no CI.
       APP_URL: http://127.0.0.1:3100
+      # O server.js standalone roda com NODE_ENV=production: o parseEnv exige
+      # ASAAS_API_BASE_URL explícita (sem default sandbox) — no CI usamos o sandbox Asaas.
+      ASAAS_API_BASE_URL: https://api-sandbox.asaas.com/v3
       CI: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

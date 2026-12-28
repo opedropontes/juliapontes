@@ -5,12 +5,24 @@ node_modules
 coverage
 playwright-report
 test-results
+# Testes (unitários, contrato, integração, E2E) e helpers não entram na imagem.
+tests
+# Uploads locais do fallback de storage (dev/E2E) — em produção usa-se o R2.
+.local-storage
+# Migrações não rodam dentro da imagem: `npm run db:migrate` (drizzle-kit é
+# devDependency) roda no CI/host, e nenhum alvo do Dockerfile copia `drizzle/` ou
+# `drizzle.config.ts` (runner = `.next/standalone` + `public` + `.next/static`;
+# worker = `src`). ~2 MB de SQL/snapshots ficam fora do contexto de build.
+drizzle
+drizzle.config.ts
 # `src/app/globals.css` importa `docs/design/tokens.css` (fonte única do Design System,
 # issue #51) durante `npm run build` no estágio builder — o arquivo precisa entrar no
 # contexto. O resto de `docs/` (guias + .figcraft ~2,5 MB) segue fora da imagem.
 docs/*
 !docs/design/tokens.css
 *.log
+*.har
+*.tsbuildinfo
 .env
 .env.*
 !.env.example

@@ -1,0 +1,55 @@
+# Prometheus — coleta de métricas (juliapontes#67 · #74 · runbook Dia 2 §1/§2).
+# Sem porta publicada: acessível apenas por `grafana` na rede interna do projeto.
+#
+# Scrapes:
+#   • app:3000/api/metrics   → métricas Prometheus da aplicação (juliapontes#73),
+#     protegidas por Bearer `METRICS_TOKEN`.
+#   • worker:9464/metrics    → métricas do processo worker (juliapontes#73),
+#     mesmo token.
+#   • node-exporter / cadvisor / otel-collector → métricas de host e da stack.
+#
+# O token NUNCA é hardcoded: é lido de `/etc/prometheus/secrets/metrics_token`
+# (bind-mount `docker/observability/secrets/`, ignorado pelo Git). Em produção,
+# o Coolify grava o mesmo valor de `METRICS_TOKEN` nesse arquivo antes do `up`.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+# Regras de alerta do runbook §2 (disco, RAM, 5xx, DLQ do outbox, webhook Asaas).
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+scrape_configs:
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: "app"
+    scheme: http
+    metrics_path: /api/metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/metrics_token
+    static_configs:
+      - targets: ["app:3000"]
+
+  - job_name: "worker"
+    scheme: http
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/metrics_token
+    static_configs:
+      - targets: ["worker:9464"]
+
+  - job_name: "node-exporter"
+    static_configs:
+      - targets: ["node-exporter:9100"]
+
+  - job_name: "cadvisor"
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: "otel-collector"
+    static_configs:
+      - targets: ["otel-collector:8888"]

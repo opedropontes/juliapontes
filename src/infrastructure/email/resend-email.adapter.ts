@@ -11,6 +11,7 @@ import type { BookingNotificationEmailPort } from "@/domain/ports/booking.ports"
 import type { BillingNotificationEmailPort } from "@/domain/ports/billing.ports";
 import type { EmailProviderPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { logger } from "@/infrastructure/logging/logger";
 
 const RESEND_API_URL = "https://api.resend.com/emails";
 
@@ -76,8 +77,9 @@ export class ResendEmailAdapter
       if (this.config.isProductionHttps) {
         return err(createAppError("EXTERNAL_PROVIDER_ERROR", 502, "errors.unavailable"));
       }
-      // Apenas em dev local sem Resend configurado (nunca exposto em produção HTTPS)
-      console.info(`[email:dev:${input.kind}] Link gerado: ${input.devActionUrl}`);
+      // Apenas em dev local sem Resend configurado (nunca exposto em produção HTTPS).
+      // O link carrega token de uso único: `logger.info` de dev é o único ponto que o imprime.
+      logger.info("email.dev_link", { kind: input.kind, url: input.devActionUrl });
       return ok(undefined);
     }
 

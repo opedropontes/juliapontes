@@ -29,13 +29,41 @@ describe("CheckHealthUseCase", () => {
     }
   });
 
-  it("retorna degraded quando banco está down", async () => {
+  it("repassa workerMaxAgeMs ao port para validar a janela do heartbeat", async () => {
+    let receivedMaxAgeMs: number | undefined;
+    const uc = new CheckHealthUseCase(
+      {
+        async checkDatabase() {
+          return "up";
+        },
+        async checkWorkerHeartbeat(maxAgeMs: number) {
+          receivedMaxAgeMs = maxAgeMs;
+          return "up";
+        },
+      },
+      fixedClock,
+    );
+    await uc.execute({ workerMaxAgeMs: 42_000 });
+    expect(receivedMaxAgeMs).toBe(42_000);
+  });
+
+  it("retorna degraded quando banco está down (mesmo com worker up)", async () => {
     const uc = new CheckHealthUseCase(makePort("down", "up"), fixedClock);
     const res = await uc.execute({ workerMaxAgeMs: 60_000 });
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.data.status).toBe("degraded");
       expect(res.data.checks.database).toBe("down");
+    }
+  });
+
+  it("retorna degraded quando banco está degraded (mesmo com worker up)", async () => {
+    const uc = new CheckHealthUseCase(makePort("degraded", "up"), fixedClock);
+    const res = await uc.execute({ workerMaxAgeMs: 60_000 });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.status).toBe("degraded");
+      expect(res.data.checks.database).toBe("degraded");
     }
   });
 
@@ -49,12 +77,13 @@ describe("CheckHealthUseCase", () => {
     }
   });
 
-  it("mantém status ok quando banco está up e worker ainda não está separado (degraded)", async () => {
+  it("retorna degraded quando worker está degraded (sem heartbeat registrado)", async () => {
     const uc = new CheckHealthUseCase(makePort("up", "degraded"), fixedClock);
     const res = await uc.execute({ workerMaxAgeMs: 60_000 });
     expect(res.ok).toBe(true);
     if (res.ok) {
-      expect(res.data.status).toBe("ok");
+      expect(res.data.status).toBe("degraded");
+      expect(res.data.checks.workerHeartbeat).toBe("degraded");
     }
   });
 });

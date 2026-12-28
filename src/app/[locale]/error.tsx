@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Link } from "@/i18n/navigation";
+import { logger } from "@/infrastructure/logging/logger";
 
 export interface LocaleErrorProps {
   /** Valor lançado pelo segmento; pode não ser `Error` (erros de Client Component). */
@@ -20,7 +21,7 @@ export interface LocaleErrorProps {
  *
  * @param props `error` capturado e função `retry` fornecida pelo Next.js.
  * @returns Fallback acessível (`role="alert"`) dentro do layout de locale.
- * @throws Nunca lança em render — o erro original é registrado via `console.error`.
+ * @throws Nunca lança em render — o erro original é registrado via `logger.error` (`ui.error_boundary`).
  *
  * @example
  * // Next.js monta automaticamente ao lançar exceção em /pt/blog:
@@ -32,7 +33,7 @@ export default function LocaleError({ error, retry }: LocaleErrorProps) {
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
-    console.error("[locale-error-boundary]", error);
+    logger.error("ui.error_boundary", { scope: "locale", error });
   }, [error]);
 
   const digest =

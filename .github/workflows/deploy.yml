@@ -1,0 +1,172 @@
+# ==============================================================================
+# Deploy — CD: disparo manual no Coolify + verificação de saúde pós-deploy
+# (runbook §5 · juliapontes#69)
+#
+# O que faz:
+#   1. Valida o input `sha` (SHA git completo, 40 hex) — a MESMA tag imutável
+#      publicada pelo `release.yml` (`ghcr.io/<repo>:<sha>`). Nunca `:latest`.
+#   2. Dispara o deploy no Coolify, por UM dos dois caminhos (o que estiver
+#      configurado no environment `production`):
+#        (a) WEBHOOK de deploy → secret `COOLIFY_WEBHOOK_URL`
+#        (b) API do Coolify    → secrets `COOLIFY_API_TOKEN` + `COOLIFY_APP_ID`
+#                                 (host não-secreto em `vars.COOLIFY_BASE_URL`)
+#      Se NENHUM estiver configurado, o job FALHA com mensagem clara.
+#   3. Faz polling de `GET ${SITE_URL}/api/health` (variável `vars.SITE_URL`)
+#      até HTTP 200 com `"status":"ok"` — timeout ~5 min (300 s); o job FALHA
+#      se a saúde não for confirmada nesse prazo.
+#
+# Secrets (Settings → Environments → production → Environment secrets):
+#   COOLIFY_WEBHOOK_URL   URL completa do webhook de deploy do Coolify — opção (a)
+#   COOLIFY_API_TOKEN     token de API do Coolify (Bearer)          — opção (b)
+#   COOLIFY_APP_ID        UUID da aplicação no Coolify              — opção (b)
+# Variables (Settings → Environments → production → Environment variables):
+#   SITE_URL              origem pública do site (ex.: https://<seu-dominio>)
+#   COOLIFY_BASE_URL      origem do Coolify p/ a API — só na opção (b)
+#   HEALTH_TIMEOUT_S      (opcional) timeout do polling; default 300 s
+#
+# Como rodar:
+#   gh workflow run deploy.yml -f sha=<sha-de-40-hex>
+#   (ou GitHub → Actions → "Deploy" → Run workflow → informar o SHA)
+#
+# Rollback (< 3 min, manual — Coolify):
+#   1. Coolify → aplicação → histórico de deployments.
+#   2. "Redeploy" na entrada da tag ANTERIOR (imutável, SHA completo).
+#   3. Confirmar `GET /api/health` = 200 `"status":"ok"`.
+#   Atalho por este workflow: `gh workflow run deploy.yml -f sha=<sha-anterior>`.
+#   O repo nunca é reescrito: cada imagem existe por seu SHA completo.
+#
+# ATENÇÃO: toda `uses:` é pinada por SHA de 40 hex (padrão de `ci.yml`/`release.yml`).
+# ==============================================================================
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "Tag imutável a implantar (SHA git completo, 40 hex)"
+        required: true
+        type: string
+
+# Menor privilégio: o deploy só precisa ler o repositório.
+permissions:
+  contents: read
+
+# Um deploy por vez, sem cancelar o que está em curso.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy no Coolify e verificação de /api/health (production)
+    runs-on: ubuntu-latest
+    # `environment` habilita os secrets/vars de produção (e, se configurado,
+    # a aprovação manual obrigatória antes do deploy).
+    environment: production
+    env:
+      # Input e configuração entram por `env` — nunca interpolados direto no script.
+      DEPLOY_SHA: ${{ inputs.sha }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      COOLIFY_BASE_URL: ${{ vars.COOLIFY_BASE_URL }}
+      COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+      COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+      COOLIFY_APP_ID: ${{ secrets.COOLIFY_APP_ID }}
+      HEALTH_TIMEOUT_S: ${{ vars.HEALTH_TIMEOUT_S }}
+      HEALTH_INTERVAL_S: "10"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      # Fallha cedo e com mensagem clara: sha malformado, SITE_URL ausente ou
+      # nenhum caminho de deploy (webhook OU api) configurado.
+      - name: Validar input e configuração
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "${DEPLOY_SHA}" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::input 'sha' inválido: '${DEPLOY_SHA}'. Esperado SHA git completo (40 hex minúsculos)."
+            exit 1
+          fi
+          if [ -z "${SITE_URL:-}" ]; then
+            echo "::error::variável 'SITE_URL' não configurada (Settings → Environments → production → Variables). Sem ela não há como verificar /api/health."
+            exit 1
+          fi
+          if [ -z "${COOLIFY_WEBHOOK_URL:-}" ] && { [ -z "${COOLIFY_API_TOKEN:-}" ] || [ -z "${COOLIFY_APP_ID:-}" ]; }; then
+            echo "::error::nenhum caminho de deploy configurado. Defina o secret 'COOLIFY_WEBHOOK_URL' OU o par 'COOLIFY_API_TOKEN' + 'COOLIFY_APP_ID' no environment 'production'."
+            exit 1
+          fi
+          echo "Configuração OK · sha=${DEPLOY_SHA} · site=${SITE_URL}"
+
+      # Dispara o deploy. Preferência: webhook (URL já carrega o segredo);
+      # senão a API do Coolify. Ambos enviam o SHA-alvo para rastreabilidade.
+      - name: Disparar deploy no Coolify
+        run: |
+          set -euo pipefail
+          resp="$(mktemp)"
+          if [ -n "${COOLIFY_WEBHOOK_URL:-}" ]; then
+            echo "Disparando deploy via WEBHOOK do Coolify."
+            payload="$(printf '{"sha":"%s","image_tag":"%s"}' "${DEPLOY_SHA}" "${DEPLOY_SHA}")"
+            code="$(curl -sS -o "${resp}" -w '%{http_code}' \
+              -X POST "${COOLIFY_WEBHOOK_URL}" \
+              -H 'Content-Type: application/json' \
+              --data "${payload}" || echo '000')"
+          else
+            if [ -z "${COOLIFY_BASE_URL:-}" ]; then
+              echo "::error::'COOLIFY_BASE_URL' é obrigatória no caminho de API (Settings → Environments → production → Variables)."
+              exit 1
+            fi
+            echo "Disparando deploy via API do Coolify (app ${COOLIFY_APP_ID})."
+            code="$(curl -sS -o "${resp}" -w '%{http_code}' \
+              -X POST "${COOLIFY_BASE_URL%/}/api/v1/deploy?uuid=${COOLIFY_APP_ID}&force=false" \
+              -H "Authorization: Bearer ${COOLIFY_API_TOKEN}" || echo '000')"
+          fi
+          echo "Coolify respondeu HTTP ${code}:"
+          cat "${resp}" || true
+          case "${code}" in
+            2*) echo "Deploy aceito pelo Coolify." ;;
+            *) echo "::error::Coolify recusou o deploy (HTTP ${code}). Confira os secrets/vars do environment 'production' e o estado da aplicação."; exit 1 ;;
+          esac
+
+      # Zero-downtime: só consideramos o deploy concluído quando o endpoint
+      # profundo responde 200 com status "ok" (banco + heartbeat do worker up).
+      - name: Polling de /api/health (200 · status ok · ~5 min)
+        run: |
+          set -euo pipefail
+          url="${SITE_URL%/}/api/health"
+          timeout_s="${HEALTH_TIMEOUT_S:-300}"
+          interval_s="${HEALTH_INTERVAL_S:-10}"
+          deadline=$(( $(date +%s) + timeout_s ))
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            code="$(curl -sS --max-time 10 -o /tmp/health.json -w '%{http_code}' "${url}" 2>/dev/null || echo '000')"
+            if [ "${code}" = "200" ] && grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' /tmp/health.json; then
+              echo "Saúde confirmada após ${attempt} tentativa(s): HTTP 200 status=ok."
+              {
+                echo "### ✅ Deploy verificado"
+                echo ""
+                echo "- sha: \`${DEPLOY_SHA}\`"
+                echo "- \`/api/health\`: HTTP 200 \`\"status\":\"ok\"\` (após ${attempt} tentativa(s))"
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [ "$(date +%s)" -ge "${deadline}" ]; then
+              echo "::error::/api/health não respondeu 200 status=ok em ${timeout_s}s (última resposta HTTP ${code})."
+              echo "Último corpo: $(cat /tmp/health.json 2>/dev/null || echo '(vazio)')"
+              exit 1
+            fi
+            echo "Tentativa ${attempt}: HTTP ${code} — aguardando ${interval_s}s..."
+            sleep "${interval_s}"
+          done
+
+      # Procedimento de rollback impresso só quando o deploy falha/não verifica.
+      - name: Rollback manual (Coolify) — aviso
+        if: ${{ failure() }}
+        run: |
+          {
+            echo "### ⚠️ Deploy não verificado — rollback manual no Coolify"
+            echo ""
+            echo "1. Coolify → aplicação → histórico de deployments."
+            echo "2. \`Redeploy\` na tag ANTERIOR (imutável, SHA completo)."
+            echo "3. Confirmar \`GET /api/health\` = 200 \`\"status\":\"ok\"\`."
+            echo "4. Alternativa: \`gh workflow run deploy.yml -f sha=<sha-anterior>\`."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -41,8 +41,12 @@ import type {
 import { createAppError, err, ok } from "@/domain/shared/result";
 import { AsaasPaymentAdapter } from "@/infrastructure/billing/asaas-payment.adapter";
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
+import { createLogger } from "@/infrastructure/logging/logger";
 
 const BASE_NOW = new Date("2026-12-26T12:00:00.000Z");
+
+/** Logger silencioso (sink descartado) para os serviços de aplicação nos testes de unidade. */
+const TEST_LOGGER = createLogger({ level: "debug", sink: () => undefined });
 
 const SAMPLE_COUPON: CouponRecord = {
   id: "01950330-0000-7000-8000-000000000001",
@@ -596,6 +600,7 @@ describe("E-mail pós-pagamento no outbox (ORDER_PAID)", () => {
         minLeadHours: 6,
         fallbackMeetingUrl: null,
       },
+      logger: TEST_LOGGER,
     });
 
     return { processor, repo, sendOrderPaidEmail, orderPaidNotifications };
@@ -682,7 +687,7 @@ describe("E-mail pós-pagamento no outbox (ORDER_PAID)", () => {
   });
 
   it("monta o e-mail bilíngue de pagamento confirmado no ResendEmailAdapter (dev ok, produção fail-closed)", async () => {
-    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const stdoutSpy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
     try {
       const devAdapter = new ResendEmailAdapter({
         apiKey: undefined,
@@ -713,12 +718,16 @@ describe("E-mail pós-pagamento no outbox (ORDER_PAID)", () => {
 
       expect(ptRes.ok).toBe(true);
       expect(itRes.ok).toBe(true);
-      expect(infoSpy).toHaveBeenCalledWith(
-        "[email:dev:billing] Link gerado: http://localhost:3001/pt/conta",
-      );
-      expect(infoSpy).toHaveBeenCalledWith(
-        "[email:dev:billing] Link gerado: http://localhost:3001/it/conta",
-      );
+      // Em dev o link de acesso sai como log estruturado (linha JSON) em stdout.
+      const devLinks = stdoutSpy.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.includes('"msg":"email.dev_link"'))
+        .map((line) => JSON.parse(line) as { level: string; msg: string; context: { kind: string; url: string } });
+      expect(devLinks).toHaveLength(2);
+      expect(devLinks.map((entry) => [entry.level, entry.msg, entry.context.kind, entry.context.url])).toEqual([
+        ["info", "email.dev_link", "billing", "http://localhost:3001/pt/conta"],
+        ["info", "email.dev_link", "billing", "http://localhost:3001/it/conta"],
+      ]);
 
       const prodAdapter = new ResendEmailAdapter({
         apiKey: undefined,
@@ -735,7 +744,7 @@ describe("E-mail pós-pagamento no outbox (ORDER_PAID)", () => {
       expect(prodRes.ok).toBe(false);
       if (!prodRes.ok) expect(prodRes.error.code).toBe("EXTERNAL_PROVIDER_ERROR");
     } finally {
-      infoSpy.mockRestore();
+      stdoutSpy.mockRestore();
     }
   });
 

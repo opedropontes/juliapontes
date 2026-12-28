@@ -1,0 +1,31 @@
+# OpenTelemetry Collector (contrib) — OTLP → Loki (logs) e debug (traces).
+# Juliapontes#67 · runbook Dia 2 §1. Sem porta publicada.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch: {}
+
+exporters:
+  # Loki expõe o endpoint OTLP nativo em `/otlp` (Loki 3.x).
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+
+service:
+  telemetry:
+    metrics:
+      address: 0.0.0.0:8888
+  pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/loki]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/loki]

@@ -24,6 +24,9 @@ describe("Job de retenção/expurgo no worker (juliapontes#41)", () => {
 
   it("chama o serviço de retenção do módulo identity e registra o resultado", () => {
     expect(source).toContain("retentionService.purgeExpiredData");
-    expect(source).toContain("Expurgo de retenção concluído");
+    // Log estruturado (juliapontes#72): evento estável + contagens no `context`.
+    expect(source).toContain('logger.info("worker.retention_purge_completed"');
+    expect(source).toContain("sessionsDeleted: summary.sessionsDeleted");
+    expect(source).toContain('logger.error("worker.retention_purge_failed"');
   });
 });

@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import type { Server } from "node:http";
 import { resolve } from "node:path";
 import { sql } from "drizzle-orm";
 import { createAiTutorContainer } from "@/infrastructure/bootstrap/ai-tutor.container";
@@ -6,8 +7,13 @@ import { createCatalogBillingContainer } from "@/infrastructure/bootstrap/billin
 import { createBookingContainer } from "@/infrastructure/bootstrap/booking.container";
 import { createIdentityContainer } from "@/infrastructure/bootstrap/identity.container";
 import { parseEnv } from "@/application/env";
+import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { closeDb, getDb } from "@/infrastructure/db/client";
 import { systemHeartbeats } from "@/infrastructure/db/schema";
+import { logger } from "@/infrastructure/logging/logger";
+import { PgMetricsAdapter } from "@/infrastructure/metrics/pg-metrics.adapter";
+import { touchWorkerLiveness } from "@/worker/liveness";
+import { createOutboxGaugeRefresher, startWorkerMetricsServer } from "@/worker/metrics-server";
 
 const SERVICE_NAME = "background-worker";
 
@@ -59,39 +65,62 @@ async function main(): Promise<void> {
 
   const envResult = parseEnv(process.env);
   if (!envResult.ok) {
-    console.error("[worker] Configuração de ambiente inválida:", envResult.error.code);
+    logger.error("worker.env_invalid", { errorCode: envResult.error.code });
     process.exitCode = 1;
     return;
   }
 
   const {
     DATABASE_URL,
+    METRICS_TOKEN,
     WORKER_HEARTBEAT_INTERVAL_MS,
     WORKER_RECONCILIATION_INTERVAL_MS,
     WORKER_RAG_INDEX_INTERVAL_MS,
     WORKER_OUTBOX_INTERVAL_MS,
     WORKER_RETENTION_INTERVAL_MS,
+    WORKER_METRICS_PORT,
   } = envResult.data;
   if (!DATABASE_URL) {
-    console.error("[worker] DATABASE_URL obrigatória para executar o worker.");
+    logger.error("worker.database_url_missing");
     process.exitCode = 1;
     return;
   }
 
-  console.info(
-    `[worker] Iniciado (heartbeat=${WORKER_HEARTBEAT_INTERVAL_MS}ms, reconciliacao=${WORKER_RECONCILIATION_INTERVAL_MS}ms, ragIndex=${WORKER_RAG_INDEX_INTERVAL_MS}ms, outbox=${WORKER_OUTBOX_INTERVAL_MS}ms, retencao=${WORKER_RETENTION_INTERVAL_MS}ms)`,
-  );
+  logger.info("worker.started", {
+    heartbeatIntervalMs: WORKER_HEARTBEAT_INTERVAL_MS,
+    reconciliationIntervalMs: WORKER_RECONCILIATION_INTERVAL_MS,
+    ragIndexIntervalMs: WORKER_RAG_INDEX_INTERVAL_MS,
+    outboxIntervalMs: WORKER_OUTBOX_INTERVAL_MS,
+    retentionIntervalMs: WORKER_RETENTION_INTERVAL_MS,
+  });
+
+  // Métricas Prometheus do worker (juliapontes#73): gauges de `outbox_jobs` atualizados
+  // após cada ciclo do outbox e em cada scrape do `/metrics` interno (WORKER_METRICS_PORT).
+  const metricsSource = new PgMetricsAdapter(DATABASE_URL, new SystemClockAdapter());
+  const refreshOutboxGauges = createOutboxGaugeRefresher(metricsSource, logger);
+  let metricsServer: Server | null = null;
+  if (WORKER_METRICS_PORT > 0) {
+    metricsServer = startWorkerMetricsServer({
+      port: WORKER_METRICS_PORT,
+      token: METRICS_TOKEN,
+      collect: refreshOutboxGauges,
+      logger,
+    });
+    metricsServer.on("error", (error) => {
+      logger.error("worker.metrics_server_error", { error });
+    });
+    logger.info("worker.metrics_server_started", { port: WORKER_METRICS_PORT });
+  }
 
   let stopping = false;
   const runPulse = async (): Promise<void> => {
     if (stopping) return;
     try {
       await pulseHeartbeat(DATABASE_URL);
+      // Liveness local (HEALTHCHECK do Dockerfile): só avança após heartbeat confirmado no banco.
+      await touchWorkerLiveness();
     } catch (error) {
-      console.error(
-        "[worker] Falha ao gravar heartbeat:",
-        error instanceof Error ? error.message : "erro desconhecido",
-      );
+      logger.error("worker.heartbeat_failed", { error });
     }
   };
 
@@ -104,15 +133,13 @@ async function main(): Promise<void> {
     try {
       const summary = await containerRes.data.catalogBillingService.reconcilePendingOrders(15);
       if (summary.checked > 0) {
-        console.info(
-          `[worker] Reconciliação financeira concluída (verificados=${summary.checked}, atualizados=${summary.updated})`,
-        );
+        logger.info("worker.billing_reconciliation_completed", {
+          checked: summary.checked,
+          updated: summary.updated,
+        });
       }
     } catch (error) {
-      console.error(
-        "[worker] Falha na reconciliação financeira:",
-        error instanceof Error ? error.message : "erro desconhecido",
-      );
+      logger.error("worker.billing_reconciliation_failed", { error });
     }
   };
 
@@ -125,15 +152,14 @@ async function main(): Promise<void> {
     try {
       const summary = await aiContainerRes.data.aiTutorService.indexPendingDocuments(5);
       if (summary.processed > 0) {
-        console.info(
-          `[worker] Indexação da base do Tutor concluída (processados=${summary.processed}, prontos=${summary.indexed}, falhas=${summary.failed})`,
-        );
+        logger.info("worker.rag_indexing_completed", {
+          processed: summary.processed,
+          indexed: summary.indexed,
+          failed: summary.failed,
+        });
       }
     } catch (error) {
-      console.error(
-        "[worker] Falha na indexação da base do Tutor:",
-        error instanceof Error ? error.message : "erro desconhecido",
-      );
+      logger.error("worker.rag_indexing_failed", { error });
     }
   };
 
@@ -146,16 +172,16 @@ async function main(): Promise<void> {
     try {
       const summary = await bookingContainerRes.data.outboxProcessor.processPendingJobs(10);
       if (summary.claimed > 0) {
-        console.info(
-          `[worker] Fila outbox processada (claimed=${summary.claimed}, completed=${summary.completed}, failed=${summary.failed})`,
-        );
+        logger.info("worker.outbox_processed", {
+          claimed: summary.claimed,
+          completed: summary.completed,
+          failed: summary.failed,
+        });
       }
     } catch (error) {
-      console.error(
-        "[worker] Falha ao processar fila outbox:",
-        error instanceof Error ? error.message : "erro desconhecido",
-      );
+      logger.error("worker.outbox_failed", { error });
     }
+    await refreshOutboxGauges();
   };
 
   /**
@@ -172,15 +198,16 @@ async function main(): Promise<void> {
     try {
       const summary = await identityContainerRes.data.retentionService.purgeExpiredData();
       if (summary.totalDeleted > 0) {
-        console.info(
-          `[worker] Expurgo de retenção concluído (sessoes=${summary.sessionsDeleted}, tokensEmail=${summary.emailVerificationTokensDeleted}, tokensSenha=${summary.passwordResetTokensDeleted}, rateLimits=${summary.rateLimitsDeleted}, auditoria=${summary.auditLogsDeleted})`,
-        );
+        logger.info("worker.retention_purge_completed", {
+          sessionsDeleted: summary.sessionsDeleted,
+          emailVerificationsDeleted: summary.emailVerificationTokensDeleted,
+          resetLinksDeleted: summary.passwordResetTokensDeleted,
+          rateLimitsDeleted: summary.rateLimitsDeleted,
+          auditLogsDeleted: summary.auditLogsDeleted,
+        });
       }
     } catch (error) {
-      console.error(
-        "[worker] Falha no expurgo de retenção:",
-        error instanceof Error ? error.message : "erro desconhecido",
-      );
+      logger.error("worker.retention_purge_failed", { error });
     }
   };
 
@@ -218,7 +245,8 @@ async function main(): Promise<void> {
     clearInterval(ragIndexTimer);
     clearInterval(outboxTimer);
     clearInterval(retentionTimer);
-    console.info(`[worker] Encerrando graciosamente (${signal})...`);
+    metricsServer?.close();
+    logger.info("worker.shutdown", { signal });
     await closeDb();
     process.exit(0);
   };

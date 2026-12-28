@@ -193,7 +193,7 @@ export class AdminService {
    * @throws Nunca lança — erros de RBAC/2FA retornam `err` (`FORBIDDEN`/`TWO_FACTOR_REQUIRED`).
    * @example
    * const res = await adminService.listAuditLogs(admin2fa, { search: "COUPON", page: 1, pageSize: 15 });
-   * if (res.ok) console.log(res.data.total, res.data.items.length);
+   * if (res.ok) logger.info("audit.list", { total: res.data.total, items: res.data.items.length });
    */
   async listAuditLogs(
     actor: AuthenticatedActor | null,
@@ -1100,7 +1100,7 @@ export class AdminService {
    * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
    * @example
    * const res = await adminService.listStudents(admin2fa, "pt", { search: "zuleica", page: 1, pageSize: 10 });
-   * if (res.ok) console.log(res.data.total, res.data.items[0]?.email);
+   * if (res.ok) logger.info("students.list", { total: res.data.total, first: res.data.items[0]?.email });
    */
   async listStudents(
     actor: AuthenticatedActor | null,
@@ -1121,7 +1121,7 @@ export class AdminService {
    * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
    * @example
    * const res = await adminService.listOrders(admin2fa, { status: "PAID", search: "zuleica", page: 1, pageSize: 10 });
-   * if (res.ok) console.log(res.data.total);
+   * if (res.ok) logger.info("orders.list", { total: res.data.total });
    */
   async listOrders(
     actor: AuthenticatedActor | null,
@@ -1141,7 +1141,7 @@ export class AdminService {
    * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
    * @example
    * const res = await adminService.listContactMessages(admin2fa, { search: "antiga", page: 1, pageSize: 10 });
-   * if (res.ok) console.log(res.data.items[0]?.subject);
+   * if (res.ok) logger.info("contact.list", { subject: res.data.items[0]?.subject });
    */
   async listContactMessages(
     actor: AuthenticatedActor | null,
@@ -1161,7 +1161,7 @@ export class AdminService {
    * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
    * @example
    * const res = await adminService.listCoupons(admin2fa, true);
-   * if (res.ok) console.log(res.data.length);
+   * if (res.ok) logger.info("coupons.list", { count: res.data.length });
    */
   async listCoupons(
     actor: AuthenticatedActor | null,
@@ -1242,7 +1242,7 @@ export class AdminService {
    *   `adminStudio.errors.cannotUnsetDefaultRule` quando tenta remover/desativar a padrão.
    * @example
    * const res = await adminService.upsertCommercialRule(actor, { ...input, isDefault: false });
-   * if (!res.ok) console.error(res.error.messageKey);
+   * if (!res.ok) logger.error("commercial_rules.upsert_failed", { messageKey: res.error.messageKey });
    */
   async upsertCommercialRule(
     actor: AuthenticatedActor | null,

@@ -20,6 +20,7 @@ import {
 } from "@/infrastructure/db/schema";
 import { seedInitialBookingSchedule } from "@/infrastructure/db/seed-booking";
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
+import { createLogger } from "@/infrastructure/logging/logger";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -63,6 +64,7 @@ describe.skipIf(!databaseUrl)(
         isProductionHttps: false,
       });
       const clock = { now: () => fixedNow };
+      const logger = createLogger({ level: "debug", sink: () => undefined });
       const outboxProcessor = new OutboxProcessorService({
         repo,
         videoMeetingPort,
@@ -72,6 +74,7 @@ describe.skipIf(!databaseUrl)(
         clock,
         appUrl: "http://localhost:3001",
         defaultPolicy,
+        logger,
       });
       const bookingService = new BookingService({
         repo,
@@ -84,6 +87,7 @@ describe.skipIf(!databaseUrl)(
         }),
         clock,
         defaultPolicy,
+        logger,
       });
 
       return { repo, bookingService, outboxProcessor };

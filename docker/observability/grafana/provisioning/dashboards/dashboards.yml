@@ -1,0 +1,15 @@
+# Grafana — provider de dashboards como código (juliapontes#74).
+# Lê os JSON desta pasta (montada read-only em /etc/grafana/provisioning).
+apiVersion: 1
+
+providers:
+  - name: juliapontes
+    orgId: 1
+    folder: "Júlia Pontes"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/provisioning/dashboards
+      foldersFromFilesStructure: false

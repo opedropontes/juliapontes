@@ -72,6 +72,7 @@ Todo endpoint público listado na issue #40 consome `RateLimiterPort` (tabela `a
 ### 2.1 Healthcheck Profundo (Coolify & UptimeRobot)
 - **Rota:** `GET /api/health`
 - **Acesso:** Público, sem dados sensíveis, com cache desabilitado (`Cache-Control: no-store`).
+- **Critério de saudabilidade (`juliapontes#64`):** `status: "ok"` (HTTP `200`) **somente** quando `database === "up"` **e** `workerHeartbeat === "up"` (registro `background-worker` em `system_heartbeats` com idade ≤ `WORKER_HEARTBEAT_MAX_AGE_MS`, padrão 60 s). Qualquer outro estado — banco `down`/`degraded`, heartbeat ausente (`degraded`) ou expirado (`down`), ambiente inválido — responde `503` com `status: "degraded"` (worker morto ou nunca iniciado fica visível para Coolify e UptimeRobot).
 - **Resposta `200 OK` (saudável) ou `503 Service Unavailable` (degradado):**
 ```json
 {
@@ -257,9 +258,9 @@ Rotas de `identity`, `assessments`, `lms`, `billing` e `content` que ainda não 
 
 ---
 
-### 2.11 Inventário Completo das Rotas HTTP (106/106)
+### 2.11 Inventário Completo das Rotas HTTP (107/107)
 
-Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139 handlers exportados). O Squad Audit 26/12 contou 104 porque `/api/admin/contacts` e `/api/admin/orders` entraram na Etapa 2 — ambos já contratados em §2.8. Cada linha aponta a seção onde estão os métodos, o payload Zod, o acesso e as respostas; nenhuma rota fica sem seção.
+Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139 handlers exportados). O Squad Audit 26/12 contou 104 porque `/api/admin/contacts` e `/api/admin/orders` entraram na Etapa 2 — ambos já contratados em §2.8. Cada linha aponta a seção onde estão os métodos, o payload Zod, o acesso e as respostas; nenhuma rota fica sem seção. `juliapontes#73` adicionou `/api/metrics` (§2.12) — 107º arquivo (140 handlers).
 
 | Rota | Métodos | Contrato |
 | :--- | :--- | :--- |
@@ -367,6 +368,22 @@ Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139
 | `/api/lms/quizzes/[quizId]/attempts` | `POST` | §2.10.3 |
 | `/api/lms/submissions/[submissionId]/grade` | `POST` | §2.8 · §2.10.3 |
 | `/api/media/[assetId]` | `GET` | §2.8 |
+| `/api/metrics` | `GET` | §2.12 |
 | `/api/privacy/consent` | `POST` | §2.2 |
 | `/api/webhooks/asaas` | `POST` | §2.3 |
+
+---
+
+### 2.12 Métricas Prometheus (`GET /api/metrics` e `/metrics` do worker — juliapontes#73)
+
+- **Rotas:** `GET /api/metrics` (app Next.js, dinâmica) e `GET /metrics` no servidor HTTP interno do worker (`WORKER_METRICS_PORT`, padrão `9464`, `expose` apenas na rede do compose — nunca publicado no host).
+- **Acesso:** protegidas por `METRICS_TOKEN` via `Authorization: Bearer <token>` (precedência) ou `?token=<token>`, comparado em tempo constante (`timingSafeEqual` sobre digests SHA-256). `METRICS_TOKEN` ausente/vazio → `401` em ambos (fail closed). `/api/metrics` responde `401` com o envelope canônico `{ error: { code: "UNAUTHORIZED", messageKey: "auth.errors.unauthorized" } }` + `WWW-Authenticate: Bearer realm="metrics"`; o `/metrics` do worker responde `401 text/plain` + `WWW-Authenticate` (e `404` fora de `/metrics`, `405` para métodos ≠ `GET`). O scrape é interno (Prometheus → `http://app:3000/api/metrics` e `http://worker:9464/metrics`); a borda pública deve bloquear `/api/metrics` (Cloudflare Access/WAF) — o token é defesa em profundidade.
+- **Formato:** `Content-Type: text/plain; version=0.0.4; charset=utf-8`, `Cache-Control: no-store`. Registry próprio sem dependência externa (`src/infrastructure/metrics/prometheus.ts`) expondo:
+  - `http_requests_total{method,route,status}` (counter) e `http_request_duration_seconds{method,route}` (histogram; buckets 5 ms … 10 s + `+Inf`) — instrumentados em `withRouteHandler`; `route` é normalizada (`normalizeRouteLabel`: UUID/numérico/segmento > 24 chars → `:id`, fora de `/api/` → `other`) para manter cardinalidade baixa; `status` é o status HTTP real, incluindo o `500` de exceção não tratada.
+  - `outbox_jobs{status}` (gauge) — contagem em `outbox_jobs` por status (`PENDING`, `RUNNING`, `COMPLETED`, `DEAD_LETTER`, zero explícito para status sem linhas); no app é coletada a cada scrape; no worker é renovada após cada ciclo de `runOutboxJobs` e em cada scrape.
+  - `worker_heartbeat_age_seconds` (gauge) — idade do último heartbeat do `background-worker` em `system_heartbeats`; `+Inf` quando nunca houve heartbeat ou a consulta falhou.
+  - `health_status{check="overall"|"database"|"worker_heartbeat"}` (gauge; 1 = `up`, 0 = `degraded`/`down`).
+  - `metrics_collection_errors_total{source="outbox"|"heartbeat"}` (counter) — falhas de coleta no scrape; o gauge anterior é preservado (erro de banco nunca zera `DEAD_LETTER`).
+- **Ambiente:** `METRICS_TOKEN` (opcional; ausente → 401) e `WORKER_METRICS_PORT` (0–65535; padrão `9464`; `0` desliga o servidor do worker) no `envSchema` e documentados no `.env.example`.
+- **Alerta (runbook §2):** taxa de 5xx = `sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))`; `DEAD_LETTER` = `outbox_jobs{status="DEAD_LETTER"} > 0`; worker morto = `worker_heartbeat_age_seconds > WORKER_HEARTBEAT_MAX_AGE_MS/1000` ou `health_status{check="worker_heartbeat"} == 0`.
 

@@ -13,6 +13,7 @@ import {
   freeResourceTranslations,
   siteSettings,
 } from "@/infrastructure/db/schema";
+import { logger } from "@/infrastructure/logging/logger";
 
 if (typeof process.loadEnvFile === "function") {
   for (const filename of [".env.local", ".env"]) {
@@ -452,13 +453,11 @@ if (isDirectExecution) {
     .then(() => seedInitialAiTutorKnowledge(databaseUrl))
     .then(() => seedInitialBookingSchedule(databaseUrl))
     .then(async () => {
-      console.info(
-        "[seed] Conteúdo editorial, catálogo, cursos EAD, base do Tutor e agenda 1-a-1 aplicados com sucesso.",
-      );
+      logger.info("seed.completed");
       await closeDb();
     })
     .catch(async (error: unknown) => {
-      console.error("[seed] Falha ao aplicar seed:", error);
+      logger.error("seed.failed", { error });
       await closeDb();
       process.exitCode = 1;
     });

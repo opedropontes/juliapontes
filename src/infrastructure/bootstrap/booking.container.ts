@@ -14,6 +14,7 @@ import { CompositeVideoMeetingAdapter } from "@/infrastructure/booking/zoom-meet
 import { PgCatalogBillingRepository } from "@/infrastructure/billing/pg-catalog-billing.repository";
 import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
+import { createLogger } from "@/infrastructure/logging/logger";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 
 export interface BookingRuntimeContainer {
@@ -76,6 +77,7 @@ export function createBookingContainer(
   });
 
   const clock = new SystemClockAdapter();
+  const logger = createLogger({ level: env.LOG_LEVEL });
   const outboxProcessor = new OutboxProcessorService({
     repo,
     videoMeetingPort,
@@ -85,6 +87,7 @@ export function createBookingContainer(
     clock,
     appUrl: effectiveAppUrl,
     defaultPolicy,
+    logger,
   });
 
   const bookingService = new BookingService({
@@ -95,6 +98,7 @@ export function createBookingContainer(
     cipher,
     clock,
     defaultPolicy,
+    logger,
   });
 
   return ok(

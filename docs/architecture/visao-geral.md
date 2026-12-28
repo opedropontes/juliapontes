@@ -103,6 +103,7 @@ flowchart TB
 | `ClockPort` | `SystemClockAdapter` (relógio UTC do processo) | Relógio fixo em testes |
 | `AssessmentsRepositoryPort` | `PgAssessmentsRepository` (Drizzle/PostgreSQL) | Outro storage relacional/NoSQL |
 | `TaxonomyRepositoryPort` | `PgTaxonomyRepository` (Drizzle/PostgreSQL) | Outro storage relacional/NoSQL |
+| `LoggerPort` | `JsonLogger` (JSON estruturado, 1 linha/evento, redação de segredos — `src/infrastructure/logging/logger.ts`) | Agregador externo (Loki/OTel) |
 
 > **Composition root:** os containers (`create*Container`) vivem em `src/infrastructure/bootstrap/*.container.ts`; `src/application` só depende de portas (`src/domain/ports/`), nunca de adaptadores concretos de `src/infrastructure`.
 

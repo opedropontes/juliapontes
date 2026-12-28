@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
 import { createAppError } from "@/domain/shared/result";
 import { errorToJsonResponse } from "@/infrastructure/http/auth-http";
+import { logger } from "@/infrastructure/logging/logger";
+import { normalizeRouteLabel, recordHttpRequest } from "@/infrastructure/metrics/app-metrics";
 
 /** Cabeçalho HTTP que carrega o identificador de correlação (logs ↔ resposta de erro). */
 export const ROUTE_CORRELATION_ID_HEADER = "x-correlation-id";
@@ -74,6 +76,10 @@ export function resolveRouteCorrelationId(request: NextRequest): string {
  * (`{ error: { code, messageKey, details: { correlationId } } }`) com log estruturado
  * (correlationId, método, path sem query string e erro) — sem vazar stack/PII ao cliente.
  *
+ * Toda requisição (sucesso ou exceção) é instrumentada no registry Prometheus
+ * (`http_requests_total{method,route,status}` e `http_request_duration_seconds{method,route}`),
+ * com a rota normalizada por `normalizeRouteLabel` (IDs dinâmicos → `:id`) — juliapontes#73.
+ *
  * @param handler Implementação do handler, síncrona ou assíncrona, recebendo `(request, context)`.
  * @returns Handler embrulhado que nunca rejeita: sucesso passa intacto; exceção vira o envelope 500.
  * @example
@@ -82,34 +88,43 @@ export function resolveRouteCorrelationId(request: NextRequest): string {
  *   return NextResponse.json({ ok: true });
  * });
  * // Exceção lançada dentro do handler → 500 { error: { code: "INTERNAL_ERROR", messageKey: "errors.generic", ... } }
+ * // e http_requests_total{method="GET",route="/api/exemplo",status="500"} incrementado
  */
 export function withRouteHandler<C = unknown>(
   handler: RouteHandler<C>,
 ): (request: NextRequest, context?: C) => Promise<Response> {
   return async (request: NextRequest, context?: C): Promise<Response> => {
+    const startedAt = performance.now();
+    const route = normalizeRouteLabel(safePathname(request));
+    let status = 500;
     try {
-      return await handler(request, context as C);
+      const response = await handler(request, context as C);
+      status = response.status;
+      return response;
     } catch (error) {
       const correlationId = resolveRouteCorrelationId(request);
       const described = describeThrown(error);
-      console.error(
-        JSON.stringify({
-          level: "error",
-          event: "route_handler_unhandled_error",
-          correlationId,
-          method: request.method,
-          path: safePathname(request),
-          errorName: described.name,
-          errorMessage: described.message,
-          ...(described.stack ? { errorStack: described.stack } : {}),
-        }),
-      );
+      logger.error("route.handler_unhandled_error", {
+        correlationId,
+        method: request.method,
+        path: safePathname(request),
+        errorName: described.name,
+        errorMessage: described.message,
+        ...(described.stack ? { errorStack: described.stack } : {}),
+      });
 
       const response = errorToJsonResponse(
         createAppError("INTERNAL_ERROR", 500, "errors.generic", { correlationId }),
       );
       response.headers.set(ROUTE_CORRELATION_ID_HEADER, correlationId);
       return response;
+    } finally {
+      recordHttpRequest({
+        method: request.method,
+        route,
+        status,
+        durationSeconds: (performance.now() - startedAt) / 1000,
+      });
     }
   };
 }

@@ -31,6 +31,7 @@ import type {
   VideoMeetingPort,
 } from "@/domain/ports/booking.ports";
 import type { ClockPort } from "@/domain/ports/health-check.port";
+import type { LoggerPort } from "@/domain/ports/logger.port";
 import type { SecretCipherPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { generateUuidV7 } from "@/domain/shared/uuid";
@@ -43,6 +44,8 @@ export interface BookingServiceDeps {
   readonly cipher: SecretCipherPort;
   readonly clock: ClockPort;
   readonly defaultPolicy: BookingPolicySettings;
+  /** Logger estruturado injetado pelo container (aplicação não importa infrastructure). */
+  readonly logger: LoggerPort;
 }
 
 /**
@@ -228,7 +231,7 @@ export class BookingService {
       await this.deps.outboxProcessor.processPendingJobs(4);
     } catch (error) {
       // Worker retomará o job pendente via backoff exponencial
-      console.warn("[booking] dreno do outbox falhou após reservar; worker retomará", error);
+      this.deps.logger.warn("booking.outbox_drain_failed", { action: "reserve", error });
     }
 
     const refreshed =
@@ -328,7 +331,7 @@ export class BookingService {
       await this.deps.outboxProcessor.processPendingJobs(5);
     } catch (error) {
       // Worker retomará
-      console.warn("[booking] dreno do outbox falhou após reagendar; worker retomará", error);
+      this.deps.logger.warn("booking.outbox_drain_failed", { action: "reschedule", error });
     }
 
     const refreshed =
@@ -394,7 +397,7 @@ export class BookingService {
       await this.deps.outboxProcessor.processPendingJobs(4);
     } catch (error) {
       // Worker retomará
-      console.warn("[booking] dreno do outbox falhou após cancelar; worker retomará", error);
+      this.deps.logger.warn("booking.outbox_drain_failed", { action: "cancel", error });
     }
 
     return txRes;

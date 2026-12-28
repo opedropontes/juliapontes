@@ -1,0 +1,87 @@
+# Regras de alerta — runbook Dia 2 §2 (juliapontes#74).
+# Provisionadas como código (versionadas) e avaliadas pelo Prometheus.
+# O Grafana consome o datasource Prometheus e exibe o estado dos alertas.
+groups:
+  # ---------------------------------------------------------------------------
+  # Host (métricas do node-exporter)
+  # ---------------------------------------------------------------------------
+  - name: juliapontes-host
+    rules:
+      # Disco > 80% (ADR-0007: rotação de logs impede esgotamento dos 200 GB).
+      - alert: HostDiskUsageHigh
+        expr: >-
+          (1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|ramfs"}
+          / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|ramfs"}) > 0.80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disco acima de 80% em {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          description: "Uso de disco > 80% por 5 min. Verificar volumes Docker e retenção (Loki 30d / Prometheus 15d)."
+
+      # RAM do host > 80% por 10 min.
+      - alert: HostMemoryUsageHigh
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.80
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RAM do host acima de 80% em {{ $labels.instance }}"
+          description: "Uso de RAM > 80% por 10 min (OCI A1.Flex = 24 GB). Verificar app/worker/postgres."
+
+  # ---------------------------------------------------------------------------
+  # Aplicação (métricas do /api/metrics do app — juliapontes#73)
+  # ---------------------------------------------------------------------------
+  - name: juliapontes-app
+    rules:
+      # Erros 5xx > 1% do total de requisições por 5 min.
+      - alert: Http5xxRateHigh
+        expr: >-
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_requests_total[5m])), 0.001) > 0.01
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Erros 5xx acima de 1% por 5 min"
+          description: "Taxa de 5xx > 1% das requisições. Verificar logs do app no Grafana/Loki."
+
+      # Webhook Asaas falhando (5xx na rota /api/webhooks/asaas).
+      - alert: AsaasWebhookFailures
+        expr: increase(http_requests_total{route="/api/webhooks/asaas",status=~"5.."}[10m]) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Falha no webhook Asaas ({{ $value }} resposta(s) 5xx em 10 min)"
+          description: "O receptor /api/webhooks/asaas devolveu 5xx. Confirmar idempotência e reprocessar eventos."
+
+      # Fila de outbox com itens mortos (DEAD_LETTER) — nenhuma perda silenciosa.
+      - alert: OutboxDeadLetter
+        expr: outbox_jobs{status="DEAD_LETTER"} > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "outbox_jobs com {{ $value }} item(ns) em DEAD_LETTER"
+          description: "Há jobs na dead-letter do outbox. Investigar payload/erro e reprocessar."
+
+      # Worker sem heartbeat (worker_heartbeat_age_seconds > WORKER_HEARTBEAT_MAX_AGE_MS).
+      - alert: WorkerHeartbeatStale
+        expr: worker_heartbeat_age_seconds > 60
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Worker sem heartbeat há {{ $value }}s"
+          description: "O worker não pulsa há mais de 60s (WORKER_HEARTBEAT_MAX_AGE_MS). Verificar o processo worker."
+
+      # Healthcheck agregado do app negativo (overall = 0).
+      - alert: AppHealthDown
+        expr: health_status{check="overall"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Healthcheck do app negativo (overall=0)"
+          description: "GET /api/health reporta overall=0. Verificar database e worker_heartbeat."

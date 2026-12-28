@@ -19,7 +19,7 @@ describe("withRouteHandler — envelope de erro canônico nas rotas (juliapontes
   let errorSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(() => {
-    errorSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    errorSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
   });
 
   afterEach(() => {
@@ -64,13 +64,16 @@ describe("withRouteHandler — envelope de erro canônico nas rotas (juliapontes
     const logged = JSON.parse(String(errorSpy.mock.calls[0]?.[0])) as Record<string, unknown>;
     expect(logged).toMatchObject({
       level: "error",
-      event: "route_handler_unhandled_error",
-      correlationId: body.error.details?.correlationId,
-      method: "POST",
-      path: "/api/admin/exemplo",
-      errorName: "Error",
-      errorMessage: "boom no banco",
+      msg: "route.handler_unhandled_error",
+      context: {
+        correlationId: body.error.details?.correlationId,
+        method: "POST",
+        path: "/api/admin/exemplo",
+        errorName: "Error",
+        errorMessage: "boom no banco",
+      },
     });
+    expect(String(logged.time)).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
     // A query string (possível segredo) não entra no log.
     expect(JSON.stringify(logged)).not.toContain("token=segredo");
   });
@@ -109,9 +112,11 @@ describe("withRouteHandler — envelope de erro canônico nas rotas (juliapontes
     };
     expect(body.error).toMatchObject({ code: "INTERNAL_ERROR", messageKey: "errors.generic" });
 
-    const logged = JSON.parse(String(errorSpy.mock.calls[0]?.[0])) as Record<string, unknown>;
-    expect(logged.errorName).toBe("NonErrorThrown");
-    expect(logged.errorMessage).toBe("string qualquer");
+    const logged = JSON.parse(String(errorSpy.mock.calls[0]?.[0])) as {
+      context: { errorName?: string; errorMessage?: string };
+    };
+    expect(logged.context.errorName).toBe("NonErrorThrown");
+    expect(logged.context.errorMessage).toBe("string qualquer");
   });
 
   it("repassa o contexto (params dinâmicos) ao handler e captura exceções dele", async () => {

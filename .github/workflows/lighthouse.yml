@@ -1,0 +1,133 @@
+name: Lighthouse CI (Performance & A11y budgets)
+
+# Fase 10 (#11) · juliapontes#76 — Lighthouse CI com budgets (Core Web Vitals, a11y,
+# best-practices e SEO) contra o app REAL (Postgres + migrations + seed + build
+# standalone) servido localmente no próprio runner. Hoje não havia nenhum gate de
+# Core Web Vitals.
+#
+# A acessibilidade FUNCIONAL (violações WCAG, via axe-core no Playwright) já é coberta
+# em `tests/e2e/a11y.spec.ts` e roda no `ci.yml` a cada PR — aqui o foco é o BUDGET de
+# performance/Core Web Vitals e o score do Lighthouse, com a11y incluída como piso.
+#
+# Budgets (limiares) ficam em `lighthouserc.json` → `ci.assert.assertions` e são
+# aplicados pelo próprio `@lhci/cli assert` (o `autorun` reprova o job se algum falhar):
+#   Performance ≥ 0.85 · A11y ≥ 0.95 · Best-practices ≥ 0.90 · SEO ≥ 0.90
+# Cada rota é medida 3 vezes (`numberOfRuns: 3`) e cada budget usa a MEDIANA das 3
+# corridas (`aggregationMethod: "median"`): um pico isolado do runner de 2 vCPUs não
+# reprova o gate (o 1º `/pt` a frio já marcou TBT 850 ms → Perf 80 enquanto as rotas
+# seguintes marcavam 30–40 ms), mas uma regressão real reprova.
+# Limiares calibrados contra a medição real deste app (Perf 92–100 · A11y 100 ·
+# Best-practices 100 · SEO 91–92) com folga para a variância do runner de CI.
+#
+# Relatório (HTML + JSON por rota) publicado como artifact `lighthouse-report`; o resumo
+# em tabela vai para o job summary via `scripts/ops/lighthouse-summary.mjs` (que falha
+# fechado se a coleta não produziu relatório nenhum).
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Menor privilégio: o job só lê o repositório. Sem `secrets` — o app sobe em loopback
+# HTTP e usa os fallbacks de desenvolvimento de `src/application/env.ts`.
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    name: Lighthouse CI budgets (app local + PostgreSQL 16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      # Mesma imagem do ci.yml/docker-compose.yml (vector + btree_gist disponíveis).
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg16
+        env:
+          POSTGRES_USER: juliapontes
+          POSTGRES_PASSWORD: juliapontes_ci_only
+          POSTGRES_DB: juliapontes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U juliapontes -d juliapontes"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # Senha efêmera do service container acima (`ci_only`) — não é segredo do projeto.
+      DATABASE_URL: postgresql://juliapontes:juliapontes_ci_only@127.0.0.1:5432/juliapontes
+      # App em loopback HTTP: `parseEnv`/`resolveCryptoSecrets` aceitam os fallbacks de
+      # desenvolvimento (não é o modo estrito de produção) — nenhum segredo é necessário.
+      # As URLs medidas no `lighthouserc.json` usam a mesma origem.
+      APP_URL: http://127.0.0.1:3000
+      PORT: "3000"
+      HOSTNAME: 127.0.0.1
+      # O server.js standalone roda com NODE_ENV=production: o parseEnv exige
+      # ASAAS_API_BASE_URL explícita (sem default sandbox fora de dev/test).
+      ASAAS_API_BASE_URL: https://api-sandbox.asaas.com/v3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          cache: "npm"
+      - name: Install deterministic dependencies
+        run: npm ci
+      - name: Apply Drizzle migrations
+        run: npm run db:migrate
+      - name: Seed baseline content (catálogo, LMS, blog, agenda, tutor)
+        run: npm run db:seed
+      - name: "Production build (output: standalone)"
+        run: npm run build
+      # Sobe o MESMO artefato do Docker/Coolify (standalone). `next start` não é usado:
+      # com `output: "standalone"` o Next 16.5 emite aviso e manda rodar o server.js.
+      - name: Start app on 127.0.0.1:3000
+        run: |
+          set -euo pipefail
+          nohup node scripts/serve-standalone.mjs > "${RUNNER_TEMP}/lighthouse-app.log" 2>&1 &
+          echo "APP_PID=$!" >> "${GITHUB_ENV}"
+      # `/api/health` exige heartbeat do worker (que não sobe neste job) → 503.
+      # A prontidão é medida pela home PT, que é o alvo real do Lighthouse.
+      - name: Wait for app readiness (GET /pt)
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            if curl -fsS -o /dev/null "http://127.0.0.1:3000/pt"; then
+              echo "App pronto após ${attempt}s (pid ${APP_PID})"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::App não respondeu 200 em http://127.0.0.1:3000/pt em 60s"
+          tail -n 200 "${RUNNER_TEMP}/lighthouse-app.log" || true
+          exit 1
+      # Auto-verificação: prova que o resumo funciona e falha fechado sem relatórios.
+      - name: Summary fail-closed self-check
+        run: node scripts/ops/lighthouse-summary.mjs --self-test
+      # `autorun` = collect → assert (budgets do `lighthouserc.json`) → upload p/ disco.
+      # Reprova o job (exit 1) se qualquer budget falhar. Versão do CLI pinada.
+      - name: Lighthouse CI autorun (budgets do lighthouserc.json)
+        run: npx --yes @lhci/cli@0.18.0 autorun
+      # Publica o resumo no job summary mesmo quando o gate reprova.
+      - name: Publish Lighthouse summary
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/ops/lighthouse-summary.mjs .lighthouseci --summary-file "$GITHUB_STEP_SUMMARY"
+      # Publica o relatório (HTML + JSON por rota) mesmo quando o gate reprova.
+      - name: Upload Lighthouse report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: lighthouse-report
+          path: .lighthouseci/
+          # `.lighthouseci` é diretório oculto: sem `include-hidden-files: true` o
+          # upload-artifact v7 ignora o path e nada é publicado (run 52215642584).
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: warn

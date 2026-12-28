@@ -6,18 +6,20 @@ const optionalNonEmptyString = z.preprocess(
   z.string().min(1).optional(),
 );
 
-/**
- * Contrato Schema-First das variáveis de ambiente da aplicação.
- * Valida fronteiras externas de configuração antes de iniciar conexões.
- */
-export const envSchema = z.object({
+const DEFAULT_ASAAS_SANDBOX_BASE_URL = "https://api-sandbox.asaas.com/v3";
+
+const envFields = {
   /** Ambiente de execução (`development` | `test` | `production`). */
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   /** URL pública canônica da aplicação (links transacionais, OAuth, sitemap e robots). */
   APP_URL: z.string().url().default("http://localhost:3000"),
   /** Nível de log declarado no contrato de ambiente (`debug` | `info` | `warn` | `error`; padrão `info`). */
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-  /** String de conexão PostgreSQL (`postgres://` ou `postgresql://`); ausente: o worker não sobe e `GET /api/health` responde 503. */
+  /** Token exigido por `GET /api/metrics` e pelo `/metrics` do worker (`Authorization: Bearer <token>` ou `?token=`); ausente/vazio → ambos respondem 401 (fail closed). */
+  METRICS_TOKEN: optionalNonEmptyString,
+  /** Porta HTTP interna do `/metrics` do worker (`0` desliga o servidor; 1–65535; padrão 9464; sem porta publicada no host). */
+  WORKER_METRICS_PORT: z.coerce.number().int().min(0).max(65_535).default(9464),
+  /** String de conexão PostgreSQL (`postgres://` ou `postgresql://`); obrigatória fora de `development`/`test` (fail-fast em `parseEnv`); ausente em dev/test: o worker não sobe e `GET /api/health` responde 503. */
   DATABASE_URL: z
     .string()
     .min(1)
@@ -110,8 +112,8 @@ export const envSchema = z.object({
   R2_ASSETS_BUCKET: optionalNonEmptyString,
   /** Chave da API Asaas (pagamentos em BRL); ausente em dev local HTTP: simulador sandbox. */
   ASAAS_API_KEY: optionalNonEmptyString,
-  /** URL base da API Asaas (padrão sandbox `https://api-sandbox.asaas.com/v3`). */
-  ASAAS_API_BASE_URL: z.string().url().default("https://api-sandbox.asaas.com/v3"),
+  /** URL base da API Asaas (em `development`/`test`: padrão sandbox `https://api-sandbox.asaas.com/v3`; em produção: obrigatória e explícita, sem default sandbox). */
+  ASAAS_API_BASE_URL: z.string().url().optional(),
   /** Token esperado no header `asaas-access-token` do webhook Asaas; vazio → `POST /api/webhooks/asaas` responde 401. */
   ASAAS_WEBHOOK_TOKEN: optionalNonEmptyString,
   /** Chave da Gemini API (Tutor IA); fallback de servidor quando o provedor não está configurado pela UI. */
@@ -133,7 +135,47 @@ export const envSchema = z.object({
   PEXELS_API_KEY: optionalNonEmptyString,
   /** Chave da API Pixabay para busca no banco de mídia royalty-free. */
   PIXABAY_API_KEY: optionalNonEmptyString,
-});
+} satisfies z.ZodRawShape;
+
+/**
+ * Chaves declaradas no contrato de ambiente (`envSchema`), na ordem do schema.
+ * Usadas no teste de paridade de `.env.example` (juliapontes#63).
+ */
+export const envSchemaKeys: readonly string[] = Object.freeze(Object.keys(envFields));
+
+/**
+ * Contrato Schema-First das variáveis de ambiente da aplicação.
+ * Valida fronteiras externas de configuração antes de iniciar conexões.
+ *
+ * Em produção (`NODE_ENV` fora de `development`/`test`) exige `DATABASE_URL` e
+ * `ASAAS_API_BASE_URL` explícitas — sem default sandbox do Asaas — falhando fechado
+ * em `parseEnv` em vez de subir sem banco ou apontando para o sandbox.
+ */
+export const envSchema = z
+  .object(envFields)
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === "development" || env.NODE_ENV === "test") return;
+    if (!env.DATABASE_URL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["DATABASE_URL"],
+        message: "DATABASE_URL é obrigatória fora de development/test",
+      });
+    }
+    if (!env.ASAAS_API_BASE_URL) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ASAAS_API_BASE_URL"],
+        message:
+          "ASAAS_API_BASE_URL é obrigatória em produção (defina explicitamente; ex.: https://api.asaas.com/v3)",
+      });
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    /** URL base da API Asaas (em `development`/`test`: padrão sandbox `https://api-sandbox.asaas.com/v3`; em produção: obrigatória e explícita, sem default sandbox). */
+    ASAAS_API_BASE_URL: env.ASAAS_API_BASE_URL ?? DEFAULT_ASAAS_SANDBOX_BASE_URL,
+  }));
 
 /**
  * Tipo imutável inferido do esquema de ambiente validado.

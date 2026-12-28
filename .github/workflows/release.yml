@@ -1,0 +1,110 @@
+# ==============================================================================
+# Release — CD: publicação de imagens ARM64 imutáveis no GHCR (juliapontes#68)
+# Runbook §5: `ghcr.io/<owner>/juliapontes:<git-sha>` — imutável, nunca `:latest`.
+#
+# O `ci.yml` constrói a imagem `linux/arm64` com `push: false` (apenas validação);
+# aqui é o único lugar que publica. A tag é SEMPRE o `github.sha` completo:
+# um mesmo SHA nunca é reescrito (sem `latest`, sem `main`, sem `edge`).
+#
+# Atestações: `provenance: mode=max` + `sbom: true` (attestations OCI anexadas à
+# imagem no registry — `docker buildx imagetools inspect <ref>` as lista).
+#
+# ATENÇÃO: toda `uses:` deve ficar pinada por SHA de 40 hex (padrão do `ci.yml`).
+# ==============================================================================
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Menor privilégio: leitura do código, escrita apenas no GHCR (packages) e OIDC
+# (id-token) para assinar as atestações de provenance/SBOM.
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
+# Publicação nunca cancela publicação: cada SHA entra no registry por inteiro.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-images:
+    name: Publish linux/arm64 images (app + worker)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up QEMU (linux/arm64)
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          # Token efêmero do workflow: nenhum segredo de longa duração no repo.
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Alvo padrão do Dockerfile: aplicação Next.js standalone (non-root).
+      - name: Build & push app image (linux/arm64 · tag = git-sha)
+        id: build-app
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: ./Dockerfile
+          target: runner
+          platforms: linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.sha }}
+          cache-from: type=gha,scope=release-app
+          cache-to: type=gha,mode=max,scope=release-app
+
+      # Alvo `worker` do Dockerfile: bundle enxuto (outbox_jobs, embeddings).
+      - name: Build & push worker image (linux/arm64 · tag = git-sha)
+        id: build-worker
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: ./Dockerfile
+          target: worker
+          platforms: linux/arm64
+          push: true
+          provenance: mode=max
+          sbom: true
+          tags: ghcr.io/${{ github.repository }}-worker:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.sha }}
+          cache-from: type=gha,scope=release-worker
+          cache-to: type=gha,mode=max,scope=release-worker
+
+      # Rastro de auditoria: a referência imutável + digest que o Coolify deve fixar.
+      - name: Resumo da publicação (tags imutáveis + digests)
+        env:
+          APP_DIGEST: ${{ steps.build-app.outputs.digest }}
+          WORKER_DIGEST: ${{ steps.build-worker.outputs.digest }}
+        run: |
+          {
+            echo "### Imagens publicadas (imutáveis · tag = git-sha)"
+            echo ""
+            echo "| imagem | tag | digest |"
+            echo "| --- | --- | --- |"
+            echo "| ghcr.io/${GITHUB_REPOSITORY} | ${GITHUB_SHA} | ${APP_DIGEST} |"
+            echo "| ghcr.io/${GITHUB_REPOSITORY}-worker | ${GITHUB_SHA} | ${WORKER_DIGEST} |"
+            echo ""
+            echo "Imutabilidade: a tag é o SHA do commit — nunca reescrevemos uma tag publicada."
+          } >> "$GITHUB_STEP_SUMMARY"

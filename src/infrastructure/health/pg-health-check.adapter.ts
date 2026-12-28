@@ -5,6 +5,10 @@ import { systemHeartbeats } from "@/infrastructure/db/schema";
 
 /**
  * Adaptador PostgreSQL da porta `HealthCheckPort`.
+ * Mapeamento de estados (todos diferentes de `up` reprovam `/api/health` com HTTP 503):
+ * - `checkDatabase`: `up` quando `SELECT 1` responde; `down` em exceção de conexão; `degraded` sem `DATABASE_URL`.
+ * - `checkWorkerHeartbeat`: `up` quando existe registro `background-worker` com idade ≤ `maxAgeMs`;
+ *   `down` quando o registro expirou; `degraded` quando ausente, sem `DATABASE_URL` ou em falha de leitura.
  * Nunca vaza strings de erro internas do driver para o payload HTTP.
  */
 export class PgHealthCheckAdapter implements HealthCheckPort {

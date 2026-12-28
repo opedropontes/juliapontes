@@ -36,6 +36,12 @@ playwright-report/
 blob-report/
 playwright/.cache/
 
+# DAST (OWASP ZAP baseline — juliapontes#75): relatórios gerados localmente/CI
+dast-reports/
+
+# Lighthouse CI (juliapontes#76): relatórios (HTML/JSON por rota) gerados localmente/CI
+.lighthouseci/
+
 # IDE & Editors
 .vscode/*
 !.vscode/extensions.json
@@ -52,3 +58,6 @@ playwright/.cache/
 !docker/**/*.sql
 *.dump
 *.bak
+
+# Worktrees temporários de cards do Kanban
+.worktrees/

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gte, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type {
   AdminAuditLogRecord,
   AdminAuditLogsQuery,
@@ -18,6 +18,9 @@ import type {
   AdminFreeResourceRecord,
   AdminInstitutionalPageRecord,
   AdminInstitutionalPagesQuery,
+  AdminLibraryLessonCourseRef,
+  AdminLibraryLessonRecord,
+  AdminLibraryLessonsQuery,
   AdminNavigationItemRecord,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
@@ -73,6 +76,7 @@ import {
 } from "@/domain/shared/soft-delete";
 import { generateUuidV7 } from "@/domain/shared/uuid";
 import { getDb } from "@/infrastructure/db/client";
+import { listLessonIdsByModule } from "@/infrastructure/lms/lesson-links";
 import {
   assignments,
   assignmentSubmissions,
@@ -94,6 +98,7 @@ import {
   integrationSecrets,
   lessonComments,
   lessonCreditLedger,
+  lessonProgress,
   lessons,
   lessonTranslations,
   mediaAssets,
@@ -181,6 +186,29 @@ function mapMediaAsset(row: typeof mediaAssets.$inferSelect): MediaAssetRecord {
 function isUniqueViolation(error: unknown): boolean {
   const errObj = error as { readonly code?: string; readonly cause?: { readonly code?: string } };
   return errObj?.code === "23505" || errObj?.cause?.code === "23505";
+}
+
+/**
+ * Subquery correlacionada (uso só de exibição): produto do primeiro curso que contém a aula
+ * via `module_items` (`item_type = 'LESSON'`), em ordem determinística de criação do curso.
+ * Necessária porque uma aula pode estar em vários cursos (ADR-0013).
+ *
+ * @param lessonIdColumn Coluna com o id da aula (ex.: `assignments.lessonId`).
+ * @returns `SQL` escalar com o `product_id` do curso (ou `NULL` se a aula não tiver vínculo).
+ * @throws Nunca lança — monta apenas o fragmento SQL.
+ * @example
+ * productId: firstCourseProductIdForLesson(assignments.lessonId)
+ */
+function firstCourseProductIdForLesson(lessonIdColumn: SQLWrapper): SQL<string | null> {
+  return sql<string | null>`(
+    SELECT c.product_id
+    FROM module_items mi
+    INNER JOIN modules m ON m.id = mi.module_id
+    INNER JOIN courses c ON c.id = m.course_id
+    WHERE mi.lesson_id = ${lessonIdColumn} AND mi.item_type = 'LESSON'
+    ORDER BY c.created_at ASC, c.id ASC
+    LIMIT 1
+  )`;
 }
 
 export class PgAdminRepository implements AdminRepositoryPort {
@@ -1628,15 +1656,14 @@ export class PgAdminRepository implements AdminRepositoryPort {
             .orderBy(asc(modules.position))
         : [];
     const moduleIds = modRows.map((m) => m.id);
+    const lessonIdsByModule = await listLessonIdsByModule(this.db(), moduleIds);
+    const allLessonIds = [...new Set([...lessonIdsByModule.values()].flat())];
     const lessonRows =
-      moduleIds.length > 0
-        ? await this.db()
-            .select()
-            .from(lessons)
-            .where(inArray(lessons.moduleId, moduleIds))
-            .orderBy(asc(lessons.position))
+      allLessonIds.length > 0
+        ? await this.db().select().from(lessons).where(inArray(lessons.id, allLessonIds))
         : [];
-    const lessonIds = lessonRows.map((l) => l.id);
+    const lessonById = new Map(lessonRows.map((l) => [l.id, l]));
+    const lessonIds = allLessonIds;
     const [lessonTrRows, lessonRagRows] =
       lessonIds.length > 0
         ? await Promise.all([
@@ -1676,16 +1703,17 @@ export class PgAdminRepository implements AdminRepositoryPort {
               position: m.position,
               titlePt: m.titlePt,
               titleIt: m.titleIt,
-              lessons: lessonRows
-                .filter((l) => l.moduleId === m.id)
-                .map((l) => {
-                  const lTrs = lessonTrRows.filter((lt) => lt.lessonId === l.id);
-                  const lPt = lTrs.find((lt) => lt.locale === "pt");
-                  const lIt = lTrs.find((lt) => lt.locale === "it");
-                  return Object.freeze({
+              lessons: (lessonIdsByModule.get(m.id) ?? []).flatMap((lessonId, idx) => {
+                const l = lessonById.get(lessonId);
+                if (!l) return [];
+                const lTrs = lessonTrRows.filter((lt) => lt.lessonId === l.id);
+                const lPt = lTrs.find((lt) => lt.locale === "pt");
+                const lIt = lTrs.find((lt) => lt.locale === "it");
+                return [
+                  Object.freeze({
                     id: l.id,
-                    moduleId: l.moduleId,
-                    position: l.position,
+                    moduleId: m.id,
+                    position: idx + 1,
                     videoProvider: l.videoProvider,
                     videoExternalId: l.videoExternalId,
                     durationSeconds: l.durationSeconds,
@@ -1697,8 +1725,9 @@ export class PgAdminRepository implements AdminRepositoryPort {
                     contentNotesPt: lPt?.contentNotes ?? "",
                     contentNotesIt: lIt?.contentNotes ?? "",
                     indexInTutor: ragLessonMap.get(l.id) ?? false,
-                  });
-                }),
+                  }),
+                ];
+              }),
             }))
         : [];
 
@@ -2015,7 +2044,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
 
   async upsertLesson(input: {
     readonly id: string;
-    readonly moduleId: string;
+    readonly moduleId: string | null;
     readonly position: number;
     readonly videoProvider: "YOUTUBE" | "BUNNY_STREAM" | "CLOUDFLARE_STREAM" | null;
     readonly videoExternalId: string | null;
@@ -2030,20 +2059,22 @@ export class PgAdminRepository implements AdminRepositoryPort {
     readonly indexInTutor: boolean;
     readonly now: Date;
   }): Promise<Result<void, AppError>> {
-    const modMeta = await this.db()
-      .select({
-        moduleId: modules.id,
-        productId: courses.productId,
-        discipline: products.discipline,
-      })
-      .from(modules)
-      .innerJoin(courses, eq(modules.courseId, courses.id))
-      .innerJoin(products, eq(courses.productId, products.id))
-      .where(eq(modules.id, input.moduleId))
-      .limit(1);
+    const modMeta = input.moduleId
+      ? await this.db()
+          .select({
+            moduleId: modules.id,
+            productId: courses.productId,
+            discipline: products.discipline,
+          })
+          .from(modules)
+          .innerJoin(courses, eq(modules.courseId, courses.id))
+          .innerJoin(products, eq(courses.productId, products.id))
+          .where(eq(modules.id, input.moduleId))
+          .limit(1)
+      : [];
 
-    const owner = modMeta[0];
-    if (!owner) {
+    const owner = modMeta[0] ?? null;
+    if (input.moduleId && !owner) {
       return err(createAppError("NOT_FOUND", 404, "lms.errors.lessonNotFound"));
     }
 
@@ -2057,14 +2088,29 @@ export class PgAdminRepository implements AdminRepositoryPort {
       if (exLesson.length === 0) {
         await tx.insert(lessons).values({
           id: input.id,
-          moduleId: input.moduleId,
-          position: input.position,
+          // Aula da biblioteca: o vínculo canônico é `module_items` (ADR-0013); coluna legada fica nula.
+          moduleId: null,
+          position: 1,
           videoProvider: input.videoProvider,
           videoExternalId: input.videoExternalId,
           durationSeconds: input.durationSeconds,
           isFreePreview: input.isFreePreview,
           createdAt: input.now,
         });
+      } else {
+        await tx
+          .update(lessons)
+          .set({
+            videoProvider: input.videoProvider,
+            videoExternalId: input.videoExternalId,
+            durationSeconds: input.durationSeconds,
+            isFreePreview: input.isFreePreview,
+          })
+          .where(eq(lessons.id, input.id));
+      }
+
+      if (input.moduleId) {
+        // Garante o vínculo canônico aula↔módulo (idempotente pelo unique parcial module+lesson).
         await tx
           .insert(moduleItems)
           .values({
@@ -2075,17 +2121,6 @@ export class PgAdminRepository implements AdminRepositoryPort {
             lessonId: input.id,
           })
           .onConflictDoNothing();
-      } else {
-        await tx
-          .update(lessons)
-          .set({
-            position: input.position,
-            videoProvider: input.videoProvider,
-            videoExternalId: input.videoExternalId,
-            durationSeconds: input.durationSeconds,
-            isFreePreview: input.isFreePreview,
-          })
-          .where(eq(lessons.id, input.id));
       }
 
       for (const tr of [
@@ -2134,6 +2169,26 @@ export class PgAdminRepository implements AdminRepositoryPort {
         }
       }
 
+      // Dono do documento RAG (escopo `PRODUCT_SPECIFIC`): módulo informado ou primeiro vínculo
+      // atual da aula (aula da biblioteca ainda sem vínculo não é indexada no Tutor).
+      let ragOwner = owner;
+      if (!ragOwner) {
+        const linkOwner = await tx
+          .select({
+            moduleId: modules.id,
+            productId: courses.productId,
+            discipline: products.discipline,
+          })
+          .from(moduleItems)
+          .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
+          .innerJoin(courses, eq(modules.courseId, courses.id))
+          .innerJoin(products, eq(courses.productId, products.id))
+          .where(and(eq(moduleItems.lessonId, input.id), eq(moduleItems.itemType, "LESSON")))
+          .orderBy(asc(courses.createdAt), asc(courses.id), asc(moduleItems.position))
+          .limit(1);
+        ragOwner = linkOwner[0] ?? null;
+      }
+
       const exRag = await tx
         .select({ id: ragDocuments.id })
         .from(ragDocuments)
@@ -2145,17 +2200,17 @@ export class PgAdminRepository implements AdminRepositoryPort {
         )
         .limit(1);
 
-      if (input.indexInTutor) {
+      if (input.indexInTutor && ragOwner) {
         const rawContent = `## ${input.titlePt}\n${input.summaryPt}\n\n${input.contentNotesPt}`;
         const contentHash = computeDocumentContentHash(rawContent);
         if (exRag.length === 0) {
           await tx.insert(ragDocuments).values({
             id: generateUuidV7(input.now.getTime()),
             title: `Aula · ${input.titlePt}`,
-            discipline: owner.discipline,
+            discipline: ragOwner.discipline,
             locale: "pt",
             scopeType: "PRODUCT_SPECIFIC",
-            productId: owner.productId,
+            productId: ragOwner.productId,
             sourceType: "LESSON_CONTENT",
             sourceRefId: input.id,
             rawContent,
@@ -2170,8 +2225,8 @@ export class PgAdminRepository implements AdminRepositoryPort {
             .update(ragDocuments)
             .set({
               title: `Aula · ${input.titlePt}`,
-              discipline: owner.discipline,
-              productId: owner.productId,
+              discipline: ragOwner.discipline,
+              productId: ragOwner.productId,
               rawContent,
               contentHash,
               indexStatus: "PENDING",
@@ -2180,7 +2235,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
             })
             .where(eq(ragDocuments.id, exRag[0]!.id));
         }
-      } else if (exRag.length > 0) {
+      } else if (!input.indexInTutor && exRag.length > 0) {
         await tx
           .update(ragDocuments)
           .set({ isEnabled: false, updatedAt: input.now })
@@ -2189,6 +2244,198 @@ export class PgAdminRepository implements AdminRepositoryPort {
     });
 
     return ok(undefined);
+  }
+
+  async listLibraryLessons(
+    query: AdminLibraryLessonsQuery = {},
+  ): Promise<AdminPagedResult<AdminLibraryLessonRecord>> {
+    const pagination = normalizeAdminPagination(query);
+    const search = normalizeSearchTerm(query.q);
+    const pattern = search ? buildContainsPattern(search) : null;
+
+    const where = pattern
+      ? sql`EXISTS (
+          SELECT 1 FROM lesson_translations lt
+          WHERE lt.lesson_id = ${lessons.id}
+            AND (lt.title ILIKE ${pattern} OR lt.summary ILIKE ${pattern})
+        )`
+      : undefined;
+
+    const [countRows, rows] = await Promise.all([
+      this.db().select({ count: sql<number>`COUNT(*)::int` }).from(lessons).where(where),
+      this.db()
+        .select()
+        .from(lessons)
+        .where(where)
+        .orderBy(desc(lessons.createdAt), desc(lessons.id))
+        .limit(pagination.pageSize)
+        .offset(pagination.offset),
+    ]);
+
+    const total = Number(countRows[0]?.count ?? 0);
+    if (rows.length === 0) {
+      return Object.freeze({
+        items: [] as readonly AdminLibraryLessonRecord[],
+        total,
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+      });
+    }
+
+    const lessonIds = rows.map((l) => l.id);
+    const [trRows, linkRows, ragRows] = await Promise.all([
+      this.db()
+        .select()
+        .from(lessonTranslations)
+        .where(inArray(lessonTranslations.lessonId, lessonIds)),
+      this.db()
+        .select({
+          lessonId: moduleItems.lessonId,
+          courseId: courses.id,
+          productId: courses.productId,
+        })
+        .from(moduleItems)
+        .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
+        .innerJoin(courses, eq(modules.courseId, courses.id))
+        .where(
+          and(inArray(moduleItems.lessonId, lessonIds), eq(moduleItems.itemType, "LESSON")),
+        )
+        .orderBy(asc(moduleItems.position), asc(moduleItems.createdAt)),
+      this.db()
+        .select({ sourceRefId: ragDocuments.sourceRefId })
+        .from(ragDocuments)
+        .where(
+          and(
+            eq(ragDocuments.sourceType, "LESSON_CONTENT"),
+            inArray(ragDocuments.sourceRefId, lessonIds),
+            eq(ragDocuments.isEnabled, true),
+          ),
+        ),
+    ]);
+
+    const productIds = [...new Set(linkRows.map((l) => l.productId))];
+    const prodTrs =
+      productIds.length > 0
+        ? await this.db()
+            .select({
+              productId: productTranslations.productId,
+              locale: productTranslations.locale,
+              title: productTranslations.title,
+            })
+            .from(productTranslations)
+            .where(inArray(productTranslations.productId, productIds))
+        : [];
+
+    const trByLesson = new Map<string, { pt?: (typeof trRows)[number]; it?: (typeof trRows)[number] }>();
+    for (const tr of trRows) {
+      const entry = trByLesson.get(tr.lessonId) ?? {};
+      if (tr.locale === "pt") entry.pt = tr;
+      else entry.it = tr;
+      trByLesson.set(tr.lessonId, entry);
+    }
+
+    const titleByProduct = new Map<string, { pt?: string; it?: string }>();
+    for (const tr of prodTrs) {
+      const entry = titleByProduct.get(tr.productId) ?? {};
+      if (tr.locale === "pt") entry.pt = tr.title;
+      else entry.it = tr.title;
+      titleByProduct.set(tr.productId, entry);
+    }
+
+    const usageByLesson = new Map<string, number>();
+    const coursesByLesson = new Map<string, AdminLibraryLessonCourseRef[]>();
+    const seenLessonCourse = new Set<string>();
+    for (const link of linkRows) {
+      if (!link.lessonId) continue;
+      usageByLesson.set(link.lessonId, (usageByLesson.get(link.lessonId) ?? 0) + 1);
+      const pairKey = `${link.lessonId}:${link.courseId}`;
+      if (seenLessonCourse.has(pairKey)) continue;
+      seenLessonCourse.add(pairKey);
+      const titles = titleByProduct.get(link.productId);
+      const list = coursesByLesson.get(link.lessonId) ?? [];
+      list.push(
+        Object.freeze({
+          courseId: link.courseId,
+          productId: link.productId,
+          titlePt: titles?.pt ?? titles?.it ?? "",
+          titleIt: titles?.it ?? titles?.pt ?? "",
+        }),
+      );
+      coursesByLesson.set(link.lessonId, list);
+    }
+
+    const ragEnabled = new Set(
+      ragRows.map((r) => r.sourceRefId).filter((id): id is string => Boolean(id)),
+    );
+
+    const items = rows.map((row) => {
+      const tr = trByLesson.get(row.id);
+      const pt = tr?.pt;
+      const it = tr?.it;
+      return Object.freeze({
+        id: row.id,
+        titlePt: pt?.title ?? it?.title ?? "",
+        titleIt: it?.title ?? pt?.title ?? "",
+        summaryPt: pt?.summary ?? it?.summary ?? "",
+        summaryIt: it?.summary ?? pt?.summary ?? "",
+        contentNotesPt: pt?.contentNotes ?? it?.contentNotes ?? "",
+        contentNotesIt: it?.contentNotes ?? pt?.contentNotes ?? "",
+        videoProvider: row.videoProvider,
+        videoExternalId: row.videoExternalId,
+        durationSeconds: row.durationSeconds,
+        isFreePreview: row.isFreePreview,
+        indexInTutor: ragEnabled.has(row.id),
+        usageCount: usageByLesson.get(row.id) ?? 0,
+        courses: Object.freeze(coursesByLesson.get(row.id) ?? []),
+      });
+    });
+
+    return Object.freeze({
+      items,
+      total,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    });
+  }
+
+  async libraryLessonExists(lessonId: string): Promise<boolean> {
+    const rows = await this.db()
+      .select({ id: lessons.id })
+      .from(lessons)
+      .where(eq(lessons.id, lessonId))
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  async deleteLibraryLesson(lessonId: string): Promise<"DELETED" | "NOT_FOUND" | "IN_USE"> {
+    return this.db().transaction(async (tx) => {
+      // Trava a linha da aula: impede que um progresso concorrente seja apagado pelo cascade.
+      const existing = await tx
+        .select({ id: lessons.id })
+        .from(lessons)
+        .where(eq(lessons.id, lessonId))
+        .limit(1)
+        .for("update");
+      if (existing.length === 0) return "NOT_FOUND";
+
+      const progressRows = await tx
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(lessonProgress)
+        .where(eq(lessonProgress.lessonId, lessonId));
+      if (Number(progressRows[0]?.count ?? 0) > 0) return "IN_USE";
+
+      // `rag_documents.source_ref_id` não tem FK: remove o documento do Tutor junto (sem órfãos).
+      await tx
+        .delete(ragDocuments)
+        .where(
+          and(
+            eq(ragDocuments.sourceType, "LESSON_CONTENT"),
+            eq(ragDocuments.sourceRefId, lessonId),
+          ),
+        );
+      await tx.delete(lessons).where(eq(lessons.id, lessonId));
+      return "DELETED";
+    });
   }
 
   async upsertCohort(input: {
@@ -2291,18 +2538,19 @@ export class PgAdminRepository implements AdminRepositoryPort {
         assignment: assignments,
         studentName: users.name,
         studentEmail: users.email,
-        productId: courses.productId,
+        productId: firstCourseProductIdForLesson(assignments.lessonId),
       })
       .from(assignmentSubmissions)
       .innerJoin(assignments, eq(assignmentSubmissions.assignmentId, assignments.id))
-      .innerJoin(lessons, eq(assignments.lessonId, lessons.id))
-      .innerJoin(modules, eq(lessons.moduleId, modules.id))
-      .innerJoin(courses, eq(modules.courseId, courses.id))
       .innerJoin(users, eq(assignmentSubmissions.userId, users.id))
       .orderBy(desc(assignmentSubmissions.submittedAt))
       .limit(80);
 
-    const productIds = [...new Set(rows.map((r) => r.productId))];
+    const productIds = [
+      ...new Set(
+        rows.map((r) => r.productId).filter((id): id is string => Boolean(id)),
+      ),
+    ];
     const prodTrs =
       productIds.length > 0
         ? await this.db()
@@ -2345,14 +2593,11 @@ export class PgAdminRepository implements AdminRepositoryPort {
         comment: lessonComments,
         authorName: users.name,
         authorRole: users.role,
-        lessonId: lessons.id,
-        productId: courses.productId,
+        lessonId: lessonComments.lessonId,
+        productId: firstCourseProductIdForLesson(lessonComments.lessonId),
       })
       .from(lessonComments)
       .innerJoin(users, eq(lessonComments.userId, users.id))
-      .innerJoin(lessons, eq(lessonComments.lessonId, lessons.id))
-      .innerJoin(modules, eq(lessons.moduleId, modules.id))
-      .innerJoin(courses, eq(modules.courseId, courses.id))
       .orderBy(
         sql`CASE WHEN ${lessonComments.status} = 'FLAGGED' THEN 0 ELSE 1 END`,
         desc(lessonComments.createdAt),
@@ -2360,7 +2605,11 @@ export class PgAdminRepository implements AdminRepositoryPort {
       .limit(100);
 
     const lessonIds = [...new Set(rows.map((r) => r.lessonId))];
-    const productIds = [...new Set(rows.map((r) => r.productId))];
+    const productIds = [
+      ...new Set(
+        rows.map((r) => r.productId).filter((id): id is string => Boolean(id)),
+      ),
+    ];
 
     const [lessonTrs, prodTrs] = await Promise.all([
       lessonIds.length > 0

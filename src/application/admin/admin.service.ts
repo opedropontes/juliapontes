@@ -13,6 +13,7 @@ import type {
   UpsertCommercialRuleInput,
   UpsertFreeResourceInput,
   UpsertLessonInput,
+  UpsertLibraryLessonInput,
   UpdateAdminUserDto,
   UpdateSiteTextsInput,
   UpsertInstitutionalPageInput,
@@ -40,6 +41,8 @@ import type {
   AdminFreeResourceRecord,
   AdminInstitutionalPageRecord,
   AdminInstitutionalPagesQuery,
+  AdminLibraryLessonRecord,
+  AdminLibraryLessonsQuery,
   AdminNavigationItemRecord,
   AdminNavigationQuery,
   AdminOfferCampaignRecord,
@@ -1504,19 +1507,34 @@ export class AdminService {
     return ok(undefined);
   }
 
+  /**
+   * Cria ou atualiza uma aula (biblioteca ou construtor do curso). Com `moduleId`, garante o
+   * vínculo canônico em `module_items` (`item_type = 'LESSON'`); sem `moduleId`, a aula fica só
+   * na biblioteca até ser anexada a um módulo (ADR-0013). Permissão `lms:manage_lessons`.
+   *
+   * @param actor Ator autenticado (ADMIN com 2FA ou EDITOR).
+   * @param input Payload validado (`UpsertLessonInput` ou `UpsertLibraryLessonInput`).
+   * @param reqCtx Contexto da requisição para o log de auditoria (IP mascarado etc.).
+   * @returns `ok(id)` com o id da aula criada/atualizada, ou erro canônico (`403`, `404` módulo inexistente).
+   * @throws Nunca lança — erros viram `Result`.
+   * @example
+   * const res = await adminService.upsertLesson(actor, { ...dto, moduleId: null, position: 1 });
+   */
   async upsertLesson(
     actor: AuthenticatedActor | null,
-    input: UpsertLessonInput,
+    input: UpsertLessonInput | (UpsertLibraryLessonInput & { moduleId?: null; position?: number }),
     reqCtx?: RequestContext,
-  ): Promise<Result<void, AppError>> {
-    const auth = assertPermission(actor, "lms:manage_courses");
+  ): Promise<Result<string, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_lessons");
     if (!auth.ok) return auth;
 
-    const id = input.id ?? generateUuidV7(this.deps.clock.now().getTime());
+    const now = this.deps.clock.now();
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const moduleId = input.moduleId ?? null;
     const res = await this.deps.repo.upsertLesson({
       id,
-      moduleId: input.moduleId,
-      position: input.position,
+      moduleId,
+      position: input.position ?? 1,
       videoProvider: input.videoProvider ?? null,
       videoExternalId: input.videoExternalId || null,
       durationSeconds: input.durationSeconds,
@@ -1528,7 +1546,7 @@ export class AdminService {
       contentNotesPt: input.contentNotesPt,
       contentNotesIt: input.contentNotesIt,
       indexInTutor: input.indexInTutor,
-      now: this.deps.clock.now(),
+      now,
     });
     if (!res.ok) return res;
 
@@ -1537,9 +1555,88 @@ export class AdminService {
       input.id ? "LESSON_UPDATED" : "LESSON_CREATED",
       "lesson",
       id,
-      { moduleId: input.moduleId, indexInTutor: input.indexInTutor },
+      { moduleId, indexInTutor: input.indexInTutor },
       reqCtx,
     );
+    return ok(id);
+  }
+
+  /**
+   * Lista a biblioteca de aulas com busca por título/resumo (PT/IT), contagem de uso
+   * (`module_items`) e cursos onde cada aula aparece. Permissão `lms:manage_lessons`.
+   *
+   * @param actor Ator autenticado (ADMIN com 2FA ou EDITOR).
+   * @param query Busca `q` + paginação (`page`, `pageSize` 1..100).
+   * @returns Página de `AdminLibraryLessonRecord`.
+   * @throws Nunca lança — erros viram `Result`.
+   * @example
+   * const page = await adminService.listLibraryLessons(actor, { q: "vogais", page: 1, pageSize: 20 });
+   */
+  async listLibraryLessons(
+    actor: AuthenticatedActor | null,
+    query: AdminLibraryLessonsQuery = {},
+  ): Promise<Result<AdminPagedResult<AdminLibraryLessonRecord>, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_lessons");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listLibraryLessons(query));
+  }
+
+  /**
+   * Atualiza uma aula existente da biblioteca (PATCH `/api/admin/lessons/:lessonId`).
+   * Não altera vínculos — anexar/desvincular usa `/api/admin/courses/[courseId]/items`.
+   *
+   * @param actor Ator autenticado (ADMIN com 2FA ou EDITOR).
+   * @param lessonId Id da aula a atualizar.
+   * @param input Conteúdo da aula (`upsertLibraryLessonContractSchema` sem `id`).
+   * @param reqCtx Contexto da requisição para auditoria.
+   * @returns `ok(id)` ou `404 NOT_FOUND` quando a aula não existe.
+   * @throws Nunca lança — erros viram `Result`.
+   * @example
+   * await adminService.updateLibraryLesson(actor, lessonId, dto, ctx);
+   */
+  async updateLibraryLesson(
+    actor: AuthenticatedActor | null,
+    lessonId: string,
+    input: Omit<UpsertLibraryLessonInput, "id">,
+    reqCtx?: RequestContext,
+  ): Promise<Result<string, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_lessons");
+    if (!auth.ok) return auth;
+    if (!(await this.deps.repo.libraryLessonExists(lessonId))) {
+      return err(createAppError("NOT_FOUND", 404, "lms.errors.lessonNotFound"));
+    }
+    return this.upsertLesson(auth.data, { ...input, id: lessonId, moduleId: null }, reqCtx);
+  }
+
+  /**
+   * Exclui uma aula da biblioteca. Bloqueia com `409 LESSON_IN_USE` quando há progresso de
+   * aluno (`lesson_progress`): o caminho recomendado é desvincular dos módulos.
+   *
+   * @param actor Ator autenticado (ADMIN com 2FA ou EDITOR).
+   * @param lessonId Id da aula a excluir.
+   * @param reqCtx Contexto da requisição para auditoria.
+   * @returns `ok(undefined)`, `404 NOT_FOUND` ou `409 LESSON_IN_USE`.
+   * @throws Nunca lança — erros viram `Result`.
+   * @example
+   * await adminService.deleteLibraryLesson(actor, lessonId, ctx);
+   */
+  async deleteLibraryLesson(
+    actor: AuthenticatedActor | null,
+    lessonId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_lessons");
+    if (!auth.ok) return auth;
+
+    const outcome = await this.deps.repo.deleteLibraryLesson(lessonId);
+    if (outcome === "NOT_FOUND") {
+      return err(createAppError("NOT_FOUND", 404, "lms.errors.lessonNotFound"));
+    }
+    if (outcome === "IN_USE") {
+      return err(createAppError("LESSON_IN_USE", 409, "adminStudio.lessons.errors.inUse"));
+    }
+
+    await this.logAudit(auth.data, "LESSON_DELETED", "lesson", lessonId, {}, reqCtx);
     return ok(undefined);
   }
 

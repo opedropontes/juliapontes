@@ -54,6 +54,7 @@ export default async function AdminCoursesPage({
     commercialRulesRes,
     subsRes,
     commentsRes,
+    lessonsRes,
     taxRes,
     materialsRes,
     assessmentsRes,
@@ -66,6 +67,9 @@ export default async function AdminCoursesPage({
       : null,
     container.ok
       ? container.data.adminService.listCommentsForModeration(auth.data, resolvedLocale)
+      : null,
+    container.ok && isAdmin
+      ? container.data.adminService.listLibraryLessons(auth.data, { page: 1, pageSize: 10 })
       : null,
     taxContainer.ok && isAdmin
       ? taxContainer.data.taxonomyService.getSnapshot(auth.data)
@@ -104,6 +108,7 @@ export default async function AdminCoursesPage({
       !commercialRulesRes?.ok ||
       !subsRes?.ok ||
       !commentsRes?.ok ||
+      !lessonsRes?.ok ||
       !taxRes?.ok ||
       !materialsRes?.ok ||
       !assessmentsRes?.ok ||
@@ -116,6 +121,7 @@ export default async function AdminCoursesPage({
       initialCommercialRules: commercialRulesRes.data,
       initialSubmissions: subsRes.data,
       initialComments: commentsRes.data,
+      initialLessons: lessonsRes.data,
       initialTaxonomy: taxRes.data,
       initialMaterials: materialsRes.data,
       initialAssessments: assessmentsRes.data,
@@ -142,6 +148,7 @@ export default async function AdminCoursesPage({
           initialCommercialRules={coursesData.initialCommercialRules}
           initialSubmissions={coursesData.initialSubmissions}
           initialComments={coursesData.initialComments}
+          initialLessons={coursesData.initialLessons}
           initialTaxonomy={coursesData.initialTaxonomy}
           initialMaterials={coursesData.initialMaterials}
           initialAssessments={coursesData.initialAssessments}

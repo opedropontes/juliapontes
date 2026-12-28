@@ -63,9 +63,13 @@ export interface LmsServiceDeps {
 export class LmsService {
   constructor(private readonly deps: LmsServiceDeps) {}
 
+  /**
+   * Garante acesso ao conteúdo: `ADMIN` com 2FA ativo ou entitlement ativo em **qualquer**
+   * um dos produtos informados (aulas compartilhadas entre cursos — `ADR-0013`).
+   */
   private async ensureCourseProductAccess(
     actor: AuthenticatedActor,
-    productId: string,
+    productIdOrIds: string | readonly string[],
   ): Promise<Result<void, AppError>> {
     if (actor.user.role === "ADMIN" && actor.twoFactorVerifiedAt !== null) {
       return ok(undefined);
@@ -73,7 +77,7 @@ export class LmsService {
 
     const entitled = await this.deps.repo.hasActiveProductEntitlement(
       actor.user.id,
-      productId,
+      productIdOrIds,
       this.deps.clock.now(),
     );
     if (!entitled) {
@@ -148,19 +152,24 @@ export class LmsService {
     const auth = assertPermission(actor, "student:access_workspace");
     if (!auth.ok) return auth;
 
-    const ownership = await this.deps.repo.findLessonOwnership(lessonId);
+    const now = this.deps.clock.now();
+    // A aula pode estar em vários cursos: prioriza o curso em que o aluno tem matrícula ativa.
+    const ownership = await this.deps.repo.findLessonOwnership(lessonId, {
+      userId: auth.data.user.id,
+      now,
+    });
     if (!ownership) {
       return err(createAppError("NOT_FOUND", 404, "lms.errors.lessonNotFound"));
     }
 
-    const access = await this.ensureCourseProductAccess(auth.data, ownership.productId);
+    const access = await this.ensureCourseProductAccess(auth.data, ownership.productIds);
     if (!access.ok) return access;
 
-    const now = this.deps.clock.now();
     const counts = await this.deps.repo.upsertLessonProgress({
       id: generateUuidV7(now.getTime()),
       userId: auth.data.user.id,
       lessonId,
+      courseId: ownership.courseId,
       completed: input.completed,
       lastPositionSeconds: input.lastPositionSeconds,
       now,
@@ -203,7 +212,7 @@ export class LmsService {
       return err(createAppError("NOT_FOUND", 404, "lms.errors.attachmentNotFound"));
     }
 
-    const access = await this.ensureCourseProductAccess(auth.data, att.productId);
+    const access = await this.ensureCourseProductAccess(auth.data, att.productIds);
     if (!access.ok) return access;
 
     const shouldWatermark =
@@ -272,7 +281,7 @@ export class LmsService {
       return err(createAppError("NOT_FOUND", 404, "lms.errors.quizNotFound"));
     }
 
-    const access = await this.ensureCourseProductAccess(auth.data, quiz.productId);
+    const access = await this.ensureCourseProductAccess(auth.data, quiz.productIds);
     if (!access.ok) return access;
 
     const outcome = gradeQuizAnswers({
@@ -308,7 +317,7 @@ export class LmsService {
       return err(createAppError("NOT_FOUND", 404, "lms.errors.lessonNotFound"));
     }
 
-    const access = await this.ensureCourseProductAccess(auth.data, ownership.productId);
+    const access = await this.ensureCourseProductAccess(auth.data, ownership.productIds);
     if (!access.ok) return access;
 
     const now = this.deps.clock.now();
@@ -355,7 +364,7 @@ export class LmsService {
       return err(createAppError("NOT_FOUND", 404, "lms.errors.assignmentNotFound"));
     }
 
-    const access = await this.ensureCourseProductAccess(auth.data, assignment.productId);
+    const access = await this.ensureCourseProductAccess(auth.data, assignment.productIds);
     if (!access.ok) return access;
 
     const cleanText = input.submissionText?.trim() || null;

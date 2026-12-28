@@ -1012,15 +1012,19 @@ export const modules = pgTable(
 );
 
 /**
- * Aulas individuais de um módulo, com suporte plugável de vídeo (`VideoProviderPort` / `DT-01`).
+ * Aulas da biblioteca (reutilizáveis entre cursos) com suporte plugável de vídeo
+ * (`VideoProviderPort` / `DT-01`). O vínculo canônico aula↔curso é `module_items`
+ * (`item_type = 'LESSON'`, ordenado por `position`); a coluna `module_id` é legada.
  */
 export const lessons = pgTable(
   "lessons",
   {
     id: uuid("id").primaryKey(),
-    moduleId: uuid("module_id")
-      .notNull()
-      .references(() => modules.id, { onDelete: "cascade" }),
+    /**
+     * @deprecated usar `module_items` (`item_type = 'LESSON'`) — coluna legada nullable
+     * (ADR-0013); o backfill da migração 0020 criou os vínculos existentes em `module_items`.
+     */
+    moduleId: uuid("module_id").references(() => modules.id, { onDelete: "set null" }),
     position: integer("position").notNull().default(1),
     videoProvider: videoProviderEnum("video_provider"),
     videoExternalId: text("video_external_id"),

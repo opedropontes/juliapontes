@@ -40,6 +40,8 @@ export interface AttachmentAccessRecord {
   readonly lessonId: string;
   readonly courseId: string;
   readonly productId: string;
+  /** Produtos de todos os cursos que contêm a aula (acesso = entitlement ativo em qualquer um). */
+  readonly productIds: readonly string[];
   readonly title: string;
   readonly r2ObjectKey: string;
   readonly fileName: string;
@@ -52,6 +54,8 @@ export interface LessonOwnershipRecord {
   readonly lessonId: string;
   readonly courseId: string;
   readonly productId: string;
+  /** Produtos de todos os cursos que contêm a aula (acesso = entitlement ativo em qualquer um). */
+  readonly productIds: readonly string[];
   readonly isFreePreview: boolean;
 }
 
@@ -60,6 +64,8 @@ export interface QuizGradingData {
   readonly lessonId: string;
   readonly courseId: string;
   readonly productId: string;
+  /** Produtos de todos os cursos que contêm a aula do quiz. */
+  readonly productIds: readonly string[];
   readonly passingScorePct: number;
   readonly questions: readonly QuizQuestionWithAnswer[];
 }
@@ -69,6 +75,8 @@ export interface AssignmentAccessRecord {
   readonly lessonId: string;
   readonly courseId: string;
   readonly productId: string;
+  /** Produtos de todos os cursos que contêm a aula da tarefa. */
+  readonly productIds: readonly string[];
   readonly allowPdfUpload: boolean;
   readonly allowAudioUpload: boolean;
 }
@@ -77,7 +85,15 @@ export interface AssignmentAccessRecord {
  * Porta hexagonal de persistência do módulo `lms`.
  */
 export interface LmsRepositoryPort {
-  hasActiveProductEntitlement(userId: string, productId: string, now: Date): Promise<boolean>;
+  /**
+   * `true` quando o usuário possui entitlement `ACTIVE` (não expirado) para o produto informado
+   * ou para **qualquer** produto da lista (aula compartilhada entre cursos, `ADR-0013`).
+   */
+  hasActiveProductEntitlement(
+    userId: string,
+    productIdOrIds: string | readonly string[],
+    now: Date,
+  ): Promise<boolean>;
 
   getStudentDashboard(
     userId: string,
@@ -94,12 +110,22 @@ export interface LmsRepositoryPort {
     readonly locale: SupportedLocale;
   }): Promise<CourseWorkspaceView | null>;
 
-  findLessonOwnership(lessonId: string): Promise<LessonOwnershipRecord | null>;
+  /**
+   * Vínculos da aula (via `module_items` `LESSON`) com cursos/produtos. Com `access`, o
+   * vínculo primário (`courseId`/`productId`) é o de um curso em que o usuário tem entitlement
+   * ativo (fallback: primeiro vínculo por criação do curso); sem `access`, o primeiro vínculo.
+   */
+  findLessonOwnership(
+    lessonId: string,
+    access?: { readonly userId: string; readonly now: Date },
+  ): Promise<LessonOwnershipRecord | null>;
 
   upsertLessonProgress(input: {
     readonly id: string;
     readonly userId: string;
     readonly lessonId: string;
+    /** Curso cujo progresso é contabilizado (aula pode estar em vários cursos). */
+    readonly courseId: string;
     readonly completed: boolean;
     readonly lastPositionSeconds: number;
     readonly now: Date;

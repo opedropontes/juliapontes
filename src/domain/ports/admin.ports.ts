@@ -15,6 +15,8 @@ import type {
   AdminFreeResourceRecord,
   AdminInstitutionalPageRecord,
   AdminInstitutionalPagesQuery,
+  AdminLibraryLessonRecord,
+  AdminLibraryLessonsQuery,
   AdminNavigationItemRecord,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
@@ -328,7 +330,8 @@ export interface AdminRepositoryPort {
   }): Promise<Result<void, AppError>>;
   upsertLesson(input: {
     readonly id: string;
-    readonly moduleId: string;
+    /** Módulo do curso a vincular (`null` = aula da biblioteca sem vínculo inicial). */
+    readonly moduleId: string | null;
     readonly position: number;
     readonly videoProvider: VideoProvider | null;
     readonly videoExternalId: string | null;
@@ -343,6 +346,17 @@ export interface AdminRepositoryPort {
     readonly indexInTutor: boolean;
     readonly now: Date;
   }): Promise<Result<void, AppError>>;
+  /** Lista a biblioteca de aulas (título PT/IT, duração, contagem de uso e cursos). */
+  listLibraryLessons(
+    query?: AdminLibraryLessonsQuery,
+  ): Promise<AdminPagedResult<AdminLibraryLessonRecord>>;
+  /** `true` quando a aula existe (usado pelo PATCH da biblioteca para responder 404). */
+  libraryLessonExists(lessonId: string): Promise<boolean>;
+  /**
+   * Exclui uma aula da biblioteca (cascade em traduções/vínculos/comentários/anexos).
+   * Retorna `"IN_USE"` quando há `lesson_progress` (progresso não pode ser destruído).
+   */
+  deleteLibraryLesson(lessonId: string): Promise<"DELETED" | "NOT_FOUND" | "IN_USE">;
   upsertCohort(input: {
     readonly id: string;
     readonly productId: string;

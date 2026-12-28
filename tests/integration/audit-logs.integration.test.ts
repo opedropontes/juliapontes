@@ -47,6 +47,7 @@ describe.skipIf(!databaseUrl)(
     const createdAssessmentIds: string[] = [];
     const createdAttemptIds: string[] = [];
     const createdModuleIds: string[] = [];
+    const createdLessonIds: string[] = [];
     const createdProductIds: string[] = [];
 
     let admin: AuthenticatedActor;
@@ -143,8 +144,12 @@ describe.skipIf(!databaseUrl)(
           await db.delete(auditLogs).where(inArray(auditLogs.actorUserId, createdUserIds));
         }
         if (createdModuleIds.length > 0) {
-          // Cascateia lessons e module_items
+          // `lessons.module_id` passou a `ON DELETE SET NULL` (0020/ADR-0013): apaga as aulas do teste
+          // explicitamente; os `module_items` continuam cascateando pelo módulo.
           await db.delete(modules).where(inArray(modules.id, createdModuleIds));
+        }
+        if (createdLessonIds.length > 0) {
+          await db.delete(lessons).where(inArray(lessons.id, createdLessonIds));
         }
         if (createdAttemptIds.length > 0) {
           await db
@@ -623,6 +628,7 @@ describe.skipIf(!databaseUrl)(
 
       const lessonA = generateUuidV7(now.getTime() + 1);
       const lessonB = generateUuidV7(now.getTime() + 2);
+      createdLessonIds.push(lessonA, lessonB);
       await db.insert(lessons).values([
         { id: lessonA, moduleId, position: 1, durationSeconds: 60 },
         { id: lessonB, moduleId, position: 2, durationSeconds: 60 },

@@ -40,6 +40,7 @@ describe("Clientes admin divididos em painéis (DT-07)", () => {
       "commercial/CommercialOrdersPanel.tsx",
       "commercial/CommercialContactsPanel.tsx",
       "courses/CoursesCatalogPanel.tsx",
+      "courses/CoursesLessonsPanel.tsx",
       "courses/CoursesSubmissionsPanel.tsx",
       "courses/CoursesCommentsPanel.tsx",
       "exercises/ExercisesBankPanel.tsx",

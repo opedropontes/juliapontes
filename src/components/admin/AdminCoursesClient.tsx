@@ -7,6 +7,8 @@ import { SegmentedControl } from "@/components/admin/ui";
 import type {
   AdminCommentModerationItem,
   AdminCommercialRuleRecord,
+  AdminLibraryLessonRecord,
+  AdminPagedResult,
   AdminProductCourseSummary,
   AdminSubmissionQueueItem,
 } from "@/domain/admin/types";
@@ -15,7 +17,15 @@ import type { SupportedLocale, UserRole } from "@/domain/identity/types";
 import type { SupportMaterialRecord, TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { CoursesCatalogPanel } from "./courses/CoursesCatalogPanel";
 import { CoursesCommentsPanel } from "./courses/CoursesCommentsPanel";
+import { CoursesLessonsPanel } from "./courses/CoursesLessonsPanel";
 import { CoursesSubmissionsPanel } from "./courses/CoursesSubmissionsPanel";
+
+const EMPTY_LESSONS_PAGE: AdminPagedResult<AdminLibraryLessonRecord> = {
+  items: [],
+  total: 0,
+  page: 1,
+  pageSize: 10,
+};
 
 export interface AdminCoursesClientProps {
   readonly locale: SupportedLocale;
@@ -24,6 +34,7 @@ export interface AdminCoursesClientProps {
   readonly initialCommercialRules?: readonly AdminCommercialRuleRecord[];
   readonly initialSubmissions: readonly AdminSubmissionQueueItem[];
   readonly initialComments: readonly AdminCommentModerationItem[];
+  readonly initialLessons?: AdminPagedResult<AdminLibraryLessonRecord>;
   readonly initialTaxonomy?: TaxonomySnapshot;
   readonly initialMaterials?: readonly SupportMaterialRecord[];
   readonly initialAssessments?: readonly AssessmentRecord[];
@@ -31,8 +42,8 @@ export interface AdminCoursesClientProps {
 }
 
 /**
- * Painel de Cursos (`/admin/cursos`): orquestrador das abas "Cursos e Turmas",
- * "Fila de Correções" e "Moderação de Dúvidas" (DT-07).
+ * Painel de Cursos (`/admin/cursos`): orquestrador das abas "Cursos e Turmas", "Aulas"
+ * (biblioteca reutilizável entre cursos), "Fila de Correções" e "Moderação de Dúvidas" (DT-07).
  *
  * Mantém no nível superior os dados que alimentam os badges das abas, a listagem de produtos
  * compartilhada com o `CourseBuilderPanel` (currículo completo) e o estado de taxonomia por ele
@@ -51,6 +62,7 @@ export function AdminCoursesClient({
   initialCommercialRules = [],
   initialSubmissions,
   initialComments,
+  initialLessons = EMPTY_LESSONS_PAGE,
   initialTaxonomy = { disciplines: [], categories: [], tags: [] },
   initialMaterials = [],
   initialAssessments = [],
@@ -59,10 +71,11 @@ export function AdminCoursesClient({
   const t = useTranslations();
   const isAdmin = actorRole === "ADMIN";
 
-  const [tab, setTab] = useState<"courses" | "submissions" | "comments">(
+  const [tab, setTab] = useState<"courses" | "lessons" | "submissions" | "comments">(
     isAdmin ? "courses" : "comments",
   );
   const [products, setProducts] = useState<readonly AdminProductCourseSummary[]>(initialProducts);
+  const [lessonsTotal, setLessonsTotal] = useState(initialLessons.total);
   const [showTrashCourses, setShowTrashCourses] = useState(false);
   const [submissions, setSubmissions] =
     useState<readonly AdminSubmissionQueueItem[]>(initialSubmissions);
@@ -114,6 +127,11 @@ export function AdminCoursesClient({
           badge: products.length,
         },
         {
+          value: "lessons" as const,
+          label: t("adminStudio.tabLessons"),
+          badge: lessonsTotal,
+        },
+        {
           value: "submissions" as const,
           label: t("adminStudio.tabSubmissions"),
           badge: pendingSubmissionsCount + pendingEssaysCount,
@@ -154,6 +172,15 @@ export function AdminCoursesClient({
           initialCommercialRules={initialCommercialRules}
           managingProductId={managingProductId}
           setManagingProductId={setManagingProductId}
+        />
+      ) : null}
+
+      {tab === "lessons" && isAdmin ? (
+        <CoursesLessonsPanel
+          initialData={initialLessons}
+          products={products}
+          locale={locale}
+          onTotalChange={setLessonsTotal}
         />
       ) : null}
 

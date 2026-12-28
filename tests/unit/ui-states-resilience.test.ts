@@ -32,6 +32,7 @@ const mocks = vi.hoisted(() => ({
     listCommercialRules: vi.fn(),
     listSubmissionsQueue: vi.fn(),
     listCommentsForModeration: vi.fn(),
+    listLibraryLessons: vi.fn(),
     getSiteSettings: vi.fn(),
     listAuditLogs: vi.fn(),
     listMediaProviderStatuses: vi.fn(),
@@ -372,6 +373,10 @@ function applyDefaultMocks(): void {
     fn.mockResolvedValue({ ok: true, data: [] });
   }
   mocks.taxonomyService.getSnapshot.mockResolvedValue({ ok: true, data: EMPTY_TAXONOMY });
+  mocks.adminService.listLibraryLessons.mockResolvedValue({
+    ok: true,
+    data: { items: [], total: 0, page: 1, pageSize: 10 },
+  });
   mocks.adminService.getSiteSettings.mockResolvedValue({
     ok: true,
     data: { resendConfigured: false, contactEmail: "contato@juliapontes.com.br" },

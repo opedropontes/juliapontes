@@ -48,10 +48,14 @@ GET /_next/image?url=%2Fimages%2Feditorial%2Fjulia-portrait.jpg&w=640&q=75 HTTP/
 Accept: image/avif,image/webp,image/*,*/*;q=0.8
 
 HTTP/1.1 200 OK
-Content-Type: image/avif
+Content-Type: image/webp
 Content-Security-Policy: script-src 'none'; frame-src 'none'; sandbox;
 Cache-Control: public, max-age=14400, must-revalidate
 ```
+
+> Nota (follow-up do gate Lighthouse, `/pt` TBT 850 ms): o otimizador passou a servir
+> **somente WebP** (`next.config.ts` → `images.formats: ["image/webp"]`); o mesmo teste
+> com `Accept` incluindo `image/avif` agora recebe `Content-Type: image/webp`.
 
 E a regra 10038 só olha respostas **HTML** (e não-redirecionamentos). Evidência no bytecode da
 regra instalada na imagem (`pscanrules-release-69.zap`,
@@ -66,7 +70,7 @@ regra instalada na imagem (`pscanrules-release-69.zap`,
 12/25: if não-for-HTML ou for redirect → só alerta se getAlertThreshold() == LOW
 ```
 
-Ou seja: uma resposta `image/avif` **nunca** dispara 10038 (a documentação do ZAP diz o
+Ou seja: uma resposta `image/webp` (ou `image/avif`) **nunca** dispara 10038 (a documentação do ZAP diz o
 mesmo: "Redirects and non-HTML responses are ignored except at the Low threshold").
 
 ### Verificação 2 — de onde vieram as 17 URLs mutiladas
@@ -109,7 +113,7 @@ Reprodução (build real, `APP_URL=http://127.0.0.1:3311`):
 | `GET /pt/nao-existe` (404 que passa pelo proxy) | 404 | `text/html` | ✅ CSP + nonce aplicado (13 ocorrências de `nonce=` no HTML) |
 | `GET /pt/x.jpg` (404 com ponto no caminho) | 404 | `text/html` | ❌ sem CSP |
 | `GET /api` e `GET /api/inexistente` | 404 | `text/html` | ❌ sem CSP |
-| `GET /_next/image?url=…&w=640&q=75` | 200 | `image/avif` | ✅ `script-src 'none'; frame-src 'none'; sandbox;` |
+| `GET /_next/image?url=…&w=640&q=75` | 200 | `image/webp` | ✅ `script-src 'none'; frame-src 'none'; sandbox;` |
 | `GET /sitemap.xml`, `/robots.txt` | 200 | `application/xml` / `text/plain` | — (não-HTML; a regra 10038 ignora) |
 
 Os demais headers de segurança **estão** nessas 404 (`Strict-Transport-Security`,
@@ -319,7 +323,7 @@ APP_URL=http://127.0.0.1:3311 PORT=3311 HOSTNAME=127.0.0.1 \
 | # | Comando | Resultado esperado |
 | :-: | :--- | :--- |
 | 1 | `curl -sS -D - -o /dev/null http://127.0.0.1:3311/pt` | 200 + `content-security-policy` com `style-src 'self' 'unsafe-inline'`, `script-src 'self' 'nonce-…' 'strict-dynamic'`; `set-cookie: NEXT_LOCALE=pt; Path=/; SameSite=lax` |
-| 2 | `curl -sS -D - -o /dev/null -H 'Accept: image/avif,image/webp,image/*,*/*;q=0.8' 'http://127.0.0.1:3311/_next/image?url=%2Fimages%2Feditorial%2Fjulia-portrait.jpg&w=640&q=75'` | 200 + `content-type: image/avif` + `content-security-policy: script-src 'none'; frame-src 'none'; sandbox;` |
+| 2 | `curl -sS -D - -o /dev/null -H 'Accept: image/avif,image/webp,image/*,*/*;q=0.8' 'http://127.0.0.1:3311/_next/image?url=%2Fimages%2Feditorial%2Fjulia-portrait.jpg&w=640&q=75'` | 200 + `content-type: image/webp` + `content-security-policy: script-src 'none'; frame-src 'none'; sandbox;` |
 | 3 | `curl -sS -D - -o /dev/null http://127.0.0.1:3311/pt/nao-existe` | 404 + CSP completa com nonce (404 que passa pelo proxy) |
 | 4 | `curl -sS -D - -o /dev/null http://127.0.0.1:3311/pt/x.jpg` | 404 HTML **sem** CSP (resíduo DT-06, causado pelo matcher) |
 | 5 | `curl -sS -D - -o /dev/null http://127.0.0.1:3311/api/inexistente` | 404 HTML **sem** CSP (resíduo DT-06) |

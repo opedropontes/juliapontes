@@ -30,6 +30,7 @@ const CODE = stripComments(WORKFLOW);
 
 interface LhciAssertion {
   minScore: number;
+  aggregationMethod?: string;
 }
 type LhciAssertions = Record<string, [string, LhciAssertion]>;
 
@@ -73,6 +74,16 @@ describe("lighthouserc.json — budgets do Lighthouse CI (juliapontes#76)", () =
     // Nenhuma URL externa: só o app servido no próprio runner.
     for (const url of CONFIG.ci.collect.url) {
       expect(url.startsWith(`${ORIGIN}/`)).toBe(true);
+    }
+  });
+
+  it("mede 3 execuções por rota e agrega os budgets pela mediana (robustez à variância do runner)", () => {
+    // 1 corrida isolada num runner de 2 vCPUs é ruidosa (o 1º /pt a frio marcou TBT
+    // 850 ms → Perf 80, enquanto as rotas seguintes marcaram 30–40 ms). Com 3 corridas
+    // e mediana, um pico isolado não reprova o gate; uma regressão real reprova.
+    expect(CONFIG.ci.collect.numberOfRuns).toBe(3);
+    for (const [key, value] of Object.entries(CONFIG.ci.assert.assertions)) {
+      expect(value[1].aggregationMethod, `budget ${key} sem aggregationMethod`).toBe("median");
     }
   });
 
@@ -124,6 +135,10 @@ describe(".github/workflows/lighthouse.yml — Lighthouse CI (juliapontes#76)", 
     expect(CODE).toMatch(/if: \$\{\{ !cancelled\(\) \}\}/u);
     expect(CODE).toMatch(/path: \.lighthouseci\//u);
     expect(CODE).toContain("retention-days: 14");
+    // `.lighthouseci` é diretório OCULTO: sem `include-hidden-files: true` o
+    // upload-artifact v7 ignora o path e nenhum relatório é publicado (run 52215642584:
+    // "No files were found with the provided path: .lighthouseci/").
+    expect(CODE).toMatch(/include-hidden-files: true/u);
   });
 
   it("documenta que a a11y funcional (axe) já é coberta em tests/e2e/a11y.spec.ts", () => {

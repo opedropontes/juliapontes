@@ -54,7 +54,13 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
   },
   images: {
-    formats: ["image/avif", "image/webp"],
+    // Somente WebP (sem AVIF): o encode AVIF on-demand do otimizador custa ~1,1 s de CPU
+    // por imagem no sharp do build standalone (1 thread) e ~4,5 s de latência na 1ª
+    // requisição a frio (medido em `/pt` — `julia-portrait.jpg`, w=750). No runner do CI
+    // (2 vCPUs) esse encode satura a máquina durante o carregamento/hidratação e inflou o
+    // TBT de `/pt` para 850 ms (Perf 80 < 0,85). WebP no mesmo sharp: ~0,09 s de encode
+    // (~0,3 s de latência a frio) e 42 KB vs 28 KB no w=750 do hero.
+    formats: ["image/webp"],
     // Whitelist estrita dos CDNs de imagem realmente referenciados no código
     // (`ALLOWED_STOCK_MEDIA_HOSTS`, ADR-0008). O bucket R2 é privado e servido
     // same-origin por `/api/media/[assetId]`, então não precisa (e não deve) abrir

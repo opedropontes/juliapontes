@@ -12,6 +12,10 @@ name: Lighthouse CI (Performance & A11y budgets)
 # Budgets (limiares) ficam em `lighthouserc.json` → `ci.assert.assertions` e são
 # aplicados pelo próprio `@lhci/cli assert` (o `autorun` reprova o job se algum falhar):
 #   Performance ≥ 0.85 · A11y ≥ 0.95 · Best-practices ≥ 0.90 · SEO ≥ 0.90
+# Cada rota é medida 3 vezes (`numberOfRuns: 3`) e cada budget usa a MEDIANA das 3
+# corridas (`aggregationMethod: "median"`): um pico isolado do runner de 2 vCPUs não
+# reprova o gate (o 1º `/pt` a frio já marcou TBT 850 ms → Perf 80 enquanto as rotas
+# seguintes marcavam 30–40 ms), mas uma regressão real reprova.
 # Limiares calibrados contra a medição real deste app (Perf 92–100 · A11y 100 ·
 # Best-practices 100 · SEO 91–92) com folga para a variância do runner de CI.
 #
@@ -122,5 +126,8 @@ jobs:
         with:
           name: lighthouse-report
           path: .lighthouseci/
+          # `.lighthouseci` é diretório oculto: sem `include-hidden-files: true` o
+          # upload-artifact v7 ignora o path e nada é publicado (run 52215642584).
+          include-hidden-files: true
           retention-days: 14
           if-no-files-found: warn

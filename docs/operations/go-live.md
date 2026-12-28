@@ -45,7 +45,7 @@
 
 - [ ] **0.3 Workflows de go-live presentes na `main` e ações pinadas por SHA**
   - **Dono:** `@infra`
-  - **Como verificar:** `ls .github/workflows/` → `ci.yml`, `release.yml`, `deploy.yml`, `dast.yml`, `lighthouse.yml`; `grep -nP "uses: [^@\s]+@(?!([0-9a-f]{40}))" .github/workflows/*.yml` → sem ocorrências (34 `uses:` pinadas); `npx vitest run tests/unit/release-workflow-guard.test.ts tests/unit/deploy-workflow-guard.test.ts tests/unit/dast-workflow-guard.test.ts tests/unit/lighthouse-workflow-guard.test.ts` → 4 arquivos / 46 testes verdes.
+  - **Como verificar:** `ls .github/workflows/` → `ci.yml`, `release.yml`, `deploy.yml`, `dast.yml`, `lighthouse.yml`; `grep -nP "uses: [^@\s]+@(?!([0-9a-f]{40}))" .github/workflows/*.yml` → sem ocorrências (34 `uses:` pinadas); `npx vitest run tests/unit/release-workflow-guard.test.ts tests/unit/deploy-workflow-guard.test.ts tests/unit/dast-workflow-guard.test.ts tests/unit/lighthouse-workflow-guard.test.ts tests/unit/next-image-formats-guard.test.ts` → 5 arquivos / 48 testes verdes.
   - **Evidência esperada:** grep vazio + saída do `vitest`.
 
 ---
@@ -288,7 +288,7 @@ Fontes: [`.github/workflows/dast.yml`](../../.github/workflows/dast.yml) · [`.g
 
 - [ ] **6.4 Lighthouse CI executado no `<sha>` com budgets aprovados**
   - **Dono:** `@dev`
-  - **Como verificar:** `gh run list --workflow lighthouse.yml --branch main --limit 1 --json databaseId,headSha,conclusion` → `success`; [`lighthouserc.json`](../../lighthouserc.json) → `performance ≥ 0.85`, `accessibility ≥ 0.95`, `best-practices ≥ 0.90`, `seo ≥ 0.90` nas rotas `/pt`, `/pt/cursos`, `/pt/blog` e `/pt/entrar`; o run publica o artifact `lighthouse-report` (retenção 14 dias).
+  - **Como verificar:** `gh run list --workflow lighthouse.yml --branch main --limit 1 --json databaseId,headSha,conclusion` → `success`; [`lighthouserc.json`](../../lighthouserc.json) → `performance ≥ 0.85`, `accessibility ≥ 0.95`, `best-practices ≥ 0.90`, `seo ≥ 0.90` nas rotas `/pt`, `/pt/cursos`, `/pt/blog` e `/pt/entrar`, cada rota medida 3× (`numberOfRuns: 3`) com o budget aplicado pela **mediana** (`aggregationMethod: "median"`); o run publica o artifact `lighthouse-report` (retenção 14 dias, `include-hidden-files: true` para incluir `.lighthouseci/`).
   - **Evidência esperada:** `<run-id>` + a tabela do resumo com os scores por rota dentro dos limites.
 
 - [ ] **6.5 Resumo do Lighthouse processado (sem coleta vazia)**
@@ -455,10 +455,10 @@ npx vitest run \
   tests/unit/metrics-auth.test.ts tests/unit/metrics-route.test.ts \
   tests/unit/logger.test.ts tests/unit/no-console-guard.test.ts \
   tests/unit/public-rate-limit-coverage.test.ts tests/unit/csp.test.ts \
-  tests/unit/next-config-security.test.ts
+  tests/unit/next-config-security.test.ts tests/unit/next-image-formats-guard.test.ts
 ```
 
-Resultado esperado: **21 arquivos / 195 testes verdes**.
+Resultado esperado: **22 arquivos / 197 testes verdes**.
 
 ## Referências
 

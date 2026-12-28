@@ -124,6 +124,50 @@ export const upsertBlogPostContractSchema = z
     message: "Informe pelo menos a versão em Português ou Italiano.",
   });
 
+const institutionalPageTranslationInputSchema = z
+  .object({
+    title: z.string().trim().min(2).max(180),
+    summary: z.string().trim().min(10).max(400),
+    richContent: richTextDocSchema.optional().nullable(),
+    seoTitle: z.string().trim().max(180).optional().nullable(),
+    seoDescription: z.string().trim().max(320).optional().nullable(),
+  })
+  .strict();
+
+/**
+ * Contrato Schema-First de criação/edição de página institucional (`POST /api/admin/pages`
+ * e `PUT /api/admin/pages/:pageId`): slug único compartilhado entre PT e IT, status editorial
+ * e ao menos uma tradução completa (título, resumo e conteúdo rico opcional validado pela AST).
+ *
+ * @example
+ * upsertInstitutionalPageContractSchema.parse({
+ *   slug: "imprensa",
+ *   status: "PUBLISHED",
+ *   pt: { title: "Imprensa", summary: "Materiais e contatos para jornalistas." },
+ * });
+ */
+export const upsertInstitutionalPageContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    slug: slugSchema,
+    status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
+    pt: institutionalPageTranslationInputSchema.optional(),
+    it: institutionalPageTranslationInputSchema.optional(),
+  })
+  .strict()
+  .refine((data) => Boolean(data.pt || data.it), {
+    message: "Informe pelo menos PT ou IT.",
+  });
+
+export type UpsertInstitutionalPageInput = z.infer<typeof upsertInstitutionalPageContractSchema>;
+
+/** Corpo do `PATCH /api/admin/pages/:pageId`: restaura uma página da Lixeira (soft delete). */
+export const restoreInstitutionalPageContractSchema = z
+  .object({
+    action: z.literal("restore"),
+  })
+  .strict();
+
 const freeResourceTranslationInputSchema = z
   .object({
     slug: slugSchema,

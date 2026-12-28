@@ -33,6 +33,8 @@ export interface UserRecord {
   readonly acceptedTermsAt: Date | null;
   readonly marketingConsentAt: Date | null;
   readonly anonymizedAt: Date | null;
+  /** Desativado pelo admin (`users.disabled_at`); `null`/ausente = ativo. */
+  readonly disabledAt?: Date | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

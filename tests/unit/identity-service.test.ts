@@ -760,3 +760,35 @@ describe("IdentityService — perfil de contato (item 7 do PO)", () => {
     if (!res.ok) expect(res.error.code).toBe("UNAUTHORIZED");
   });
 });
+
+describe("IdentityService — usuário desativado pelo admin (item 5 do PO)", () => {
+  it("não loga e não resolve a sessão quando disabledAt está preenchido", async () => {
+    const { service, repo } = buildFixture();
+    const reg = await service.register(
+      {
+        name: "Aluno Bloqueado",
+        email: "bloqueio@exemplo.com",
+        password: "SenhaForte2026!",
+        cpf: "52998224725",
+        preferredLocale: "pt",
+        acceptedTerms: true,
+        birthDate: "1990-05-10",
+        marketingOptIn: false,
+      },
+      CTX,
+    );
+    if (!reg.ok) throw new Error("registro falhou");
+    const user = repo.users.get(reg.data.user.id);
+    if (!user) throw new Error("usuário ausente no repositório em memória");
+    repo.users.set(user.id, { ...user, disabledAt: new Date() });
+
+    const login = await service.loginWithPassword(
+      { email: "bloqueio@exemplo.com", password: "SenhaForte2026!" },
+      CTX,
+    );
+    expect(login.ok).toBe(false);
+    if (!login.ok) expect(login.error.code).toBe("UNAUTHORIZED");
+
+    expect(await service.resolveSession(reg.data.rawSessionToken)).toBeNull();
+  });
+});

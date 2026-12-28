@@ -9,6 +9,8 @@ import {
   upsertCommercialRuleContractSchema,
   upsertOfferCampaignContractSchema,
   upsertProductContractSchema,
+  createAdminUserContractSchema,
+  updateAdminUserContractSchema,
 } from "@/application/contracts/admin.contracts";
 
 describe("Contratos Zod `.strict()` do Estúdio Administrativo (Fase 9)", () => {
@@ -199,5 +201,27 @@ describe("Contrato de cupom — uso único por pessoa (item 12 do PO)", () => {
     const single = createCouponContractSchema.safeParse({ ...base, singleUsePerPerson: true });
     expect(single.success && single.data.singleUsePerPerson === true).toBe(true);
     expect(createCouponContractSchema.safeParse({ ...base, singleUsePerPerson: "yes" }).success).toBe(false);
+  });
+});
+
+describe("Contratos de usuários do admin — item 5 do PO", () => {
+  it("createAdminUserContractSchema: exige nome/e-mail/papel válido e aplica locale default pt", () => {
+    const base = { name: "Ana Souza", email: "ana@juliapontes.com.br", role: "EDITOR" as const };
+    const ok = createAdminUserContractSchema.safeParse(base);
+    expect(ok.success && ok.data.locale === "pt").toBe(true);
+    expect(createAdminUserContractSchema.safeParse({ ...base, role: "ADMIN", locale: "it" }).success).toBe(true);
+    expect(createAdminUserContractSchema.safeParse({ ...base, role: "STUDENT" }).success).toBe(false);
+    expect(createAdminUserContractSchema.safeParse({ ...base, email: "invalido" }).success).toBe(false);
+    expect(createAdminUserContractSchema.safeParse({ ...base, name: "A" }).success).toBe(false);
+    expect(createAdminUserContractSchema.safeParse({ ...base, extra: true }).success).toBe(false);
+  });
+
+  it("updateAdminUserContractSchema: aceita campos parciais e rejeita papel/valores inválidos", () => {
+    expect(updateAdminUserContractSchema.safeParse({ disabled: true }).success).toBe(true);
+    expect(updateAdminUserContractSchema.safeParse({ role: "ADMIN" }).success).toBe(true);
+    expect(updateAdminUserContractSchema.safeParse({ name: "Nome Novo", role: "EDITOR", disabled: false }).success).toBe(true);
+    expect(updateAdminUserContractSchema.safeParse({ role: "STUDENT" }).success).toBe(false);
+    expect(updateAdminUserContractSchema.safeParse({ name: "A" }).success).toBe(false);
+    expect(updateAdminUserContractSchema.safeParse({ unknown: 1 }).success).toBe(false);
   });
 });

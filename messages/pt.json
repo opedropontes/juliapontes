@@ -1689,7 +1689,8 @@
       "userRole": {
         "ADMIN": "Admin",
         "SUPPORT_EDITOR": "Apoio Editorial",
-        "STUDENT": "Aluno"
+        "STUDENT": "Aluno",
+        "EDITOR": "Editor"
       },
       "bookingStatus": {
         "CONFIRMED": "Confirmada",
@@ -1801,7 +1802,50 @@
     },
     "couponSingleUseLabel": "Uso único por pessoa",
     "couponSingleUseHint": "Bloqueia um segundo resgate pelo mesmo usuário ou mesmo CPF.",
-    "couponSingleUseBadge": "Uso único por pessoa"
+    "couponSingleUseBadge": "Uso único por pessoa",
+    "team": {
+      "title": "Usuários do admin",
+      "subtitle": "Convide editores ou administradores e controle quem tem acesso ao Estúdio.",
+      "inviteCta": "Convidar usuário",
+      "inviteTitle": "Convidar usuário interno",
+      "inviteSubtitle": "A conta é criada sem senha; o usuário recebe um e-mail para defini-la (validade de 24h).",
+      "nameLabel": "Nome completo",
+      "emailLabel": "E-mail",
+      "roleLabel": "Papel",
+      "roleAdmin": "Administrador",
+      "roleEditor": "Editor",
+      "localeLabel": "Idioma preferido",
+      "inviteSubmit": "Enviar convite",
+      "inviteSuccess": "Convite criado — o usuário receberá um e-mail para definir a senha.",
+      "savedSuccess": "Usuário atualizado.",
+      "searchPlaceholder": "Buscar por nome ou e-mail",
+      "emptyTitle": "Nenhum usuário interno encontrado.",
+      "emptyDescription": "Convide um editor ou administrador para começar.",
+      "columns": {
+        "name": "Nome",
+        "email": "E-mail",
+        "role": "Papel",
+        "status": "Status",
+        "actions": "Ações"
+      },
+      "statusActive": "Ativo",
+      "statusDisabled": "Desativado",
+      "disableCta": "Desativar",
+      "enableCta": "Reativar",
+      "disablingSelfHint": "Você não pode desativar a própria conta.",
+      "confirmDisable": "Desativar o acesso deste usuário? As sessões ativas serão encerradas.",
+      "confirmDisableLabel": "Confirmar desativação",
+      "roleChangeLabel": "Alterar papel",
+      "errors": {
+        "emailTaken": "Já existe um usuário com este e-mail.",
+        "notFound": "Usuário não encontrado.",
+        "cannotDisableSelf": "Você não pode desativar a própria conta.",
+        "lastAdmin": "Não é possível remover o último administrador ativo.",
+        "inviteFailed": "Não foi possível criar o convite."
+      },
+      "localePt": "Português",
+      "localeIt": "Italiano"
+    }
   },
   "assessmentRunner": {
     "authRequired": "Entre com uma conta gratuita para iniciar este exercício.",

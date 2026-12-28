@@ -1689,7 +1689,8 @@
       "userRole": {
         "ADMIN": "Admin",
         "SUPPORT_EDITOR": "Supporto Editoriale",
-        "STUDENT": "Studente"
+        "STUDENT": "Studente",
+        "EDITOR": "Editor"
       },
       "bookingStatus": {
         "CONFIRMED": "Confermata",
@@ -1801,7 +1802,50 @@
     },
     "couponSingleUseLabel": "Uso unico per persona",
     "couponSingleUseHint": "Blocca un secondo utilizzo da parte dello stesso utente o stesso CPF.",
-    "couponSingleUseBadge": "Uso unico per persona"
+    "couponSingleUseBadge": "Uso unico per persona",
+    "team": {
+      "title": "Utenti admin",
+      "subtitle": "Invita editori o amministratori e controlla chi accede allo Studio.",
+      "inviteCta": "Invita utente",
+      "inviteTitle": "Invita utente interno",
+      "inviteSubtitle": "L'account viene creato senza password; l'utente riceve un'e-mail per impostarla (valido 24h).",
+      "nameLabel": "Nome completo",
+      "emailLabel": "E-mail",
+      "roleLabel": "Ruolo",
+      "roleAdmin": "Amministratore",
+      "roleEditor": "Editor",
+      "localeLabel": "Lingua preferita",
+      "inviteSubmit": "Invia invito",
+      "inviteSuccess": "Invito creato — l'utente riceverà un'e-mail per impostare la password.",
+      "savedSuccess": "Utente aggiornato.",
+      "searchPlaceholder": "Cerca per nome o e-mail",
+      "emptyTitle": "Nessun utente interno trovato.",
+      "emptyDescription": "Invita un editor o un amministratore per iniziare.",
+      "columns": {
+        "name": "Nome",
+        "email": "E-mail",
+        "role": "Ruolo",
+        "status": "Stato",
+        "actions": "Azioni"
+      },
+      "statusActive": "Attivo",
+      "statusDisabled": "Disattivato",
+      "disableCta": "Disattiva",
+      "enableCta": "Riattiva",
+      "disablingSelfHint": "Non puoi disattivare il tuo account.",
+      "confirmDisable": "Disattivare l'accesso di questo utente? Le sessioni attive verranno chiuse.",
+      "confirmDisableLabel": "Conferma disattivazione",
+      "roleChangeLabel": "Cambia ruolo",
+      "errors": {
+        "emailTaken": "Esiste già un utente con questa e-mail.",
+        "notFound": "Utente non trovato.",
+        "cannotDisableSelf": "Non puoi disattivare il tuo account.",
+        "lastAdmin": "Non è possibile rimuovere l'ultimo amministratore attivo.",
+        "inviteFailed": "Non è stato possibile creare l'invito."
+      },
+      "localePt": "Portoghese",
+      "localeIt": "Italiano"
+    }
   },
   "assessmentRunner": {
     "authRequired": "Accedi con un account gratuito per iniziare questo esercizio.",

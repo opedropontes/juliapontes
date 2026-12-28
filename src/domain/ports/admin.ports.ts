@@ -17,6 +17,8 @@ import type {
   AdminProductCourseSummary,
   AdminStudentRecord,
   AdminStudentsQuery,
+  AdminTeamMemberRecord,
+  AdminTeamQuery,
   AdminSubmissionQueueItem,
   CommentModerationStatus,
   MediaAssetKind,
@@ -396,6 +398,35 @@ export interface AdminRepositoryPort {
     readonly metadataSafe: Readonly<Record<string, unknown>>;
     readonly ipHash: string | null;
   }): Promise<void>;
+
+  // Equipe interna do Estúdio (ADMIN/EDITOR) — item 5 do PO
+  listAdminUsers(query: AdminTeamQuery): Promise<AdminPagedResult<AdminTeamMemberRecord>>;
+  findAdminUserById(userId: string): Promise<AdminTeamMemberRecord | null>;
+  findUserIdByEmail(email: string): Promise<string | null>;
+  insertAdminUser(input: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly role: "ADMIN" | "EDITOR";
+    readonly preferredLocale: SupportedLocale;
+    readonly now: Date;
+  }): Promise<AdminTeamMemberRecord>;
+  updateAdminUser(input: {
+    readonly id: string;
+    readonly name?: string;
+    readonly role?: "ADMIN" | "EDITOR";
+    readonly disabledAt?: Date | null;
+    readonly now: Date;
+  }): Promise<AdminTeamMemberRecord | null>;
+  countActiveAdmins(): Promise<number>;
+  createPasswordResetToken(input: {
+    readonly id: string;
+    readonly userId: string;
+    readonly tokenHash: string;
+    readonly expiresAt: Date;
+    readonly now: Date;
+  }): Promise<void>;
+  revokeAllSessionsForUser(userId: string, revokedAt: Date): Promise<void>;
 
   readonly mediaProviderListPlaceholder?: readonly MediaProviderKeyStatus[];
 }

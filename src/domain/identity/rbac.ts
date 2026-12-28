@@ -136,7 +136,11 @@ export function assertPermission(
   actor: AuthenticatedActor | null,
   action: PermissionAction,
 ): Result<AuthenticatedActor, AppError> {
-  if (!actor || actor.user.anonymizedAt !== null) {
+  if (
+    !actor ||
+    actor.user.anonymizedAt !== null ||
+    (actor.user.disabledAt ?? null) !== null
+  ) {
     return err(createAppError("UNAUTHORIZED", 401, "auth.errors.unauthenticated"));
   }
 

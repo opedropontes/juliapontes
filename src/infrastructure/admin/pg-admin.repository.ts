@@ -19,6 +19,8 @@ import type {
   AdminStudentRecord,
   AdminStudentsQuery,
   AdminSubmissionQueueItem,
+  AdminTeamMemberRecord,
+  AdminTeamQuery,
   CommentModerationStatus,
   MediaAssetKind,
   MediaAssetRecord,
@@ -79,10 +81,12 @@ import {
   offerCampaigns,
   orderItems,
   orders,
+  passwordResetTokens,
   privateLessonBookings,
   products,
   productTranslations,
   ragDocuments,
+  sessions,
   siteSettings,
   users,
 } from "@/infrastructure/db/schema";
@@ -96,6 +100,19 @@ const DEFAULT_SETTINGS: PublicSiteSettings = {
     "Ciao, professoressa Júlia! Vorrei sapere di più sulle lezioni di Italiano e Portoghese.",
   contactEmail: "contato@juliapontes.com.br",
 };
+
+function mapAdminTeamMember(row: typeof users.$inferSelect): AdminTeamMemberRecord {
+  return Object.freeze({
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role === "ADMIN" ? "ADMIN" : "EDITOR",
+    preferredLocale: row.preferredLocale === "it" ? "it" : "pt",
+    disabledAt: row.disabledAt ? row.disabledAt.toISOString() : null,
+    emailVerifiedAt: row.emailVerifiedAt ? row.emailVerifiedAt.toISOString() : null,
+    createdAt: row.createdAt.toISOString(),
+  });
+}
 
 function mapMediaAsset(row: typeof mediaAssets.$inferSelect): MediaAssetRecord {
   return Object.freeze({
@@ -2902,5 +2919,147 @@ export class PgAdminRepository implements AdminRepositoryPort {
       metadataSafe: entry.metadataSafe,
       ipHash: entry.ipHash,
     });
+  }
+
+  // Equipe interna do Estúdio (ADMIN/EDITOR) — item 5 do PO
+
+  async listAdminUsers(query: AdminTeamQuery = {}): Promise<AdminPagedResult<AdminTeamMemberRecord>> {
+    const pagination = normalizeAdminPagination(query);
+    const search = normalizeSearchTerm(query.search);
+    const pattern = search ? buildContainsPattern(search) : null;
+    const baseWhere = and(inArray(users.role, ["ADMIN", "EDITOR"]), isNull(users.anonymizedAt));
+    const where = pattern
+      ? and(baseWhere, or(ilike(users.name, pattern), ilike(users.email, pattern)))
+      : baseWhere;
+
+    const [countRows, rows] = await Promise.all([
+      this.db().select({ count: sql<number>`COUNT(*)::int` }).from(users).where(where),
+      this.db()
+        .select()
+        .from(users)
+        .where(where)
+        .orderBy(desc(users.createdAt), desc(users.id))
+        .limit(pagination.pageSize)
+        .offset(pagination.offset),
+    ]);
+
+    return Object.freeze({
+      items: rows.map(mapAdminTeamMember),
+      total: Number(countRows[0]?.count ?? 0),
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    });
+  }
+
+  async findAdminUserById(userId: string): Promise<AdminTeamMemberRecord | null> {
+    const rows = await this.db()
+      .select()
+      .from(users)
+      .where(
+        and(
+          eq(users.id, userId),
+          inArray(users.role, ["ADMIN", "EDITOR"]),
+          isNull(users.anonymizedAt),
+        ),
+      )
+      .limit(1);
+    return rows[0] ? mapAdminTeamMember(rows[0]) : null;
+  }
+
+  async findUserIdByEmail(email: string): Promise<string | null> {
+    const rows = await this.db()
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1);
+    return rows[0]?.id ?? null;
+  }
+
+  async insertAdminUser(input: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string;
+    readonly role: "ADMIN" | "EDITOR";
+    readonly preferredLocale: SupportedLocale;
+    readonly now: Date;
+  }): Promise<AdminTeamMemberRecord> {
+    const inserted = await this.db()
+      .insert(users)
+      .values({
+        id: input.id,
+        name: input.name,
+        email: input.email,
+        role: input.role,
+        preferredLocale: input.preferredLocale,
+        passwordHash: null,
+        emailVerifiedAt: null,
+        createdAt: input.now,
+        updatedAt: input.now,
+      })
+      .returning();
+    return mapAdminTeamMember(inserted[0]!);
+  }
+
+  async updateAdminUser(input: {
+    readonly id: string;
+    readonly name?: string;
+    readonly role?: "ADMIN" | "EDITOR";
+    readonly disabledAt?: Date | null;
+    readonly now: Date;
+  }): Promise<AdminTeamMemberRecord | null> {
+    const updated = await this.db()
+      .update(users)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.role !== undefined ? { role: input.role } : {}),
+        ...(input.disabledAt !== undefined ? { disabledAt: input.disabledAt } : {}),
+        updatedAt: input.now,
+      })
+      .where(
+        and(
+          eq(users.id, input.id),
+          inArray(users.role, ["ADMIN", "EDITOR"]),
+          isNull(users.anonymizedAt),
+        ),
+      )
+      .returning();
+    return updated[0] ? mapAdminTeamMember(updated[0]) : null;
+  }
+
+  async countActiveAdmins(): Promise<number> {
+    const rows = await this.db()
+      .select({ count: sql<number>`COUNT(*)::int` })
+      .from(users)
+      .where(
+        and(
+          eq(users.role, "ADMIN"),
+          isNull(users.disabledAt),
+          isNull(users.anonymizedAt),
+        ),
+      );
+    return Number(rows[0]?.count ?? 0);
+  }
+
+  async createPasswordResetToken(input: {
+    readonly id: string;
+    readonly userId: string;
+    readonly tokenHash: string;
+    readonly expiresAt: Date;
+    readonly now: Date;
+  }): Promise<void> {
+    await this.db().insert(passwordResetTokens).values({
+      id: input.id,
+      userId: input.userId,
+      tokenHash: input.tokenHash,
+      expiresAt: input.expiresAt,
+      createdAt: input.now,
+    });
+  }
+
+  async revokeAllSessionsForUser(userId: string, revokedAt: Date): Promise<void> {
+    await this.db()
+      .update(sessions)
+      .set({ revokedAt })
+      .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
   }
 }

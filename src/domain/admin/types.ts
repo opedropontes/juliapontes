@@ -379,3 +379,19 @@ export interface MediaProviderKeyStatus {
   readonly source: "DATABASE" | "ENV" | "NONE";
   readonly keyHint: string | null;
 }
+
+/** Usuário interno do Estúdio (ADMIN ou EDITOR) — gestão de usuários do admin (item 5). */
+export interface AdminTeamMemberRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly role: "ADMIN" | "EDITOR";
+  readonly preferredLocale: SupportedLocale;
+  readonly disabledAt: string | null;
+  readonly emailVerifiedAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface AdminTeamQuery extends AdminPaginationQuery {
+  readonly search?: string;
+}

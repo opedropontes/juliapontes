@@ -519,6 +519,12 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         blockingAxeViolations(gratisAudit.violations),
       ).toEqual([]);
 
+      // 9b. Usuários do admin (item 5 do PO): lista mostra o admin logado
+      await page.goto("/pt/admin/usuarios");
+      await expect(page.getByRole("heading", { name: "Usuários do admin" }).first()).toBeVisible();
+      await expect(page.getByRole("row", { name: /Júlia Admin Teste/ })).toBeVisible();
+      await expect(page.getByText("Júlia Admin Teste").first()).toBeVisible();
+
       // 10. Logout do Estúdio (item 1 do PO): "Sair" encerra a sessão e volta ao login
       await page.goto("/pt/admin");
       await expect(page.getByRole("heading", { name: "Painel de Gestão" })).toBeVisible();

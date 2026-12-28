@@ -488,3 +488,26 @@ export type ModerateCommentInput = z.infer<typeof moderateCommentContractSchema>
 export type CreateCouponInput = z.infer<typeof createCouponContractSchema>;
 export type ManualEnrollmentInput = z.infer<typeof manualEnrollmentContractSchema>;
 export type UpdateSiteSettingsInput = z.infer<typeof updateSiteSettingsContractSchema>;
+
+/** Contrato Schema-First de convite de usuário interno do Estúdio (`POST /api/admin/admin-users`). */
+export const createAdminUserContractSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(180),
+    role: z.enum(["ADMIN", "EDITOR"]),
+    locale: z.enum(["pt", "it"]).default("pt"),
+  })
+  .strict();
+
+export type CreateAdminUserDto = z.infer<typeof createAdminUserContractSchema>;
+
+/** Contrato de atualização de usuário interno (`PATCH /api/admin/admin-users/:userId`). */
+export const updateAdminUserContractSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    role: z.enum(["ADMIN", "EDITOR"]).optional(),
+    disabled: z.boolean().optional(),
+  })
+  .strict();
+
+export type UpdateAdminUserDto = z.infer<typeof updateAdminUserContractSchema>;

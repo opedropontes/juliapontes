@@ -48,6 +48,7 @@ function mapUser(row: typeof users.$inferSelect): UserRecord {
     acceptedTermsAt: row.acceptedTermsAt,
     marketingConsentAt: row.marketingConsentAt,
     anonymizedAt: row.anonymizedAt,
+    disabledAt: row.disabledAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   });

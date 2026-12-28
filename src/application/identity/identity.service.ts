@@ -369,7 +369,12 @@ export class IdentityService {
     }
 
     const user = await this.deps.repo.findUserByEmail(email);
-    if (!user || !user.passwordHash || user.anonymizedAt !== null) {
+    if (
+      !user ||
+      !user.passwordHash ||
+      user.anonymizedAt !== null ||
+      (user.disabledAt ?? null) !== null
+    ) {
       return err(createAppError("UNAUTHORIZED", 401, "auth.errors.invalidCredentials"));
     }
 
@@ -440,7 +445,7 @@ export class IdentityService {
 
     if (!user) {
       user = await this.deps.repo.findUserByEmail(email);
-      if (user && user.anonymizedAt !== null) {
+      if (user && (user.anonymizedAt !== null || (user.disabledAt ?? null) !== null)) {
         return err(createAppError("UNAUTHORIZED", 401, "auth.errors.invalidCredentials"));
       }
 
@@ -472,7 +477,7 @@ export class IdentityService {
         providerAccountId: profile.providerAccountId,
         email,
       });
-    } else if (user.anonymizedAt !== null) {
+    } else if (user.anonymizedAt !== null || (user.disabledAt ?? null) !== null) {
       return err(createAppError("UNAUTHORIZED", 401, "auth.errors.invalidCredentials"));
     }
 
@@ -516,7 +521,11 @@ export class IdentityService {
 
     const sessionIdHash = this.deps.cipher.sha256Hex(rawSessionToken);
     const active = await this.deps.repo.findActiveSessionById(sessionIdHash, this.deps.clock.now());
-    if (!active) {
+    if (
+      !active ||
+      active.user.anonymizedAt !== null ||
+      (active.user.disabledAt ?? null) !== null
+    ) {
       return null;
     }
 

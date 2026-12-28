@@ -1,4 +1,5 @@
 import type {
+  CreateAdminUserDto,
   CreateCouponInput,
   CreateModuleInput,
   ImportStockMediaInput,
@@ -11,6 +12,7 @@ import type {
   UpsertCommercialRuleInput,
   UpsertFreeResourceInput,
   UpsertLessonInput,
+  UpdateAdminUserDto,
   UpsertOfferCampaignInput,
   UpsertProductInput,
 } from "@/application/contracts/admin.contracts";
@@ -38,6 +40,8 @@ import type {
   AdminStudentRecord,
   AdminStudentsQuery,
   AdminSubmissionQueueItem,
+  AdminTeamMemberRecord,
+  AdminTeamQuery,
   MediaAssetRecord,
   MediaProviderKeyStatus,
   StockMediaProvider,
@@ -63,7 +67,7 @@ import type {
 } from "@/domain/ports/admin.ports";
 import type { ObjectStoragePort } from "@/domain/ports/content.ports";
 import type { ClockPort } from "@/domain/ports/health-check.port";
-import type { SecretCipherPort } from "@/domain/ports/security.ports";
+import type { EmailProviderPort, SecretCipherPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { deriveLegacyLanguageLevel, normalizeCefrLevels } from "@/domain/shared/soft-delete";
 import { generateUuidV7, isValidUuid } from "@/domain/shared/uuid";
@@ -79,6 +83,8 @@ export interface AdminServiceDeps {
   readonly clock: ClockPort;
   readonly envMediaKeys: Readonly<Partial<Record<StockMediaProvider, string | undefined>>>;
   readonly resendConfigured: boolean;
+  readonly emailProvider?: EmailProviderPort;
+  readonly appUrl?: string;
 }
 
 const STOCK_PROVIDER_NAMES: Readonly<Record<StockMediaProvider, string>> = {
@@ -1744,5 +1750,163 @@ export class AdminService {
       ...cleanSettings,
       resendConfigured: this.deps.resendConfigured,
     });
+  }
+
+  /** Item 5 do PO — usuários internos do Estúdio (ADMIN/EDITOR). */
+
+  /**
+   * Lista usuários internos do Estúdio (ADMIN/EDITOR), com busca e paginação no servidor.
+   *
+   * @param actor Ator autenticado; exige `users:manage_team` (ADMIN com 2FA).
+   * @param query Busca textual (`search`) e paginação (`page`, `pageSize`).
+   * @returns Página de usuários internos com `total`.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.listAdminUsers(admin2fa, { search: "julia", page: 1, pageSize: 20 });
+   */
+  async listAdminUsers(
+    actor: AuthenticatedActor | null,
+    query: AdminTeamQuery = {},
+  ): Promise<Result<AdminPagedResult<AdminTeamMemberRecord>, AppError>> {
+    const auth = assertPermission(actor, "users:manage_team");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listAdminUsers(query));
+  }
+
+  /**
+   * Convida um usuário interno (ADMIN ou EDITOR): cria a conta sem senha, gera token de
+   * redefinição (24h) e envia o e-mail de convite (quando o provedor está configurado).
+   *
+   * @param actor Ator autenticado; exige `users:manage_team` (ADMIN com 2FA).
+   * @param input Nome, e-mail, papel (`ADMIN`/`EDITOR`) e idioma preferido.
+   * @param ctx Contexto da requisição para auditoria (IP hash).
+   * @returns Registro do usuário criado.
+   * @throws Nunca lança — e-mail duplicado retorna `err` 409 `VALIDATION_ERROR`.
+   * @example
+   * const res = await adminService.createAdminUser(admin2fa, { name: "Ana", email: "ana@x.com", role: "EDITOR", locale: "pt" }, ctx);
+   */
+  async createAdminUser(
+    actor: AuthenticatedActor | null,
+    input: CreateAdminUserDto,
+    ctx: RequestContext,
+  ): Promise<Result<AdminTeamMemberRecord, AppError>> {
+    const auth = assertPermission(actor, "users:manage_team");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const email = input.email.trim().toLowerCase();
+    const existing = await this.deps.repo.findUserIdByEmail(email);
+    if (existing) {
+      return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.team.errors.emailTaken"));
+    }
+
+    const created = await this.deps.repo.insertAdminUser({
+      id: generateUuidV7(now.getTime()),
+      name: input.name.trim(),
+      email,
+      role: input.role,
+      preferredLocale: input.locale,
+      now,
+    });
+
+    const rawToken = this.deps.cipher.generateOpaqueToken(32);
+    await this.deps.repo.createPasswordResetToken({
+      id: generateUuidV7(now.getTime()),
+      userId: created.id,
+      tokenHash: this.deps.cipher.sha256Hex(rawToken),
+      expiresAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+      now,
+    });
+
+    if (this.deps.emailProvider && this.deps.appUrl) {
+      const resetUrl = `${this.deps.appUrl.replace(/\/+$/u, "")}/${input.locale}/redefinir-senha?token=${encodeURIComponent(rawToken)}`;
+      await this.deps.emailProvider.sendPasswordResetEmail({
+        toEmail: email,
+        recipientName: created.name,
+        resetUrl,
+        locale: input.locale,
+      });
+    }
+
+    await this.logAudit(
+      auth.data,
+      "ADMIN_USER_INVITED",
+      "user",
+      created.id,
+      { role: created.role },
+      ctx,
+    );
+    return ok(created);
+  }
+
+  /**
+   * Atualiza nome/papel e desativa ou reativa um usuário interno.
+   * Regras: não desativa a si mesmo; nunca remove o último ADMIN ativo; desativar revoga sessões.
+   *
+   * @param actor Ator autenticado; exige `users:manage_team` (ADMIN com 2FA).
+   * @param userId Id do usuário interno.
+   * @param input Campos opcionais (`name`, `role`, `disabled`).
+   * @param ctx Contexto da requisição para auditoria (IP hash).
+   * @returns Registro atualizado.
+   * @throws Nunca lança — 404 `NOT_FOUND`, 422 `cannotDisableSelf`, 409 `lastAdmin`.
+   * @example
+   * await adminService.updateAdminUser(admin2fa, userId, { disabled: true }, ctx);
+   */
+  async updateAdminUser(
+    actor: AuthenticatedActor | null,
+    userId: string,
+    input: UpdateAdminUserDto,
+    ctx: RequestContext,
+  ): Promise<Result<AdminTeamMemberRecord, AppError>> {
+    const auth = assertPermission(actor, "users:manage_team");
+    if (!auth.ok) return auth;
+
+    const target = await this.deps.repo.findAdminUserById(userId);
+    if (!target) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.team.errors.notFound"));
+    }
+    if (input.disabled === true && userId === auth.data.user.id) {
+      return err(
+        createAppError("VALIDATION_ERROR", 422, "adminStudio.team.errors.cannotDisableSelf"),
+      );
+    }
+    const losesAdmin =
+      target.role === "ADMIN" &&
+      ((input.role !== undefined && input.role !== "ADMIN") || input.disabled === true);
+    if (losesAdmin) {
+      const activeAdmins = await this.deps.repo.countActiveAdmins();
+      if (activeAdmins <= 1) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.team.errors.lastAdmin"));
+      }
+    }
+
+    const now = this.deps.clock.now();
+    const updated = await this.deps.repo.updateAdminUser({
+      id: userId,
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.role !== undefined ? { role: input.role } : {}),
+      ...(input.disabled !== undefined ? { disabledAt: input.disabled ? now : null } : {}),
+      now,
+    });
+    if (!updated) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.team.errors.notFound"));
+    }
+    if (input.disabled === true) {
+      await this.deps.repo.revokeAllSessionsForUser(userId, now);
+    }
+
+    await this.logAudit(
+      auth.data,
+      "ADMIN_USER_UPDATED",
+      "user",
+      userId,
+      {
+        role: updated.role,
+        disabled: updated.disabledAt !== null,
+        ...(input.name !== undefined ? { nameChanged: true } : {}),
+      },
+      ctx,
+    );
+    return ok(updated);
   }
 }

@@ -69,6 +69,8 @@ export const users = pgTable(
     acceptedTermsAt: timestamp("accepted_terms_at", { withTimezone: true }),
     marketingConsentAt: timestamp("marketing_consent_at", { withTimezone: true }),
     anonymizedAt: timestamp("anonymized_at", { withTimezone: true }),
+    /** Desativado pelo admin (equipe interna): não loga e sessões são revogadas. */
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -74,6 +74,8 @@ export interface ReserveOrderTransactionInput {
   readonly idempotencyKey: string;
   readonly cpfCnpjEncrypted: string;
   readonly phone: string;
+  /** SHA-256 dos dígitos do CPF — usado para o cupom de uso único por pessoa. */
+  readonly cpfHash?: string | null;
   readonly now: Date;
 }
 

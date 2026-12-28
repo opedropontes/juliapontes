@@ -326,6 +326,7 @@ export interface AdminRepositoryPort {
     readonly maxUses: number | null;
     readonly validUntil: Date | null;
     readonly stackableWithCampaign: boolean;
+    readonly singleUsePerPerson: boolean;
     readonly now: Date;
   }): Promise<Result<AdminCouponRecord, AppError>>;
   updateCoupon?(input: {
@@ -336,6 +337,7 @@ export interface AdminRepositoryPort {
     readonly maxUses: number | null;
     readonly validUntil: Date | null;
     readonly stackableWithCampaign: boolean;
+    readonly singleUsePerPerson: boolean;
   }): Promise<Result<AdminCouponRecord, AppError>>;
   setCouponActive(couponId: string, isActive: boolean): Promise<boolean>;
   deleteCoupon(couponId: string, now: Date): Promise<boolean>;

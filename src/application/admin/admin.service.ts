@@ -1497,6 +1497,7 @@ export class AdminService {
       maxUses: input.maxUses ?? null,
       validUntil: input.validUntil ? new Date(input.validUntil) : null,
       stackableWithCampaign: input.stackableWithCampaign ?? false,
+      singleUsePerPerson: input.singleUsePerPerson ?? false,
       now: this.deps.clock.now(),
     });
     if (!res.ok) return res;
@@ -1536,6 +1537,7 @@ export class AdminService {
       maxUses: input.maxUses ?? null,
       validUntil: input.validUntil ? new Date(input.validUntil) : null,
       stackableWithCampaign: input.stackableWithCampaign ?? false,
+      singleUsePerPerson: input.singleUsePerPerson ?? false,
     });
     if (!res.ok) return res;
 

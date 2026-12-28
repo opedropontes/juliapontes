@@ -657,6 +657,8 @@ export const coupons = pgTable(
     validUntil: timestamp("valid_until", { withTimezone: true }),
     applicableProductIds: jsonb("applicable_product_ids").$type<readonly string[] | null>(),
     stackableWithCampaign: boolean("stackable_with_campaign").notNull().default(false),
+    /** Uso único por pessoa: no máximo 1 resgate por usuário e por CPF (tabela `coupon_redemptions`). */
+    singleUsePerPerson: boolean("single_use_per_person").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -719,6 +721,36 @@ export const orderItems = pgTable(
     quantity: integer("quantity").notNull().default(1),
   },
   (table) => [index("order_items_order_id_idx").on(table.orderId)],
+);
+
+/**
+ * Resgates de cupons com `single_use_per_person`: um por (cupom, usuário) e um por (cupom, CPF hash).
+ * Criado na transação do pedido e removido quando o pedido vira FAILED/CANCELED/REFUNDED/CHARGEBACK.
+ */
+export const couponRedemptions = pgTable(
+  "coupon_redemptions",
+  {
+    id: uuid("id").primaryKey(),
+    couponId: uuid("coupon_id")
+      .notNull()
+      .references(() => coupons.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    /** SHA-256 dos dígitos do CPF (sem o CPF em claro) para bloquear reuso por contas-clone. */
+    cpfHash: text("cpf_hash"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("coupon_redemptions_coupon_user_unique_idx").on(table.couponId, table.userId),
+    uniqueIndex("coupon_redemptions_coupon_cpf_unique_idx")
+      .on(table.couponId, table.cpfHash)
+      .where(sql`${table.cpfHash} IS NOT NULL`),
+    index("coupon_redemptions_order_id_idx").on(table.orderId),
+  ],
 );
 
 /**

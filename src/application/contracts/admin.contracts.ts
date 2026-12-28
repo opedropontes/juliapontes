@@ -340,6 +340,7 @@ export const createCouponContractSchema = z
     maxUses: z.coerce.number().int().min(1).max(100_000).optional().nullable(),
     validUntil: z.string().datetime().optional().nullable(),
     stackableWithCampaign: z.boolean().default(false),
+    singleUsePerPerson: z.boolean().default(false),
   })
   .strict()
   .refine((data) => (data.discountType === "PERCENTAGE" ? data.discountValue <= 100 : true), {

@@ -2191,6 +2191,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
         currentUses: c.currentUses,
         validUntil: c.validUntil ? c.validUntil.toISOString() : null,
         stackableWithCampaign: c.stackableWithCampaign,
+        singleUsePerPerson: c.singleUsePerPerson,
         isActive: c.isActive,
         createdAt: c.createdAt.toISOString(),
         deletedAt: c.deletedAt ? c.deletedAt.toISOString() : null,
@@ -2206,6 +2207,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
     readonly maxUses: number | null;
     readonly validUntil: Date | null;
     readonly stackableWithCampaign: boolean;
+    readonly singleUsePerPerson: boolean;
     readonly now: Date;
   }): Promise<Result<AdminCouponRecord, AppError>> {
     try {
@@ -2219,6 +2221,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
           maxUses: input.maxUses,
           validUntil: input.validUntil,
           stackableWithCampaign: input.stackableWithCampaign,
+          singleUsePerPerson: input.singleUsePerPerson,
           currentUses: 0,
           isActive: true,
           createdAt: input.now,
@@ -2234,6 +2237,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
         currentUses: inserted!.currentUses,
         validUntil: inserted!.validUntil ? inserted!.validUntil.toISOString() : null,
         stackableWithCampaign: inserted!.stackableWithCampaign,
+        singleUsePerPerson: inserted!.singleUsePerPerson,
         isActive: inserted!.isActive,
         createdAt: inserted!.createdAt.toISOString(),
         deletedAt: null,
@@ -2254,6 +2258,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
     readonly maxUses: number | null;
     readonly validUntil: Date | null;
     readonly stackableWithCampaign: boolean;
+    readonly singleUsePerPerson: boolean;
   }): Promise<Result<AdminCouponRecord, AppError>> {
     try {
       const [updated] = await this.db()
@@ -2265,6 +2270,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
           maxUses: input.maxUses,
           validUntil: input.validUntil,
           stackableWithCampaign: input.stackableWithCampaign,
+          singleUsePerPerson: input.singleUsePerPerson,
         })
         .where(and(eq(coupons.id, input.id), isNull(coupons.deletedAt)))
         .returning();
@@ -2282,6 +2288,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
         currentUses: updated.currentUses,
         validUntil: updated.validUntil ? updated.validUntil.toISOString() : null,
         stackableWithCampaign: updated.stackableWithCampaign,
+        singleUsePerPerson: updated.singleUsePerPerson,
         isActive: updated.isActive,
         createdAt: updated.createdAt.toISOString(),
         deletedAt: null,

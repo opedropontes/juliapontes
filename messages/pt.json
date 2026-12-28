@@ -526,7 +526,8 @@
       "invalidCpfCnpj": "Informe um CPF ou CNPJ válido.",
       "invalidPhone": "Informe um número de telefone válido com DDD.",
       "gatewayFailed": "Não foi possível comunicar com a instituição de pagamento agora. Tente novamente em instantes.",
-      "invalidWebhookToken": "Credencial de notificação inválida."
+      "invalidWebhookToken": "Credencial de notificação inválida.",
+      "couponAlreadyUsedByCustomer": "Este cupom já foi utilizado por você (uso único por pessoa)."
     }
   },
   "errors": {
@@ -1788,7 +1789,10 @@
       "markUnread": "Marcar como não lida",
       "markedRead": "Mensagem marcada como lida.",
       "markedUnread": "Mensagem marcada como não lida."
-    }
+    },
+    "couponSingleUseLabel": "Uso único por pessoa",
+    "couponSingleUseHint": "Bloqueia um segundo resgate pelo mesmo usuário ou mesmo CPF.",
+    "couponSingleUseBadge": "Uso único por pessoa"
   },
   "assessmentRunner": {
     "authRequired": "Entre com uma conta gratuita para iniciar este exercício.",

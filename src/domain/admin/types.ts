@@ -258,6 +258,7 @@ export interface AdminCouponRecord {
   readonly currentUses: number;
   readonly validUntil: string | null;
   readonly stackableWithCampaign: boolean;
+  readonly singleUsePerPerson: boolean;
   readonly isActive: boolean;
   readonly createdAt: string;
   readonly deletedAt?: string | null;

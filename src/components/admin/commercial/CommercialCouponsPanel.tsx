@@ -70,6 +70,7 @@ export function CommercialCouponsPanel({
   const [discountValue, setDiscountValue] = useState("10");
   const [maxUses, setMaxUses] = useState("");
   const [stackableWithCampaign, setStackableWithCampaign] = useState(false);
+  const [singleUsePerPerson, setSingleUsePerPerson] = useState(false);
   const [savingCoupon, setSavingCoupon] = useState(false);
   const [couponErrors, setCouponErrors] = useState<{
     readonly code?: string;
@@ -112,6 +113,7 @@ export function CommercialCouponsPanel({
     );
     setMaxUses(c.maxUses !== null ? String(c.maxUses) : "");
     setStackableWithCampaign(c.stackableWithCampaign);
+    setSingleUsePerPerson(c.singleUsePerPerson);
     setCouponErrors({});
     setShowCouponForm(true);
   }
@@ -183,6 +185,7 @@ export function CommercialCouponsPanel({
           discountType,
           discountValue: parsedDiscountValue,
           stackableWithCampaign,
+          singleUsePerPerson,
           ...(parsedMaxUses !== null ? { maxUses: parsedMaxUses } : {}),
         }),
       });
@@ -201,6 +204,7 @@ export function CommercialCouponsPanel({
       setDiscountValue("10");
       setMaxUses("");
       setStackableWithCampaign(false);
+      setSingleUsePerPerson(false);
       setCouponErrors({});
       setShowCouponForm(false);
       pushToast({ tone: "success", title: t("adminStudio.savedSuccess") });
@@ -500,6 +504,22 @@ export function CommercialCouponsPanel({
                     </span>
                   </span>
                 </label>
+
+                <label className="flex cursor-pointer items-start gap-2 border-t border-[var(--admin-border)] pt-3 text-meta text-[var(--admin-text)]">
+                  <input
+                    id="coupon-single-use"
+                    type="checkbox"
+                    checked={singleUsePerPerson}
+                    onChange={(e) => setSingleUsePerPerson(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-[var(--admin-accent)]"
+                  />
+                  <span>
+                    <span className="font-medium">{t("adminStudio.couponSingleUseLabel")}</span>
+                    <span className="block text-meta text-[var(--admin-text-muted)]">
+                      {t("adminStudio.couponSingleUseHint")}
+                    </span>
+                  </span>
+                </label>
               </div>
             </AdminInlineFormPanel>
           ) : null}
@@ -553,9 +573,16 @@ export function CommercialCouponsPanel({
                               : formatBrlCents(c.discountValue, locale)}
                           </td>
                           <td className="px-4 py-3 text-[var(--color-secondary)]">
-                            {c.stackableWithCampaign
-                              ? t("adminStudio.couponStackableBadge")
-                              : t("adminStudio.couponBestDiscountBadge")}
+                            <span>
+                              {c.stackableWithCampaign
+                                ? t("adminStudio.couponStackableBadge")
+                                : t("adminStudio.couponBestDiscountBadge")}
+                            </span>
+                            {c.singleUsePerPerson ? (
+                              <span className="mt-1 block w-fit rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
+                                {t("adminStudio.couponSingleUseBadge")}
+                              </span>
+                            ) : null}
                           </td>
                           <td className="px-4 py-3 tabular-nums text-[var(--color-secondary)]">
                             {c.currentUses} / {c.maxUses ?? "∞"}

@@ -190,3 +190,14 @@ describe("Contrato de mensagens de contato — marcar como lida (item 10 do PO)"
     expect(markContactMessageReadContractSchema.safeParse({ read: true, extra: 1 }).success).toBe(false);
   });
 });
+
+describe("Contrato de cupom — uso único por pessoa (item 12 do PO)", () => {
+  it("default singleUsePerPerson=false, aceita true e rejeita tipo inválido", () => {
+    const base = { code: "UNICO10", discountType: "PERCENTAGE" as const, discountValue: 10 };
+    const dflt = createCouponContractSchema.safeParse(base);
+    expect(dflt.success && dflt.data.singleUsePerPerson === false).toBe(true);
+    const single = createCouponContractSchema.safeParse({ ...base, singleUsePerPerson: true });
+    expect(single.success && single.data.singleUsePerPerson === true).toBe(true);
+    expect(createCouponContractSchema.safeParse({ ...base, singleUsePerPerson: "yes" }).success).toBe(false);
+  });
+});

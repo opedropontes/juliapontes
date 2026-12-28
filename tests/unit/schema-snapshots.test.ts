@@ -44,6 +44,7 @@ const PARTIAL_INDEXES: ReadonlyArray<readonly [table: string, index: string, pre
       true,
     ],
     ["offer_campaigns", "offer_campaigns_window_idx", /"deleted_at" IS NULL/u, false],
+    ["orders", "orders_paid_at_paid_idx", /"orders"\."status" = 'PAID'/u, false],
   ];
 
 const PHYSICAL_CHECKS: ReadonlyArray<readonly [table: string, check: string]> = [
@@ -134,7 +135,7 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
     const d10 = (await diff(9, 10)).join("\n");
     expect(d10).toContain(`CREATE TABLE "commercial_rules"`);
     expect(d10).toContain(`CREATE TABLE "offer_campaigns"`);
-    for (const [, index, , ] of PARTIAL_INDEXES.slice(3)) {
+    for (const [, index, , ] of PARTIAL_INDEXES.slice(3, 5)) {
       expect(d10).toMatch(new RegExp(`INDEX "${index}"[^;]*WHERE[^;]*`, "su"));
     }
     expect(d10).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
@@ -148,6 +149,11 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
     const d12 = await diff(11, 12);
     expect(d12.filter((stmt) => stmt.startsWith("ALTER TABLE"))).toHaveLength(4);
     expect(d12.filter((stmt) => stmt.startsWith("CREATE INDEX"))).toHaveLength(4);
+
+    // Migração 0021 (ADR-0015 — relatórios comerciais): índice parcial de `orders.paid_at` (PAID).
+    const d21 = (await diff(20, 21)).join("\n");
+    expect(d21).toContain('CREATE INDEX "orders_paid_at_paid_idx" ON "orders" USING btree ("paid_at")');
+    expect(d21).toContain(`WHERE "orders"."status" = 'PAID'`);
   });
 
   it("é no-op: drizzle-kit generate não propõe mudanças entre o último snapshot e o schema.ts", async () => {

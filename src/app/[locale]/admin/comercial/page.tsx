@@ -45,6 +45,13 @@ export default async function AdminCommercialPage({
   const overviewRes = container.ok
     ? await container.data.adminService.getCommercialOverview(auth.data, resolvedLocale)
     : null;
+  const subscriptionsRes = container.ok
+    ? await container.data.adminService.listSubscriptions(auth.data, { page: 1, pageSize: 20 })
+    : null;
+  const initialSubscriptionsPage =
+    subscriptionsRes && subscriptionsRes.ok
+      ? subscriptionsRes.data
+      : { items: [], total: 0, page: 1, pageSize: 20 };
 
   return (
     <AdminStudioShell
@@ -66,6 +73,7 @@ export default async function AdminCommercialPage({
           initialStudentsPage={overviewRes.data.students}
           initialOrdersPage={overviewRes.data.orders}
           initialContactsPage={overviewRes.data.contacts}
+          initialSubscriptionsPage={initialSubscriptionsPage}
           products={overviewRes.data.products}
         />
       ) : (

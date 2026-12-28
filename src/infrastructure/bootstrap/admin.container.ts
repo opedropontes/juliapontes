@@ -1,8 +1,10 @@
 import { AdminService } from "@/application/admin/admin.service";
+import { AdminReportsService } from "@/application/admin/admin-reports.service";
 import { parseEnv, resolveCryptoSecrets } from "@/application/env";
 import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { PgAdminRepository } from "@/infrastructure/admin/pg-admin.repository";
+import { PgAdminReportsRepository } from "@/infrastructure/admin/pg-admin-reports.repository";
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
@@ -13,6 +15,7 @@ import { CloudflareR2StorageAdapter } from "@/infrastructure/storage/r2-storage.
 
 export interface AdminContainer {
   readonly adminService: AdminService;
+  readonly adminReportsService: AdminReportsService;
   readonly rateLimiter: RateLimiterPort;
 }
 
@@ -33,6 +36,7 @@ export function createAdminContainer(): Result<AdminContainer, AppError> {
 
   const cipher = new AesSecretCipherAdapter(secretsRes.data);
   const rateLimiter = new PgRateLimiterAdapter(env.DATABASE_URL, cipher);
+  const clock = new SystemClockAdapter();
   const emailProvider = new ResendEmailAdapter({
     apiKey: env.RESEND_API_KEY,
     fromAddress: env.EMAIL_FROM,
@@ -51,7 +55,7 @@ export function createAdminContainer(): Result<AdminContainer, AppError> {
     optimizer: new SharpImageOptimizerAdapter(),
     stockMedia: new StockMediaHttpAdapter(isProductionHttps),
     cipher,
-    clock: new SystemClockAdapter(),
+    clock,
     envMediaKeys: {
       UNSPLASH: env.UNSPLASH_ACCESS_KEY,
       PEXELS: env.PEXELS_API_KEY,
@@ -62,5 +66,10 @@ export function createAdminContainer(): Result<AdminContainer, AppError> {
     appUrl: env.APP_URL,
   });
 
-  return ok({ adminService, rateLimiter });
+  const adminReportsService = new AdminReportsService({
+    repo: new PgAdminReportsRepository(env.DATABASE_URL),
+    clock,
+  });
+
+  return ok({ adminService, adminReportsService, rateLimiter });
 }

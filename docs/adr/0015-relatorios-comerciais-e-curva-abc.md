@@ -30,15 +30,24 @@ O menu Comercial tinha abas operacionais (regras, campanhas, cupons, alunos, ped
 
 ### 3. Curva ABC
 
-- Ordena entidades por receita decrescente no período e acumula; **A** = acumulado até 80% da receita total, **B** = até 95%, **C** = restante. Dimensões: `customer` (pedidos PAID por usuário) e `product` (itens de pedidos PAID).
-- Resposta: lista com receita, nº pedidos, % do total, acumulado e classe + resumo por classe.
+- Ordena entidades por receita decrescente no período (desempate por id) e acumula; **A** = acumulado até 80% da receita total, **B** = até 95%, **C** = restante. Na prática (`src/domain/admin/abc-curve.ts`), a classe é definida pelo acumulado **anterior** ao item: `A` enquanto o acumulado anterior é `< 80%` do total, `B` enquanto `< 95%`, `C` depois — assim a classe A fecha exatamente em 80% e uma entidade que sozinha já supere 80% continua sendo A. Dimensões: `customer` (pedidos PAID por usuário) e `product` (itens de pedidos PAID, `unit_price_cents × quantity`).
+- Resposta: lista com receita, nº pedidos, % do total, acumulado, `previousRevenueCents`/`deltaPct` e classe + resumo por classe.
 
 ### 4. Catálogo de relatórios (pesquisa)
 
 - **P0 (implementar):** R1 resumo de vendas (receita bruta/líquida, pedidos PAID, ticket médio, descontos, reembolsos/chargebacks), R2 receita por produto, R4 conversão do checkout (PAID ÷ criados, pendentes), R6 série temporal, R7 assinaturas (MRR/ARR/base/nuevas/canceladas), R8 churn/coorte/`cancelAtPeriodEnd`/PAST_DUE, R10 Curva ABC clientes, R11 Curva ABC produtos.
-- **P1 (segunda leva):** R3 vendas por método de pagamento, R5 desempenho de cupons/campanhas, R12 base de clientes (alunos × gratuitos, recompra), R13 engajamento LMS (conclusão, certificados).
+- **P1 (segunda leva):** R3 vendas por método de pagamento, R5 desempenho de cupons/campanhas (entregue junto com a parte 1/2 — rota `/api/admin/reports/coupons`), R12 base de clientes (alunos × gratuitos, recompra), R13 engajamento LMS (conclusão, certificados).
 - **P2 (backlog):** R9 LTV simplificado/ARPU (exige ≥ 3 meses de dados), R14 ocupação de turmas.
 - Export CSV por endpoint (`?format=csv`, `text/csv; charset=utf-8`).
+
+### 4.1 Notas de implementação (parte 1/2 — servidor/API, `juliapontes#92`)
+
+- **Período fechado:** intervalos são fechados `[from, to]` em UTC (`to = 23:59:59.999Z` em `previous_month`/`quarter`/`month`/`custom`; `to = now` em `current_month` e `last_90_days`). Em `current_month` a comparação termina no mesmo dia/hora do mês anterior (clamp no último dia do mês); em `custom` a comparação é o intervalo imediatamente anterior de mesma duração.
+- **MRR/assinaturas sem histórico de status:** o schema não possui `canceled_at` nem histórico de transições — "ativa em T" é reconstruída por `created_at <= T` e (`status = 'ACTIVE'` ou `CANCELED`/`EXPIRED` com `updated_at > T`); cancelamentos no período usam `status = 'CANCELED' AND updated_at BETWEEN from AND to`. Aproximação documentada em §2.18 de `contratos-schema-first.md`.
+- **Conversão do checkout (R4):** `PAID` criados no período ÷ todos os pedidos criados no período (`created_at`); "abandonado" = `PENDING` criado no período há mais de 24 h (`now`).
+- **Export CSV:** `GET /api/admin/reports/export?kind=…&format=csv` com `kind` ∈ `overview`, `sales`, `subscriptions`, `subscriptions-cohorts`, `abc-customer`, `abc-product`, `coupons`; escaping RFC 4180 + proteção anti-fórmula (texto iniciado por `=`, `+`, `-`, `@`, tab ou CR recebe prefixo `'`); nome `relatorio-<kind>-<AAAAMMDD>-<AAAAMMDD>.csv`.
+- **Índice:** migração `0021_report_paid_at_index.sql` cria `orders_paid_at_paid_idx` em `orders(paid_at) WHERE status = 'PAID'`.
+- **Lista de assinaturas (T11.2):** `GET /api/admin/subscriptions` (mesma permissão `reports:view_commercial`), paginada com busca por nome/e-mail do assinante ou título PT/IT do produto e filtro por status.
 
 ### 5. UI
 

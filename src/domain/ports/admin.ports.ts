@@ -28,6 +28,8 @@ import type {
   AdminSiteTextsSaveResult,
   AdminStudentRecord,
   AdminStudentsQuery,
+  AdminSubscriptionRecord,
+  AdminSubscriptionsQuery,
   AdminTeamMemberRecord,
   AdminTeamQuery,
   AdminSubmissionQueueItem,
@@ -514,6 +516,13 @@ export interface AdminRepositoryPort {
 
   // Clientes — alunos e gratuitos (item 6 do PO)
   listClients(query?: AdminClientsQuery): Promise<AdminPagedResult<AdminClientRecord>>;
+  /**
+   * Lista assinaturas recorrentes paginadas no servidor (busca por nome/e-mail do assinante ou
+   * título PT/IT do produto; filtro por status). Usado por `GET /api/admin/subscriptions`.
+   */
+  listSubscriptions(
+    query?: AdminSubscriptionsQuery,
+  ): Promise<AdminPagedResult<AdminSubscriptionRecord>>;
   getClientDetail(userId: string, locale: SupportedLocale): Promise<AdminClientDetailRecord | null>;
   insertClient(input: {
     readonly id: string;

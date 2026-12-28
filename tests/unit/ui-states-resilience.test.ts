@@ -38,6 +38,7 @@ const mocks = vi.hoisted(() => ({
     listMediaProviderStatuses: vi.fn(),
     getDashboard: vi.fn(),
     getCommercialOverview: vi.fn(),
+    listSubscriptions: vi.fn(),
   },
   taxonomyService: { getSnapshot: vi.fn(), listSupportMaterials: vi.fn() },
   assessmentsService: {
@@ -398,6 +399,7 @@ function applyDefaultMocks(): void {
       products: [],
     },
   });
+  mocks.adminService.listSubscriptions.mockResolvedValue({ ok: true, data: EMPTY_PAGE });
   mocks.aiTutorService.getAdminIntegrationsOverview.mockResolvedValue({
     ok: true,
     data: { settings: { enabled: false }, providers: [] },

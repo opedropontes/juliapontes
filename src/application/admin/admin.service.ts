@@ -59,6 +59,8 @@ import type {
   AdminStudentRecord,
   AdminStudentsQuery,
   AdminSubmissionQueueItem,
+  AdminSubscriptionRecord,
+  AdminSubscriptionsQuery,
   AdminTeamMemberRecord,
   AdminTeamQuery,
   MediaAssetRecord,
@@ -2569,6 +2571,28 @@ export class AdminService {
       ctx,
     );
     return ok(updated);
+  }
+
+  /** Item 11 do PO — relatórios comerciais e assinaturas recorrentes (ADR-0015). */
+
+  /**
+   * Lista assinaturas recorrentes paginadas no servidor (T11.2): busca por nome/e-mail do
+   * assinante ou título PT/IT do produto, filtro por status e ordenação `created_at DESC`.
+   *
+   * @param actor Ator autenticado; exige `reports:view_commercial` (ADMIN com 2FA).
+   * @param query Busca (`search`), filtro (`status`) e paginação (`page`, `pageSize`).
+   * @returns Página de assinaturas com dados do assinante, produto e plano.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.listSubscriptions(admin2fa, { status: "ACTIVE", search: "maria", page: 1, pageSize: 20 });
+   */
+  async listSubscriptions(
+    actor: AuthenticatedActor | null,
+    query: AdminSubscriptionsQuery = {},
+  ): Promise<Result<AdminPagedResult<AdminSubscriptionRecord>, AppError>> {
+    const auth = assertPermission(actor, "reports:view_commercial");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listSubscriptions(query));
   }
 
   /** Item 6 do PO — menu Clientes (alunos e gratuitos, `/admin/clientes`). */

@@ -7,6 +7,7 @@ import type {
   EditorialBlock,
   FreeResourceItem,
   FreeResourceType,
+  InstitutionalPageView,
   PublicSiteSettings,
   SitemapPostEntry,
 } from "@/domain/content/types";
@@ -23,6 +24,8 @@ import {
   contactMessages,
   freeResources,
   freeResourceTranslations,
+  institutionalPages,
+  institutionalPageTranslations,
   siteSettings,
   supportMaterials,
   supportMaterialTranslations,
@@ -202,6 +205,62 @@ export class PgContentRepository implements ContentRepositoryPort {
         }),
       ),
     );
+  }
+
+  async getPublishedInstitutionalPage(
+    locale: SupportedLocale,
+    slug: string,
+  ): Promise<InstitutionalPageView | null> {
+    const rows = await this.db()
+      .select({ page: institutionalPages, translation: institutionalPageTranslations })
+      .from(institutionalPages)
+      .innerJoin(
+        institutionalPageTranslations,
+        eq(institutionalPageTranslations.pageId, institutionalPages.id),
+      )
+      .where(
+        and(
+          eq(institutionalPages.slug, slug),
+          eq(institutionalPages.status, "PUBLISHED"),
+          isNull(institutionalPages.deletedAt),
+        ),
+      );
+
+    const first = rows[0];
+    if (!first) {
+      return null;
+    }
+
+    const selected = selectTranslationWithFallback(
+      rows.map((row) => row.translation),
+      locale,
+    );
+    if (!selected) {
+      return null;
+    }
+
+    return Object.freeze({
+      slug: first.page.slug,
+      status: first.page.status,
+      title: selected.translation.title,
+      summary: selected.translation.summary,
+      richContent: selected.translation.richContentJson ?? null,
+      seoTitle: selected.translation.seoTitle,
+      seoDescription: selected.translation.seoDescription,
+      updatedAt: first.page.updatedAt,
+    });
+  }
+
+  async listPublishedInstitutionalPageSlugs(): Promise<readonly string[]> {
+    const rows = await this.db()
+      .select({ slug: institutionalPages.slug })
+      .from(institutionalPages)
+      .where(
+        and(eq(institutionalPages.status, "PUBLISHED"), isNull(institutionalPages.deletedAt)),
+      )
+      .orderBy(institutionalPages.slug);
+
+    return Object.freeze(rows.map((row) => row.slug));
   }
 
   async listPublishedFreeResources(input: {

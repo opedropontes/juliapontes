@@ -121,6 +121,8 @@ describe("Domínio de conteúdo, fallback bilíngue e consentimento ANPD/Garante
         savedContacts.push(msg.id);
       },
       appendConsentRecord: async () => {},
+      getPublishedInstitutionalPage: async () => null,
+      listPublishedInstitutionalPageSlugs: async () => [],
     };
 
     const storage: ObjectStoragePort = {

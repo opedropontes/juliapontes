@@ -74,3 +74,34 @@ export async function cleanupE2eInstitutionalPage(slug: string): Promise<void> {
     await pool.end();
   }
 }
+
+/**
+ * Remove overrides de textos da UI (`site_texts`) criados pelo E2E de `/admin/textos`.
+ */
+export async function cleanupE2eSiteTexts(keys: readonly string[]): Promise<void> {
+  if (keys.length === 0) return;
+  const dbUrl = resolveLocalDbUrl();
+  if (!dbUrl) return;
+
+  const pool = new Pool({ connectionString: dbUrl, max: 1 });
+  try {
+    await pool.query("DELETE FROM site_texts WHERE key = ANY($1::text[])", [keys]);
+  } finally {
+    await pool.end();
+  }
+}
+
+/**
+ * Remove itens de menu sintéticos (`navigation_items`) cujo `href` começa com o prefixo E2E.
+ */
+export async function cleanupE2eNavigationItems(hrefPrefix: string): Promise<void> {
+  const dbUrl = resolveLocalDbUrl();
+  if (!dbUrl) return;
+
+  const pool = new Pool({ connectionString: dbUrl, max: 1 });
+  try {
+    await pool.query("DELETE FROM navigation_items WHERE href LIKE $1", [`${hrefPrefix}%`]);
+  } finally {
+    await pool.end();
+  }
+}

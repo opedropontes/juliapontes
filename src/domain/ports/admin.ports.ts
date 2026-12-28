@@ -12,11 +12,15 @@ import type {
   AdminFreeResourceRecord,
   AdminInstitutionalPageRecord,
   AdminInstitutionalPagesQuery,
+  AdminNavigationItemRecord,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
   AdminOrdersQuery,
   AdminPagedResult,
   AdminProductCourseSummary,
+  AdminSiteTextChange,
+  AdminSiteTextOverrideRecord,
+  AdminSiteTextsSaveResult,
   AdminStudentRecord,
   AdminStudentsQuery,
   AdminTeamMemberRecord,
@@ -45,6 +49,7 @@ import type {
   ContentStatus,
   EditorialBlock,
   FreeResourceType,
+  NavigationArea,
   PublicSiteSettings,
   VideoProvider,
 } from "@/domain/content/types";
@@ -242,6 +247,30 @@ export interface AdminRepositoryPort {
   ): Promise<Result<AdminInstitutionalPageRecord, AppError>>;
   deleteInstitutionalPage(pageId: string, now?: Date): Promise<boolean>;
   restoreInstitutionalPage(pageId: string, now: Date): Promise<boolean>;
+
+  // Textos da UI e menus (ADR-0011 — item 3 do PO)
+  listSiteTextOverrides(): Promise<readonly AdminSiteTextOverrideRecord[]>;
+  /**
+   * Aplica todas as alterações de textos da UI numa única transação: `value !== null`
+   * faz upsert do override; `value === null` remove a linha (volta ao default).
+   */
+  applySiteTextChanges(
+    changes: readonly AdminSiteTextChange[],
+    adminUserId: string,
+    now: Date,
+  ): Promise<AdminSiteTextsSaveResult>;
+  listNavigationItems(area?: NavigationArea): Promise<readonly AdminNavigationItemRecord[]>;
+  upsertNavigationItem(input: {
+    readonly id: string;
+    readonly area: NavigationArea;
+    readonly href: string;
+    readonly labelPt: string;
+    readonly labelIt: string;
+    readonly position: number;
+    readonly isVisible: boolean;
+    readonly now: Date;
+  }): Promise<AdminNavigationItemRecord>;
+  deleteNavigationItem(itemId: string): Promise<boolean>;
 
   // Área gratuita
   listFreeResources(includeDeleted?: boolean): Promise<readonly AdminFreeResourceRecord[]>;

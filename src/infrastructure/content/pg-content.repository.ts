@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { selectTranslationWithFallback } from "@/domain/content/locale-fallback";
 import type {
   BlogPostDetail,
@@ -10,6 +10,7 @@ import type {
   InstitutionalPageView,
   PublicSiteSettings,
   SitemapPostEntry,
+  StoredNavigationRow,
 } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type {
@@ -26,6 +27,7 @@ import {
   freeResourceTranslations,
   institutionalPages,
   institutionalPageTranslations,
+  navigationItems,
   siteSettings,
   supportMaterials,
   supportMaterialTranslations,
@@ -403,6 +405,35 @@ export class PgContentRepository implements ContentRepositoryPort {
         .set({ downloadCount: sql`${supportMaterials.downloadCount} + 1` })
         .where(eq(supportMaterials.id, resourceId)),
     ]);
+  }
+
+  /**
+   * Lista os itens visíveis de `navigation_items` com o rótulo resolvido no locale
+   * pedido, ordenados por `position` (uma única query para cabeçalho + rodapé).
+   */
+  async listVisibleNavigationItems(locale: SupportedLocale): Promise<readonly StoredNavigationRow[]> {
+    const rows = await this.db()
+      .select({
+        id: navigationItems.id,
+        area: navigationItems.area,
+        href: navigationItems.href,
+        labelPt: navigationItems.labelPt,
+        labelIt: navigationItems.labelIt,
+      })
+      .from(navigationItems)
+      .where(eq(navigationItems.isVisible, true))
+      .orderBy(asc(navigationItems.area), asc(navigationItems.position), asc(navigationItems.createdAt));
+
+    return Object.freeze(
+      rows.map((row) =>
+        Object.freeze({
+          id: row.id,
+          area: row.area,
+          href: row.href,
+          label: locale === "it" ? row.labelIt : row.labelPt,
+        }),
+      ),
+    );
   }
 
   async getPublicSiteSettings(): Promise<PublicSiteSettings> {

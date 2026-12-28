@@ -8,7 +8,7 @@
 - **Idiomas:** enum `locale` (`'pt' | 'it'`); conteúdo traduzível armazenado em tabelas `*_translations` com chave única `(parent_id, locale)`.
 - **Exclusão Lógica & LGPD:** `deleted_at` (`timestamptz`) nas 15 tabelas de negócio, conteúdo, ensino, comercial e agenda definidas na ADR-0010 (`products`, `blog_posts`, `support_materials`, `free_resources`, `media_assets`, `question_bank_items`, `assessments`, `disciplines`, `categories`, `tags`, `commercial_rules`, `offer_campaigns`, `coupons`, `availability_rules`, `availability_blocks`) e em `institutional_pages` (ADR-0011) — toda leitura pública filtra `deleted_at IS NULL`. A rotina dedicada de **anonimização PII** em `users` (`anonymized_at`) preserva obrigações fiscais de pedidos por 5 anos.
 - **Migrações Seguras:** todas as alterações seguem o padrão **Expand-and-Contract** via Drizzle migrations (reversíveis, sem `DROP` destrutivo acoplado a deploy de código).
-- **Inventário:** 70 tabelas (migrações `0000`–`0018`); todas representadas no diagrama da §2 e detalhadas na §3.
+- **Inventário:** 72 tabelas (migrações `0000`–`0019`); todas representadas no diagrama da §2 e detalhadas na §3.
 
 ---
 
@@ -108,6 +108,9 @@ erDiagram
     FREE_RESOURCES ||--o{ FREE_RESOURCE_TRANSLATIONS : "traduz"
     SITE_SETTINGS
     CONTACT_MESSAGES
+    SITE_TEXTS
+    NAVIGATION_ITEMS
+    USERS |o--o{ SITE_TEXTS : "atualiza_texto"
 
     %% RAG, tutor IA e integracoes
     RAG_DOCUMENTS ||--o{ RAG_CHUNKS : "fragmenta_pgvector"
@@ -140,6 +143,8 @@ erDiagram
 - **`free_resources`** + **`free_resource_translations`**: `resource_type` (`'VIDEO_LESSON' | 'PDF_GUIDE' | 'AUDIO' | 'EXERCISE_SHEET' | 'EXTERNAL_LINK'`), `access_gate` (`'PUBLIC' | 'FREE_ACCOUNT'` — padrão `'PUBLIC'`), `video_provider`, `video_external_id`, `r2_object_key`, `download_count`, `deleted_at`.
 - **`media_assets`**: biblioteca central reutilizável de fotos, ilustrações, vídeos curtos, áudios e documentos editoriais — `id`, `kind` (`'IMAGE' | 'VIDEO_CLIP' | 'AUDIO_CLIP' | 'DOCUMENT'`), `source_provider` (`'UPLOAD' | 'UNSPLASH' | 'PEXELS' | 'PIXABAY'`), `external_id`, `r2_object_key` (unique), `file_name`, `mime_type`, `file_size_bytes` (`CHECK media_assets_size_positive`, `> 0`), `width`, `height`, `alt_pt`, `alt_it`, `author_name`, `author_url`, `license_label`, `uploaded_by_user_id` (nullable, FK `users`), `created_at`, `deleted_at`.
 - **`support_materials`** + **`support_material_translations`**: biblioteca de materiais de apoio pedagógico (migração `0008`, ampliada pela `0009`) — `discipline_id` (nullable, FK `disciplines`), `legacy_discipline` (`content_discipline`, default `'ITALIAN'`), `cefr_level` (nullable, enum `cefr_level`), `level_label` (default `'A1–A2'`), `resource_type` (`free_resource_type`, inclui `'EXTERNAL_LINK'`), `is_free_area`, `free_access_gate`, `status` (`'DRAFT' | 'PUBLISHED' | 'ARCHIVED'`), `cover_image_path`, `media_asset_id` (nullable, FK `media_assets`), `video_provider`, `video_external_id`, `external_url`, `duration_label`, `r2_object_key`, `download_file_name`, `download_count`, `published_at`, `deleted_at`; traduções em `support_material_translations` (`material_id`, `locale`, `slug`, `title`, `summary`, `rich_content_json`), unique `(material_id, locale)` e `(locale, slug)`.
+- **`site_texts`** (migração `0019`, ADR-0011 §2 — item 3 do PO): overrides de textos da interface por chave i18n — `key` (caminho pontuado da folha em `messages/<locale>.json`, ex.: `nav.catalog`), `locale` (`'pt' | 'it'`), `value` (nunca vazio), `updated_by_user_id` (nullable, FK `users` `ON DELETE SET NULL`), `updated_at`; PK composta `(key, locale)`. Ausência de linha = usar o default versionado no Git; `applyMessageOverrides` em `src/i18n/request.ts` só substitui folhas string existentes e ignora chave desconhecida/vazia.
+- **`navigation_items`** (migração `0019`, ADR-0011 §3 — item 3 do PO): itens configuráveis dos menus do cabeçalho e do rodapé — `id`, `area` (`navigation_item_area`: `'HEADER' | 'FOOTER'`), `href` (caminho interno `/…` ou URL `https://…`, validado por `isSafeNavigationHref`), `label_pt`, `label_it`, `position` (default `1`), `is_visible` (default `true`), `created_at`, `updated_at`; índice `navigation_items_area_pos_idx` em `(area, position)`. Leitura pública (`PgContentRepository.listVisibleNavigationItems`) filtra `is_visible = true` e ordena por `(area, position, created_at)`; área sem itens visíveis cai no menu padrão `nav.*`.
 - **`site_settings`**: configurações gerenciáveis no Admin (ex.: `whatsapp_enabled`, `whatsapp_number`, `default_meeting_provider`, `ai_daily_quota_default`, `reschedule_min_hours`).
 - **`contact_messages`**: `id`, `name`, `email`, `locale`, `subject`, `message`, `ip_hash`, `created_at` (mensagens enviadas pelo formulário público com Turnstile e rate limit).
 

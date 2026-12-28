@@ -244,11 +244,11 @@ describe("A11y residual (issue #52)", () => {
   });
 
   describe("tabelas", () => {
-    it("todo <th> declara scope=\"col\" (40 células em 10 tabelas)", () => {
+    it("todo <th> declara scope=\"col\" (43 células em 11 tabelas)", () => {
       const ths = parsedFiles.flatMap((file) =>
         file.elements.filter((el) => el.tag === "th").map((el) => ({ file: file.relative, el })),
       );
-      expect(ths.length).toBe(40);
+      expect(ths.length).toBe(43);
       for (const { file, el } of ths) {
         expect(el.attrs.get("scope"), `${file}: <th> sem scope="col"`).toBe("col");
       }
@@ -260,7 +260,7 @@ describe("A11y residual (issue #52)", () => {
           .filter((el) => el.tag === "table")
           .map((el) => ({ file: file.relative, sf: file.sf, el })),
       );
-      expect(tables.length).toBe(10);
+      expect(tables.length).toBe(11);
       for (const { file, sf, el } of tables) {
         expect(el.element, `${file}: <table> deve ser um elemento JSX`).not.toBeNull();
         const hasCaption = el.element?.children.some(
@@ -374,14 +374,17 @@ describe("A11y residual (issue #52)", () => {
         (el) => el.tag === "Link" && navs.some((nav) => contains(nav, el)),
       );
       expect(navs.length).toBe(2);
-      expect(navLinks.length).toBe(10);
+      // Item 3 do PO: cada <nav> renderiza o menu configurável via `.map()` — 1 <Link> no
+      // fonte por nav (desktop + mobile) em vez dos 5 links fixos anteriores.
+      expect(navLinks.length).toBe(2);
       for (const link of navLinks) {
         expect(link.attrs.get("className") ?? "", "link do header sem min-h-6").toMatch(/\bmin-h-6\b/u);
       }
 
       const footer = byRelative("src/components/editorial/SiteFooter.tsx");
       const footerLinks = footer.elements.filter((el) => el.tag === "Link");
-      expect(footerLinks.length).toBe(8);
+      // 1 <Link> do menu configurável (.map) + 3 links legais estáticos (privacidade/cookies/termos).
+      expect(footerLinks.length).toBe(4);
       for (const link of footerLinks) {
         expect(link.attrs.get("className") ?? "", "link do footer sem min-h-6").toMatch(/\bmin-h-6\b/u);
       }

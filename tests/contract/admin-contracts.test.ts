@@ -12,6 +12,10 @@ import {
   upsertProductContractSchema,
   createAdminUserContractSchema,
   updateAdminUserContractSchema,
+  updateSiteTextsContractSchema,
+  upsertNavigationItemContractSchema,
+  adminSiteTextsQuerySchema,
+  adminNavigationQuerySchema,
 } from "@/application/contracts/admin.contracts";
 
 describe("Contratos Zod `.strict()` do Estúdio Administrativo (Fase 9)", () => {
@@ -363,5 +367,83 @@ describe("Contrato de páginas institucionais — item 2 do PO", () => {
         },
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("Contratos de textos da UI e menus — item 3 do PO", () => {
+  it("updateSiteTextsContractSchema: aceita lote com override e reset (null), rejeita lote vazio e chave curta", () => {
+    const ok = updateSiteTextsContractSchema.safeParse({
+      updates: [
+        { key: "nav.catalog", locale: "pt", value: "Cursos e Materiais" },
+        { key: "nav.catalog", locale: "it", value: null },
+      ],
+    });
+    expect(ok.success).toBe(true);
+
+    expect(updateSiteTextsContractSchema.safeParse({ updates: [] }).success).toBe(false);
+    expect(
+      updateSiteTextsContractSchema.safeParse({
+        updates: [{ key: "a", locale: "pt", value: "x" }],
+      }).success,
+    ).toBe(false);
+    expect(
+      updateSiteTextsContractSchema.safeParse({
+        updates: [{ key: "nav.catalog", locale: "es", value: "x" }],
+      }).success,
+    ).toBe(false);
+    expect(
+      updateSiteTextsContractSchema.safeParse({
+        updates: [{ key: "nav.catalog", locale: "pt", value: "x", extra: 1 }],
+      }).success,
+    ).toBe(false);
+    const tooMany = Array.from({ length: 201 }, (_, i) => ({
+      key: `nav.k${i}`,
+      locale: "pt",
+      value: "x",
+    }));
+    expect(updateSiteTextsContractSchema.safeParse({ updates: tooMany }).success).toBe(false);
+  });
+
+  it("upsertNavigationItemContractSchema: valida href seguro, área, rótulos e defaults", () => {
+    const base = {
+      area: "HEADER" as const,
+      href: "/cursos",
+      labelPt: "Cursos",
+      labelIt: "Corsi",
+      position: 1,
+    };
+    const ok = upsertNavigationItemContractSchema.safeParse(base);
+    expect(ok.success && ok.data.isVisible === true).toBe(true);
+    expect(upsertNavigationItemContractSchema.safeParse({ ...base, href: "https://exemplo.test/guia" }).success).toBe(true);
+    expect(
+      upsertNavigationItemContractSchema.safeParse({
+        ...base,
+        id: "01950600-0000-7000-8000-000000000001",
+        area: "FOOTER",
+        isVisible: false,
+      }).success,
+    ).toBe(true);
+
+    for (const badHref of ["javascript:alert(1)", "//evil.test", "ftp://x", "/com espaço", "texto"]) {
+      expect(
+        upsertNavigationItemContractSchema.safeParse({ ...base, href: badHref }).success,
+        `href deveria ser rejeitado: ${badHref}`,
+      ).toBe(false);
+    }
+    expect(upsertNavigationItemContractSchema.safeParse({ ...base, area: "SIDEBAR" }).success).toBe(false);
+    expect(upsertNavigationItemContractSchema.safeParse({ ...base, labelPt: "" }).success).toBe(false);
+    expect(upsertNavigationItemContractSchema.safeParse({ ...base, labelIt: "" }).success).toBe(false);
+    expect(upsertNavigationItemContractSchema.safeParse({ ...base, position: 0 }).success).toBe(false);
+    expect(upsertNavigationItemContractSchema.safeParse({ ...base, position: 1000 }).success).toBe(false);
+    expect(upsertNavigationItemContractSchema.safeParse({ ...base, extra: 1 }).success).toBe(false);
+  });
+
+  it("queries de textos/menus aceitam filtros opcionais e rejeitam parâmetros desconhecidos", () => {
+    expect(adminSiteTextsQuerySchema.safeParse({}).success).toBe(true);
+    expect(adminSiteTextsQuerySchema.safeParse({ namespace: "nav", q: "cursos" }).success).toBe(true);
+    expect(adminSiteTextsQuerySchema.safeParse({ area: "HEADER" }).success).toBe(false);
+    expect(adminNavigationQuerySchema.safeParse({}).success).toBe(true);
+    expect(adminNavigationQuerySchema.safeParse({ area: "FOOTER" }).success).toBe(true);
+    expect(adminNavigationQuerySchema.safeParse({ area: "SIDEBAR" }).success).toBe(false);
   });
 });

@@ -41,6 +41,7 @@ function makeRepo(overrides: Partial<ContentRepositoryPort> = {}): ContentReposi
     appendConsentRecord: async () => {},
     getPublishedInstitutionalPage: async () => null,
     listPublishedInstitutionalPageSlugs: async () => [],
+    listVisibleNavigationItems: async () => [],
     ...overrides,
   };
 }

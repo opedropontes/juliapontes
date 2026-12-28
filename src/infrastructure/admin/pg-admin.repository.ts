@@ -13,11 +13,15 @@ import type {
   AdminFreeResourceRecord,
   AdminInstitutionalPageRecord,
   AdminInstitutionalPagesQuery,
+  AdminNavigationItemRecord,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
   AdminOrdersQuery,
   AdminPagedResult,
   AdminProductCourseSummary,
+  AdminSiteTextChange,
+  AdminSiteTextOverrideRecord,
+  AdminSiteTextsSaveResult,
   AdminStudentRecord,
   AdminStudentsQuery,
   AdminSubmissionQueueItem,
@@ -35,7 +39,12 @@ import {
   normalizeSearchTerm,
 } from "@/domain/admin/pagination";
 import type { CouponDiscountType } from "@/domain/catalog/types";
-import type { ContentStatus, EditorialBlock, PublicSiteSettings } from "@/domain/content/types";
+import type {
+  ContentStatus,
+  EditorialBlock,
+  NavigationArea,
+  PublicSiteSettings,
+} from "@/domain/content/types";
 import { computeDocumentContentHash } from "@/domain/ai-tutor/chunking";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
 import type {
@@ -83,6 +92,7 @@ import {
   mediaAssets,
   moduleItems,
   modules,
+  navigationItems,
   offerCampaigns,
   orderItems,
   orders,
@@ -93,6 +103,7 @@ import {
   ragDocuments,
   sessions,
   siteSettings,
+  siteTexts,
   users,
 } from "@/infrastructure/db/schema";
 
@@ -965,6 +976,182 @@ export class PgAdminRepository implements AdminRepositoryPort {
         .where(eq(institutionalPages.id, pageId));
       return true;
     });
+  }
+
+  // ==========================================================================
+  // Textos da UI e menus (ADR-0011 — item 3 do PO)
+  // ==========================================================================
+
+  /**
+   * Lista todos os overrides de textos da UI (`site_texts`) em uma única query.
+   *
+   * @returns Pares `(key, locale, value)` persistidos; lista vazia quando não há overrides.
+   * @throws Propaga erro de banco.
+   * @example
+   * const overrides = await repo.listSiteTextOverrides();
+   */
+  async listSiteTextOverrides(): Promise<readonly AdminSiteTextOverrideRecord[]> {
+    const rows = await this.db()
+      .select({ key: siteTexts.key, locale: siteTexts.locale, value: siteTexts.value })
+      .from(siteTexts);
+    return rows.map((row) => ({
+      key: row.key,
+      locale: row.locale,
+      value: row.value,
+    }));
+  }
+
+  /**
+   * Aplica o lote de alterações de textos da UI numa única transação: upsert do override
+   * (`value !== null`) ou remoção da linha (`value === null` → volta ao default).
+   *
+   * @param changes Alterações validadas pelo serviço (chave existente + locale).
+   * @param adminUserId Id do administrador que assinou a alteração (`updated_by_user_id`).
+   * @param now Instante da gravação.
+   * @returns Contagem real de overrides gravados (`updated`) e removidos (`removed`).
+   * @throws Propaga erro de banco (rollback completo da transação).
+   * @example
+   * await repo.applySiteTextChanges([{ key: "nav.catalog", locale: "pt", value: "Cursos" }], adminId, new Date());
+   */
+  async applySiteTextChanges(
+    changes: readonly AdminSiteTextChange[],
+    adminUserId: string,
+    now: Date,
+  ): Promise<AdminSiteTextsSaveResult> {
+    return this.db().transaction(async (tx) => {
+      let updated = 0;
+      let removed = 0;
+      for (const change of changes) {
+        if (change.value === null) {
+          const deleted = await tx
+            .delete(siteTexts)
+            .where(and(eq(siteTexts.key, change.key), eq(siteTexts.locale, change.locale)))
+            .returning({ key: siteTexts.key });
+          removed += deleted.length;
+          continue;
+        }
+        await tx
+          .insert(siteTexts)
+          .values({
+            key: change.key,
+            locale: change.locale,
+            value: change.value,
+            updatedByUserId: adminUserId,
+            updatedAt: now,
+          })
+          .onConflictDoUpdate({
+            target: [siteTexts.key, siteTexts.locale],
+            set: { value: change.value, updatedByUserId: adminUserId, updatedAt: now },
+          });
+        updated += 1;
+      }
+      return { updated, removed };
+    });
+  }
+
+  /**
+   * Lista os itens de menu (cabeçalho/rodapé) ordenados por área, posição e criação.
+   *
+   * @param area Filtro opcional por área (`HEADER` | `FOOTER`).
+   * @returns Itens de `navigation_items` (visíveis e ocultos) prontos para o Estúdio.
+   * @throws Propaga erro de banco.
+   * @example
+   * const headerItems = await repo.listNavigationItems("HEADER");
+   */
+  async listNavigationItems(area?: NavigationArea): Promise<readonly AdminNavigationItemRecord[]> {
+    const rows = await this.db()
+      .select()
+      .from(navigationItems)
+      .where(area ? eq(navigationItems.area, area) : undefined)
+      .orderBy(asc(navigationItems.area), asc(navigationItems.position), asc(navigationItems.createdAt));
+    return rows.map((row) => ({
+      id: row.id,
+      area: row.area,
+      href: row.href,
+      labelPt: row.labelPt,
+      labelIt: row.labelIt,
+      position: row.position,
+      isVisible: row.isVisible,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  }
+
+  /**
+   * Cria ou atualiza um item de menu (upsert por `id` — PK da tabela).
+   *
+   * @param input Id, área, destino seguro, rótulos PT/IT, posição e visibilidade.
+   * @returns Registro persistido com os timestamps do banco.
+   * @throws Propaga erro de banco.
+   * @example
+   * const item = await repo.upsertNavigationItem({ id, area: "HEADER", href: "/cursos", labelPt: "Cursos", labelIt: "Corsi", position: 1, isVisible: true, now: new Date() });
+   */
+  async upsertNavigationItem(input: {
+    readonly id: string;
+    readonly area: NavigationArea;
+    readonly href: string;
+    readonly labelPt: string;
+    readonly labelIt: string;
+    readonly position: number;
+    readonly isVisible: boolean;
+    readonly now: Date;
+  }): Promise<AdminNavigationItemRecord> {
+    const [row] = await this.db()
+      .insert(navigationItems)
+      .values({
+        id: input.id,
+        area: input.area,
+        href: input.href,
+        labelPt: input.labelPt,
+        labelIt: input.labelIt,
+        position: input.position,
+        isVisible: input.isVisible,
+        createdAt: input.now,
+        updatedAt: input.now,
+      })
+      .onConflictDoUpdate({
+        target: navigationItems.id,
+        set: {
+          area: input.area,
+          href: input.href,
+          labelPt: input.labelPt,
+          labelIt: input.labelIt,
+          position: input.position,
+          isVisible: input.isVisible,
+          updatedAt: input.now,
+        },
+      })
+      .returning();
+    if (!row) throw new Error("navigation_items.upsert sem linha retornada");
+    return {
+      id: row.id,
+      area: row.area,
+      href: row.href,
+      labelPt: row.labelPt,
+      labelIt: row.labelIt,
+      position: row.position,
+      isVisible: row.isVisible,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+  }
+
+  /**
+   * Remove fisicamente um item de menu (a tabela não usa soft delete — o item deixa de
+   * existir no menu público imediatamente).
+   *
+   * @param itemId Id do item (UUID).
+   * @returns `true` quando o item existia e foi removido.
+   * @throws Propaga erro de banco.
+   * @example
+   * const deleted = await repo.deleteNavigationItem(itemId);
+   */
+  async deleteNavigationItem(itemId: string): Promise<boolean> {
+    const deleted = await this.db()
+      .delete(navigationItems)
+      .where(eq(navigationItems.id, itemId))
+      .returning({ id: navigationItems.id });
+    return deleted.length > 0;
   }
 
   // ==========================================================================

@@ -134,6 +134,13 @@
       "when": 1798452220988,
       "tag": "0018_institutional_pages",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798455112201,
+      "tag": "0019_site_texts_and_navigation",
+      "breakpoints": true
     }
   ]
 }

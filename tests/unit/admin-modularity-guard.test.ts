@@ -70,6 +70,7 @@ describe("Admin modularizado (DT-07): monólitos quebrados em painéis", () => {
       "AdminCoursesClient.tsx": [
         "/courses/CoursesCatalogPanel",
         "/courses/CoursesCommentsPanel",
+        "/courses/CoursesLessonsPanel",
         "/courses/CoursesSubmissionsPanel",
       ],
       "AdminExercisesClient.tsx": [

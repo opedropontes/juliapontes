@@ -14,10 +14,11 @@ export interface CourseManagePanelProps {
 
 /**
  * Painel contextual de currículo de um curso (expandido dentro da lista de `/admin/cursos`):
- * formulários inline de criação de módulo, aula (YouTube) e turma ao vivo (cohort).
+ * formulários inline de criação de módulo e turma ao vivo (cohort). Aulas agora vivem na
+ * biblioteca reutilizável (aba "Aulas") e são anexadas ao módulo pelo construtor do curso.
  *
  * @param props Produto em gestão + `refreshCoursesList` do orquestrador.
- * @returns Bloco com os formulários de módulo, aula e turma.
+ * @returns Bloco com os formulários de módulo e turma.
  * @throws Nunca lança — erros de API viram toasts.
  * @example
  * <CourseManagePanel product={product} refreshCoursesList={refreshCoursesList} />
@@ -28,13 +29,6 @@ export function CourseManagePanel({ product, refreshCoursesList }: CourseManageP
 
   const [modTitlePt, setModTitlePt] = useState("");
   const [modTitleIt, setModTitleIt] = useState("");
-  const [lessonModuleId, setLessonModuleId] = useState(() => product.modules[0]?.id ?? "");
-  const [lessonTitlePt, setLessonTitlePt] = useState("");
-  const [lessonTitleIt, setLessonTitleIt] = useState("");
-  const [lessonSummaryPt, setLessonSummaryPt] = useState("");
-  const [lessonNotesPt, setLessonNotesPt] = useState("");
-  const [lessonVideoId, setLessonVideoId] = useState("");
-  const [lessonIndexInTutor, setLessonIndexInTutor] = useState(true);
 
   const [cohortName, setCohortName] = useState("");
   const [cohortMaxSeats, setCohortMaxSeats] = useState("12");
@@ -62,42 +56,6 @@ export function CourseManagePanel({ product, refreshCoursesList }: CourseManageP
     await refreshCoursesList();
     setModTitlePt("");
     setModTitleIt("");
-    pushToast({ tone: "success", title: t("adminStudio.savedSuccess") });
-  }
-
-  async function handleCreateLesson(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const activeModId = lessonModuleId || product?.modules[0]?.id || "";
-    if (!activeModId || !lessonTitlePt.trim() || !lessonNotesPt.trim()) return;
-    const res = await fetch("/api/admin/courses/lessons", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        moduleId: activeModId,
-        position: 1,
-        videoProvider: lessonVideoId.trim() ? "YOUTUBE" : null,
-        videoExternalId: lessonVideoId.trim() || null,
-        durationSeconds: 600,
-        isFreePreview: false,
-        titlePt: lessonTitlePt.trim(),
-        titleIt: lessonTitleIt.trim() || lessonTitlePt.trim(),
-        summaryPt: lessonSummaryPt.trim() || lessonTitlePt.trim(),
-        summaryIt: lessonSummaryPt.trim() || lessonTitlePt.trim(),
-        contentNotesPt: lessonNotesPt.trim(),
-        contentNotesIt: lessonNotesPt.trim(),
-        indexInTutor: lessonIndexInTutor,
-      }),
-    });
-    if (!res.ok) {
-      pushToast({ tone: "error", title: t("errors.generic") });
-      return;
-    }
-    await refreshCoursesList();
-    setLessonTitlePt("");
-    setLessonTitleIt("");
-    setLessonSummaryPt("");
-    setLessonNotesPt("");
-    setLessonVideoId("");
     pushToast({ tone: "success", title: t("adminStudio.savedSuccess") });
   }
 
@@ -170,107 +128,6 @@ export function CourseManagePanel({ product, refreshCoursesList }: CourseManageP
                             </Button>
                           </form>
 
-                          <form
-                            onSubmit={(e) => void handleCreateLesson(e)}
-                            className="flex flex-col gap-3 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/55 p-4"
-                          >
-                            <h2 className="text-body font-semibold text-[var(--color-primary)]">
-                              {t("adminStudio.addLessonCta")}
-                            </h2>
-                            <div className="flex flex-col gap-1">
-                              <label htmlFor={`les-mod-${product.id}`} className="text-meta font-medium">
-                                {t("adminStudio.courseForms.moduleLabel")}
-                              </label>
-                              <select
-                                id={`les-mod-${product.id}`}
-                                value={lessonModuleId}
-                                onChange={(e) => setLessonModuleId(e.target.value)}
-                                className="jp-input"
-                              >
-                                {product.modules.map((m) => (
-                                  <option key={m.id} value={m.id}>
-                                    {m.titlePt}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                              <div className="flex flex-col gap-1">
-                                <label htmlFor={`les-pt-${product.id}`} className="text-meta font-medium">
-                                  {t("adminStudio.titleLabel")} (PT)
-                                </label>
-                                <input
-                                  id={`les-pt-${product.id}`}
-                                  type="text"
-                                  required
-                                  value={lessonTitlePt}
-                                  onChange={(e) => setLessonTitlePt(e.target.value)}
-                                  className="jp-input"
-                                />
-                              </div>
-                              <div className="flex flex-col gap-1">
-                                <label htmlFor={`les-it-${product.id}`} className="text-meta font-medium">
-                                  {t("adminStudio.titleLabel")} (IT)
-                                </label>
-                                <input
-                                  id={`les-it-${product.id}`}
-                                  type="text"
-                                  value={lessonTitleIt}
-                                  onChange={(e) => setLessonTitleIt(e.target.value)}
-                                  className="jp-input"
-                                />
-                              </div>
-                            </div>
-                            <div className="flex flex-col gap-1">
-                              <label htmlFor={`les-sum-${product.id}`} className="text-meta font-medium">
-                                {t("adminStudio.excerptLabel")}
-                              </label>
-                              <input
-                                id={`les-sum-${product.id}`}
-                                type="text"
-                                value={lessonSummaryPt}
-                                onChange={(e) => setLessonSummaryPt(e.target.value)}
-                                className="jp-input"
-                              />
-                            </div>
-                            <div className="flex flex-col gap-1">
-                              <label htmlFor={`les-vid-${product.id}`} className="text-meta font-medium">
-                                {t("adminStudio.courseForms.lessonVideoIdLabel")}
-                              </label>
-                              <input
-                                id={`les-vid-${product.id}`}
-                                type="text"
-                                value={lessonVideoId}
-                                onChange={(e) => setLessonVideoId(e.target.value)}
-                                className="jp-input"
-                              />
-                            </div>
-                            <div className="flex flex-col gap-1">
-                              <label htmlFor={`les-notes-${product.id}`} className="text-meta font-medium">
-                                {t("adminStudio.courseForms.lessonNotesLabel")}
-                              </label>
-                              <textarea
-                                id={`les-notes-${product.id}`}
-                                required
-                                rows={3}
-                                value={lessonNotesPt}
-                                onChange={(e) => setLessonNotesPt(e.target.value)}
-                                className="jp-input"
-                              />
-                            </div>
-                            <label className="flex items-center gap-2 text-meta text-[var(--color-primary)]">
-                              <input
-                                type="checkbox"
-                                checked={lessonIndexInTutor}
-                                onChange={(e) => setLessonIndexInTutor(e.target.checked)}
-                                className="h-4 w-4 accent-[var(--color-brand-primary)]"
-                              />
-                              {t("adminStudio.indexInTutorLabel")}
-                            </label>
-                            <Button type="submit" size="sm" className="min-h-[40px] w-fit">
-                              {t("adminStudio.addLessonCta")}
-                            </Button>
-                          </form>
                         </div>
                       ) : null}
 

@@ -9,13 +9,16 @@ import { PasswordInput } from "@/components/ui/PasswordInput";
 import { formatBrlCents } from "@/domain/billing/pricing";
 import type { OrderStatus, UserBillingSummary } from "@/domain/catalog/types";
 import type { PublicUserProfile, SupportedLocale } from "@/domain/identity/types";
+import type { UserContactProfile } from "@/domain/ports/identity-repository.port";
 import { Link, useRouter } from "@/i18n/navigation";
+import { ProfileForm } from "./ProfileForm";
 
 export interface AccountPanelClientProps {
   readonly locale: SupportedLocale;
   readonly user: PublicUserProfile;
   readonly twoFactorVerified: boolean;
   readonly billingSummary: UserBillingSummary;
+  readonly contactProfile?: UserContactProfile | null;
 }
 
 export function AccountPanelClient({
@@ -23,6 +26,7 @@ export function AccountPanelClient({
   user,
   twoFactorVerified,
   billingSummary,
+  contactProfile = null,
 }: AccountPanelClientProps) {
   const t = useTranslations();
   const router = useRouter();
@@ -146,6 +150,16 @@ export function AccountPanelClient({
           {translateKey(errorKey)}
         </EditorialCallout>
       ) : null}
+
+      {/* Perfil de contato (nome, e-mail de contato e telefone) — alunos e usuários gratuitos */}
+      <ProfileForm
+        initial={{
+          name: user.name,
+          email: user.email,
+          contactEmail: contactProfile?.contactEmail ?? null,
+          phone: contactProfile?.phone ?? null,
+        }}
+      />
 
       {/* Acessos, cursos adquiridos e créditos de aulas particulares */}
       <section className="flex flex-col gap-5 border-b border-[var(--color-hairline)] pb-6">

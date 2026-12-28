@@ -168,3 +168,23 @@ export const lgpdDeleteAccountSchema = z
   .strict();
 
 export type LgpdDeleteAccountDto = z.infer<typeof lgpdDeleteAccountSchema>;
+
+
+/**
+ * Contrato Schema-First de edição do perfil de contato (`PATCH /api/account/profile`).
+ * `name` é obrigatório; `contactEmail` e `phone` aceitam `null` (limpar o campo).
+ */
+export const updateProfileContractSchema = z
+  .object({
+    name: fullNameSchema,
+    contactEmail: z.string().trim().email().max(180).nullable().optional(),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 ()-]{8,20}$/u)
+      .nullable()
+      .optional(),
+  })
+  .strict();
+
+export type UpdateProfileDto = z.infer<typeof updateProfileContractSchema>;

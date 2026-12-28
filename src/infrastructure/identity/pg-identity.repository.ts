@@ -15,6 +15,8 @@ import type {
   IdentityRepositoryPort,
   LgpdExportSnapshot,
   TokenRecord,
+  UpdateUserContactProfileInput,
+  UserContactProfile,
 } from "@/domain/ports/identity-repository.port";
 import { getDb } from "@/infrastructure/db/client";
 import {
@@ -139,6 +141,37 @@ export class PgIdentityRepository implements IdentityRepositoryPort {
     await this.db()
       .update(users)
       .set({ passwordHash, updatedAt })
+      .where(eq(users.id, userId));
+  }
+
+  async getUserContactProfile(userId: string): Promise<UserContactProfile | null> {
+    const rows = await this.db()
+      .select({
+        name: users.name,
+        email: users.email,
+        contactEmail: users.contactEmail,
+        phone: users.phone,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    const row = rows[0];
+    return row ? Object.freeze({ ...row }) : null;
+  }
+
+  async updateUserContactProfile(
+    userId: string,
+    input: UpdateUserContactProfileInput,
+    updatedAt: Date,
+  ): Promise<void> {
+    await this.db()
+      .update(users)
+      .set({
+        name: input.name,
+        contactEmail: input.contactEmail,
+        phone: input.phone,
+        updatedAt,
+      })
       .where(eq(users.id, userId));
   }
 

@@ -56,6 +56,8 @@ export const users = pgTable(
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     cpfCnpjEncrypted: text("cpf_cnpj_encrypted"),
     phone: text("phone"),
+    /** E-mail de contato editável pelo próprio usuário em `/conta` (o login continua sendo `email`). */
+    contactEmail: text("contact_email"),
     /** LGPD art. 14: data de nascimento `YYYY-MM-DD` coletada no cadastro (nullable p/ legados/OAuth). */
     birthDate: date("birth_date"),
     /** Nome do responsável legal que consentiu com o cadastro de menor de 18 anos. */

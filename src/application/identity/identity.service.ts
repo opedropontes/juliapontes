@@ -9,7 +9,7 @@ import {
   type SupportedLocale,
 } from "@/domain/identity/types";
 import type { ClockPort } from "@/domain/ports/health-check.port";
-import type { IdentityRepositoryPort } from "@/domain/ports/identity-repository.port";
+import type { IdentityRepositoryPort, UserContactProfile } from "@/domain/ports/identity-repository.port";
 import type {
   BotProtectionPort,
   EmailProviderPort,
@@ -27,6 +27,7 @@ import type {
   LoginWithPasswordDto,
   RegisterUserDto,
   RequestPasswordResetDto,
+  UpdateProfileDto,
 } from "@/application/contracts/identity.contracts";
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -546,6 +547,73 @@ export class IdentityService {
     }
 
     return ok(undefined);
+  }
+
+  /**
+   * Lê o perfil de contato do próprio usuário autenticado (tela `/conta`).
+   *
+   * @param actor Ator autenticado; exige `account:read_self`.
+   * @returns Nome, e-mail de login, e-mail de contato e telefone.
+   * @throws Nunca lança — falhas de RBAC retornam `err`.
+   */
+  async getContactProfile(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<UserContactProfile, AppError>> {
+    const auth = assertPermission(actor, "account:read_self");
+    if (!auth.ok) return auth;
+
+    const profile = await this.deps.repo.getUserContactProfile(auth.data.user.id);
+    if (!profile) {
+      return err(createAppError("UNAUTHORIZED", 401, "auth.errors.unauthenticated"));
+    }
+    return ok(profile);
+  }
+
+  /**
+   * Atualiza o perfil de contato do próprio usuário (alunos e usuários gratuitos):
+   * nome, e-mail de contato e telefone. O e-mail de login (`users.email`) não muda aqui.
+   *
+   * @param actor Ator autenticado; exige `account:read_self`.
+   * @param input `name` obrigatório; `contactEmail`/`phone` aceitam `null`/vazio para limpar.
+   * @param ctx Contexto da requisição (auditoria com IP hash).
+   * @returns Perfil atualizado.
+   * @throws Nunca lança — falhas de RBAC retornam `err`.
+   */
+  async updateProfile(
+    actor: AuthenticatedActor | null,
+    input: UpdateProfileDto,
+    ctx: RequestContext,
+  ): Promise<Result<UserContactProfile, AppError>> {
+    const auth = assertPermission(actor, "account:read_self");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const name = input.name.trim();
+    const rawContactEmail = input.contactEmail?.trim() ?? "";
+    const contactEmail = rawContactEmail.length > 0 ? normalizeEmail(rawContactEmail) : null;
+    const rawPhone = input.phone?.trim() ?? "";
+    const phone = rawPhone.length > 0 ? rawPhone : null;
+
+    await this.deps.repo.updateUserContactProfile(
+      auth.data.user.id,
+      { name, contactEmail, phone },
+      now,
+    );
+    await this.deps.repo.appendAuditLog({
+      id: generateUuidV7(now.getTime()),
+      actorUserId: auth.data.user.id,
+      action: "PROFILE_UPDATED",
+      resourceType: "user",
+      resourceId: auth.data.user.id,
+      metadataSafe: { hasContactEmail: contactEmail !== null, hasPhone: phone !== null },
+      ipHash: this.hashIp(ctx.clientIp),
+    });
+
+    const updated = await this.deps.repo.getUserContactProfile(auth.data.user.id);
+    if (!updated) {
+      return err(createAppError("UNAUTHORIZED", 401, "auth.errors.unauthenticated"));
+    }
+    return ok(updated);
   }
 
   /**

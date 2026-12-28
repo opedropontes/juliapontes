@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { IdentityService } from "@/application/identity/identity.service";
 import type {
   AuditLogRecord,
+  AuthenticatedActor,
   OAuthAccountRecord,
   SessionRecord,
   TotpCredentialRecord,
@@ -66,6 +67,28 @@ class InMemoryIdentityRepo implements IdentityRepositoryPort {
   async updateUserPasswordHash(userId: string, passwordHash: string, updatedAt: Date) {
     const u = this.users.get(userId);
     if (u) this.users.set(userId, { ...u, passwordHash, updatedAt });
+  }
+  contactEmails = new Map<string, string | null>();
+  phones = new Map<string, string | null>();
+  async getUserContactProfile(userId: string) {
+    const u = this.users.get(userId);
+    if (!u) return null;
+    return {
+      name: u.name,
+      email: u.email,
+      contactEmail: this.contactEmails.get(userId) ?? null,
+      phone: this.phones.get(userId) ?? null,
+    };
+  }
+  async updateUserContactProfile(
+    userId: string,
+    input: { readonly name: string; readonly contactEmail: string | null; readonly phone: string | null },
+    updatedAt: Date,
+  ) {
+    const u = this.users.get(userId);
+    if (u) this.users.set(userId, { ...u, name: input.name, updatedAt });
+    this.contactEmails.set(userId, input.contactEmail);
+    this.phones.set(userId, input.phone);
   }
   async createSession(input: CreateSessionInput) {
     const record: SessionRecord = { ...input, revokedAt: null, createdAt: new Date() };
@@ -658,5 +681,63 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
       if (!res.ok) expect(res.error.messageKey).toBe("auth.errors.invalidBirthDate");
     }
     expect(repo.users.size).toBe(0);
+  });
+});
+
+
+describe("IdentityService — perfil de contato (item 7 do PO)", () => {
+  it("atualiza nome, e-mail de contato e telefone do próprio usuário e registra auditoria", async () => {
+    const { service, repo } = buildFixture();
+    const reg = await service.register(
+      {
+        name: "Clara Souza",
+        email: "clara@exemplo.com",
+        password: "SenhaForte2026!",
+        preferredLocale: "pt",
+        acceptedTerms: true,
+        birthDate: "1990-05-10",
+        marketingOptIn: false,
+      },
+      CTX,
+    );
+    if (!reg.ok) throw new Error("registro falhou");
+    const user = repo.users.get(reg.data.user.id);
+    if (!user) throw new Error("usuário ausente no repositório em memória");
+    const actor: AuthenticatedActor = {
+      sessionId: "sessao-teste",
+      twoFactorEnabled: false,
+      twoFactorVerifiedAt: null,
+      user,
+    };
+
+    const res = await service.updateProfile(
+      actor,
+      { name: "Clara Souza Lima", contactEmail: "contato@clara.com", phone: "+55 11 99999-0000" },
+      CTX,
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.name).toBe("Clara Souza Lima");
+    expect(res.data.contactEmail).toBe("contato@clara.com");
+    expect(res.data.phone).toBe("+55 11 99999-0000");
+    expect(repo.audits.some((a) => a.action === "PROFILE_UPDATED")).toBe(true);
+
+    const cleared = await service.updateProfile(
+      actor,
+      { name: "Clara Souza Lima", contactEmail: null, phone: "" },
+      CTX,
+    );
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) {
+      expect(cleared.data.contactEmail).toBeNull();
+      expect(cleared.data.phone).toBeNull();
+    }
+  });
+
+  it("nega atualização para ator ausente (401)", async () => {
+    const { service } = buildFixture();
+    const res = await service.updateProfile(null, { name: "Sem Sessão" }, CTX);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.code).toBe("UNAUTHORIZED");
   });
 });

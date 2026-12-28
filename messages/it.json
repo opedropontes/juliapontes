@@ -160,7 +160,24 @@
       "deleteCodeLabel": "Codice dell'app di autenticazione",
       "deleteCta": "Conferma eliminazione account",
       "deleting": "Chiusura account...",
-      "deleteSuccess": "Il tuo account è stato chiuso e i tuoi dati personali sono stati anonimizzati."
+      "deleteSuccess": "Il tuo account è stato chiuso e i tuoi dati personali sono stati anonimizzati.",
+      "profile": {
+        "title": "Profilo di contatto",
+        "subtitle": "Questi dati ti identificano nel certificato e nelle comunicazioni dell'insegnante.",
+        "loginEmailLabel": "E-mail di accesso",
+        "nameLabel": "Nome completo",
+        "nameHint": "Come vuoi essere chiamato/a nel certificato.",
+        "contactEmailLabel": "E-mail di contatto",
+        "contactEmailHint": "Facoltativo. L'e-mail di accesso non cambia.",
+        "phoneLabel": "Telefono",
+        "phoneHint": "Facoltativo. Es.: +55 11 99999-0000.",
+        "saveCta": "Salva profilo",
+        "savingCta": "Salvataggio...",
+        "savedSuccess": "Profilo aggiornato.",
+        "invalidName": "Inserisci il nome completo.",
+        "invalidPhone": "Telefono non valido.",
+        "invalidEmail": "E-mail non valida."
+      }
     },
     "admin": {
       "eyebrow": "Studio della Docente",

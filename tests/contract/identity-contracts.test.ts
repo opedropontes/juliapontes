@@ -3,6 +3,7 @@ import {
   lgpdDeleteAccountSchema,
   loginWithPasswordSchema,
   registerUserSchema,
+  updateProfileContractSchema,
   verifyTotpSchema,
 } from "@/application/contracts/identity.contracts";
 
@@ -103,5 +104,31 @@ describe("Contratos Schema-First do módulo identity (Zod strict)", () => {
         currentPassword: "SenhaForte2026!",
       }).success,
     ).toBe(true);
+  });
+});
+
+
+describe("Contrato do perfil de contato — PATCH /api/account/profile (item 7 do PO)", () => {
+  it("aceita nome + contactEmail + phone; aceita null/ausente e rejeita inválidos/chaves extras", () => {
+    expect(
+      updateProfileContractSchema.safeParse({
+        name: "Ana Souza",
+        contactEmail: "contato@ana.com",
+        phone: "+55 11 99999-0000",
+      }).success,
+    ).toBe(true);
+    expect(updateProfileContractSchema.safeParse({ name: "Ana Souza" }).success).toBe(true);
+    expect(
+      updateProfileContractSchema.safeParse({ name: "Ana Souza", contactEmail: null, phone: null }).success,
+    ).toBe(true);
+
+    expect(updateProfileContractSchema.safeParse({ name: "A" }).success).toBe(false);
+    expect(updateProfileContractSchema.safeParse({ name: "Ana Souza", contactEmail: "invalido" }).success).toBe(
+      false,
+    );
+    expect(updateProfileContractSchema.safeParse({ name: "Ana Souza", phone: "abc" }).success).toBe(false);
+    expect(
+      updateProfileContractSchema.safeParse({ name: "Ana Souza", role: "ADMIN" }).success,
+    ).toBe(false);
   });
 });

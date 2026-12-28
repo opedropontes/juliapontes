@@ -33,6 +33,7 @@ export interface AppError {
 | `NOT_FOUND` | `404` | Recurso inexistente (ou sem permissão de descoberta — evitar enumeração). |
 | `CONFLICT_SLOT_UNAVAILABLE` | `409` | Horário 1-a-1 já reservado ou ocupado no Google Calendar. |
 | `CONFLICT_COHORT_FULL` | `409` | Turma ao vivo atingiu `max_seats`. |
+| `LESSON_IN_USE` | `409` | Aula da biblioteca possui progresso de aluno (`lesson_progress`) e não pode ser excluída — desvincular dos módulos em vez de excluir (ADR-0013). |
 | `INSUFFICIENT_CREDITS` | `422` | Aluno sem saldo suficiente no `lesson_credit_ledger`. |
 | `RESCHEDULE_WINDOW_CLOSED` | `422` | Tentativa de reagendar/cancelar abaixo do prazo mínimo configurado (ex.: < 24h). |
 | `COUPON_INVALID` | `422` | Cupom expirado, esgotado ou não aplicável ao produto. |

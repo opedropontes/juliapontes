@@ -318,22 +318,46 @@ export const createModuleContractSchema = z
   })
   .strict();
 
+/** Campos de conteúdo de uma aula (compartilhados entre o upsert legado e a biblioteca). */
+const lessonContentShape = {
+  videoProvider: z.enum(["YOUTUBE", "BUNNY_STREAM", "CLOUDFLARE_STREAM"]).optional().nullable(),
+  videoExternalId: z.string().trim().max(120).optional().nullable(),
+  durationSeconds: z.coerce.number().int().min(0).max(36_000).default(600),
+  isFreePreview: z.boolean().default(false),
+  titlePt: z.string().trim().min(2).max(180),
+  titleIt: z.string().trim().min(2).max(180),
+  summaryPt: z.string().trim().min(2).max(600),
+  summaryIt: z.string().trim().min(2).max(600),
+  contentNotesPt: z.string().trim().min(2).max(8000),
+  contentNotesIt: z.string().trim().min(2).max(8000),
+  indexInTutor: z.boolean().default(false),
+};
+
+/**
+ * Upsert de aula via construtor do curso (`POST /api/admin/courses/lessons`): `moduleId` é
+ * opcional (legado, ADR-0013) — quando presente, garante o vínculo em `module_items`.
+ */
 export const upsertLessonContractSchema = z
   .object({
     id: z.string().uuid().optional(),
-    moduleId: z.string().uuid(),
+    moduleId: z.string().uuid().optional().nullable(),
     position: z.coerce.number().int().min(1).max(200).default(1),
-    videoProvider: z.enum(["YOUTUBE", "BUNNY_STREAM", "CLOUDFLARE_STREAM"]).optional().nullable(),
-    videoExternalId: z.string().trim().max(120).optional().nullable(),
-    durationSeconds: z.coerce.number().int().min(0).max(36_000).default(600),
-    isFreePreview: z.boolean().default(false),
-    titlePt: z.string().trim().min(2).max(180),
-    titleIt: z.string().trim().min(2).max(180),
-    summaryPt: z.string().trim().min(2).max(600),
-    summaryIt: z.string().trim().min(2).max(600),
-    contentNotesPt: z.string().trim().min(2).max(8000),
-    contentNotesIt: z.string().trim().min(2).max(8000),
-    indexInTutor: z.boolean().default(false),
+    ...lessonContentShape,
+  })
+  .strict();
+
+/**
+ * Upsert de aula da biblioteca (`POST /api/admin/lessons` e `PATCH /api/admin/lessons/:id`):
+ * sem `moduleId`/`position` — o vínculo com cursos é feito depois por `attach` em
+ * `POST /api/admin/courses/[courseId]/items` (item 9 do PO).
+ *
+ * @example
+ * upsertLibraryLessonContractSchema.parse({ titlePt: "Aula 1", titleIt: "Lezione 1", summaryPt: "Resumo", summaryIt: "Riassunto", contentNotesPt: "Notas", contentNotesIt: "Note" });
+ */
+export const upsertLibraryLessonContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    ...lessonContentShape,
   })
   .strict();
 
@@ -529,6 +553,7 @@ export type UpsertProductInput = z.infer<typeof upsertProductContractSchema>;
 export type UpdateProductStatusInput = z.infer<typeof updateProductStatusContractSchema>;
 export type CreateModuleInput = z.infer<typeof createModuleContractSchema>;
 export type UpsertLessonInput = z.infer<typeof upsertLessonContractSchema>;
+export type UpsertLibraryLessonInput = z.infer<typeof upsertLibraryLessonContractSchema>;
 export type UpsertCohortInput = z.infer<typeof upsertCohortContractSchema>;
 export type ModerateCommentInput = z.infer<typeof moderateCommentContractSchema>;
 export type CreateCouponInput = z.infer<typeof createCouponContractSchema>;

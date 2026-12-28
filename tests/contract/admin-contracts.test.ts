@@ -18,6 +18,8 @@ import {
   adminNavigationQuerySchema,
   adminClientsListQuerySchema,
   createClientContractSchema,
+  upsertLessonContractSchema,
+  upsertLibraryLessonContractSchema,
 } from "@/application/contracts/admin.contracts";
 
 describe("Contratos Zod `.strict()` do Estúdio Administrativo (Fase 9)", () => {
@@ -480,5 +482,56 @@ describe("Contratos de textos da UI e menus — item 3 do PO", () => {
     expect(adminNavigationQuerySchema.safeParse({}).success).toBe(true);
     expect(adminNavigationQuerySchema.safeParse({ area: "FOOTER" }).success).toBe(true);
     expect(adminNavigationQuerySchema.safeParse({ area: "SIDEBAR" }).success).toBe(false);
+  });
+});
+
+describe("Contrato da biblioteca de aulas — item 9 do PO", () => {
+  const base = {
+    titlePt: "Aula de Vogais",
+    titleIt: "Lezione di Vocali",
+    summaryPt: "Resumo da aula",
+    summaryIt: "Riassunto della lezione",
+    contentNotesPt: "Notas da aula",
+    contentNotesIt: "Note della lezione",
+  };
+
+  it("upsertLibraryLessonContractSchema: aplica defaults, aceita vídeo opcional e rejeita moduleId/chaves extras", () => {
+    const parsed = upsertLibraryLessonContractSchema.parse(base);
+    expect(parsed).toEqual({
+      ...base,
+      durationSeconds: 600,
+      isFreePreview: false,
+      indexInTutor: false,
+    });
+    expect(
+      upsertLibraryLessonContractSchema.safeParse({
+        ...base,
+        id: "01950600-0000-7000-8000-000000000101",
+        videoProvider: "YOUTUBE",
+        videoExternalId: "M7lc1UVf-VE",
+        durationSeconds: "900",
+        isFreePreview: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      upsertLibraryLessonContractSchema.safeParse({ ...base, moduleId: "01950600-0000-7000-8000-000000000102" })
+        .success,
+    ).toBe(false);
+    expect(upsertLibraryLessonContractSchema.safeParse({ ...base, titlePt: "A" }).success).toBe(false);
+    expect(upsertLibraryLessonContractSchema.safeParse({ ...base, extra: 1 }).success).toBe(false);
+  });
+
+  it("upsertLessonContractSchema: moduleId passa a ser opcional/nullable (legado) mantendo position", () => {
+    const withoutModule = upsertLessonContractSchema.parse(base);
+    expect(withoutModule.moduleId).toBeUndefined();
+    expect(withoutModule.position).toBe(1);
+    const withNull = upsertLessonContractSchema.parse({ ...base, moduleId: null, position: "3" });
+    expect(withNull.moduleId).toBeNull();
+    expect(withNull.position).toBe(3);
+    expect(
+      upsertLessonContractSchema.safeParse({ ...base, moduleId: "01950600-0000-7000-8000-000000000102" })
+        .success,
+    ).toBe(true);
+    expect(upsertLessonContractSchema.safeParse({ ...base, moduleId: "nao-uuid" }).success).toBe(false);
   });
 });

@@ -179,6 +179,42 @@ export interface AdminModuleSummary {
   readonly lessons: readonly AdminLessonSummary[];
 }
 
+/** Curso em que uma aula da biblioteca está vinculada (via `module_items` `LESSON`). */
+export interface AdminLibraryLessonCourseRef {
+  readonly courseId: string;
+  readonly productId: string;
+  readonly titlePt: string;
+  readonly titleIt: string;
+}
+
+/**
+ * Aula da biblioteca (`/admin/cursos` → aba Aulas): entidade única reutilizável entre cursos
+ * (`lessons` + `lesson_translations`, vínculo canônico em `module_items`, ADR-0013).
+ */
+export interface AdminLibraryLessonRecord {
+  readonly id: string;
+  readonly titlePt: string;
+  readonly titleIt: string;
+  readonly summaryPt: string;
+  readonly summaryIt: string;
+  readonly contentNotesPt: string;
+  readonly contentNotesIt: string;
+  readonly videoProvider: VideoProvider | null;
+  readonly videoExternalId: string | null;
+  readonly durationSeconds: number;
+  readonly isFreePreview: boolean;
+  /** `true` quando a aula está habilitada na base do Tutor de Idiomas (`rag_documents`). */
+  readonly indexInTutor: boolean;
+  /** Nº de vínculos em `module_items` (`item_type = 'LESSON'`). */
+  readonly usageCount: number;
+  /** Cursos que contêm a aula (via módulos vinculados; vazio = aula ainda não usada). */
+  readonly courses: readonly AdminLibraryLessonCourseRef[];
+}
+
+export interface AdminLibraryLessonsQuery extends AdminPaginationQuery {
+  readonly q?: string;
+}
+
 export interface AdminCohortSummary {
   readonly id: string;
   readonly productId: string;

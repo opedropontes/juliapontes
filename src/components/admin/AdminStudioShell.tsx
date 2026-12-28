@@ -287,6 +287,7 @@ export async function AdminStudioShell({
       roleBadge={roleBadge}
       actorInitials={getInitials(actorName)}
       actorLabel={actorName ?? actorEmail ?? roleBadge}
+      logoutLabel={tStudio("shell.logout")}
       navAriaLabel={tInt("navAriaLabel")}
       navGroups={navGroups}
       footerItem={footerItem}

@@ -518,6 +518,14 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         blockingAxeViolations(gratisAudit.violations),
       ).toEqual([]);
 
+      // 10. Logout do Estúdio (item 1 do PO): "Sair" encerra a sessão e volta ao login
+      await page.goto("/pt/admin");
+      await expect(page.getByRole("heading", { name: "Painel de Gestão" })).toBeVisible();
+      await page.getByRole("button", { name: "Sair" }).first().click();
+      await expect(page).toHaveURL(/\/pt\/entrar/);
+      await page.goto("/pt/admin");
+      await expect(page).toHaveURL(/\/pt\/entrar/);
+
       expect(consoleErrors).toEqual([]);
       expect(pageErrors).toEqual([]);
     } finally {

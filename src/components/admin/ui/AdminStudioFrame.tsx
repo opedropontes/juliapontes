@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useRef, useSyncExternalStore, type ReactNode } from "react";
 import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
+import { AdminLogoutButton } from "./AdminLogoutButton";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
 import { AdminBreadcrumb, type AdminBreadcrumbItem } from "./AdminBreadcrumb";
@@ -65,6 +66,7 @@ export interface AdminStudioFrameProps {
   readonly roleBadge: string;
   readonly actorInitials: string;
   readonly actorLabel: string;
+  readonly logoutLabel: string;
   readonly navAriaLabel: string;
   readonly navGroups: readonly AdminNavGroup[];
   readonly footerItem?: AdminNavItem;
@@ -258,6 +260,7 @@ function AdminStudioFrameInner({
   roleBadge,
   actorInitials,
   actorLabel,
+  logoutLabel,
   navAriaLabel,
   navGroups,
   footerItem,
@@ -366,15 +369,25 @@ function AdminStudioFrameInner({
               />
             </div>
 
-            {/* Rodapé do rail com perfil discreto */}
+            {/* Rodapé do rail com perfil discreto e saída da sessão */}
             {!collapsed ? (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-control bg-[var(--admin-surface-muted)] px-3 py-2 text-meta">
-                <span className="truncate font-medium text-[var(--admin-text)]">{actorLabel}</span>
-                <span className="shrink-0 rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
-                  {roleBadge}
-                </span>
+              <div className="mt-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 rounded-control bg-[var(--admin-surface-muted)] px-3 py-2 text-meta">
+                  <span className="truncate font-medium text-[var(--admin-text)]">{actorLabel}</span>
+                  <span className="shrink-0 rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
+                    {roleBadge}
+                  </span>
+                </div>
+                <AdminLogoutButton label={logoutLabel} />
               </div>
-            ) : null}
+            ) : (
+              <div className="mt-3">
+                <AdminLogoutButton
+                  label={logoutLabel}
+                  className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
+                />
+              </div>
+            )}
           </aside>
 
           {/* Coluna Principal */}
@@ -513,6 +526,9 @@ function AdminStudioFrameInner({
                 darkLabel={themeLabels.dark}
                 systemLabel={themeLabels.system}
               />
+            </div>
+            <div className="mt-3">
+              <AdminLogoutButton label={logoutLabel} />
             </div>
           </div>
         </dialog>

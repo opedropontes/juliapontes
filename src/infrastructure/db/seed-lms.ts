@@ -5,6 +5,7 @@ import {
   lessonAttachments,
   lessons,
   lessonTranslations,
+  moduleItems,
   modules,
   quizQuestions,
   quizzes,
@@ -22,6 +23,11 @@ export const SEED_LMS_IDS = {
   LESSON_IT_3: "01950420-0000-7000-8000-000000000003",
   LESSON_PT_1: "01950420-0000-7000-8000-000000000004",
   LESSON_PT_2: "01950420-0000-7000-8000-000000000005",
+  MODULE_ITEM_IT_1_LESSON_1: "01950460-0000-7000-8000-000000000001",
+  MODULE_ITEM_IT_1_LESSON_2: "01950460-0000-7000-8000-000000000002",
+  MODULE_ITEM_IT_2_LESSON_3: "01950460-0000-7000-8000-000000000003",
+  MODULE_ITEM_PT_1_LESSON_1: "01950460-0000-7000-8000-000000000004",
+  MODULE_ITEM_PT_1_LESSON_2: "01950460-0000-7000-8000-000000000005",
   ATTACHMENT_IT_1: "01950430-0000-7000-8000-000000000001",
   ATTACHMENT_PT_1: "01950430-0000-7000-8000-000000000002",
   QUIZ_IT_1: "01950440-0000-7000-8000-000000000001",
@@ -132,6 +138,49 @@ export async function seedInitialLms(databaseUrl: string): Promise<void> {
         videoExternalId: "M7lc1UVf-VE",
         durationSeconds: 1020,
         isFreePreview: false,
+      },
+    ])
+    .onConflictDoNothing();
+
+  // Vínculo canônico aula↔módulo (`ADR-0013`): em banco novo as migrações rodam antes do seed,
+  // então o backfill da 0008/0020 não encontra aulas — o seed precisa criar os `module_items`.
+  await db
+    .insert(moduleItems)
+    .values([
+      {
+        id: SEED_LMS_IDS.MODULE_ITEM_IT_1_LESSON_1,
+        moduleId: SEED_LMS_IDS.MODULE_IT_1,
+        position: 1,
+        itemType: "LESSON",
+        lessonId: SEED_LMS_IDS.LESSON_IT_1,
+      },
+      {
+        id: SEED_LMS_IDS.MODULE_ITEM_IT_1_LESSON_2,
+        moduleId: SEED_LMS_IDS.MODULE_IT_1,
+        position: 2,
+        itemType: "LESSON",
+        lessonId: SEED_LMS_IDS.LESSON_IT_2,
+      },
+      {
+        id: SEED_LMS_IDS.MODULE_ITEM_IT_2_LESSON_3,
+        moduleId: SEED_LMS_IDS.MODULE_IT_2,
+        position: 1,
+        itemType: "LESSON",
+        lessonId: SEED_LMS_IDS.LESSON_IT_3,
+      },
+      {
+        id: SEED_LMS_IDS.MODULE_ITEM_PT_1_LESSON_1,
+        moduleId: SEED_LMS_IDS.MODULE_PT_1,
+        position: 1,
+        itemType: "LESSON",
+        lessonId: SEED_LMS_IDS.LESSON_PT_1,
+      },
+      {
+        id: SEED_LMS_IDS.MODULE_ITEM_PT_1_LESSON_2,
+        moduleId: SEED_LMS_IDS.MODULE_PT_1,
+        position: 2,
+        itemType: "LESSON",
+        lessonId: SEED_LMS_IDS.LESSON_PT_2,
       },
     ])
     .onConflictDoNothing();

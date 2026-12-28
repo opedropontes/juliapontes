@@ -1,0 +1,62 @@
+# Handoff — Pré-go-live item 6: Menu Clientes (alunos e gratuitos) — criar cliente manual + liberar Área do Aluno (`#87`)
+
+- **Data:** 2026-12-28
+- **Issue:** [#87 — [Pré-go-live][item 6] Menu Clientes (alunos e gratuitos): criar cliente manual e liberar Área do Aluno](https://github.com/opedropontes/juliapontes/issues/87) (épico [#81](https://github.com/opedropontes/juliapontes/issues/81))
+- **Plano:** `.hermes/plans/2026-12-28_030802-pre-golive-admin-evolucoes.md` §12 (T06.1–T06.4)
+- **ADR:** [`ADR-0012`](../adr/0012-gestao-de-clientes-e-usuarios-do-admin.md) §2 (menu Clientes e matrícula manual)
+
+---
+
+## 1. O que foi feito (Entregas e Validações)
+
+1. **T06.1 — Contratos + testes:**
+   - `src/application/contracts/admin.contracts.ts`: `adminClientsListQuerySchema` `.strict()` (`q` ≤ 120, `type: 'ALL' | 'STUDENT' | 'FREE'` default `ALL`, `page` ≥ 1 default 1, `pageSize` 1..100 default 20) e `createClientContractSchema` `.strict()` (`name` 2..120, `email` ≤ 180, `phone?` regex `^\+?[0-9 ()-]{8,20}$ | null`, `cpf` 11..14 obrigatório validado por `isValidCpfOrCnpj`, `locale` `pt|it` default `pt`).
+   - `src/domain/admin/types.ts`: `AdminClientKind`, `AdminClientsFilterType`, `AdminClientsQuery`, `AdminClientRecord`, `AdminClientEntitlementRecord`, `AdminClientOrderSummary`, `AdminClientDetailRecord` (nunca expõem CPF nem hash de senha).
+   - Testes: `tests/contract/admin-contracts.test.ts` (+2 casos: defaults/rejeições da query e CPF obrigatório/válido, telefone, locale e chaves extras).
+2. **T06.2 — Repositório + serviço (leitura, criação e detalhe):**
+   - `AdminRepositoryPort` + `PgAdminRepository` (`src/infrastructure/admin/pg-admin.repository.ts`): `listClients(query)` — base `role = 'STUDENT' AND anonymized_at IS NULL`; `STUDENT` = `EXISTS` entitlement `ACTIVE`, `FREE` = `NOT EXISTS`; busca `ILIKE` (curingas escapados) em nome/e-mail/telefone; paginação `created_at DESC, id DESC`; contagem de acessos e saldo de créditos agregados em lote só para a página (sem 1+N). `getClientDetail(userId, locale)` — entitlements (título do produto no locale com fallback + turma) e 10 pedidos mais recentes com títulos dos itens, em consultas em lote. `insertClient(...)` — `role = STUDENT`, `password_hash NULL`, `email_verified_at NULL`, `cpf_cnpj_encrypted` cifrado, `phone`, `preferred_locale`.
+   - `AdminService` (`src/application/admin/admin.service.ts`): `listClients`, `getClientDetail` (id inválido/inexistente/não-cliente → `404 NOT_FOUND` `adminStudio.clients.errors.notFound`) e `createClient` (CPF obrigatório e revalidado → `400 auth.errors.cpfInvalid`; e-mail em minúsculas; duplicado → `409 VALIDATION_ERROR` `adminStudio.clients.errors.emailTaken`; cifra o CPF; cria token de redefinição de 24 h + e-mail de convite pelo helper extraído `sendInviteWithPasswordReset` — reutilizado também pelo convite de usuário do admin; auditoria `CLIENT_CREATED` com `resource_type = 'user'`, metadata `{ locale }`). Permissão `clients:manage` (ADMIN com 2FA) em todos.
+   - Testes: `tests/unit/admin-clients.test.ts` (7 — RBAC/2FA, delegação paginada, CPF inválido, e-mail duplicado, criação com token/e-mail/auditoria, 404 id inválido/inexistente, detalhe com entitlements/pedidos) e `tests/integration/admin-clients.integration.test.ts` (PostgreSQL real: cria `FREE` → concede matrícula manual → `STUDENT` → revoga → `FREE`; busca por nome/e-mail/telefone; filtro `FREE`/`STUDENT`; detalhe com entitlement `MANUAL_GRANT` e pedido resumido; CPF inválido 400; e-mail duplicado 409; auditoria; 404).
+3. **T06.3 — Rotas:**
+   - `src/app/api/admin/clients/route.ts` — `GET` (listagem com query schema; `400 VALIDATION_ERROR` em query inválida) e `POST` (same-origin + `parseJsonBody(createClientContractSchema)` → `201` com `AdminClientRecord`; `400`/`409`/`403`).
+   - `src/app/api/admin/clients/[userId]/route.ts` — `GET` detalhe (`?locale=pt|it`, padrão `pt`); `404 NOT_FOUND`.
+   - Conceder/revogar reutiliza `POST /api/admin/enrollments/manual` (`grantManualEnrollment`) e `PATCH /api/admin/enrollments/[entitlementId]` (já existentes — decisão do PO: matrícula manual em produto, sem rota nova de grant).
+   - Testes: `tests/unit/admin-clients-route.test.ts` (6 — list/create/detail, validação, same-origin, erros).
+4. **T06.4 — UI `/admin/clientes` + i18n + E2E:**
+   - `src/app/[locale]/admin/clientes/page.tsx` (Server Component; `assertPermission(actor, "clients:manage")` com redirects 401/2FA/403; `AdminStudioShell currentSection="clients"` — item "Clientes" da sidebar; carrega a 1ª página + produtos/turmas para o formulário de liberação).
+   - `src/components/admin/clients/`: `ClientsStudioClient.tsx` (orquestrador, 150 l. — busca debounced, `SegmentedControl` Todos/Alunos/Gratuitos, `AdminPagination`, `useAdminPagedList`), `ClientsListPanel.tsx` (tabela com `<caption>`/`<th scope="col">`, badge Aluno/Gratuito, acessos ativos, créditos, "Ver detalhe"), `ClientCreatePanel.tsx` (formulário inline com CPF obrigatório e idioma do convite), `ClientDetailDrawer.tsx` (`SideDrawer`: dados, entitlements com revogação inline confirmada, formulário "Liberar acesso à Área do Aluno" com produto/turma/créditos, pedidos recentes) e `types.ts`.
+   - Chaves `adminStudio.clients.*` (76 folhas) em `messages/pt.json` e `messages/it.json` (paridade exata).
+   - `tests/e2e/admin-clients.spec.ts`: ADMIN com 2FA → `/admin/clientes` (axe moderate+ limpo) → "Novo cliente" → aparece em Todos como Gratuito → filtro Gratuitos mostra / Alunos não → detalhe sem entitlements → concede acesso ao produto → badge Aluno + entitlement listado (axe limpo) → filtro Alunos mostra → revoga → volta a Gratuito/Revogado → filtro Gratuitos mostra. Cleanup em `finally` (entitlements, ledger, reset tokens, usuário, produto) + `cleanupE2eTestUser`.
+5. **Docs e guardas no mesmo diff:** [`contratos-schema-first.md`](../architecture/contratos-schema-first.md) (§2.16 nova; §2.11 → **119 arquivos / 160 handlers**), este handoff, `tests/unit/a11y-residual-guard.test.ts` (contagem de tabelas/cabeçalhos: 12 tabelas/49 `<th scope="col">`) e `vitest.config.mts` (`testTimeout: 15_000` global — ver §2).
+
+## 2. O que deu errado e como foi corrigido
+
+- **E2E: `locator('#register-cpf')` resolveu 2 elementos — artefato real do streaming RSC:** com a fronteira de Suspense do layout (`[locale]/loading.tsx`), o HTML traz o chunk `<div hidden id="S:0">` com a página e só o remove após a hidratação; nessa janela o DOM tem duas cópias dos campos (visível + oculta). Corrigido no spec com `waitForStreamedPage(page)` após cada `page.goto`: espera `div[hidden][id^="S:"]` sumir, `main` único e `h1` presente (conteúdo real, não o skeleton). Sem `waitForFunction`, o modo estrito do Playwright falha assim que a cópia visível aparece antes da limpeza do chunk. **A mesma janela atinge specs pré-existentes** (`admin-studio.spec.ts:35`, que não foi tocado por este item, falhou 2× localmente no mesmo ponto com `#register-cpf` em 2 elementos; no CI a suíte E2E vinha verde). Não ampliei o escopo para os outros specs — ver §5 (follow-up recomendado).
+- **E2E: `getByText(productTitle)` ambíguo no drawer** — o título do produto também aparece no `<option>` do select e no `visually-hidden` do botão "Revogar". Asserções passaram a mirar a região acessível `getByRole("region", { name: "Acessos (entitlements)" })`.
+- **`npm test` com 1 falha intermitente sob carga (pré-existente, fora do diff):** `tests/unit/eslint-type-aware-config.test.ts` importa `eslint.config.mjs` (~1,5 s isolado, ~8 s com a suíte inteira em paralelo) e estourava o timeout default de 5 s em 2 rodadas seguidas. Calibração do limite global em `vitest.config.mts` (`testTimeout: 15_000`, mesmo valor de `vitest.integration.config.mts`) com comentário do motivo — 3 rodadas completas verdes (111 arquivos / 720 testes cada).
+- **`--repeat-each=2` em paralelo (2 cópias do mesmo spec com o mesmo `x-forwarded-for`):** o 2º `POST /api/auth/register` simultâneo do mesmo IP falha no `insert into auth_rate_limits` (corrida no limitador de taxa, `route.handler_unhandled_error`, 500). Pré-existente e fora do escopo (não tocado por este item); em execução normal (workers com IPs distintos) e com `--workers=1` o spec passa 2/2. Registrado nas pendências.
+
+## 3. Lições Aprendidas e Pontos de Atenção
+
+- **Esperas de settle pós-`goto` em rotas com `loading.tsx`:** qualquer locator por `#id`/label pode falhar em modo estrito durante a janela do chunk `S:n` oculto; `waitForStreamedPage` (ou aguardar `main` único) evita o flake — o padrão já existia em `admin-appearance.spec.ts`/`admin-studio.spec.ts` (`expect(page.locator("main")).toHaveCount(1)`).
+- **Criação manual de cliente é "convite":** o usuário nasce `STUDENT` sem senha e sem e-mail verificado (`password_hash`/`email_verified_at` nulos); o convite reutiliza o template de redefinição de senha (24 h) — `sendInviteWithPasswordReset` é o helper único para convite de usuário admin e de cliente.
+- **"Aluno" × "Gratuito" é derivado no SQL** (sem coluna): qualquer nova origem de acesso entra automaticamente pela regra `EXISTS entitlements.status = 'ACTIVE'`; revogar faz o cliente voltar a `FREE` na listagem e no filtro na hora.
+- **`vitest.config.mts` sem `testTimeout`:** testes que importam configs pesadas (ESLint) são os primeiros a estourar 5 s sob contenção; o gate é a suíte completa, não o arquivo isolado.
+
+## 4. Como verificar
+
+Pré-requisitos: `docker compose up -d postgres` e `.env.local` com `DATABASE_URL` (nenhuma migração nova; `npx drizzle-kit migrate` é no-op).
+
+1. **Unitários + contrato:** `npm run test` → **111 arquivos / 720 testes verdes** (novos: `admin-clients.test.ts` 7, `admin-clients-route.test.ts` 6, +2 em `admin-contracts.test.ts`; `a11y-residual-guard` ajustado para 12 tabelas/49 `<th>`).
+2. **Integração PostgreSQL real:** `export DATABASE_URL="$(grep -E '^DATABASE_URL=' .env.local | cut -d= -f2-)"; CI=true npm run test:integration` → **22 arquivos / 40 testes verdes, 0 pulados** (novo: `admin-clients.integration.test.ts`).
+3. **Tipos + lint:** `npm run typecheck` → 0 erros; `npm run lint` → 0 erros.
+4. **Build + E2E:** `npm run build`; então
+   `export DATABASE_URL="$(grep -E '^DATABASE_URL=' .env.local | cut -d= -f2-)"; export ASAAS_API_BASE_URL="https://api-sandbox.asaas.com/v3"; npx playwright test tests/e2e/admin-clients.spec.ts --project=chromium` → **1/1 verde** (rodado 3×: 1 execução + `--repeat-each=2 --workers=1` 2/2). No mesmo servidor, `smoke.spec.ts` passou 3/3; `admin-studio.spec.ts` falhou no `#register-cpf` ambíguo (janela do streaming descrita em §2 — arquivo pré-existente, não alterado por este item; no CI a suíte E2E estava verde).
+5. **Conferência manual (Júlia):** entrar como ADMIN (2FA) → sidebar "Clientes" → `/pt/admin/clientes` → "Novo cliente" (nome, e-mail, CPF válido, telefone opcional) → "Criar cliente e enviar convite" → o cliente aparece na lista como **Gratuito** (filtro Gratuitos mostra; Alunos não) → "Ver detalhe" → em "Liberar acesso à Área do Aluno" escolher produto (e turma/créditos, se houver) → "Conceder acesso" → badge muda para **Aluno** e o entitlement aparece com origem "Matrícula manual" → "Revogar" + "Confirmar revogação" → status "Revogado" e badge volta a **Gratuito**.
+
+## 5. Pendências e Dívidas Técnicas
+
+- Sem dívidas técnicas novas (`DT-01`…`DT-04` inalteradas). Nenhum código novo de `ErrorCode`; nenhuma migração (`0020` segue livre para o próximo item).
+- **Superfície pública:** nenhuma rota pública nova; `/api/admin/clients`, `/api/admin/clients/[userId]` e `/admin/clientes` são privadas (ADMIN + 2FA, `clients:manage`). Sem mudança de CORS/Cloudflare Access.
+- **Observação pré-existente (fora do escopo, não corrigida):** dois `POST /api/auth/register` simultâneos do mesmo IP podem colidir no `INSERT` de `auth_rate_limits` (erro 500 genérico; visto só com `--repeat-each=2` em paralelo). Sugere-se um card de follow-up para tornar o rate limiter um upsert atômico; não afeta o fluxo desta feature.
+- **Follow-up recomendado (flakiness de E2E pré-existente):** o helper `waitForStreamedPage` (deste spec) deveria ser extraído para `tests/e2e/` e aplicado após o `page.goto("/pt/cadastro")` dos specs que reutilizam o cadastro com `#register-cpf` (`admin-studio.spec.ts`, `admin-appearance.spec.ts`, `admin-site-config.spec.ts`, `admin-pages.spec.ts`) — todos sujeitos à mesma janela de duplicação do chunk `S:n` do `loading.tsx` (observado 2× localmente em `admin-studio.spec.ts:35`, máquina lenta; CI verde).

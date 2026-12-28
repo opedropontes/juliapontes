@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidCpfOrCnpj } from "@/domain/billing/cpf-cnpj";
 import { isSafeNavigationHref } from "@/domain/content/navigation";
 import { richTextDocSchema } from "@/domain/content/rich-doc";
 
@@ -556,6 +557,57 @@ export const updateAdminUserContractSchema = z
   .strict();
 
 export type UpdateAdminUserDto = z.infer<typeof updateAdminUserContractSchema>;
+
+/**
+ * Query string de `GET /api/admin/clients` (item 6 do PO): busca por nome/e-mail/telefone,
+ * filtro `type` (Todos | Alunos com acesso ativo | Gratuitos) e paginação no servidor.
+ *
+ * @example
+ * adminClientsListQuerySchema.parse({ type: "FREE", page: "2" });
+ * // => { type: "FREE", page: 2, pageSize: 20 }
+ */
+export const adminClientsListQuerySchema = z
+  .object({
+    q: z.string().trim().max(120).optional(),
+    type: z.enum(["ALL", "STUDENT", "FREE"]).default("ALL"),
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict();
+
+export type AdminClientsListQueryInput = z.infer<typeof adminClientsListQuerySchema>;
+
+/**
+ * Contrato de criação manual de cliente (`POST /api/admin/clients`, ADR-0012 §2):
+ * CPF obrigatório (validado por `isValidCpfOrCnpj`), e-mail de login e locale do convite.
+ *
+ * @example
+ * createClientContractSchema.parse({
+ *   name: "Maria Cliente", email: "maria@x.test", cpf: "529.982.247-25",
+ * });
+ * // => { name: "Maria Cliente", email: "maria@x.test", cpf: "529.982.247-25", locale: "pt" }
+ */
+export const createClientContractSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(180),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[0-9 ()-]{8,20}$/u)
+      .optional()
+      .nullable(),
+    cpf: z
+      .string()
+      .trim()
+      .min(11)
+      .max(14)
+      .refine((v) => isValidCpfOrCnpj(v), { message: "auth.errors.cpfInvalid" }),
+    locale: z.enum(["pt", "it"]).default("pt"),
+  })
+  .strict();
+
+export type CreateClientInput = z.infer<typeof createClientContractSchema>;
 
 /**
  * Contrato de atualização em lote de textos da UI (`PUT /api/admin/site-texts`, item 3 do PO).

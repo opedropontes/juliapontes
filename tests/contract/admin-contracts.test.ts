@@ -16,6 +16,8 @@ import {
   upsertNavigationItemContractSchema,
   adminSiteTextsQuerySchema,
   adminNavigationQuerySchema,
+  adminClientsListQuerySchema,
+  createClientContractSchema,
 } from "@/application/contracts/admin.contracts";
 
 describe("Contratos Zod `.strict()` do Estúdio Administrativo (Fase 9)", () => {
@@ -436,6 +438,39 @@ describe("Contratos de textos da UI e menus — item 3 do PO", () => {
     expect(upsertNavigationItemContractSchema.safeParse({ ...base, position: 0 }).success).toBe(false);
     expect(upsertNavigationItemContractSchema.safeParse({ ...base, position: 1000 }).success).toBe(false);
     expect(upsertNavigationItemContractSchema.safeParse({ ...base, extra: 1 }).success).toBe(false);
+  });
+
+  it("adminClientsListQuerySchema: aplica defaults ALL/page 1/pageSize 20 e rejeita tipo/valores inválidos", () => {
+    expect(adminClientsListQuerySchema.parse({})).toEqual({ type: "ALL", page: 1, pageSize: 20 });
+    expect(
+      adminClientsListQuerySchema.parse({ q: " zuleica ", type: "FREE", page: "2", pageSize: "50" }),
+    ).toEqual({ q: "zuleica", type: "FREE", page: 2, pageSize: 50 });
+    expect(adminClientsListQuerySchema.safeParse({ type: "STUDENT" }).success).toBe(true);
+    expect(adminClientsListQuerySchema.safeParse({ type: "PAID" }).success).toBe(false);
+    expect(adminClientsListQuerySchema.safeParse({ page: 0 }).success).toBe(false);
+    expect(adminClientsListQuerySchema.safeParse({ pageSize: 101 }).success).toBe(false);
+    expect(adminClientsListQuerySchema.safeParse({ q: "a".repeat(121) }).success).toBe(false);
+    expect(adminClientsListQuerySchema.safeParse({ extra: 1 }).success).toBe(false);
+  });
+
+  it("createClientContractSchema: exige CPF válido, e-mail válido, locale default pt e rejeita chaves extras", () => {
+    const base = { name: "Cliente Novo", email: "cliente@x.test", cpf: "529.982.247-25" };
+    const ok = createClientContractSchema.parse(base);
+    expect(ok.locale).toBe("pt");
+    expect(ok.phone).toBeUndefined();
+    expect(
+      createClientContractSchema.safeParse({ ...base, cpf: "52998224725", phone: "+55 (11) 99999-0000", locale: "it" })
+        .success,
+    ).toBe(true);
+    expect(createClientContractSchema.safeParse({ ...base, phone: null }).success).toBe(true);
+    expect(createClientContractSchema.safeParse({ ...base, cpf: "111.111.111-11" }).success).toBe(false);
+    expect(createClientContractSchema.safeParse({ ...base, cpf: "123" }).success).toBe(false);
+    expect(createClientContractSchema.safeParse({ name: base.name, email: base.email }).success).toBe(false);
+    expect(createClientContractSchema.safeParse({ ...base, email: "invalido" }).success).toBe(false);
+    expect(createClientContractSchema.safeParse({ ...base, name: "A" }).success).toBe(false);
+    expect(createClientContractSchema.safeParse({ ...base, phone: "abc" }).success).toBe(false);
+    expect(createClientContractSchema.safeParse({ ...base, locale: "es" }).success).toBe(false);
+    expect(createClientContractSchema.safeParse({ ...base, extra: true }).success).toBe(false);
   });
 
   it("queries de textos/menus aceitam filtros opcionais e rejeitam parâmetros desconhecidos", () => {

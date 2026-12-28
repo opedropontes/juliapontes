@@ -1856,7 +1856,7 @@
       "newCta": "Nuova pagina",
       "searchPlaceholder": "Cerca per slug, titolo o riepilogo",
       "emptyTitle": "Nessuna pagina istituzionale ancora",
-      "emptyDescription": "Crea la prima pagina per pubblicarla su /paginas/<slug>.",
+      "emptyDescription": "Crea la prima pagina per pubblicarla su /paginas/[slug].",
       "trashEmptyTitle": "Cestino vuoto",
       "trashEmptyDescription": "Le pagine eliminate compaiono qui e possono essere ripristinate.",
       "columns": {

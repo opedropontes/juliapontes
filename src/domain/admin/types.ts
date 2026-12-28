@@ -127,6 +127,8 @@ export interface AdminInstitutionalPagesQuery extends AdminPaginationQuery {
   readonly search?: string;
   /** `true` inclui páginas na Lixeira (soft delete) na listagem. */
   readonly includeDeleted?: boolean;
+  /** `true` lista somente páginas na Lixeira (tem precedência sobre `includeDeleted`). */
+  readonly deletedOnly?: boolean;
 }
 
 export interface AdminFreeResourceRecord {

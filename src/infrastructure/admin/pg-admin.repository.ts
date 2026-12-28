@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gte, ilike, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type {
   AdminAuditLogRecord,
   AdminAuditLogsQuery,
@@ -757,7 +757,9 @@ export class PgAdminRepository implements AdminRepositoryPort {
     const pattern = search ? buildContainsPattern(search) : null;
 
     const conditions: SQL[] = [];
-    if (!query.includeDeleted) {
+    if (query.deletedOnly) {
+      conditions.push(isNotNull(institutionalPages.deletedAt));
+    } else if (!query.includeDeleted) {
       conditions.push(isNull(institutionalPages.deletedAt));
     }
     if (pattern) {

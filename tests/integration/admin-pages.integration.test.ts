@@ -271,6 +271,16 @@ describe.skipIf(!databaseUrl)("Integração PostgreSQL — Páginas instituciona
       expect(trashed?.deletedAt).not.toBeNull();
     }
 
+    const trashOnly = await adminService.listInstitutionalPages(editor, {
+      search: slug,
+      deletedOnly: true,
+    });
+    expect(trashOnly.ok).toBe(true);
+    if (trashOnly.ok) {
+      expect(trashOnly.data.items.every((p) => p.deletedAt !== null)).toBe(true);
+      expect(trashOnly.data.items.some((p) => p.id === pageId)).toBe(true);
+    }
+
     // 7. Restaura → slug original de volta e público volta a encontrar
     const restored = await adminService.restoreInstitutionalPage(editor, pageId, ctx);
     expect(restored.ok).toBe(true);

@@ -45,6 +45,7 @@ export const GET = withRouteHandler(async (request: NextRequest) => {
     page: parsed.data.page,
     pageSize: parsed.data.pageSize,
     includeDeleted: sp.get("includeDeleted") === "1",
+    deletedOnly: sp.get("deletedOnly") === "1",
   });
   if (!res.ok) return errorToJsonResponse(res.error);
 

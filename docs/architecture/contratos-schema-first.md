@@ -165,6 +165,7 @@ Todo endpoint público listado na issue #40 consome `RateLimiterPort` (tabela `a
   - Cursos & Turmas (`ADMIN` + 2FA): `GET /api/admin/courses`, `POST`/`PUT /api/admin/products`, `POST /api/admin/courses/[courseId]/modules`, `POST`/`PUT /api/admin/courses/lessons` (toggle `indexInTutor`), `POST`/`PUT /api/admin/cohorts`, `GET /api/admin/submissions` (correção via `POST /api/lms/submissions/[submissionId]/grade`);
   - Moderação de Dúvidas (`ADMIN` e `EDITOR`): `GET /api/admin/comments`, `PATCH /api/admin/comments/[commentId]`;
   - Comercial, Configurações & Chaves de Mídia (`ADMIN` + 2FA): `GET`/`POST /api/admin/coupons` (o `GET` aceita `includeDeleted=1` para a Lixeira), `PUT`/`PATCH`/`DELETE /api/admin/coupons/[couponId]` (`PUT` reusa `createCouponContractSchema`, `PATCH` envia `{ isActive }`, `DELETE` é soft delete), `GET /api/admin/students`, `POST /api/admin/enrollments/manual`, `PATCH /api/admin/enrollments/[entitlementId]`, `PATCH /api/admin/users/[userId]/role`, `GET`/`PUT /api/admin/settings`, `PUT`/`DELETE /api/admin/integrations/media/[provider]`.
+  - Equipe interna e mensagens de contato (PR `#94` — itens 5 e 10 do PO): `GET /api/admin/admin-users` (`q`/`page`/`pageSize` → `AdminPagedResult<AdminTeamMemberRecord>`), `POST /api/admin/admin-users` (`createAdminUserContractSchema` → `201` com convite por e-mail), `PATCH /api/admin/admin-users/[userId]` (`updateAdminUserContractSchema` `{ name?, role?, disabled? }`; `409` último ADMIN ativo, `422` auto-desativação) — todos com `users:manage_team`; `PATCH /api/admin/contacts/[messageId]` (`markContactMessageReadContractSchema` `{ read: boolean }`, `billing:manage_finance_settings`) marca/desmarca a mensagem como lida.
 - **Listagens administrativas paginadas no servidor (`juliapontes#38`):**
   - `GET /api/admin/students`, `GET /api/admin/orders`, `GET /api/admin/contacts` e `GET /api/admin/audit-logs` aceitam `q` (busca `ILIKE` com curingas escapados, máx. 120 caracteres), `page` (≥ 1), `pageSize` (1..100, padrão 10) e, em pedidos, `status` (`PENDING|PAID|FAILED|REFUNDED|CHARGEBACK|CANCELED`). Query validada por `adminPagedListQuerySchema` / `adminOrdersListQuerySchema` (`.strict()`, erro `400 VALIDATION_ERROR`).
   - Contrato de resposta padrão com total: `{ items, total, page, pageSize }` (`AdminPagedResult<T>` em `src/domain/admin/types.ts`). Filtros (`WHERE`/`ILIKE`, incluindo `EXISTS` no título do produto em pedidos) e ordenação determinística (`created_at DESC, id DESC`) rodam no SQL antes de `LIMIT/OFFSET`, apoiados nos índices `users_created_at_idx`, `audit_logs_created_at_idx` e `orders_created_at_idx` (migração `0011`).
@@ -237,6 +238,7 @@ Rotas de `identity`, `assessments`, `lms`, `billing` e `content` que ainda não 
 - **`POST /api/auth/password-reset/confirm`** — `confirmPasswordResetSchema` `{ token: string (16..256), newPassword }` → `{ reset: true }`; revoga todas as sessões do usuário e limpa o cookie de sessão; token inválido/expirado → `400 VALIDATION_ERROR`.
 - **`GET /api/auth/google/start?locale=pt|it`** — inicia o OAuth Google com PKCE; grava `state` + `codeVerifier` em cookie cifrado (`HttpOnly`, `SameSite=Lax`, `maxAge` 600 s) e redireciona ao provedor. Sem configuração do Google → redirect `/{locale}/entrar?erro=google_indisponivel`.
 - **`GET /api/auth/google/callback?code&state`** — compara `state` em tempo constante, troca `code` + `codeVerifier` pelo perfil e cria a sessão (`attachSessionCookie`); redireciona para `/{locale}/conta` (ou `/{locale}/2fa` quando `requiresTwoFactor`). Falha → `/{locale}/entrar?erro=google_estado_invalido` ou `google_falha`.
+- **`PATCH /api/account/profile`** (PR `#94` — item 7 do PO; autenticado, `account:read_self`) — `updateProfileContractSchema` `{ name?, contactEmail?, phone? }`; atualiza o perfil do próprio usuário (e-mail de login permanece o mesmo) e responde `{ user }` (`Cache-Control: no-store`).
 
 #### 2.10.2 Avaliações Públicas (`assessments`)
 - **`POST /api/assessments/[assessmentId]/start`** — `startAssessmentSchema` `{ courseId?: uuid | null }`; rate limit `assessmentStart` (20/dia, usuário → IP, §1); `404 NOT_FOUND` se a avaliação não estiver `PUBLISHED`. Com `courseId` o modo é `ENROLLED`: exige sessão, avaliação vinculada ao produto do curso (`403 auth.errors.forbidden` se não) e `Entitlement` ativo (ou `ADMIN` com 2FA). Sem `courseId` o modo é `FREE_AREA`: a avaliação precisa ter `isFreeArea = true` (`403 auth.errors.forbidden`) e, em `free_access_gate = 'FREE_ACCOUNT'`, sessão (`401 UNAUTHORIZED`). Retorna `AssessmentStartPayload` `{ attemptId, assessmentId, kind, contextMode, titlePt/titleIt, descriptionPt/descriptionIt, passingScorePct, questions }` (sem gabarito; em `RANDOM_PER_ATTEMPT` o sorteio ocorre aqui).
@@ -258,15 +260,18 @@ Rotas de `identity`, `assessments`, `lms`, `billing` e `content` que ainda não 
 
 ---
 
-### 2.11 Inventário Completo das Rotas HTTP (107/107)
+### 2.11 Inventário Completo das Rotas HTTP (113/113)
 
-Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139 handlers exportados). O Squad Audit 26/12 contou 104 porque `/api/admin/contacts` e `/api/admin/orders` entraram na Etapa 2 — ambos já contratados em §2.8. Cada linha aponta a seção onde estão os métodos, o payload Zod, o acesso e as respostas; nenhuma rota fica sem seção. `juliapontes#73` adicionou `/api/metrics` (§2.12) — 107º arquivo (140 handlers).
+Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139 handlers exportados). O Squad Audit 26/12 contou 104 porque `/api/admin/contacts` e `/api/admin/orders` entraram na Etapa 2 — ambos já contratados em §2.8. Cada linha aponta a seção onde estão os métodos, o payload Zod, o acesso e as respostas; nenhuma rota fica sem seção. `juliapontes#73` adicionou `/api/metrics` (§2.12) — 107º arquivo (140 handlers). O PR `#94` (pré-go-live) acrescentou `/api/account/profile`, `/api/admin/admin-users`, `/api/admin/admin-users/[userId]` e `/api/admin/contacts/[messageId]` (§2.8/§2.10.1) e `juliapontes#83` adicionou `/api/admin/pages` e `/api/admin/pages/[pageId]` (§2.13) — **113 arquivos (150 handlers)**.
 
 | Rota | Métodos | Contrato |
 | :--- | :--- | :--- |
 | `/api/account/lgpd/delete` | `POST` | §2.2 |
 | `/api/account/lgpd/export` | `POST` | §2.2 |
+| `/api/account/profile` | `PATCH` | §2.10.1 |
 | `/api/admin/ai-tutor/documents` | `GET`, `POST` | §2.7 |
+| `/api/admin/admin-users` | `GET`, `POST` | §2.8 |
+| `/api/admin/admin-users/[userId]` | `PATCH` | §2.8 |
 | `/api/admin/ai-tutor/reindex` | `POST` | §2.7 |
 | `/api/admin/assessments` | `GET`, `POST` | §2.9.1 |
 | `/api/admin/assessments/[assessmentId]` | `DELETE`, `PUT` | §2.9.1 |
@@ -288,6 +293,7 @@ Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139
 | `/api/admin/commercial-rules` | `GET`, `POST` | §2.9.3 |
 | `/api/admin/commercial-rules/[ruleId]` | `DELETE`, `PUT` | §2.9.3 |
 | `/api/admin/contacts` | `GET` | §2.8 |
+| `/api/admin/contacts/[messageId]` | `PATCH` | §2.8 |
 | `/api/admin/coupons` | `GET`, `POST` | §2.8 |
 | `/api/admin/coupons/[couponId]` | `DELETE`, `PATCH`, `PUT` | §2.8 |
 | `/api/admin/courses` | `GET` | §2.8 |
@@ -315,6 +321,8 @@ Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139
 | `/api/admin/media/stock/search` | `GET` | §2.8 |
 | `/api/admin/media/upload` | `POST` | §2.8 |
 | `/api/admin/orders` | `GET` | §2.8 |
+| `/api/admin/pages` | `GET`, `POST` | §2.13 |
+| `/api/admin/pages/[pageId]` | `DELETE`, `PATCH` | §2.13 |
 | `/api/admin/products` | `POST`, `PUT` | §2.8 |
 | `/api/admin/products/[productId]` | `DELETE`, `PATCH`, `PUT` | §2.9.5 |
 | `/api/admin/questions` | `GET`, `POST` | §2.8 · §2.9.1 |
@@ -386,4 +394,21 @@ Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139
   - `metrics_collection_errors_total{source="outbox"|"heartbeat"}` (counter) — falhas de coleta no scrape; o gauge anterior é preservado (erro de banco nunca zera `DEAD_LETTER`).
 - **Ambiente:** `METRICS_TOKEN` (opcional; ausente → 401) e `WORKER_METRICS_PORT` (0–65535; padrão `9464`; `0` desliga o servidor do worker) no `envSchema` e documentados no `.env.example`.
 - **Alerta (runbook §2):** taxa de 5xx = `sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m]))`; `DEAD_LETTER` = `outbox_jobs{status="DEAD_LETTER"} > 0`; worker morto = `worker_heartbeat_age_seconds > WORKER_HEARTBEAT_MAX_AGE_MS/1000` ou `health_status{check="worker_heartbeat"} == 0`.
+
+---
+
+### 2.13 Páginas Institucionais (`admin` / `content` — ADR-0011, item 2 do PO, juliapontes#83)
+
+- **Rotas administrativas** (todas com `assertPermission(actor, "content:manage_pages")`: `ADMIN` com 2FA verificado ou `EDITOR`; mutações exigem mesma origem; resposta `Cache-Control: no-store`):
+  - **`GET /api/admin/pages`** — listagem paginada no servidor (`adminPagedListQuerySchema` `.strict()`: `q`, `page` ≥ 1, `pageSize` 1..100; flags `includeDeleted=1` e `deletedOnly=1`). Resposta `AdminPagedResult<AdminInstitutionalPageRecord>` = `{ items, total, page, pageSize }`, com `translations.pt?`/`it?` (`title`, `summary`, `richContent`, `seoTitle`, `seoDescription`), `status`, `createdAt`, `updatedAt`, `deletedAt`. Busca `ILIKE` em `slug` e no `title`/`summary` das traduções (curingas escapados, máx. 120 caracteres); ordenação `updated_at DESC, id DESC`.
+  - **`POST /api/admin/pages`** — cria (`201`, sem `id`) ou atualiza (`200`, com `id`) pelo `upsertInstitutionalPageContractSchema` (`.strict()`): `{ id?: uuid, slug: slugSchema (minúsculas/números/hífens, 2..100), status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' (padrão 'DRAFT'), pt?: { title (2..180), summary (10..400), richContent?: RichTextDoc | null, seoTitle?: ≤180 | null, seoDescription?: ≤320 | null }, it?: idem }`, exigindo ao menos `pt` ou `it`. Resposta `{ page }`. Slug duplicado → `409 VALIDATION_ERROR` (`adminStudio.errors.slugAlreadyExists`). Upsert transacional com `onConflictDoUpdate` em `(page_id, locale)`.
+  - **`DELETE /api/admin/pages/[pageId]`** — exclusão lógica: o slug recebe sufixo `--del-<8hex>` (libera o endereço original para reuso) e grava `deleted_at`; resposta `{ ok: true }` (`400` id inválido, `404` inexistente).
+  - **`PATCH /api/admin/pages/[pageId]`** — restauração da Lixeira com corpo `{ action: "restore" }` (`restoreInstitutionalPageContractSchema`); remove `deleted_at` e devolve o slug original (ou `-restaurado-<4hex>` se o endereço já foi reutilizado); resposta `{ ok: true }`.
+- **Auditoria:** `INSTITUTIONAL_PAGE_CREATED`, `INSTITUTIONAL_PAGE_UPDATED` (metadata segura `{ status, slug }`), `INSTITUTIONAL_PAGE_DELETED` e `INSTITUTIONAL_PAGE_RESTORED` em `audit_logs` com `resource_type = 'institutional_page'` e `resource_id = <pageId>`.
+- **Superfície pública** (sem autenticação, `dynamic = "force-dynamic"`):
+  - **`/[locale]/paginas/[slug]`** — renderiza páginas `PUBLISHED` não excluídas com fallback de tradução PT→IT; `generateMetadata` usa `seoTitle`/`seoDescription` (fallback título/resumo) e alternates `pt-BR`/`it`/`x-default` (slug único compartilhado). Inexistente/rascunho/arquivada/excluída → `notFound()` (UI 404 editorial + `<meta name="robots" content="noindex">`; com `[locale]/loading.tsx` o streaming inicia antes do `notFound()` e o status HTTP permanece 200, mesmo comportamento de blog/cursos).
+  - **Rotas legadas `/sobre`, `/privacidade` e `/termos`** — se existir registro publicado com o mesmo slug, renderizam `InstitutionalPageArticle` (e metadata do registro); sem registro, mantêm o JSX atual como fallback (zero regressão).
+  - **Sitemap** (`src/app/sitemap.ts`) — inclui `/pt/paginas/<slug>` e `/it/paginas/<slug>` para cada página publicada fora dos slugs legados (`sobre`, `privacidade`, `termos`).
+- **Admin UI:** `/admin/paginas` (`PagesStudioClient` + `PagesListPanel` + `PageEditorDrawer` com `EditorialTiptapEditor` PT/IT, slug, status, SEO, Lixeira e restauração); chaves `adminStudio.pages.*` em `messages/pt.json` e `messages/it.json`.
+- **Erros estáveis:** `400 VALIDATION_ERROR` (query/corpo/id inválidos), `401 UNAUTHORIZED`, `403 FORBIDDEN`/`TWO_FACTOR_REQUIRED`, `404 NOT_FOUND`, `409 VALIDATION_ERROR` (slug em uso). Nenhum código novo de `ErrorCode`.
 

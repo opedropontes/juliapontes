@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   createCouponContractSchema,
   importStockMediaContractSchema,
+  markContactMessageReadContractSchema,
   restoreTrashEntityContractSchema,
   updateProductStatusContractSchema,
   upsertBlogPostContractSchema,
   upsertCommercialRuleContractSchema,
   upsertOfferCampaignContractSchema,
   upsertProductContractSchema,
+  createAdminUserContractSchema,
+  updateAdminUserContractSchema,
 } from "@/application/contracts/admin.contracts";
 
 describe("Contratos Zod `.strict()` do Estúdio Administrativo (Fase 9)", () => {
@@ -177,5 +180,48 @@ describe("Contratos Zod `.strict()` do Estúdio Administrativo (Fase 9)", () => 
         id: "01950300-0000-7000-8000-000000000001",
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("Contrato de mensagens de contato — marcar como lida (item 10 do PO)", () => {
+  it("aceita { read: boolean } e rejeita corpo vazio, tipo errado ou chaves extras", () => {
+    expect(markContactMessageReadContractSchema.safeParse({ read: true }).success).toBe(true);
+    expect(markContactMessageReadContractSchema.safeParse({ read: false }).success).toBe(true);
+    expect(markContactMessageReadContractSchema.safeParse({}).success).toBe(false);
+    expect(markContactMessageReadContractSchema.safeParse({ read: "true" }).success).toBe(false);
+    expect(markContactMessageReadContractSchema.safeParse({ read: true, extra: 1 }).success).toBe(false);
+  });
+});
+
+describe("Contrato de cupom — uso único por pessoa (item 12 do PO)", () => {
+  it("default singleUsePerPerson=false, aceita true e rejeita tipo inválido", () => {
+    const base = { code: "UNICO10", discountType: "PERCENTAGE" as const, discountValue: 10 };
+    const dflt = createCouponContractSchema.safeParse(base);
+    expect(dflt.success && dflt.data.singleUsePerPerson === false).toBe(true);
+    const single = createCouponContractSchema.safeParse({ ...base, singleUsePerPerson: true });
+    expect(single.success && single.data.singleUsePerPerson === true).toBe(true);
+    expect(createCouponContractSchema.safeParse({ ...base, singleUsePerPerson: "yes" }).success).toBe(false);
+  });
+});
+
+describe("Contratos de usuários do admin — item 5 do PO", () => {
+  it("createAdminUserContractSchema: exige nome/e-mail/papel válido e aplica locale default pt", () => {
+    const base = { name: "Ana Souza", email: "ana@juliapontes.com.br", role: "EDITOR" as const };
+    const ok = createAdminUserContractSchema.safeParse(base);
+    expect(ok.success && ok.data.locale === "pt").toBe(true);
+    expect(createAdminUserContractSchema.safeParse({ ...base, role: "ADMIN", locale: "it" }).success).toBe(true);
+    expect(createAdminUserContractSchema.safeParse({ ...base, role: "STUDENT" }).success).toBe(false);
+    expect(createAdminUserContractSchema.safeParse({ ...base, email: "invalido" }).success).toBe(false);
+    expect(createAdminUserContractSchema.safeParse({ ...base, name: "A" }).success).toBe(false);
+    expect(createAdminUserContractSchema.safeParse({ ...base, extra: true }).success).toBe(false);
+  });
+
+  it("updateAdminUserContractSchema: aceita campos parciais e rejeita papel/valores inválidos", () => {
+    expect(updateAdminUserContractSchema.safeParse({ disabled: true }).success).toBe(true);
+    expect(updateAdminUserContractSchema.safeParse({ role: "ADMIN" }).success).toBe(true);
+    expect(updateAdminUserContractSchema.safeParse({ name: "Nome Novo", role: "EDITOR", disabled: false }).success).toBe(true);
+    expect(updateAdminUserContractSchema.safeParse({ role: "STUDENT" }).success).toBe(false);
+    expect(updateAdminUserContractSchema.safeParse({ name: "A" }).success).toBe(false);
+    expect(updateAdminUserContractSchema.safeParse({ unknown: 1 }).success).toBe(false);
   });
 });

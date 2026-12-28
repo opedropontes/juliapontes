@@ -10,6 +10,7 @@ import { STRICT_EMAIL_HTML_PATTERN } from "@/components/ui/form-validation";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TurnstileField } from "@/components/ui/TurnstileField";
 import { useFieldValidation } from "@/components/ui/use-field-validation";
+import { isValidCpfOrCnpj } from "@/domain/billing/cpf-cnpj";
 import {
   ADULT_AGE_YEARS,
   MINIMUM_ACCOUNT_AGE_YEARS,
@@ -38,6 +39,7 @@ export function RegisterForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [cpf, setCpf] = useState("");
   const [guardianConsent, setGuardianConsent] = useState(false);
   const [guardianName, setGuardianName] = useState("");
   const [guardianEmail, setGuardianEmail] = useState("");
@@ -75,6 +77,7 @@ export function RegisterForm({
           preferredLocale: locale,
           acceptedTerms,
           birthDate,
+          cpf,
           ...(requiresGuardianConsent ? { guardianConsent, guardianName, guardianEmail } : {}),
           marketingOptIn,
           ...(turnstileToken ? { turnstileToken } : {}),
@@ -160,6 +163,37 @@ export function RegisterForm({
             className="jp-input"
           />
           <FieldError id="register-name-error" message={t("forms.validation.nameInvalid")} />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="register-cpf" className="text-body font-medium text-[var(--color-primary)]">
+            {t("auth.register.cpfLabel")}
+          </label>
+          <span id="register-cpf-hint" className="text-meta text-[var(--color-secondary)]">
+            {t("auth.register.cpfHint")}
+          </span>
+          <input
+            id="register-cpf"
+            name="cpf"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            minLength={11}
+            maxLength={14}
+            required
+            aria-invalid={validation.ariaInvalid("register-cpf")}
+            aria-describedby={validation.describedBy("register-cpf", "register-cpf-error", "register-cpf-hint")}
+            value={cpf}
+            onInput={(e) => {
+              const el = e.currentTarget;
+              const trimmed = el.value.trim();
+              el.setCustomValidity(trimmed.length > 0 && !isValidCpfOrCnpj(trimmed) ? "cpf-invalido" : "");
+              validation.syncField(el);
+            }}
+            onChange={(e) => setCpf(e.target.value)}
+            className="jp-input tabular-nums"
+          />
+          <FieldError id="register-cpf-error" message={t("forms.validation.cpfCnpjInvalid")} />
         </div>
 
         <div className="flex flex-col gap-1.5">

@@ -18,7 +18,12 @@ export interface AdminStudioShellProps {
     | "commercial"
     | "schedule"
     | "integrations"
-    | "settings";
+    | "settings"
+    | "pages"
+    | "texts"
+    | "appearance"
+    | "clients"
+    | "adminUsers";
   readonly actorRole: UserRole;
   readonly actorName?: string;
   readonly actorEmail?: string;
@@ -68,6 +73,11 @@ export async function AdminStudioShell({
     schedule: "/admin/agenda",
     integrations: "/admin/integracoes",
     settings: "/admin/configuracoes",
+    pages: "/admin/paginas",
+    texts: "/admin/textos",
+    appearance: "/admin/aparencia",
+    clients: "/admin/clientes",
+    adminUsers: "/admin/usuarios",
   };
   const currentPath = pathMap[currentSection];
 
@@ -80,6 +90,11 @@ export async function AdminStudioShell({
     schedule: tBook("navSchedule"),
     integrations: tInt("navIntegrations"),
     settings: tStudio("navSettings"),
+    pages: tStudio("navPages"),
+    texts: tStudio("navTexts"),
+    appearance: tStudio("navAppearance"),
+    clients: tStudio("navClients"),
+    adminUsers: tStudio("navAdminUsers"),
   };
 
   const navGroups: readonly AdminNavGroup[] =
@@ -125,6 +140,48 @@ export async function AdminStudioShell({
                 href: "/admin/agenda",
                 label: tBook("navSchedule"),
                 iconKey: "schedule",
+              },
+            ],
+          },
+          {
+            id: "site",
+            heading: tStudio("shell.groupSite"),
+            items: [
+              {
+                key: "pages",
+                href: "/admin/paginas",
+                label: tStudio("navPages"),
+                iconKey: "pages",
+              },
+              {
+                key: "texts",
+                href: "/admin/textos",
+                label: tStudio("navTexts"),
+                iconKey: "texts",
+              },
+              {
+                key: "appearance",
+                href: "/admin/aparencia",
+                label: tStudio("navAppearance"),
+                iconKey: "appearance",
+              },
+            ],
+          },
+          {
+            id: "people",
+            heading: tStudio("shell.groupPeople"),
+            items: [
+              {
+                key: "clients",
+                href: "/admin/clientes",
+                label: tStudio("navClients"),
+                iconKey: "clients",
+              },
+              {
+                key: "adminUsers",
+                href: "/admin/usuarios",
+                label: tStudio("navAdminUsers"),
+                iconKey: "adminUsers",
               },
             ],
           },
@@ -183,6 +240,12 @@ export async function AdminStudioShell({
                 label: tStudio("exercises.navLabel"),
                 iconKey: "exercises",
               },
+              {
+                key: "pages",
+                href: "/admin/paginas",
+                label: tStudio("navPages"),
+                iconKey: "pages",
+              },
             ],
           },
         ];
@@ -224,6 +287,7 @@ export async function AdminStudioShell({
       roleBadge={roleBadge}
       actorInitials={getInitials(actorName)}
       actorLabel={actorName ?? actorEmail ?? roleBadge}
+      logoutLabel={tStudio("shell.logout")}
       navAriaLabel={tInt("navAriaLabel")}
       navGroups={navGroups}
       footerItem={footerItem}

@@ -3,6 +3,7 @@ import { parseEnv, resolveCryptoSecrets } from "@/application/env";
 import type { RateLimiterPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { PgAdminRepository } from "@/infrastructure/admin/pg-admin.repository";
+import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { SharpImageOptimizerAdapter } from "@/infrastructure/media/sharp-image-optimizer.adapter";
@@ -32,6 +33,11 @@ export function createAdminContainer(): Result<AdminContainer, AppError> {
 
   const cipher = new AesSecretCipherAdapter(secretsRes.data);
   const rateLimiter = new PgRateLimiterAdapter(env.DATABASE_URL, cipher);
+  const emailProvider = new ResendEmailAdapter({
+    apiKey: env.RESEND_API_KEY,
+    fromAddress: env.EMAIL_FROM,
+    isProductionHttps,
+  });
 
   const adminService = new AdminService({
     repo: new PgAdminRepository(env.DATABASE_URL),
@@ -52,6 +58,8 @@ export function createAdminContainer(): Result<AdminContainer, AppError> {
       PIXABAY: env.PIXABAY_API_KEY,
     },
     resendConfigured: Boolean(env.RESEND_API_KEY),
+    emailProvider,
+    appUrl: env.APP_URL,
   });
 
   return ok({ adminService, rateLimiter });

@@ -1,3 +1,4 @@
+import { isValidCpfOrCnpj, stripDocumentDigits } from "@/domain/billing/cpf-cnpj";
 import { assessRegistrationAge } from "@/domain/identity/age-policy";
 import { normalizeEmail, validatePasswordStrength } from "@/domain/identity/password-policy";
 import { assertPermission } from "@/domain/identity/rbac";
@@ -9,7 +10,7 @@ import {
   type SupportedLocale,
 } from "@/domain/identity/types";
 import type { ClockPort } from "@/domain/ports/health-check.port";
-import type { IdentityRepositoryPort } from "@/domain/ports/identity-repository.port";
+import type { IdentityRepositoryPort, UserContactProfile } from "@/domain/ports/identity-repository.port";
 import type {
   BotProtectionPort,
   EmailProviderPort,
@@ -27,6 +28,7 @@ import type {
   LoginWithPasswordDto,
   RegisterUserDto,
   RequestPasswordResetDto,
+  UpdateProfileDto,
 } from "@/application/contracts/identity.contracts";
 
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -201,6 +203,11 @@ export class IdentityService {
       return ageGate;
     }
 
+    if (!isValidCpfOrCnpj(input.cpf)) {
+      return err(createAppError("VALIDATION_ERROR", 400, "auth.errors.cpfInvalid"));
+    }
+    const cleanCpf = stripDocumentDigits(input.cpf);
+
     const isMinor = ageGate.data.isMinor;
     const guardianName = isMinor ? (input.guardianName?.trim() ?? "") : "";
     const guardianEmail =
@@ -236,6 +243,7 @@ export class IdentityService {
         acceptedTermsAt: now,
         marketingConsentAt: input.marketingOptIn ? now : null,
         birthDate: input.birthDate.trim(),
+        cpfCnpjEncrypted: this.deps.cipher.encrypt(cleanCpf),
         guardianName: isMinor ? guardianName : null,
         guardianEmail: isMinor ? guardianEmail : null,
         guardianConsentAt: isMinor ? now : null,
@@ -361,7 +369,12 @@ export class IdentityService {
     }
 
     const user = await this.deps.repo.findUserByEmail(email);
-    if (!user || !user.passwordHash || user.anonymizedAt !== null) {
+    if (
+      !user ||
+      !user.passwordHash ||
+      user.anonymizedAt !== null ||
+      (user.disabledAt ?? null) !== null
+    ) {
       return err(createAppError("UNAUTHORIZED", 401, "auth.errors.invalidCredentials"));
     }
 
@@ -432,7 +445,7 @@ export class IdentityService {
 
     if (!user) {
       user = await this.deps.repo.findUserByEmail(email);
-      if (user && user.anonymizedAt !== null) {
+      if (user && (user.anonymizedAt !== null || (user.disabledAt ?? null) !== null)) {
         return err(createAppError("UNAUTHORIZED", 401, "auth.errors.invalidCredentials"));
       }
 
@@ -464,7 +477,7 @@ export class IdentityService {
         providerAccountId: profile.providerAccountId,
         email,
       });
-    } else if (user.anonymizedAt !== null) {
+    } else if (user.anonymizedAt !== null || (user.disabledAt ?? null) !== null) {
       return err(createAppError("UNAUTHORIZED", 401, "auth.errors.invalidCredentials"));
     }
 
@@ -508,7 +521,11 @@ export class IdentityService {
 
     const sessionIdHash = this.deps.cipher.sha256Hex(rawSessionToken);
     const active = await this.deps.repo.findActiveSessionById(sessionIdHash, this.deps.clock.now());
-    if (!active) {
+    if (
+      !active ||
+      active.user.anonymizedAt !== null ||
+      (active.user.disabledAt ?? null) !== null
+    ) {
       return null;
     }
 
@@ -546,6 +563,91 @@ export class IdentityService {
     }
 
     return ok(undefined);
+  }
+
+  /**
+   * Lê o perfil de contato do próprio usuário autenticado (tela `/conta`).
+   *
+   * @param actor Ator autenticado; exige `account:read_self`.
+   * @returns Nome, e-mail de login, e-mail de contato e telefone.
+   * @throws Nunca lança — falhas de RBAC retornam `err`.
+   */
+  async getContactProfile(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<UserContactProfile, AppError>> {
+    const auth = assertPermission(actor, "account:read_self");
+    if (!auth.ok) return auth;
+
+    const profile = await this.deps.repo.getUserContactProfile(auth.data.user.id);
+    if (!profile) {
+      return err(createAppError("UNAUTHORIZED", 401, "auth.errors.unauthenticated"));
+    }
+    return ok(profile);
+  }
+
+  /**
+   * Atualiza o perfil de contato do próprio usuário (alunos e usuários gratuitos):
+   * nome, e-mail de contato e telefone. O e-mail de login (`users.email`) não muda aqui.
+   *
+   * @param actor Ator autenticado; exige `account:read_self`.
+   * @param input `name` obrigatório; `contactEmail`/`phone` aceitam `null`/vazio para limpar.
+   * @param ctx Contexto da requisição (auditoria com IP hash).
+   * @returns Perfil atualizado.
+   * @throws Nunca lança — falhas de RBAC retornam `err`.
+   */
+  async updateProfile(
+    actor: AuthenticatedActor | null,
+    input: UpdateProfileDto,
+    ctx: RequestContext,
+  ): Promise<Result<UserContactProfile, AppError>> {
+    const auth = assertPermission(actor, "account:read_self");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const name = input.name.trim();
+    const rawContactEmail = input.contactEmail?.trim() ?? "";
+    const contactEmail = rawContactEmail.length > 0 ? normalizeEmail(rawContactEmail) : null;
+    const rawPhone = input.phone?.trim() ?? "";
+    const phone = rawPhone.length > 0 ? rawPhone : null;
+
+    const currentProfile = await this.deps.repo.getUserContactProfile(auth.data.user.id);
+    const rawCpf = input.cpf?.trim() ?? "";
+    if (!currentProfile?.hasCpf && rawCpf.length === 0) {
+      return err(createAppError("VALIDATION_ERROR", 400, "auth.errors.cpfRequired"));
+    }
+    let cpfCnpjEncrypted: string | undefined;
+    if (rawCpf.length > 0) {
+      if (!isValidCpfOrCnpj(rawCpf)) {
+        return err(createAppError("VALIDATION_ERROR", 400, "auth.errors.cpfInvalid"));
+      }
+      cpfCnpjEncrypted = this.deps.cipher.encrypt(stripDocumentDigits(rawCpf));
+    }
+
+    await this.deps.repo.updateUserContactProfile(
+      auth.data.user.id,
+      {
+        name,
+        contactEmail,
+        phone,
+        ...(cpfCnpjEncrypted !== undefined ? { cpfCnpjEncrypted } : {}),
+      },
+      now,
+    );
+    await this.deps.repo.appendAuditLog({
+      id: generateUuidV7(now.getTime()),
+      actorUserId: auth.data.user.id,
+      action: "PROFILE_UPDATED",
+      resourceType: "user",
+      resourceId: auth.data.user.id,
+      metadataSafe: { hasContactEmail: contactEmail !== null, hasPhone: phone !== null },
+      ipHash: this.hashIp(ctx.clientIp),
+    });
+
+    const updated = await this.deps.repo.getUserContactProfile(auth.data.user.id);
+    if (!updated) {
+      return err(createAppError("UNAUTHORIZED", 401, "auth.errors.unauthenticated"));
+    }
+    return ok(updated);
   }
 
   /**

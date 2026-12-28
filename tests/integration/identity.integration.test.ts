@@ -74,6 +74,7 @@ describe.skipIf(!databaseUrl)("Integração PostgreSQL — Módulo identity (Fas
         name: "Chiara Bianchi",
         email: uniqueEmail,
         password: "ItalianoUSP2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "1990-05-10",

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import {
   buildOrderPaidEmailDedupeKey,
   buildOrderPaidEmailPayload,
@@ -39,6 +39,7 @@ import {
   auditLogs,
   cohorts,
   commercialRules,
+  couponRedemptions,
   coupons,
   entitlements,
   lessonCreditLedger,
@@ -466,6 +467,7 @@ export class PgCatalogBillingRepository
           .where(eq(cohorts.id, cohort.id));
       }
 
+      let singleUseCouponId: string | null = null;
       if (input.couponId) {
         const lockedCoupons = await tx
           .select()
@@ -481,6 +483,31 @@ export class PgCatalogBillingRepository
           (coupon.maxUses !== null && coupon.currentUses >= coupon.maxUses)
         ) {
           return err(createAppError("COUPON_INVALID", 422, "billing.errors.couponInvalid"));
+        }
+
+        if (coupon.singleUsePerPerson) {
+          const cpfHash = input.cpfHash ?? null;
+          const clash = await tx
+            .select({ id: couponRedemptions.id })
+            .from(couponRedemptions)
+            .where(
+              and(
+                eq(couponRedemptions.couponId, coupon.id),
+                cpfHash
+                  ? or(
+                      eq(couponRedemptions.userId, input.userId),
+                      eq(couponRedemptions.cpfHash, cpfHash),
+                    )
+                  : eq(couponRedemptions.userId, input.userId),
+              ),
+            )
+            .limit(1);
+          if (clash.length > 0) {
+            return err(
+              createAppError("COUPON_INVALID", 422, "billing.errors.couponAlreadyUsedByCustomer"),
+            );
+          }
+          singleUseCouponId = coupon.id;
         }
 
         await tx
@@ -532,6 +559,17 @@ export class PgCatalogBillingRepository
         unitPriceCents: input.subtotalCents,
         quantity: 1,
       });
+
+      if (singleUseCouponId) {
+        await tx.insert(couponRedemptions).values({
+          id: generateUuidV7(input.now.getTime()),
+          couponId: singleUseCouponId,
+          userId: input.userId,
+          orderId: createdOrder.id,
+          cpfHash: input.cpfHash ?? null,
+          createdAt: input.now,
+        });
+      }
 
       return ok(mapOrder(createdOrder));
     });
@@ -624,6 +662,7 @@ export class PgCatalogBillingRepository
           .update(coupons)
           .set({ currentUses: sql`GREATEST(0, ${coupons.currentUses} - 1)` })
           .where(eq(coupons.id, order.couponId));
+        await tx.delete(couponRedemptions).where(eq(couponRedemptions.orderId, orderId));
       }
     });
   }
@@ -860,6 +899,8 @@ export class PgCatalogBillingRepository
           .update(entitlements)
           .set({ status: "REVOKED" })
           .where(and(eq(entitlements.userId, order.userId), eq(entitlements.sourceId, order.id)));
+        // Libera o resgate do cupom de uso único por pessoa (pode ser reutilizado)
+        await tx.delete(couponRedemptions).where(eq(couponRedemptions.orderId, order.id));
 
         for (const { item, product } of items) {
           if (item.cohortId) {

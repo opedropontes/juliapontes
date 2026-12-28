@@ -15,6 +15,8 @@ import type {
   IdentityRepositoryPort,
   LgpdExportSnapshot,
   TokenRecord,
+  UpdateUserContactProfileInput,
+  UserContactProfile,
 } from "@/domain/ports/identity-repository.port";
 import { getDb } from "@/infrastructure/db/client";
 import {
@@ -38,6 +40,7 @@ function mapUser(row: typeof users.$inferSelect): UserRecord {
     preferredLocale: row.preferredLocale,
     emailVerifiedAt: row.emailVerifiedAt,
     phone: row.phone,
+    cpfCnpjEncrypted: row.cpfCnpjEncrypted,
     birthDate: row.birthDate,
     guardianName: row.guardianName,
     guardianEmail: row.guardianEmail,
@@ -45,6 +48,7 @@ function mapUser(row: typeof users.$inferSelect): UserRecord {
     acceptedTermsAt: row.acceptedTermsAt,
     marketingConsentAt: row.marketingConsentAt,
     anonymizedAt: row.anonymizedAt,
+    disabledAt: row.disabledAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   });
@@ -108,6 +112,7 @@ export class PgIdentityRepository implements IdentityRepositoryPort {
       acceptedTermsAt: input.acceptedTermsAt,
       marketingConsentAt: input.marketingConsentAt,
       birthDate: input.birthDate,
+      cpfCnpjEncrypted: input.cpfCnpjEncrypted ?? null,
       guardianName: input.guardianName,
       guardianEmail: input.guardianEmail,
       guardianConsentAt: input.guardianConsentAt,
@@ -139,6 +144,48 @@ export class PgIdentityRepository implements IdentityRepositoryPort {
     await this.db()
       .update(users)
       .set({ passwordHash, updatedAt })
+      .where(eq(users.id, userId));
+  }
+
+  async getUserContactProfile(userId: string): Promise<UserContactProfile | null> {
+    const rows = await this.db()
+      .select({
+        name: users.name,
+        email: users.email,
+        contactEmail: users.contactEmail,
+        phone: users.phone,
+        cpfCnpjEncrypted: users.cpfCnpjEncrypted,
+      })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return null;
+    return Object.freeze({
+      name: row.name,
+      email: row.email,
+      contactEmail: row.contactEmail,
+      phone: row.phone,
+      hasCpf: row.cpfCnpjEncrypted !== null,
+    });
+  }
+
+  async updateUserContactProfile(
+    userId: string,
+    input: UpdateUserContactProfileInput,
+    updatedAt: Date,
+  ): Promise<void> {
+    await this.db()
+      .update(users)
+      .set({
+        name: input.name,
+        contactEmail: input.contactEmail,
+        phone: input.phone,
+        ...(input.cpfCnpjEncrypted !== undefined
+          ? { cpfCnpjEncrypted: input.cpfCnpjEncrypted }
+          : {}),
+        updatedAt,
+      })
       .where(eq(users.id, userId));
   }
 

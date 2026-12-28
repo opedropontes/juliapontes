@@ -82,7 +82,9 @@
       "submit": "Criar conta",
       "submitting": "Criando conta...",
       "hasAccount": "Já possui cadastro?",
-      "signInLink": "Entrar agora"
+      "signInLink": "Entrar agora",
+      "cpfLabel": "CPF",
+      "cpfHint": "Obrigatório para emissão de certificados. Somente números ou com pontuação (ex.: 123.456.789-01)."
     },
     "verifyEmail": {
       "eyebrow": "Confirmação de cadastro",
@@ -160,7 +162,27 @@
       "deleteCodeLabel": "Código do aplicativo autenticador",
       "deleteCta": "Confirmar exclusão da conta",
       "deleting": "Encerrando conta...",
-      "deleteSuccess": "Sua conta foi encerrada e seus dados pessoais foram anonimizados."
+      "deleteSuccess": "Sua conta foi encerrada e seus dados pessoais foram anonimizados.",
+      "profile": {
+        "title": "Perfil de contato",
+        "subtitle": "Estes dados identificam você no certificado e nas comunicações da professora.",
+        "loginEmailLabel": "E-mail de acesso",
+        "nameLabel": "Nome completo",
+        "nameHint": "Como você quer ser chamado(a) no certificado.",
+        "contactEmailLabel": "E-mail de contato",
+        "contactEmailHint": "Opcional. O e-mail de acesso não muda.",
+        "phoneLabel": "Telefone",
+        "phoneHint": "Opcional. Ex.: +55 11 99999-0000.",
+        "saveCta": "Salvar perfil",
+        "savingCta": "Salvando...",
+        "savedSuccess": "Perfil atualizado.",
+        "invalidName": "Informe seu nome completo.",
+        "invalidPhone": "Telefone inválido.",
+        "invalidEmail": "E-mail inválido.",
+        "cpfLabel": "CPF",
+        "cpfHint": "Obrigatório para emissão de certificados. Somente números ou com pontuação (ex.: 123.456.789-01).",
+        "cpfSavedNotice": "CPF já cadastrado."
+      }
     },
     "admin": {
       "eyebrow": "Estúdio da Professora",
@@ -209,7 +231,9 @@
       "invalidDeleteConfirmation": "Digite EXCLUIR no campo de confirmação para prosseguir.",
       "invalidBirthDate": "Informe uma data de nascimento válida.",
       "minimumAgeRequired": "É necessário ter pelo menos 13 anos para criar uma conta.",
-      "guardianConsentRequired": "Para menores de 18 anos, o cadastro exige o consentimento de um responsável legal."
+      "guardianConsentRequired": "Para menores de 18 anos, o cadastro exige o consentimento de um responsável legal.",
+      "cpfInvalid": "Informe um CPF válido.",
+      "cpfRequired": "Informe seu CPF para continuar (obrigatório para certificados)."
     }
   },
   "footer": {
@@ -509,7 +533,8 @@
       "invalidCpfCnpj": "Informe um CPF ou CNPJ válido.",
       "invalidPhone": "Informe um número de telefone válido com DDD.",
       "gatewayFailed": "Não foi possível comunicar com a instituição de pagamento agora. Tente novamente em instantes.",
-      "invalidWebhookToken": "Credencial de notificação inválida."
+      "invalidWebhookToken": "Credencial de notificação inválida.",
+      "couponAlreadyUsedByCustomer": "Este cupom já foi utilizado por você (uso único por pessoa)."
     }
   },
   "errors": {
@@ -643,7 +668,8 @@
       "pdfProcessingFailed": "Não foi possível gerar o documento PDF neste momento.",
       "certificateUnavailable": "Este curso não emite certificado.",
       "courseNotCompleted": "Conclua todas as aulas do curso para emitir o certificado.",
-      "certificateNotFound": "Certificado não encontrado ou código inválido."
+      "certificateNotFound": "Certificado não encontrado ou código inválido.",
+      "cpfRequired": "Informe seu CPF para emitir o certificado (campo obrigatório)."
     },
     "exerciseListLabel": "Lista de exercícios",
     "backToLessonCta": "Voltar para a aula",
@@ -661,7 +687,8 @@
     "workloadLabel": "Carga horária",
     "issuedAtLabel": "Data de emissão",
     "issuerLabel": "Emissor",
-    "codeLabel": "Código de verificação"
+    "codeLabel": "Código de verificação",
+    "cpfLabel": "CPF (mascarado)"
   },
   "aiTutor": {
     "eyebrow": "Apoio aos Estudos",
@@ -1381,7 +1408,10 @@
       "sessionLabel": "Sessão:",
       "session2faActive": "Verificação em duas etapas ativa",
       "draftNoticeTitle": "Rascunhos locais",
-      "draftNoticeBody": "Alterações do editor de artigos ficam salvas neste navegador até você publicar ou descartar."
+      "draftNoticeBody": "Alterações do editor de artigos ficam salvas neste navegador até você publicar ou descartar.",
+      "groupPeople": "Pessoas",
+      "groupSite": "Site",
+      "logout": "Sair"
     },
     "toastRegionLabel": "Notificações do painel",
     "toastCloseLabel": "Fechar notificação",
@@ -1659,7 +1689,8 @@
       "userRole": {
         "ADMIN": "Admin",
         "SUPPORT_EDITOR": "Apoio Editorial",
-        "STUDENT": "Aluno"
+        "STUDENT": "Aluno",
+        "EDITOR": "Editor"
       },
       "bookingStatus": {
         "CONFIRMED": "Confirmada",
@@ -1753,6 +1784,67 @@
     "scheduleValidation": {
       "rescheduleHours": "Informe um número entre 1 e 168.",
       "minLeadHours": "Informe um número entre 1 e 72."
+    },
+    "navPages": "Páginas",
+    "navTexts": "Textos e menus",
+    "navAppearance": "Aparência",
+    "navClients": "Clientes",
+    "navAdminUsers": "Usuários do admin",
+    "navReports": "Relatórios",
+    "navSubscriptions": "Assinaturas",
+    "contacts": {
+      "readBadge": "Lida",
+      "unreadBadge": "Não lida",
+      "markRead": "Marcar como lida",
+      "markUnread": "Marcar como não lida",
+      "markedRead": "Mensagem marcada como lida.",
+      "markedUnread": "Mensagem marcada como não lida."
+    },
+    "couponSingleUseLabel": "Uso único por pessoa",
+    "couponSingleUseHint": "Bloqueia um segundo resgate pelo mesmo usuário ou mesmo CPF.",
+    "couponSingleUseBadge": "Uso único por pessoa",
+    "team": {
+      "title": "Usuários do admin",
+      "subtitle": "Convide editores ou administradores e controle quem tem acesso ao Estúdio.",
+      "inviteCta": "Convidar usuário",
+      "inviteTitle": "Convidar usuário interno",
+      "inviteSubtitle": "A conta é criada sem senha; o usuário recebe um e-mail para defini-la (validade de 24h).",
+      "nameLabel": "Nome completo",
+      "emailLabel": "E-mail",
+      "roleLabel": "Papel",
+      "roleAdmin": "Administrador",
+      "roleEditor": "Editor",
+      "localeLabel": "Idioma preferido",
+      "inviteSubmit": "Enviar convite",
+      "inviteSuccess": "Convite criado — o usuário receberá um e-mail para definir a senha.",
+      "savedSuccess": "Usuário atualizado.",
+      "searchPlaceholder": "Buscar por nome ou e-mail",
+      "emptyTitle": "Nenhum usuário interno encontrado.",
+      "emptyDescription": "Convide um editor ou administrador para começar.",
+      "columns": {
+        "name": "Nome",
+        "email": "E-mail",
+        "role": "Papel",
+        "status": "Status",
+        "actions": "Ações"
+      },
+      "statusActive": "Ativo",
+      "statusDisabled": "Desativado",
+      "disableCta": "Desativar",
+      "enableCta": "Reativar",
+      "disablingSelfHint": "Você não pode desativar a própria conta.",
+      "confirmDisable": "Desativar o acesso deste usuário? As sessões ativas serão encerradas.",
+      "confirmDisableLabel": "Confirmar desativação",
+      "roleChangeLabel": "Alterar papel",
+      "errors": {
+        "emailTaken": "Já existe um usuário com este e-mail.",
+        "notFound": "Usuário não encontrado.",
+        "cannotDisableSelf": "Você não pode desativar a própria conta.",
+        "lastAdmin": "Não é possível remover o último administrador ativo.",
+        "inviteFailed": "Não foi possível criar o convite."
+      },
+      "localePt": "Português",
+      "localeIt": "Italiano"
     }
   },
   "assessmentRunner": {

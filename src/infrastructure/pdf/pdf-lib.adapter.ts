@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { formatCpf } from "@/domain/billing/cpf-cnpj";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { MAX_WATERMARK_PDF_BYTES } from "@/domain/lms/file-validation";
 import type { PdfProcessorPort } from "@/domain/ports/lms.ports";
@@ -74,6 +75,7 @@ export class PdfLibAdapter implements PdfProcessorPort {
   async generateCertificatePdf(input: {
     readonly verificationCode: string;
     readonly studentName: string;
+    readonly studentCpf?: string | null;
     readonly courseTitle: string;
     readonly workloadHours: number;
     readonly issuedAt: Date;
@@ -166,6 +168,16 @@ export class PdfLibAdapter implements PdfProcessorPort {
         32,
         rgb(0.11, 0.098, 0.09),
       );
+
+      if (input.studentCpf) {
+        drawCentered(
+          `CPF ${formatCpf(input.studentCpf)}`,
+          height - 280,
+          sansRegular,
+          12,
+          rgb(0.349, 0.318, 0.278),
+        );
+      }
 
       drawCentered(
         isIt

@@ -37,6 +37,7 @@ test.describe("Fluxos E2E de Identidade, Sessão HttpOnly, RBAC e LGPD (Fase 3)"
 
     // 2. Cria conta pelo formulário real (valida feedback integrado ao tentar enviar sem aceitar termos)
     await page.getByLabel("Nome completo").fill("Helena Machado");
+    await page.locator("#register-cpf").fill("529.982.247-25");
     await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
     await page.getByLabel("Criar senha").fill(password);
     await page.getByLabel("Data de nascimento").fill("1990-05-20");

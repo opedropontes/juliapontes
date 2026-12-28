@@ -31,6 +31,7 @@ test.describe("Área do Aluno (EAD), PDF com Marca d'Água, Quiz, Tarefa, XSS e 
     const uniqueEmail = `lms-e2e-${Date.now()}@juliapontes.test`;
     try {
       await page.getByLabel("Nome completo").fill("Clara Conti");
+      await page.locator("#register-cpf").fill("529.982.247-25");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
       await page.getByLabel("Criar senha").fill("EstudoItaliano2026!");
       await page.getByLabel("Data de nascimento").fill("1990-05-20");

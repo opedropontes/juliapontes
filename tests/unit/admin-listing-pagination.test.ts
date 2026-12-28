@@ -91,6 +91,8 @@ const contact: AdminContactMessageRecord = {
   locale: "pt",
   subject: "Dúvida antiga",
   message: "Mensagem enviada há muito tempo.",
+  readAt: null,
+  readByUserId: null,
   createdAt: "2020-03-01T10:00:00.000Z",
 };
 

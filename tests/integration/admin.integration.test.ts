@@ -202,6 +202,7 @@ describe.skipIf(!databaseUrl)(
         discountType: "PERCENTAGE",
         discountValue: 15,
         stackableWithCampaign: false,
+        singleUsePerPerson: false,
       });
       expect(couponRes.ok).toBe(true);
       if (couponRes.ok) createdCouponIds.push(couponRes.data.id);

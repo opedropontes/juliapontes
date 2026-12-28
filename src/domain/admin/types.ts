@@ -258,6 +258,7 @@ export interface AdminCouponRecord {
   readonly currentUses: number;
   readonly validUntil: string | null;
   readonly stackableWithCampaign: boolean;
+  readonly singleUsePerPerson: boolean;
   readonly isActive: boolean;
   readonly createdAt: string;
   readonly deletedAt?: string | null;
@@ -298,6 +299,8 @@ export interface AdminContactMessageRecord {
   readonly locale: SupportedLocale;
   readonly subject: string;
   readonly message: string;
+  readonly readAt: string | null;
+  readonly readByUserId: string | null;
   readonly createdAt: string;
 }
 
@@ -375,4 +378,20 @@ export interface MediaProviderKeyStatus {
   readonly configured: boolean;
   readonly source: "DATABASE" | "ENV" | "NONE";
   readonly keyHint: string | null;
+}
+
+/** Usuário interno do Estúdio (ADMIN ou EDITOR) — gestão de usuários do admin (item 5). */
+export interface AdminTeamMemberRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly role: "ADMIN" | "EDITOR";
+  readonly preferredLocale: SupportedLocale;
+  readonly disabledAt: string | null;
+  readonly emailVerifiedAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface AdminTeamQuery extends AdminPaginationQuery {
+  readonly search?: string;
 }

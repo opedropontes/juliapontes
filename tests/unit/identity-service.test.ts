@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { IdentityService } from "@/application/identity/identity.service";
 import type {
   AuditLogRecord,
+  AuthenticatedActor,
   OAuthAccountRecord,
   SessionRecord,
   TotpCredentialRecord,
@@ -66,6 +67,36 @@ class InMemoryIdentityRepo implements IdentityRepositoryPort {
   async updateUserPasswordHash(userId: string, passwordHash: string, updatedAt: Date) {
     const u = this.users.get(userId);
     if (u) this.users.set(userId, { ...u, passwordHash, updatedAt });
+  }
+  contactEmails = new Map<string, string | null>();
+  phones = new Map<string, string | null>();
+  cpfEncrypted = new Map<string, string | null>();
+  async getUserContactProfile(userId: string) {
+    const u = this.users.get(userId);
+    if (!u) return null;
+    return {
+      name: u.name,
+      email: u.email,
+      contactEmail: this.contactEmails.get(userId) ?? null,
+      phone: this.phones.get(userId) ?? null,
+      hasCpf: Boolean(this.cpfEncrypted.get(userId) ?? u.cpfCnpjEncrypted),
+    };
+  }
+  async updateUserContactProfile(
+    userId: string,
+    input: {
+      readonly name: string;
+      readonly contactEmail: string | null;
+      readonly phone: string | null;
+      readonly cpfCnpjEncrypted?: string | null;
+    },
+    updatedAt: Date,
+  ) {
+    const u = this.users.get(userId);
+    if (u) this.users.set(userId, { ...u, name: input.name, updatedAt });
+    this.contactEmails.set(userId, input.contactEmail);
+    this.phones.set(userId, input.phone);
+    if (input.cpfCnpjEncrypted !== undefined) this.cpfEncrypted.set(userId, input.cpfCnpjEncrypted);
   }
   async createSession(input: CreateSessionInput) {
     const record: SessionRecord = { ...input, revokedAt: null, createdAt: new Date() };
@@ -306,6 +337,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Bianca Rossi",
         email: "Bianca@Exemplo.com",
         password: "DanteAlighieri2026",
+        cpf: "52998224725",
         preferredLocale: "it",
         acceptedTerms: true,
         birthDate: "1990-05-10",
@@ -334,6 +366,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Lucas Silva",
         email: "lucas@exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "1990-05-10",
@@ -379,6 +412,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Júlia Pontes",
         email: "julia@exemplo.com",
         password: "MestradoUSP2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "1990-05-10",
@@ -460,6 +494,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Marco Conti",
         email: "marco@exemplo.it",
         password: "Letteratura2026!",
+        cpf: "52998224725",
         preferredLocale: "it",
         acceptedTerms: true,
         birthDate: "1995-08-20",
@@ -509,6 +544,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
           name: "Pietro Verdi",
           email: "pietro@exemplo.it",
           password: "DivinaCommedia2026!",
+          cpf: "52998224725",
           preferredLocale: "it",
           acceptedTerms: true,
           birthDate: "1990-05-10",
@@ -533,6 +569,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Ana Menor",
         email: "ana.menor@exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "2012-06-10", // 14 anos no relógio fixo de 26/12/2026
@@ -558,6 +595,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Ana Menor",
         email: "Ana.Menor@Exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "2012-06-10",
@@ -588,6 +626,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Criança Teste",
         email: "crianca@exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "2016-01-01", // 10 anos no relógio fixo
@@ -616,6 +655,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Bruno Adulto",
         email: "bruno.adulto@exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "1990-05-10",
@@ -647,6 +687,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
           name: "Pessoa Teste",
           email: "pessoa.teste@exemplo.com",
           password: "SenhaForte2026!",
+          cpf: "52998224725",
           preferredLocale: "pt",
           acceptedTerms: true,
           birthDate,
@@ -658,5 +699,96 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
       if (!res.ok) expect(res.error.messageKey).toBe("auth.errors.invalidBirthDate");
     }
     expect(repo.users.size).toBe(0);
+  });
+});
+
+
+describe("IdentityService — perfil de contato (item 7 do PO)", () => {
+  it("atualiza nome, e-mail de contato e telefone do próprio usuário e registra auditoria", async () => {
+    const { service, repo } = buildFixture();
+    const reg = await service.register(
+      {
+        name: "Clara Souza",
+        email: "clara@exemplo.com",
+        password: "SenhaForte2026!",
+        cpf: "52998224725",
+        preferredLocale: "pt",
+        acceptedTerms: true,
+        birthDate: "1990-05-10",
+        marketingOptIn: false,
+      },
+      CTX,
+    );
+    if (!reg.ok) throw new Error("registro falhou");
+    const user = repo.users.get(reg.data.user.id);
+    if (!user) throw new Error("usuário ausente no repositório em memória");
+    const actor: AuthenticatedActor = {
+      sessionId: "sessao-teste",
+      twoFactorEnabled: false,
+      twoFactorVerifiedAt: null,
+      user,
+    };
+
+    const res = await service.updateProfile(
+      actor,
+      { name: "Clara Souza Lima", contactEmail: "contato@clara.com", phone: "+55 11 99999-0000" },
+      CTX,
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.name).toBe("Clara Souza Lima");
+    expect(res.data.contactEmail).toBe("contato@clara.com");
+    expect(res.data.phone).toBe("+55 11 99999-0000");
+    expect(repo.audits.some((a) => a.action === "PROFILE_UPDATED")).toBe(true);
+
+    const cleared = await service.updateProfile(
+      actor,
+      { name: "Clara Souza Lima", contactEmail: null, phone: "" },
+      CTX,
+    );
+    expect(cleared.ok).toBe(true);
+    if (cleared.ok) {
+      expect(cleared.data.contactEmail).toBeNull();
+      expect(cleared.data.phone).toBeNull();
+    }
+  });
+
+  it("nega atualização para ator ausente (401)", async () => {
+    const { service } = buildFixture();
+    const res = await service.updateProfile(null, { name: "Sem Sessão" }, CTX);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error.code).toBe("UNAUTHORIZED");
+  });
+});
+
+describe("IdentityService — usuário desativado pelo admin (item 5 do PO)", () => {
+  it("não loga e não resolve a sessão quando disabledAt está preenchido", async () => {
+    const { service, repo } = buildFixture();
+    const reg = await service.register(
+      {
+        name: "Aluno Bloqueado",
+        email: "bloqueio@exemplo.com",
+        password: "SenhaForte2026!",
+        cpf: "52998224725",
+        preferredLocale: "pt",
+        acceptedTerms: true,
+        birthDate: "1990-05-10",
+        marketingOptIn: false,
+      },
+      CTX,
+    );
+    if (!reg.ok) throw new Error("registro falhou");
+    const user = repo.users.get(reg.data.user.id);
+    if (!user) throw new Error("usuário ausente no repositório em memória");
+    repo.users.set(user.id, { ...user, disabledAt: new Date() });
+
+    const login = await service.loginWithPassword(
+      { email: "bloqueio@exemplo.com", password: "SenhaForte2026!" },
+      CTX,
+    );
+    expect(login.ok).toBe(false);
+    if (!login.ok) expect(login.error.code).toBe("UNAUTHORIZED");
+
+    expect(await service.resolveSession(reg.data.rawSessionToken)).toBeNull();
   });
 });

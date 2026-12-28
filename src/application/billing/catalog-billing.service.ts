@@ -254,6 +254,7 @@ export class CatalogBillingService {
       installments: pricing.installments,
       idempotencyKey: input.idempotencyKey,
       cpfCnpjEncrypted: this.deps.cipher.encrypt(cleanCpfCnpj),
+      cpfHash: this.deps.cipher.sha256Hex(cleanCpfCnpj),
       phone: cleanPhone,
       now,
     });

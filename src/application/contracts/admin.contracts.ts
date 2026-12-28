@@ -319,6 +319,13 @@ export const moderateCommentContractSchema = z
   })
   .strict();
 
+/** Marca ou desmarca uma mensagem de contato como lida (Fila de Atenção só conta não lidas). */
+export const markContactMessageReadContractSchema = z
+  .object({
+    read: z.boolean(),
+  })
+  .strict();
+
 export const createCouponContractSchema = z
   .object({
     code: z
@@ -333,6 +340,7 @@ export const createCouponContractSchema = z
     maxUses: z.coerce.number().int().min(1).max(100_000).optional().nullable(),
     validUntil: z.string().datetime().optional().nullable(),
     stackableWithCampaign: z.boolean().default(false),
+    singleUsePerPerson: z.boolean().default(false),
   })
   .strict()
   .refine((data) => (data.discountType === "PERCENTAGE" ? data.discountValue <= 100 : true), {
@@ -480,3 +488,26 @@ export type ModerateCommentInput = z.infer<typeof moderateCommentContractSchema>
 export type CreateCouponInput = z.infer<typeof createCouponContractSchema>;
 export type ManualEnrollmentInput = z.infer<typeof manualEnrollmentContractSchema>;
 export type UpdateSiteSettingsInput = z.infer<typeof updateSiteSettingsContractSchema>;
+
+/** Contrato Schema-First de convite de usuário interno do Estúdio (`POST /api/admin/admin-users`). */
+export const createAdminUserContractSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    email: z.string().trim().email().max(180),
+    role: z.enum(["ADMIN", "EDITOR"]),
+    locale: z.enum(["pt", "it"]).default("pt"),
+  })
+  .strict();
+
+export type CreateAdminUserDto = z.infer<typeof createAdminUserContractSchema>;
+
+/** Contrato de atualização de usuário interno (`PATCH /api/admin/admin-users/:userId`). */
+export const updateAdminUserContractSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    role: z.enum(["ADMIN", "EDITOR"]).optional(),
+    disabled: z.boolean().optional(),
+  })
+  .strict();
+
+export type UpdateAdminUserDto = z.infer<typeof updateAdminUserContractSchema>;

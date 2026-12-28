@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { selectTranslationWithFallback } from "@/domain/content/locale-fallback";
 import { maskCpf } from "@/domain/billing/cpf-cnpj";
 import type { SupportedLocale } from "@/domain/identity/types";
@@ -24,6 +24,7 @@ import type {
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { generateUuidV7 } from "@/domain/shared/uuid";
 import { getDb } from "@/infrastructure/db/client";
+import { listLessonIdsByModule } from "@/infrastructure/lms/lesson-links";
 import {
   assignments,
   assignmentSubmissions,
@@ -37,6 +38,7 @@ import {
   lessonProgress,
   lessons,
   lessonTranslations,
+  moduleItems,
   modules,
   products,
   productTranslations,
@@ -74,16 +76,20 @@ export class PgLmsRepository implements LmsRepositoryPort {
 
   async hasActiveProductEntitlement(
     userId: string,
-    productId: string,
+    productIdOrIds: string | readonly string[],
     now: Date,
   ): Promise<boolean> {
+    const productIds =
+      typeof productIdOrIds === "string" ? [productIdOrIds] : [...productIdOrIds];
+    if (productIds.length === 0) return false;
+
     const rows = await this.db()
       .select({ id: entitlements.id })
       .from(entitlements)
       .where(
         and(
           eq(entitlements.userId, userId),
-          eq(entitlements.productId, productId),
+          inArray(entitlements.productId, productIds),
           eq(entitlements.status, "ACTIVE"),
           or(isNull(entitlements.expiresAt), gt(entitlements.expiresAt, now)),
         ),
@@ -169,16 +175,15 @@ export class PgLmsRepository implements LmsRepositoryPort {
     ]);
 
     const moduleIds = modRows.map((m) => m.id);
+    const lessonIdsByModule = await listLessonIdsByModule(this.db(), moduleIds);
+    const allLessonIds = [...new Set([...lessonIdsByModule.values()].flat())];
     const lessonRows =
-      moduleIds.length > 0
-        ? await this.db()
-            .select()
-            .from(lessons)
-            .where(inArray(lessons.moduleId, moduleIds))
-            .orderBy(asc(lessons.position))
+      allLessonIds.length > 0
+        ? await this.db().select().from(lessons).where(inArray(lessons.id, allLessonIds))
         : [];
+    const lessonById = new Map(lessonRows.map((l) => [l.id, l]));
 
-    const lessonIds = lessonRows.map((l) => l.id);
+    const lessonIds = allLessonIds;
     const progressRows =
       lessonIds.length > 0
         ? await this.db()
@@ -210,17 +215,19 @@ export class PgLmsRepository implements LmsRepositoryPort {
       modulesByCourse.set(m.courseId, list);
     }
 
-    const lessonsByModule = new Map<string, (typeof lessonRows)[number][]>();
-    for (const l of lessonRows) {
-      const list = lessonsByModule.get(l.moduleId) ?? [];
-      list.push(l);
-      lessonsByModule.set(l.moduleId, list);
-    }
-
     const enrolledCourses: EnrolledCourseCardView[] = courseRows.map(({ course, product }) => {
       const selected = selectTranslationWithFallback(trByProd.get(product.id) ?? [], locale);
       const courseModules = modulesByCourse.get(course.id) ?? [];
-      const orderedLessons = courseModules.flatMap((m) => lessonsByModule.get(m.id) ?? []);
+      const seenLessonIds = new Set<string>();
+      const orderedLessons: (typeof lessonRows)[number][] = [];
+      for (const m of courseModules) {
+        for (const lessonId of lessonIdsByModule.get(m.id) ?? []) {
+          if (seenLessonIds.has(lessonId)) continue;
+          seenLessonIds.add(lessonId);
+          const lesson = lessonById.get(lessonId);
+          if (lesson) orderedLessons.push(lesson);
+        }
+      }
       const totalLessons = orderedLessons.length;
       const completedLessons = orderedLessons.filter((l) => completedSet.has(l.id)).length;
       const progressPct =
@@ -302,16 +309,15 @@ export class PgLmsRepository implements LmsRepositoryPort {
 
     const selectedCourseTr = selectTranslationWithFallback(prodTranslations, input.locale);
     const moduleIds = modRows.map((m) => m.id);
+    const lessonIdsByModule = await listLessonIdsByModule(this.db(), moduleIds);
+    const allLessonIds = [...new Set([...lessonIdsByModule.values()].flat())];
     const lessonRows =
-      moduleIds.length > 0
-        ? await this.db()
-            .select()
-            .from(lessons)
-            .where(inArray(lessons.moduleId, moduleIds))
-            .orderBy(asc(lessons.position))
+      allLessonIds.length > 0
+        ? await this.db().select().from(lessons).where(inArray(lessons.id, allLessonIds))
         : [];
+    const lessonById = new Map(lessonRows.map((l) => [l.id, l]));
 
-    const lessonIds = lessonRows.map((l) => l.id);
+    const lessonIds = allLessonIds;
     const [allLessonTrs, progressRows] =
       lessonIds.length > 0
         ? await Promise.all([
@@ -341,21 +347,30 @@ export class PgLmsRepository implements LmsRepositoryPort {
       trByLesson.set(tr.lessonId, list);
     }
 
-    const lessonsByModule = new Map<string, (typeof lessonRows)[number][]>();
-    for (const l of lessonRows) {
-      const list = lessonsByModule.get(l.moduleId) ?? [];
-      list.push(l);
-      lessonsByModule.set(l.moduleId, list);
+    type CourseLessonEntry = {
+      readonly lesson: (typeof lessonRows)[number];
+      readonly moduleId: string;
+      readonly position: number;
+    };
+    const lessonsByModule = new Map<string, CourseLessonEntry[]>();
+    for (const m of modRows) {
+      const entries: CourseLessonEntry[] = [];
+      for (const lessonId of lessonIdsByModule.get(m.id) ?? []) {
+        const lesson = lessonById.get(lessonId);
+        if (!lesson) continue;
+        entries.push({ lesson, moduleId: m.id, position: entries.length + 1 });
+      }
+      lessonsByModule.set(m.id, entries);
     }
 
     const mappedModules: ModuleView[] = modRows.map((m) => {
-      const mLessons = (lessonsByModule.get(m.id) ?? []).map((l) => {
+      const mLessons = (lessonsByModule.get(m.id) ?? []).map(({ lesson: l, moduleId, position }) => {
         const selected = selectTranslationWithFallback(trByLesson.get(l.id) ?? [], input.locale);
         return Object.freeze({
           id: l.id,
-          moduleId: l.moduleId,
-          position: l.position,
-          title: selected?.translation.title ?? `Aula ${l.position}`,
+          moduleId,
+          position,
+          title: selected?.translation.title ?? `Aula ${position}`,
           durationSeconds: l.durationSeconds,
           isFreePreview: l.isFreePreview,
           completed: completedSet.has(l.id),
@@ -370,18 +385,28 @@ export class PgLmsRepository implements LmsRepositoryPort {
       });
     });
 
-    const orderedLessonRows = modRows.flatMap((m) => lessonsByModule.get(m.id) ?? []);
-    const totalLessons = orderedLessonRows.length;
-    const completedLessons = orderedLessonRows.filter((l) => completedSet.has(l.id)).length;
+    // Progresso do curso: cada aula conta uma única vez, mesmo vinculada a mais de um módulo.
+    const seenLessonIds = new Set<string>();
+    const orderedEntries: CourseLessonEntry[] = [];
+    for (const m of modRows) {
+      for (const entry of lessonsByModule.get(m.id) ?? []) {
+        if (seenLessonIds.has(entry.lesson.id)) continue;
+        seenLessonIds.add(entry.lesson.id);
+        orderedEntries.push(entry);
+      }
+    }
+    const totalLessons = orderedEntries.length;
+    const completedLessons = orderedEntries.filter((e) => completedSet.has(e.lesson.id)).length;
     const progressPct = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
 
-    const activeRow =
+    const activeEntry =
       (input.requestedLessonId
-        ? orderedLessonRows.find((l) => l.id === input.requestedLessonId)
+        ? orderedEntries.find((e) => e.lesson.id === input.requestedLessonId)
         : undefined) ??
-      orderedLessonRows.find((l) => !completedSet.has(l.id)) ??
-      orderedLessonRows[0] ??
+      orderedEntries.find((e) => !completedSet.has(e.lesson.id)) ??
+      orderedEntries[0] ??
       null;
+    const activeRow = activeEntry ? activeEntry.lesson : null;
 
     let activeLesson: LessonDetailView | null = null;
     if (activeRow) {
@@ -509,9 +534,9 @@ export class PgLmsRepository implements LmsRepositoryPort {
 
       activeLesson = Object.freeze({
         id: activeRow.id,
-        moduleId: activeRow.moduleId,
-        position: activeRow.position,
-        title: selectedLessonTr?.translation.title ?? `Aula ${activeRow.position}`,
+        moduleId: activeEntry?.moduleId ?? "",
+        position: activeEntry?.position ?? 1,
+        title: selectedLessonTr?.translation.title ?? `Aula ${activeEntry?.position ?? 1}`,
         summary: selectedLessonTr?.translation.summary ?? "",
         contentNotes: selectedLessonTr?.translation.contentNotes ?? "",
         durationSeconds: activeRow.durationSeconds,
@@ -567,27 +592,64 @@ export class PgLmsRepository implements LmsRepositoryPort {
     });
   }
 
-  async findLessonOwnership(lessonId: string): Promise<LessonOwnershipRecord | null> {
-    const rows = await this.db()
-      .select({
-        lessonId: lessons.id,
-        isFreePreview: lessons.isFreePreview,
-        courseId: courses.id,
-        productId: courses.productId,
-      })
-      .from(lessons)
-      .innerJoin(modules, eq(lessons.moduleId, modules.id))
-      .innerJoin(courses, eq(modules.courseId, courses.id))
-      .where(eq(lessons.id, lessonId))
-      .limit(1);
+  /**
+   * Vínculos da aula com cursos/produtos via `module_items` (`item_type = 'LESSON'`).
+   * Ordem: (com `access`) curso em que o usuário tem entitlement ativo primeiro; depois
+   * `courses.created_at`, `courses.id` e `module_items.position` (determinístico).
+   */
+  private async lessonCourseLinks(
+    lessonId: string,
+    access?: { readonly userId: string; readonly now: Date },
+  ): Promise<readonly { readonly courseId: string; readonly productId: string }[]> {
+    const orderBy: SQL[] = access
+      ? [
+          sql`(EXISTS (SELECT 1 FROM ${entitlements} e WHERE e.user_id = ${access.userId} AND e.product_id = ${courses.productId} AND e.status = 'ACTIVE' AND (e.expires_at IS NULL OR e.expires_at > ${access.now}))) DESC`,
+          asc(courses.createdAt),
+          asc(courses.id),
+          asc(moduleItems.position),
+        ]
+      : [asc(courses.createdAt), asc(courses.id), asc(moduleItems.position)];
 
-    return rows[0] ? Object.freeze(rows[0]) : null;
+    return this.db()
+      .select({ courseId: courses.id, productId: courses.productId })
+      .from(moduleItems)
+      .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
+      .innerJoin(courses, eq(modules.courseId, courses.id))
+      .where(and(eq(moduleItems.lessonId, lessonId), eq(moduleItems.itemType, "LESSON")))
+      .orderBy(...orderBy);
+  }
+
+  async findLessonOwnership(
+    lessonId: string,
+    access?: { readonly userId: string; readonly now: Date },
+  ): Promise<LessonOwnershipRecord | null> {
+    const [lessonRows, links] = await Promise.all([
+      this.db()
+        .select({ lessonId: lessons.id, isFreePreview: lessons.isFreePreview })
+        .from(lessons)
+        .where(eq(lessons.id, lessonId))
+        .limit(1),
+      this.lessonCourseLinks(lessonId, access),
+    ]);
+
+    const lesson = lessonRows[0];
+    const head = links[0];
+    if (!lesson || !head) return null;
+
+    return Object.freeze({
+      lessonId: lesson.lessonId,
+      isFreePreview: lesson.isFreePreview,
+      courseId: head.courseId,
+      productId: head.productId,
+      productIds: [...new Set(links.map((link) => link.productId))],
+    });
   }
 
   async upsertLessonProgress(input: {
     readonly id: string;
     readonly userId: string;
     readonly lessonId: string;
+    readonly courseId: string;
     readonly completed: boolean;
     readonly lastPositionSeconds: number;
     readonly now: Date;
@@ -611,18 +673,17 @@ export class PgLmsRepository implements LmsRepositoryPort {
         },
       });
 
-    const ownership = await this.findLessonOwnership(input.lessonId);
-    if (!ownership) {
-      return { completedLessons: 0, totalLessons: 0 };
-    }
-
     const allCourseLessons = await this.db()
-      .select({ id: lessons.id })
-      .from(lessons)
-      .innerJoin(modules, eq(lessons.moduleId, modules.id))
-      .where(eq(modules.courseId, ownership.courseId));
+      .selectDistinct({ id: moduleItems.lessonId })
+      .from(moduleItems)
+      .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
+      .where(
+        and(eq(modules.courseId, input.courseId), eq(moduleItems.itemType, "LESSON")),
+      );
 
-    const ids = allCourseLessons.map((l) => l.id);
+    const ids = allCourseLessons
+      .map((l) => l.id)
+      .filter((id): id is string => Boolean(id));
     if (ids.length === 0) {
       return { completedLessons: 0, totalLessons: 0 };
     }
@@ -655,11 +716,17 @@ export class PgLmsRepository implements LmsRepositoryPort {
         productId: courses.productId,
       })
       .from(lessonAttachments)
-      .innerJoin(lessons, eq(lessonAttachments.lessonId, lessons.id))
-      .innerJoin(modules, eq(lessons.moduleId, modules.id))
+      .innerJoin(
+        moduleItems,
+        and(
+          eq(moduleItems.lessonId, lessonAttachments.lessonId),
+          eq(moduleItems.itemType, "LESSON"),
+        ),
+      )
+      .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
       .innerJoin(courses, eq(modules.courseId, courses.id))
       .where(eq(lessonAttachments.id, attachmentId))
-      .limit(1);
+      .orderBy(asc(courses.createdAt), asc(courses.id), asc(moduleItems.position));
 
     const row = rows[0];
     if (!row) return null;
@@ -669,6 +736,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
       lessonId: row.att.lessonId,
       courseId: row.courseId,
       productId: row.productId,
+      productIds: [...new Set(rows.map((r) => r.productId))],
       title: locale === "it" ? row.att.titleIt : row.att.titlePt,
       r2ObjectKey: row.att.r2ObjectKey,
       fileName: row.att.fileName,
@@ -689,11 +757,14 @@ export class PgLmsRepository implements LmsRepositoryPort {
         productId: courses.productId,
       })
       .from(quizzes)
-      .innerJoin(lessons, eq(quizzes.lessonId, lessons.id))
-      .innerJoin(modules, eq(lessons.moduleId, modules.id))
+      .innerJoin(
+        moduleItems,
+        and(eq(moduleItems.lessonId, quizzes.lessonId), eq(moduleItems.itemType, "LESSON")),
+      )
+      .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
       .innerJoin(courses, eq(modules.courseId, courses.id))
       .where(eq(quizzes.id, quizId))
-      .limit(1);
+      .orderBy(asc(courses.createdAt), asc(courses.id), asc(moduleItems.position));
 
     const row = rows[0];
     if (!row) return null;
@@ -709,6 +780,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
       lessonId: row.quiz.lessonId,
       courseId: row.courseId,
       productId: row.productId,
+      productIds: [...new Set(rows.map((r) => r.productId))],
       passingScorePct: row.quiz.passingScorePct,
       questions: Object.freeze(
         qRows.map((q) =>
@@ -834,13 +906,22 @@ export class PgLmsRepository implements LmsRepositoryPort {
         productId: courses.productId,
       })
       .from(assignments)
-      .innerJoin(lessons, eq(assignments.lessonId, lessons.id))
-      .innerJoin(modules, eq(lessons.moduleId, modules.id))
+      .innerJoin(
+        moduleItems,
+        and(eq(moduleItems.lessonId, assignments.lessonId), eq(moduleItems.itemType, "LESSON")),
+      )
+      .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
       .innerJoin(courses, eq(modules.courseId, courses.id))
       .where(eq(assignments.id, assignmentId))
-      .limit(1);
+      .orderBy(asc(courses.createdAt), asc(courses.id), asc(moduleItems.position));
 
-    return rows[0] ? Object.freeze(rows[0]) : null;
+    const head = rows[0];
+    if (!head) return null;
+
+    return Object.freeze({
+      ...head,
+      productIds: [...new Set(rows.map((r) => r.productId))],
+    });
   }
 
   async createAssignmentSubmission(input: {
@@ -961,13 +1042,17 @@ export class PgLmsRepository implements LmsRepositoryPort {
         .from(productTranslations)
         .where(eq(productTranslations.productId, head.product.id)),
       this.db()
-        .select({ id: lessons.id })
-        .from(lessons)
-        .innerJoin(modules, eq(lessons.moduleId, modules.id))
-        .where(eq(modules.courseId, head.course.id)),
+        .selectDistinct({ id: moduleItems.lessonId })
+        .from(moduleItems)
+        .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
+        .where(
+          and(eq(modules.courseId, head.course.id), eq(moduleItems.itemType, "LESSON")),
+        ),
     ]);
 
-    const lessonIds = allCourseLessons.map((l) => l.id);
+    const lessonIds = allCourseLessons
+      .map((l) => l.id)
+      .filter((id): id is string => Boolean(id));
     const doneRows =
       lessonIds.length > 0
         ? await this.db()

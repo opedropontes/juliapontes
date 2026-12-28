@@ -6,6 +6,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { routing } from "@/i18n/routing";
+import { pickMessages, PUBLIC_CLIENT_NAMESPACES } from "@/i18n/client-messages";
 import { CookieConsentProvider } from "@/components/privacy/CookieConsentProvider";
 import { ThemeInitScript } from "@/components/ui/ThemeInitScript";
 import "../globals.css";
@@ -64,7 +65,10 @@ export default async function LocaleLayout({
   }
 
   setRequestLocale(locale);
-  const messages = await getMessages();
+  // O dicionário completo fica no servidor (getTranslations); o cliente recebe só os
+  // namespaces lidos por componentes "use client" (allowlist em src/i18n/client-messages.ts).
+  // Rotas admin recebem adminStudio/integrations pelo layout de src/app/[locale]/admin.
+  const messages = pickMessages(await getMessages(), PUBLIC_CLIENT_NAMESPACES);
   // Ler headers() torna o layout dinâmico por requisição e entrega o nonce da CSP
   // gerada no proxy (`src/proxy.ts`) ao único script inline do layout.
   const nonce = (await headers()).get("x-nonce") ?? undefined;

@@ -11,6 +11,8 @@ import type {
   AdminCouponRecord,
   AdminDashboardSnapshot,
   AdminFreeResourceRecord,
+  AdminInstitutionalPageRecord,
+  AdminInstitutionalPagesQuery,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
   AdminOrdersQuery,
@@ -41,6 +43,7 @@ import type {
   UpsertBlogPostRepoInput,
   UpsertCommercialRuleRepoInput,
   UpsertFreeResourceRepoInput,
+  UpsertInstitutionalPageRepoInput,
   UpsertOfferCampaignRepoInput,
   UpsertProductRepoInput,
 } from "@/domain/ports/admin.ports";
@@ -70,6 +73,8 @@ import {
   entityTags,
   freeResources,
   freeResourceTranslations,
+  institutionalPages,
+  institutionalPageTranslations,
   integrationSecrets,
   lessonComments,
   lessonCreditLedger,
@@ -680,6 +685,282 @@ export class PgAdminRepository implements AdminRepositoryPort {
         .update(blogPosts)
         .set({ deletedAt: null, updatedAt: now })
         .where(eq(blogPosts.id, postId));
+      return true;
+    });
+  }
+
+  // ==========================================================================
+  // Páginas institucionais (ADR-0011 — item 2 do PO)
+  // ==========================================================================
+
+  private toInstitutionalPageRecord(
+    row: typeof institutionalPages.$inferSelect,
+    translations: readonly (typeof institutionalPageTranslations.$inferSelect)[],
+  ): AdminInstitutionalPageRecord {
+    const mapTranslation = (tr: typeof institutionalPageTranslations.$inferSelect) =>
+      Object.freeze({
+        title: tr.title,
+        summary: tr.summary,
+        richContent: tr.richContentJson ?? null,
+        seoTitle: tr.seoTitle,
+        seoDescription: tr.seoDescription,
+      });
+    const pt = translations.find((tr) => tr.locale === "pt");
+    const it = translations.find((tr) => tr.locale === "it");
+
+    return Object.freeze({
+      id: row.id,
+      slug: row.slug,
+      status: row.status,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
+      translations: Object.freeze({
+        ...(pt ? { pt: mapTranslation(pt) } : {}),
+        ...(it ? { it: mapTranslation(it) } : {}),
+      }),
+    });
+  }
+
+  private async findInstitutionalPageById(
+    pageId: string,
+  ): Promise<AdminInstitutionalPageRecord | null> {
+    const rows = await this.db()
+      .select()
+      .from(institutionalPages)
+      .where(eq(institutionalPages.id, pageId))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return null;
+    const translations = await this.db()
+      .select()
+      .from(institutionalPageTranslations)
+      .where(eq(institutionalPageTranslations.pageId, pageId));
+    return this.toInstitutionalPageRecord(row, translations);
+  }
+
+  /**
+   * Lista páginas institucionais paginadas, com busca por slug/título/resumo das traduções
+   * e filtro de Lixeira (`includeDeleted`).
+   *
+   * @param query Busca (`search`), paginação (`page`/`pageSize`) e `includeDeleted`.
+   * @returns Página de registros com as traduções PT/IT carregadas (2 queries, sem N+1).
+   * @throws Propaga erro de banco.
+   * @example
+   * const page = await repo.listInstitutionalPages({ search: "imprensa", page: 1, pageSize: 10 });
+   */
+  async listInstitutionalPages(
+    query: AdminInstitutionalPagesQuery = {},
+  ): Promise<AdminPagedResult<AdminInstitutionalPageRecord>> {
+    const pagination = normalizeAdminPagination(query);
+    const search = normalizeSearchTerm(query.search);
+    const pattern = search ? buildContainsPattern(search) : null;
+
+    const conditions: SQL[] = [];
+    if (!query.includeDeleted) {
+      conditions.push(isNull(institutionalPages.deletedAt));
+    }
+    if (pattern) {
+      const searchClause = or(
+        ilike(institutionalPages.slug, pattern),
+        exists(
+          this.db()
+            .select({ id: institutionalPageTranslations.id })
+            .from(institutionalPageTranslations)
+            .where(
+              and(
+                eq(institutionalPageTranslations.pageId, institutionalPages.id),
+                or(
+                  ilike(institutionalPageTranslations.title, pattern),
+                  ilike(institutionalPageTranslations.summary, pattern),
+                ),
+              ),
+            ),
+        ),
+      );
+      if (searchClause) conditions.push(searchClause);
+    }
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countRows, rows] = await Promise.all([
+      this.db()
+        .select({ count: sql<number>`COUNT(*)::int` })
+        .from(institutionalPages)
+        .where(where),
+      this.db()
+        .select()
+        .from(institutionalPages)
+        .where(where)
+        .orderBy(desc(institutionalPages.updatedAt), desc(institutionalPages.id))
+        .limit(pagination.pageSize)
+        .offset(pagination.offset),
+    ]);
+
+    const pageIds = rows.map((row) => row.id);
+    const translations =
+      pageIds.length > 0
+        ? await this.db()
+            .select()
+            .from(institutionalPageTranslations)
+            .where(inArray(institutionalPageTranslations.pageId, pageIds))
+        : [];
+
+    const byPageId = new Map<string, (typeof translations)[number][]>();
+    for (const tr of translations) {
+      const list = byPageId.get(tr.pageId) ?? [];
+      list.push(tr);
+      byPageId.set(tr.pageId, list);
+    }
+
+    return Object.freeze({
+      items: rows.map((row) => this.toInstitutionalPageRecord(row, byPageId.get(row.id) ?? [])),
+      total: Number(countRows[0]?.count ?? 0),
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+    });
+  }
+
+  /**
+   * Cria ou atualiza uma página institucional e suas traduções numa única transação
+   * (`onConflictDoUpdate` em `(page_id, locale)`); slug duplicado → `err` 409.
+   *
+   * @param input Id, slug, status, traduções PT/IT opcionais e instante da operação.
+   * @returns Registro persistido com as traduções.
+   * @throws Propaga erro de banco que não seja violação de unicidade (23505).
+   * @example
+   * const res = await repo.upsertInstitutionalPage({ id, slug: "imprensa", status: "PUBLISHED", pt, now });
+   */
+  async upsertInstitutionalPage(
+    input: UpsertInstitutionalPageRepoInput,
+  ): Promise<Result<AdminInstitutionalPageRecord, AppError>> {
+    try {
+      await this.db().transaction(async (tx) => {
+        const existing = await tx
+          .select({ id: institutionalPages.id })
+          .from(institutionalPages)
+          .where(eq(institutionalPages.id, input.id))
+          .limit(1);
+
+        if (existing.length === 0) {
+          await tx.insert(institutionalPages).values({
+            id: input.id,
+            slug: input.slug,
+            status: input.status,
+            createdAt: input.now,
+            updatedAt: input.now,
+          });
+        } else {
+          await tx
+            .update(institutionalPages)
+            .set({ slug: input.slug, status: input.status, updatedAt: input.now })
+            .where(eq(institutionalPages.id, input.id));
+        }
+
+        for (const [locale, tr] of [
+          ["pt", input.pt],
+          ["it", input.it],
+        ] as const) {
+          if (!tr) continue;
+          await tx
+            .insert(institutionalPageTranslations)
+            .values({
+              id: generateUuidV7(input.now.getTime()),
+              pageId: input.id,
+              locale,
+              title: tr.title,
+              summary: tr.summary,
+              richContentJson: tr.richContent ?? null,
+              seoTitle: tr.seoTitle,
+              seoDescription: tr.seoDescription,
+            })
+            .onConflictDoUpdate({
+              target: [institutionalPageTranslations.pageId, institutionalPageTranslations.locale],
+              set: {
+                title: tr.title,
+                summary: tr.summary,
+                richContentJson: tr.richContent ?? null,
+                seoTitle: tr.seoTitle,
+                seoDescription: tr.seoDescription,
+              },
+            });
+        }
+      });
+
+      const saved = await this.findInstitutionalPageById(input.id);
+      if (!saved) {
+        return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
+      }
+      return ok(saved);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.slugAlreadyExists"));
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Exclui logicamente uma página institucional: aplica sufixo `--del-<id>` ao slug (libera
+   * o endereço original para reuso) e grava `deleted_at`.
+   *
+   * @param pageId Id da página.
+   * @param now Instante do soft delete.
+   * @returns `true` quando a página existia e não estava excluída.
+   * @throws Propaga erro de banco.
+   * @example
+   * const ok = await repo.deleteInstitutionalPage(pageId, new Date());
+   */
+  async deleteInstitutionalPage(pageId: string, now = new Date()): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: institutionalPages.id, slug: institutionalPages.slug })
+        .from(institutionalPages)
+        .where(and(eq(institutionalPages.id, pageId), isNull(institutionalPages.deletedAt)))
+        .limit(1);
+      const row = existing[0];
+      if (!row) return false;
+
+      await tx
+        .update(institutionalPages)
+        .set({ slug: tombstoneSlug(row.slug, pageId), deletedAt: now, updatedAt: now })
+        .where(eq(institutionalPages.id, pageId));
+      return true;
+    });
+  }
+
+  /**
+   * Restaura uma página institucional da Lixeira: remove `deleted_at` e devolve o slug
+   * original (ou variante `-restaurado-<id>` quando o endereço já foi reutilizado).
+   *
+   * @param pageId Id da página.
+   * @param now Instante da restauração.
+   * @returns `true` quando a página existia.
+   * @throws Propaga erro de banco.
+   * @example
+   * const ok = await repo.restoreInstitutionalPage(pageId, new Date());
+   */
+  async restoreInstitutionalPage(pageId: string, now: Date): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: institutionalPages.id, slug: institutionalPages.slug })
+        .from(institutionalPages)
+        .where(eq(institutionalPages.id, pageId))
+        .limit(1);
+      const row = existing[0];
+      if (!row) return false;
+
+      const baseSlug = restoreSlugCandidate(row.slug, pageId, false);
+      const conflict = await tx
+        .select({ id: institutionalPages.id })
+        .from(institutionalPages)
+        .where(and(eq(institutionalPages.slug, baseSlug), ne(institutionalPages.id, pageId)))
+        .limit(1);
+      const finalSlug = restoreSlugCandidate(row.slug, pageId, conflict.length > 0);
+
+      await tx
+        .update(institutionalPages)
+        .set({ slug: finalSlug, deletedAt: null, updatedAt: now })
+        .where(eq(institutionalPages.id, pageId));
       return true;
     });
   }

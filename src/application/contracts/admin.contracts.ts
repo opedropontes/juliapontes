@@ -135,8 +135,8 @@ const institutionalPageTranslationInputSchema = z
   .strict();
 
 /**
- * Contrato Schema-First de criação/edição de página institucional (`POST /api/admin/pages`
- * e `PUT /api/admin/pages/:pageId`): slug único compartilhado entre PT e IT, status editorial
+ * Contrato Schema-First de criação/edição de página institucional (`POST /api/admin/pages` —
+ * com `id` atualiza, sem `id` cria): slug único compartilhado entre PT e IT, status editorial
  * e ao menos uma tradução completa (título, resumo e conteúdo rico opcional validado pela AST).
  *
  * @example

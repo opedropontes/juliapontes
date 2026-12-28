@@ -13,6 +13,7 @@ import type {
   UpsertFreeResourceInput,
   UpsertLessonInput,
   UpdateAdminUserDto,
+  UpsertInstitutionalPageInput,
   UpsertOfferCampaignInput,
   UpsertProductInput,
 } from "@/application/contracts/admin.contracts";
@@ -30,6 +31,8 @@ import type {
   AdminCouponRecord,
   AdminDashboardSnapshot,
   AdminFreeResourceRecord,
+  AdminInstitutionalPageRecord,
+  AdminInstitutionalPagesQuery,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
   AdminOrdersQuery,
@@ -328,6 +331,164 @@ export class AdminService {
       return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
     }
     await this.logAudit(auth.data, "BLOG_POST_RESTORED", "blog_post", postId, {}, reqCtx);
+    return ok(undefined);
+  }
+
+  // ==========================================================================
+  // Páginas institucionais (ADR-0011 — item 2 do PO)
+  // ==========================================================================
+
+  /**
+   * Lista páginas institucionais paginadas no servidor (busca por slug/título/resumo).
+   *
+   * @param actor Ator autenticado; exige `content:manage_pages` (ADMIN com 2FA ou EDITOR).
+   * @param query Busca textual (`search`), paginação (`page`/`pageSize`) e `includeDeleted` (Lixeira).
+   * @returns Página de registros com `total` para a paginação da API.
+   * @throws Nunca lança — erros de RBAC/2FA retornam `err` (`FORBIDDEN`/`TWO_FACTOR_REQUIRED`).
+   * @example
+   * const res = await adminService.listInstitutionalPages(editor, { search: "imprensa", page: 1, pageSize: 10 });
+   * if (res.ok) logger.info("pages.list", { total: res.data.total });
+   */
+  async listInstitutionalPages(
+    actor: AuthenticatedActor | null,
+    query: AdminInstitutionalPagesQuery = {},
+  ): Promise<Result<AdminPagedResult<AdminInstitutionalPageRecord>, AppError>> {
+    const auth = assertPermission(actor, "content:manage_pages");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listInstitutionalPages(query));
+  }
+
+  /**
+   * Cria ou atualiza uma página institucional: slug único compartilhado entre PT e IT,
+   * status editorial e traduções normalizadas (títulos/resumos aparados, SEO vazio → `null`).
+   *
+   * @param actor Ator autenticado; exige `content:manage_pages` (ADMIN com 2FA ou EDITOR).
+   * @param input Contrato `upsertInstitutionalPageContractSchema` (ao menos PT ou IT).
+   * @param reqCtx Contexto da requisição para auditoria (IP hash).
+   * @returns Registro salvo com traduções; conflito de slug retorna `err` 409.
+   * @throws Nunca lança — erros de RBAC/validação/repositório retornam `err`.
+   * @example
+   * const res = await adminService.upsertInstitutionalPage(editor, { slug: "imprensa", status: "PUBLISHED", pt }, ctx);
+   */
+  async upsertInstitutionalPage(
+    actor: AuthenticatedActor | null,
+    input: UpsertInstitutionalPageInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminInstitutionalPageRecord, AppError>> {
+    const auth = assertPermission(actor, "content:manage_pages");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const toRepoTranslation = (
+      tr: NonNullable<UpsertInstitutionalPageInput["pt"]>,
+    ): {
+      readonly title: string;
+      readonly summary: string;
+      readonly richContent: Readonly<Record<string, unknown>> | null;
+      readonly seoTitle: string | null;
+      readonly seoDescription: string | null;
+    } => ({
+      title: tr.title.trim(),
+      summary: tr.summary.trim(),
+      richContent: (tr.richContent as Readonly<Record<string, unknown>> | null | undefined) ?? null,
+      seoTitle: tr.seoTitle?.trim() || null,
+      seoDescription: tr.seoDescription?.trim() || null,
+    });
+
+    const saved = await this.deps.repo.upsertInstitutionalPage({
+      id,
+      slug: input.slug,
+      status: input.status,
+      pt: input.pt ? toRepoTranslation(input.pt) : undefined,
+      it: input.it ? toRepoTranslation(input.it) : undefined,
+      now,
+    });
+    if (!saved.ok) return saved;
+
+    await this.logAudit(
+      auth.data,
+      input.id ? "INSTITUTIONAL_PAGE_UPDATED" : "INSTITUTIONAL_PAGE_CREATED",
+      "institutional_page",
+      saved.data.id,
+      { status: saved.data.status, slug: saved.data.slug },
+      reqCtx,
+    );
+
+    return saved;
+  }
+
+  /**
+   * Exclui logicamente (soft delete) uma página institucional, liberando o slug para reuso
+   * e registrando auditoria `INSTITUTIONAL_PAGE_DELETED`.
+   *
+   * @param actor Ator autenticado; exige `content:manage_pages`.
+   * @param pageId Id da página (UUID); id inválido ou inexistente retorna 404 `NOT_FOUND`.
+   * @param reqCtx Contexto da requisição para auditoria.
+   * @returns `ok(undefined)` quando a página foi excluída.
+   * @throws Nunca lança — erros retornam `err`.
+   * @example
+   * const res = await adminService.deleteInstitutionalPage(editor, pageId, ctx);
+   */
+  async deleteInstitutionalPage(
+    actor: AuthenticatedActor | null,
+    pageId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_pages");
+    if (!auth.ok) return auth;
+    if (!isValidUuid(pageId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const deleted = await this.deps.repo.deleteInstitutionalPage(pageId, this.deps.clock.now());
+    if (!deleted) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(
+      auth.data,
+      "INSTITUTIONAL_PAGE_DELETED",
+      "institutional_page",
+      pageId,
+      {},
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  /**
+   * Restaura uma página institucional da Lixeira (limpa `deleted_at` e devolve o slug original
+   * ou variante segura), registrando auditoria `INSTITUTIONAL_PAGE_RESTORED`.
+   *
+   * @param actor Ator autenticado; exige `content:manage_pages`.
+   * @param pageId Id da página (UUID); id inválido ou inexistente retorna 404 `NOT_FOUND`.
+   * @param reqCtx Contexto da requisição para auditoria.
+   * @returns `ok(undefined)` quando a página foi restaurada.
+   * @throws Nunca lança — erros retornam `err`.
+   * @example
+   * const res = await adminService.restoreInstitutionalPage(editor, pageId, ctx);
+   */
+  async restoreInstitutionalPage(
+    actor: AuthenticatedActor | null,
+    pageId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_pages");
+    if (!auth.ok) return auth;
+    if (!isValidUuid(pageId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const restored = await this.deps.repo.restoreInstitutionalPage(pageId, this.deps.clock.now());
+    if (!restored) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(
+      auth.data,
+      "INSTITUTIONAL_PAGE_RESTORED",
+      "institutional_page",
+      pageId,
+      {},
+      reqCtx,
+    );
     return ok(undefined);
   }
 

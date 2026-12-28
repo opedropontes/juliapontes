@@ -98,6 +98,37 @@ export interface AdminBlogPostRecord {
   };
 }
 
+export interface AdminInstitutionalPageTranslationRecord {
+  readonly title: string;
+  readonly summary: string;
+  readonly richContent: Readonly<Record<string, unknown>> | null;
+  readonly seoTitle: string | null;
+  readonly seoDescription: string | null;
+}
+
+/**
+ * Página institucional no Estúdio (`/admin/paginas`): entidade-pai com slug único
+ * compartilhado entre PT e IT e traduções por idioma (ADR-0011 — item 2 do PO).
+ */
+export interface AdminInstitutionalPageRecord {
+  readonly id: string;
+  readonly slug: string;
+  readonly status: ContentStatus;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly deletedAt: string | null;
+  readonly translations: {
+    readonly pt?: AdminInstitutionalPageTranslationRecord;
+    readonly it?: AdminInstitutionalPageTranslationRecord;
+  };
+}
+
+export interface AdminInstitutionalPagesQuery extends AdminPaginationQuery {
+  readonly search?: string;
+  /** `true` inclui páginas na Lixeira (soft delete) na listagem. */
+  readonly includeDeleted?: boolean;
+}
+
 export interface AdminFreeResourceRecord {
   readonly id: string;
   readonly discipline: ContentDiscipline;

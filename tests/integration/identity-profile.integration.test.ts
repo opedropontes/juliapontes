@@ -35,7 +35,13 @@ describe.skipIf(!databaseUrl)("Integração PostgreSQL — perfil de contato (it
 
     const repo = new PgIdentityRepository(databaseUrl!);
     const before = await repo.getUserContactProfile(id);
-    expect(before).toEqual({ name: "Aluna Perfil", email, contactEmail: null, phone: null });
+    expect(before).toEqual({
+      name: "Aluna Perfil",
+      email,
+      contactEmail: null,
+      phone: null,
+      hasCpf: false,
+    });
 
     const now = new Date();
     await repo.updateUserContactProfile(
@@ -53,6 +59,14 @@ describe.skipIf(!databaseUrl)("Integração PostgreSQL — perfil de contato (it
       { name: "Aluna Perfil Editada", contactEmail: null, phone: null },
       now,
     );
+
+    await repo.updateUserContactProfile(
+      id,
+      { name: "Aluna Perfil Editada", contactEmail: null, phone: null, cpfCnpjEncrypted: "enc-cpf" },
+      now,
+    );
+    const withCpf = await repo.getUserContactProfile(id);
+    expect(withCpf?.hasCpf).toBe(true);
     const cleared = await repo.getUserContactProfile(id);
     expect(cleared?.contactEmail).toBeNull();
     expect(cleared?.phone).toBeNull();

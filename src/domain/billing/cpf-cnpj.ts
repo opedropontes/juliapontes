@@ -56,3 +56,22 @@ export function isValidCpfOrCnpj(raw: string): boolean {
   if (digits.length === 14) return isValidCnpj(digits);
   return false;
 }
+
+/**
+ * Formata os 11 dígitos de um CPF como `000.000.000-00` (para certificados e recibos).
+ */
+export function formatCpf(raw: string): string {
+  const digits = stripDocumentDigits(raw);
+  if (digits.length !== 11) return digits;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+}
+
+/**
+ * Mascara o CPF para a página pública de verificação: mantém apenas os 2 últimos dígitos
+ * (`***.***.***-NN`), sem expor o número completo.
+ */
+export function maskCpf(raw: string): string {
+  const digits = stripDocumentDigits(raw);
+  const tail = digits.slice(-2).padStart(2, "*");
+  return `***.***.***-${tail}`;
+}

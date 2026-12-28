@@ -15,6 +15,7 @@ import {
   validateStudentAttachmentUpload,
 } from "@/domain/lms/file-validation";
 import { gradeQuizAnswers, type QuizGradeOutcome } from "@/domain/lms/quiz-grading";
+import type { SecretCipherPort } from "@/domain/ports/security.ports";
 import type {
   AssignmentSubmissionView,
   CertificateRecord,
@@ -44,6 +45,7 @@ export type AttachmentDownloadResult =
 
 export interface LmsServiceDeps {
   readonly repo: LmsRepositoryPort;
+  readonly cipher: SecretCipherPort;
   readonly storage: ObjectStoragePort;
   readonly pdfProcessor: PdfProcessorPort;
   readonly clock: ClockPort;
@@ -458,6 +460,14 @@ export class LmsService {
       return err(createAppError("VALIDATION_ERROR", 422, "lms.errors.courseNotCompleted"));
     }
 
+    // CPF obrigatório para emitir o certificado (decisão do PO 28/12/2026): cadastro, checkout ou perfil.
+    const encryptedCpf = auth.data.user.cpfCnpjEncrypted ?? null;
+    if (!encryptedCpf) {
+      return err(createAppError("CPF_REQUIRED", 422, "lms.errors.cpfRequired"));
+    }
+    const cpfRes = this.deps.cipher.decrypt(encryptedCpf);
+    if (!cpfRes.ok) return cpfRes;
+
     const now = this.deps.clock.now();
     const cert = await this.deps.repo.findOrCreateCertificate({
       id: generateUuidV7(now.getTime()),
@@ -465,6 +475,7 @@ export class LmsService {
       userId: auth.data.user.id,
       courseId: status.courseId,
       studentNameSnapshot: auth.data.user.name,
+      studentCpfSnapshot: cpfRes.data,
       courseTitleSnapshot: status.courseTitle,
       workloadHours: status.workloadHours,
       now,
@@ -497,6 +508,7 @@ export class LmsService {
     const pdfRes = await this.deps.pdfProcessor.generateCertificatePdf({
       verificationCode: cert.verificationCode,
       studentName: cert.studentNameSnapshot,
+      studentCpf: cert.studentCpfSnapshot,
       courseTitle: cert.courseTitleSnapshot,
       workloadHours: cert.workloadHours,
       issuedAt: cert.issuedAt,

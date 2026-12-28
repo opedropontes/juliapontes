@@ -40,6 +40,7 @@ function mapUser(row: typeof users.$inferSelect): UserRecord {
     preferredLocale: row.preferredLocale,
     emailVerifiedAt: row.emailVerifiedAt,
     phone: row.phone,
+    cpfCnpjEncrypted: row.cpfCnpjEncrypted,
     birthDate: row.birthDate,
     guardianName: row.guardianName,
     guardianEmail: row.guardianEmail,
@@ -110,6 +111,7 @@ export class PgIdentityRepository implements IdentityRepositoryPort {
       acceptedTermsAt: input.acceptedTermsAt,
       marketingConsentAt: input.marketingConsentAt,
       birthDate: input.birthDate,
+      cpfCnpjEncrypted: input.cpfCnpjEncrypted ?? null,
       guardianName: input.guardianName,
       guardianEmail: input.guardianEmail,
       guardianConsentAt: input.guardianConsentAt,
@@ -151,12 +153,20 @@ export class PgIdentityRepository implements IdentityRepositoryPort {
         email: users.email,
         contactEmail: users.contactEmail,
         phone: users.phone,
+        cpfCnpjEncrypted: users.cpfCnpjEncrypted,
       })
       .from(users)
       .where(eq(users.id, userId))
       .limit(1);
     const row = rows[0];
-    return row ? Object.freeze({ ...row }) : null;
+    if (!row) return null;
+    return Object.freeze({
+      name: row.name,
+      email: row.email,
+      contactEmail: row.contactEmail,
+      phone: row.phone,
+      hasCpf: row.cpfCnpjEncrypted !== null,
+    });
   }
 
   async updateUserContactProfile(
@@ -170,6 +180,9 @@ export class PgIdentityRepository implements IdentityRepositoryPort {
         name: input.name,
         contactEmail: input.contactEmail,
         phone: input.phone,
+        ...(input.cpfCnpjEncrypted !== undefined
+          ? { cpfCnpjEncrypted: input.cpfCnpjEncrypted }
+          : {}),
         updatedAt,
       })
       .where(eq(users.id, userId));

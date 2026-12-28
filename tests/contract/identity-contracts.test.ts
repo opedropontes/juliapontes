@@ -38,10 +38,22 @@ describe("Contratos Schema-First do módulo identity (Zod strict)", () => {
       password: "SenhaForte2026!",
       preferredLocale: "pt",
       acceptedTerms: true,
+      cpf: "529.982.247-25",
     };
 
     // Adulto: data válida dispensa dados de responsável.
     expect(registerUserSchema.safeParse({ ...base, birthDate: "1990-05-10" }).success).toBe(true);
+
+    // CPF é obrigatório no cadastro (decisão do PO 28/12/2026) e precisa ser válido.
+    expect(registerUserSchema.safeParse({ ...base, birthDate: "1990-05-10", cpf: undefined }).success).toBe(
+      false,
+    );
+    expect(
+      registerUserSchema.safeParse({ ...base, birthDate: "1990-05-10", cpf: "123.456.789-00" }).success,
+    ).toBe(false);
+    expect(
+      registerUserSchema.safeParse({ ...base, birthDate: "1990-05-10", cpf: "52998224725" }).success,
+    ).toBe(true);
 
     // Sem data ou data impossível/formato inválido → rejeita.
     expect(registerUserSchema.safeParse(base).success).toBe(false);

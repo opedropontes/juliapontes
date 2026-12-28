@@ -1024,6 +1024,8 @@ export const certificates = pgTable(
       .notNull()
       .references(() => courses.id, { onDelete: "cascade" }),
     studentNameSnapshot: text("student_name_snapshot").notNull(),
+    /** CPF do aluno (somente dígitos) no momento da emissão — exigido para o certificado. */
+    studentCpfSnapshot: text("student_cpf_snapshot"),
     courseTitleSnapshot: text("course_title_snapshot").notNull(),
     workloadHours: integer("workload_hours").notNull(),
     issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),

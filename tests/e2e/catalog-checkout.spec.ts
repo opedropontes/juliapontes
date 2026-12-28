@@ -73,6 +73,7 @@ test.describe("Catálogo (5 Formatos), Checkout SAQ-A, Cupom e Acessos (Fase 5)"
     const uniqueEmail = `checkout-e2e-${Date.now()}@juliapontes.test`;
     try {
       await page.getByLabel("Nome completo").fill("Beatriz Rossi");
+      await page.locator("#register-cpf").fill("529.982.247-25");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
       await page.getByLabel("Criar senha").fill("CheckoutSeguro2026!");
       await page.getByLabel("Data de nascimento").fill("1990-05-20");

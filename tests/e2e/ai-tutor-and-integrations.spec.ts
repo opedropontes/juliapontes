@@ -31,6 +31,7 @@ test.describe("Tutor de Idiomas (RAG Bilíngue, Citações, Isolamento e Defesa 
       await page.getByRole("link", { name: "Criar conta gratuita" }).click();
 
       await page.getByLabel("Nome completo").fill("Matteo Bianchi");
+      await page.locator("#register-cpf").fill("529.982.247-25");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
       await page.getByLabel("Criar senha").fill("EstudoItaliano2026!");
       await page.getByLabel("Data de nascimento").fill("1990-05-20");

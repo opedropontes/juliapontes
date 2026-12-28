@@ -32,6 +32,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       // 1. Cria conta e promove a ADMIN com sessão já verificada em 2FA diretamente via banco de teste
       await page.goto("/pt/cadastro");
       await page.getByLabel("Nome completo").fill("Júlia Admin Teste");
+      await page.locator("#register-cpf").fill("529.982.247-25");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
       await page.getByLabel("Criar senha").fill("SenhaForteAdmin2026!");
       await page.getByLabel("Data de nascimento").fill("1990-05-20");

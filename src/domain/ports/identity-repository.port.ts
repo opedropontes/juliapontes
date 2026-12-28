@@ -20,6 +20,8 @@ export interface CreateUserInput {
   readonly acceptedTermsAt: Date | null;
   readonly marketingConsentAt: Date | null;
   readonly birthDate: string | null;
+  /** CPF (ou CNPJ) criptografado — obrigatório no cadastro desde 28/12/2026. */
+  readonly cpfCnpjEncrypted?: string | null;
   readonly guardianName: string | null;
   readonly guardianEmail: string | null;
   readonly guardianConsentAt: Date | null;
@@ -31,6 +33,8 @@ export interface UserContactProfile {
   readonly email: string;
   readonly contactEmail: string | null;
   readonly phone: string | null;
+  /** `true` quando `users.cpf_cnpj_encrypted` já está preenchido (cadastro/checkout). */
+  readonly hasCpf: boolean;
 }
 
 /** Campos editáveis do perfil de contato (`PATCH /api/account/profile`). */
@@ -38,6 +42,8 @@ export interface UpdateUserContactProfileInput {
   readonly name: string;
   readonly contactEmail: string | null;
   readonly phone: string | null;
+  /** CPF criptografado — quando definido grava; ausente mantém o valor atual. */
+  readonly cpfCnpjEncrypted?: string | null;
 }
 
 export interface CreateSessionInput {

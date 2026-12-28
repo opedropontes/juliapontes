@@ -158,6 +158,7 @@ export function AccountPanelClient({
           email: user.email,
           contactEmail: contactProfile?.contactEmail ?? null,
           phone: contactProfile?.phone ?? null,
+          hasCpf: contactProfile?.hasCpf ?? false,
         }}
       />
 

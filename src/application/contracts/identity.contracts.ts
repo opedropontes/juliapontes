@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidCpfOrCnpj } from "@/domain/billing/cpf-cnpj";
 import { parseBirthDate } from "@/domain/identity/age-policy";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/domain/identity/password-policy";
 
@@ -31,6 +32,14 @@ const birthDateSchema = z
   .trim()
   .refine((value) => parseBirthDate(value) !== null, { message: "auth.errors.invalidBirthDate" });
 
+/** CPF obrigatório no cadastro (decisão do PO em 28/12/2026) — aceita pontuação ou 11 dígitos. */
+const cpfSchema = z
+  .string()
+  .trim()
+  .min(11)
+  .max(14)
+  .refine((value) => isValidCpfOrCnpj(value), { message: "auth.errors.cpfInvalid" });
+
 const guardianNameSchema = z.string().trim().min(2).max(120);
 
 /**
@@ -54,6 +63,7 @@ export const registerUserSchema = z
     preferredLocale: localeSchema.default("pt"),
     acceptedTerms: z.literal(true),
     birthDate: birthDateSchema,
+    cpf: cpfSchema,
     guardianConsent: z.boolean().optional(),
     guardianName: guardianNameSchema.optional(),
     guardianEmail: emailSchema.optional(),
@@ -182,6 +192,14 @@ export const updateProfileContractSchema = z
       .string()
       .trim()
       .regex(/^\+?[0-9 ()-]{8,20}$/u)
+      .nullable()
+      .optional(),
+    cpf: z
+      .string()
+      .trim()
+      .min(11)
+      .max(14)
+      .refine((value) => isValidCpfOrCnpj(value), { message: "auth.errors.cpfInvalid" })
       .nullable()
       .optional(),
   })

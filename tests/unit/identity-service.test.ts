@@ -70,6 +70,7 @@ class InMemoryIdentityRepo implements IdentityRepositoryPort {
   }
   contactEmails = new Map<string, string | null>();
   phones = new Map<string, string | null>();
+  cpfEncrypted = new Map<string, string | null>();
   async getUserContactProfile(userId: string) {
     const u = this.users.get(userId);
     if (!u) return null;
@@ -78,17 +79,24 @@ class InMemoryIdentityRepo implements IdentityRepositoryPort {
       email: u.email,
       contactEmail: this.contactEmails.get(userId) ?? null,
       phone: this.phones.get(userId) ?? null,
+      hasCpf: Boolean(this.cpfEncrypted.get(userId) ?? u.cpfCnpjEncrypted),
     };
   }
   async updateUserContactProfile(
     userId: string,
-    input: { readonly name: string; readonly contactEmail: string | null; readonly phone: string | null },
+    input: {
+      readonly name: string;
+      readonly contactEmail: string | null;
+      readonly phone: string | null;
+      readonly cpfCnpjEncrypted?: string | null;
+    },
     updatedAt: Date,
   ) {
     const u = this.users.get(userId);
     if (u) this.users.set(userId, { ...u, name: input.name, updatedAt });
     this.contactEmails.set(userId, input.contactEmail);
     this.phones.set(userId, input.phone);
+    if (input.cpfCnpjEncrypted !== undefined) this.cpfEncrypted.set(userId, input.cpfCnpjEncrypted);
   }
   async createSession(input: CreateSessionInput) {
     const record: SessionRecord = { ...input, revokedAt: null, createdAt: new Date() };
@@ -329,6 +337,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Bianca Rossi",
         email: "Bianca@Exemplo.com",
         password: "DanteAlighieri2026",
+        cpf: "52998224725",
         preferredLocale: "it",
         acceptedTerms: true,
         birthDate: "1990-05-10",
@@ -357,6 +366,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Lucas Silva",
         email: "lucas@exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "1990-05-10",
@@ -402,6 +412,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Júlia Pontes",
         email: "julia@exemplo.com",
         password: "MestradoUSP2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "1990-05-10",
@@ -483,6 +494,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Marco Conti",
         email: "marco@exemplo.it",
         password: "Letteratura2026!",
+        cpf: "52998224725",
         preferredLocale: "it",
         acceptedTerms: true,
         birthDate: "1995-08-20",
@@ -532,6 +544,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
           name: "Pietro Verdi",
           email: "pietro@exemplo.it",
           password: "DivinaCommedia2026!",
+          cpf: "52998224725",
           preferredLocale: "it",
           acceptedTerms: true,
           birthDate: "1990-05-10",
@@ -556,6 +569,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Ana Menor",
         email: "ana.menor@exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "2012-06-10", // 14 anos no relógio fixo de 26/12/2026
@@ -581,6 +595,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Ana Menor",
         email: "Ana.Menor@Exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "2012-06-10",
@@ -611,6 +626,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Criança Teste",
         email: "crianca@exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "2016-01-01", // 10 anos no relógio fixo
@@ -639,6 +655,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
         name: "Bruno Adulto",
         email: "bruno.adulto@exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "1990-05-10",
@@ -670,6 +687,7 @@ describe("IdentityService — Casos de uso de autenticação, 2FA e LGPD", () =>
           name: "Pessoa Teste",
           email: "pessoa.teste@exemplo.com",
           password: "SenhaForte2026!",
+          cpf: "52998224725",
           preferredLocale: "pt",
           acceptedTerms: true,
           birthDate,
@@ -693,6 +711,7 @@ describe("IdentityService — perfil de contato (item 7 do PO)", () => {
         name: "Clara Souza",
         email: "clara@exemplo.com",
         password: "SenhaForte2026!",
+        cpf: "52998224725",
         preferredLocale: "pt",
         acceptedTerms: true,
         birthDate: "1990-05-10",

@@ -50,6 +50,7 @@ export function createLmsContainer(
 
   const lmsService = new LmsService({
     repo,
+    cipher,
     storage,
     pdfProcessor,
     clock: new SystemClockAdapter(),

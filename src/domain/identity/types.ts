@@ -20,6 +20,8 @@ export interface UserRecord {
   readonly preferredLocale: SupportedLocale;
   readonly emailVerifiedAt: Date | null;
   readonly phone: string | null;
+  /** CPF/CNPJ criptografado (`users.cpf_cnpj_encrypted`); `null`/ausente em OAuth/legados. */
+  readonly cpfCnpjEncrypted?: string | null;
   /** Data de nascimento `YYYY-MM-DD` (LGPD art. 14); `null` para contas legadas/OAuth. */
   readonly birthDate: string | null;
   /** Nome do responsável legal que consentiu com o cadastro de menor de 18 anos. */

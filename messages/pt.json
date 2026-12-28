@@ -82,7 +82,9 @@
       "submit": "Criar conta",
       "submitting": "Criando conta...",
       "hasAccount": "Já possui cadastro?",
-      "signInLink": "Entrar agora"
+      "signInLink": "Entrar agora",
+      "cpfLabel": "CPF",
+      "cpfHint": "Obrigatório para emissão de certificados. Somente números ou com pontuação (ex.: 123.456.789-01)."
     },
     "verifyEmail": {
       "eyebrow": "Confirmação de cadastro",
@@ -176,7 +178,10 @@
         "savedSuccess": "Perfil atualizado.",
         "invalidName": "Informe seu nome completo.",
         "invalidPhone": "Telefone inválido.",
-        "invalidEmail": "E-mail inválido."
+        "invalidEmail": "E-mail inválido.",
+        "cpfLabel": "CPF",
+        "cpfHint": "Obrigatório para emissão de certificados. Somente números ou com pontuação (ex.: 123.456.789-01).",
+        "cpfSavedNotice": "CPF já cadastrado."
       }
     },
     "admin": {
@@ -226,7 +231,9 @@
       "invalidDeleteConfirmation": "Digite EXCLUIR no campo de confirmação para prosseguir.",
       "invalidBirthDate": "Informe uma data de nascimento válida.",
       "minimumAgeRequired": "É necessário ter pelo menos 13 anos para criar uma conta.",
-      "guardianConsentRequired": "Para menores de 18 anos, o cadastro exige o consentimento de um responsável legal."
+      "guardianConsentRequired": "Para menores de 18 anos, o cadastro exige o consentimento de um responsável legal.",
+      "cpfInvalid": "Informe um CPF válido.",
+      "cpfRequired": "Informe seu CPF para continuar (obrigatório para certificados)."
     }
   },
   "footer": {
@@ -661,7 +668,8 @@
       "pdfProcessingFailed": "Não foi possível gerar o documento PDF neste momento.",
       "certificateUnavailable": "Este curso não emite certificado.",
       "courseNotCompleted": "Conclua todas as aulas do curso para emitir o certificado.",
-      "certificateNotFound": "Certificado não encontrado ou código inválido."
+      "certificateNotFound": "Certificado não encontrado ou código inválido.",
+      "cpfRequired": "Informe seu CPF para emitir o certificado (campo obrigatório)."
     },
     "exerciseListLabel": "Lista de exercícios",
     "backToLessonCta": "Voltar para a aula",
@@ -679,7 +687,8 @@
     "workloadLabel": "Carga horária",
     "issuedAtLabel": "Data de emissão",
     "issuerLabel": "Emissor",
-    "codeLabel": "Código de verificação"
+    "codeLabel": "Código de verificação",
+    "cpfLabel": "CPF (mascarado)"
   },
   "aiTutor": {
     "eyebrow": "Apoio aos Estudos",

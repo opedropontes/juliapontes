@@ -118,6 +118,8 @@ export interface CertificateRecord {
   readonly userId: string;
   readonly courseId: string;
   readonly studentNameSnapshot: string;
+  /** CPF do aluno (dígitos) no momento da emissão — exigido para emitir (decisão do PO 28/12/2026). */
+  readonly studentCpfSnapshot: string | null;
   readonly courseTitleSnapshot: string;
   readonly workloadHours: number;
   readonly issuedAt: Date;
@@ -128,6 +130,8 @@ export interface PublicCertificateVerification {
   readonly valid: boolean;
   readonly verificationCode: string;
   readonly studentName: string;
+  /** CPF mascarado (`***.***.***-NN`) — a verificação pública nunca expõe o número completo. */
+  readonly studentCpfMasked: string | null;
   readonly courseTitle: string;
   readonly workloadHours: number;
   readonly issuedAt: Date;

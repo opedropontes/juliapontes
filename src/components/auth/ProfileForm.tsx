@@ -10,6 +10,7 @@ export interface ProfileFormProps {
     readonly email: string;
     readonly contactEmail: string | null;
     readonly phone: string | null;
+    readonly hasCpf?: boolean;
   };
 }
 
@@ -22,6 +23,7 @@ export function ProfileForm({ initial }: ProfileFormProps) {
   const [name, setName] = useState(initial.name);
   const [contactEmail, setContactEmail] = useState(initial.contactEmail ?? "");
   const [phone, setPhone] = useState(initial.phone ?? "");
+  const [cpf, setCpf] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -39,6 +41,7 @@ export function ProfileForm({ initial }: ProfileFormProps) {
           name: name.trim(),
           contactEmail: contactEmail.trim() === "" ? null : contactEmail.trim(),
           phone: phone.trim() === "" ? null : phone.trim(),
+          ...(cpf.trim() !== "" ? { cpf: cpf.trim() } : {}),
         }),
       });
       if (!response.ok) {
@@ -154,6 +157,38 @@ export function ProfileForm({ initial }: ProfileFormProps) {
             className="jp-input"
           />
         </div>
+
+        {initial.hasCpf ? (
+          <p className="text-meta text-[var(--color-secondary)]">
+            {t("auth.account.profile.cpfSavedNotice")}
+          </p>
+        ) : (
+          <div className="flex flex-col gap-1.5">
+            <label
+              htmlFor="profile-cpf"
+              className="text-body font-medium text-[var(--color-primary)]"
+            >
+              {t("auth.account.profile.cpfLabel")}
+            </label>
+            <span id="profile-cpf-hint" className="text-meta text-[var(--color-secondary)]">
+              {t("auth.account.profile.cpfHint")}
+            </span>
+            <input
+              id="profile-cpf"
+              name="cpf"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              minLength={11}
+              maxLength={14}
+              required
+              aria-describedby="profile-cpf-hint"
+              value={cpf}
+              onChange={(e) => setCpf(e.target.value)}
+              className="jp-input tabular-nums"
+            />
+          </div>
+        )}
 
         {errorKey ? (
           <p role="alert" className="text-meta text-[var(--color-danger-text)]">

@@ -18,6 +18,7 @@ import {
 import { SEED_PRODUCT_IDS, seedInitialCatalog } from "@/infrastructure/db/seed-catalog";
 import { SEED_LMS_IDS, seedInitialLms } from "@/infrastructure/db/seed-lms";
 import { PgLmsRepository } from "@/infrastructure/lms/pg-lms.repository";
+import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 import { PdfLibAdapter } from "@/infrastructure/pdf/pdf-lib.adapter";
 import { CloudflareR2StorageAdapter } from "@/infrastructure/storage/r2-storage.adapter";
 
@@ -28,9 +29,15 @@ describe.skipIf(!databaseUrl)(
   () => {
     const createdUserIds: string[] = [];
 
+    const cipher = new AesSecretCipherAdapter({
+      encryptionKey: "test-encryption-key-32-bytes-long!!",
+      sessionSecret: "test-session-secret-32-bytes-long!!!",
+    });
+
     function createService(): LmsService {
       return new LmsService({
         repo: new PgLmsRepository(databaseUrl!),
+        cipher,
         storage: new CloudflareR2StorageAdapter({
           accountId: undefined,
           accessKeyId: undefined,
@@ -60,6 +67,7 @@ describe.skipIf(!databaseUrl)(
         role,
         preferredLocale: "pt",
         emailVerifiedAt: now,
+        cpfCnpjEncrypted: cipher.encrypt("52998224725"),
       });
       createdUserIds.push(userId);
 
@@ -76,6 +84,7 @@ describe.skipIf(!databaseUrl)(
           role,
           preferredLocale: "pt",
           phone: null,
+          cpfCnpjEncrypted: cipher.encrypt("52998224725"),
           birthDate: null,
           guardianName: null,
           guardianEmail: null,
@@ -278,6 +287,7 @@ describe.skipIf(!databaseUrl)(
       if (!finalProgress.ok || !finalProgress.data.certificate) return;
 
       const cert = finalProgress.data.certificate;
+      expect(cert.studentCpfSnapshot).toBe("52998224725");
       const certPdf = await service.downloadCertificatePdf(enrolled, cert.id, "pt");
       expect(certPdf.ok).toBe(true);
       if (certPdf.ok) {
@@ -290,6 +300,7 @@ describe.skipIf(!databaseUrl)(
         const serialized = JSON.stringify(publicVerify.data);
         expect(serialized).not.toContain(enrolled.user.email);
         expect(publicVerify.data.studentName).toBe(enrolled.user.name);
+        expect(publicVerify.data.studentCpfMasked).toBe("***.***.***-25");
       }
     });
   },

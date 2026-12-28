@@ -1,3 +1,4 @@
+import { isValidCpfOrCnpj, stripDocumentDigits } from "@/domain/billing/cpf-cnpj";
 import { assessRegistrationAge } from "@/domain/identity/age-policy";
 import { normalizeEmail, validatePasswordStrength } from "@/domain/identity/password-policy";
 import { assertPermission } from "@/domain/identity/rbac";
@@ -202,6 +203,11 @@ export class IdentityService {
       return ageGate;
     }
 
+    if (!isValidCpfOrCnpj(input.cpf)) {
+      return err(createAppError("VALIDATION_ERROR", 400, "auth.errors.cpfInvalid"));
+    }
+    const cleanCpf = stripDocumentDigits(input.cpf);
+
     const isMinor = ageGate.data.isMinor;
     const guardianName = isMinor ? (input.guardianName?.trim() ?? "") : "";
     const guardianEmail =
@@ -237,6 +243,7 @@ export class IdentityService {
         acceptedTermsAt: now,
         marketingConsentAt: input.marketingOptIn ? now : null,
         birthDate: input.birthDate.trim(),
+        cpfCnpjEncrypted: this.deps.cipher.encrypt(cleanCpf),
         guardianName: isMinor ? guardianName : null,
         guardianEmail: isMinor ? guardianEmail : null,
         guardianConsentAt: isMinor ? now : null,
@@ -594,9 +601,27 @@ export class IdentityService {
     const rawPhone = input.phone?.trim() ?? "";
     const phone = rawPhone.length > 0 ? rawPhone : null;
 
+    const currentProfile = await this.deps.repo.getUserContactProfile(auth.data.user.id);
+    const rawCpf = input.cpf?.trim() ?? "";
+    if (!currentProfile?.hasCpf && rawCpf.length === 0) {
+      return err(createAppError("VALIDATION_ERROR", 400, "auth.errors.cpfRequired"));
+    }
+    let cpfCnpjEncrypted: string | undefined;
+    if (rawCpf.length > 0) {
+      if (!isValidCpfOrCnpj(rawCpf)) {
+        return err(createAppError("VALIDATION_ERROR", 400, "auth.errors.cpfInvalid"));
+      }
+      cpfCnpjEncrypted = this.deps.cipher.encrypt(stripDocumentDigits(rawCpf));
+    }
+
     await this.deps.repo.updateUserContactProfile(
       auth.data.user.id,
-      { name, contactEmail, phone },
+      {
+        name,
+        contactEmail,
+        phone,
+        ...(cpfCnpjEncrypted !== undefined ? { cpfCnpjEncrypted } : {}),
+      },
       now,
     );
     await this.deps.repo.appendAuditLog({

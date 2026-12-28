@@ -1,5 +1,6 @@
 import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { selectTranslationWithFallback } from "@/domain/content/locale-fallback";
+import { maskCpf } from "@/domain/billing/cpf-cnpj";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type {
   AssignmentSubmissionStatus,
@@ -52,6 +53,7 @@ function mapCertificate(row: typeof certificates.$inferSelect): CertificateRecor
     userId: row.userId,
     courseId: row.courseId,
     studentNameSnapshot: row.studentNameSnapshot,
+    studentCpfSnapshot: row.studentCpfSnapshot,
     courseTitleSnapshot: row.courseTitleSnapshot,
     workloadHours: row.workloadHours,
     issuedAt: row.issuedAt,
@@ -999,6 +1001,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
     readonly userId: string;
     readonly courseId: string;
     readonly studentNameSnapshot: string;
+    readonly studentCpfSnapshot: string | null;
     readonly courseTitleSnapshot: string;
     readonly workloadHours: number;
     readonly now: Date;
@@ -1027,6 +1030,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
           userId: input.userId,
           courseId: input.courseId,
           studentNameSnapshot: input.studentNameSnapshot,
+          studentCpfSnapshot: input.studentCpfSnapshot,
           courseTitleSnapshot: input.courseTitleSnapshot,
           workloadHours: input.workloadHours,
           issuedAt: input.now,
@@ -1086,6 +1090,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
       valid: cert.revokedAt === null,
       verificationCode: cert.verificationCode,
       studentName: cert.studentNameSnapshot,
+      studentCpfMasked: cert.studentCpfSnapshot ? maskCpf(cert.studentCpfSnapshot) : null,
       courseTitle: cert.courseTitleSnapshot,
       workloadHours: cert.workloadHours,
       issuedAt: cert.issuedAt,

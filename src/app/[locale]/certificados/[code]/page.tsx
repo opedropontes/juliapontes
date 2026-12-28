@@ -73,6 +73,16 @@ export default async function CertificateVerificationPage({
                   {verifyRes.data.studentName}
                 </dd>
               </div>
+              {verifyRes.data.studentCpfMasked ? (
+                <div>
+                  <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
+                    {t("cpfLabel")}
+                  </dt>
+                  <dd className="mt-1 text-body text-[var(--color-primary)] tabular-nums">
+                    {verifyRes.data.studentCpfMasked}
+                  </dd>
+                </div>
+              ) : null}
               <div>
                 <dt className="text-meta font-semibold uppercase tracking-wide text-[var(--color-secondary)]">
                   {t("codeLabel")}

@@ -26,6 +26,7 @@ export interface PdfProcessorPort {
   generateCertificatePdf(input: {
     readonly verificationCode: string;
     readonly studentName: string;
+    readonly studentCpf?: string | null;
     readonly courseTitle: string;
     readonly workloadHours: number;
     readonly issuedAt: Date;
@@ -175,6 +176,7 @@ export interface LmsRepositoryPort {
     readonly userId: string;
     readonly courseId: string;
     readonly studentNameSnapshot: string;
+    readonly studentCpfSnapshot: string | null;
     readonly courseTitleSnapshot: string;
     readonly workloadHours: number;
     readonly now: Date;

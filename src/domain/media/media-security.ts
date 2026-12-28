@@ -1,8 +1,10 @@
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
+import { MAX_SVG_UPLOAD_BYTES } from "./svg-sanitizer";
 
 export const MAX_IMAGE_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_AUDIO_CLIP_BYTES = 15 * 1024 * 1024; // 15 MB
 export const MAX_VIDEO_CLIP_BYTES = 20 * 1024 * 1024; // 20 MB
+export { MAX_SVG_UPLOAD_BYTES };
 
 /**
  * Whitelist estrita de hosts oficiais para importação server-side de mídia royalty-free
@@ -24,13 +26,30 @@ export interface DetectedMediaFormat {
     | "image/png"
     | "image/webp"
     | "image/avif"
+    | "image/svg+xml"
     | "video/mp4"
     | "audio/mpeg"
     | "audio/ogg"
     | "audio/wav"
     | "audio/mp4";
   readonly kind: "IMAGE" | "VIDEO_CLIP" | "AUDIO_CLIP";
-  readonly extension: "jpg" | "png" | "webp" | "avif" | "mp4" | "mp3" | "ogg" | "wav" | "m4a";
+  readonly extension: "jpg" | "png" | "webp" | "avif" | "svg" | "mp4" | "mp3" | "ogg" | "wav" | "m4a";
+}
+
+/**
+ * Detecção de SVG por conteúdo textual: aceita BOM, espaços e o prólogo `<?xml ?>`,
+ * mas o documento precisa começar (após eles) pela tag `<svg` (ou por comentários).
+ */
+function detectSvgFormat(bytes: Uint8Array): DetectedMediaFormat | null {
+  const probe = new TextDecoder("utf-8", { fatal: false }).decode(bytes.subarray(0, 512));
+  const cleaned = probe
+    .replace(/^\uFEFF/u, "")
+    .trimStart()
+    .replace(/^<\?xml[\s\S]*?\?>/u, "")
+    .trimStart()
+    .replace(/^(?:<!--[\s\S]*?-->\s*)*/u, "");
+  if (!/^<svg[\s>]/iu.test(cleaned)) return null;
+  return { mimeType: "image/svg+xml", kind: "IMAGE", extension: "svg" };
 }
 
 /**
@@ -60,6 +79,9 @@ export function validateStockMediaUrl(rawUrl: string): Result<URL, AppError> {
  * Detecta o formato real pelos magic bytes do arquivo (nunca confia apenas em extensão/MIME do cliente).
  */
 export function detectMediaFormatByMagicBytes(bytes: Uint8Array): DetectedMediaFormat | null {
+  // SVG é texto (não tem assinatura binária): primeiro candidato, antes do mínimo de 12 bytes.
+  const svg = detectSvgFormat(bytes);
+  if (svg) return svg;
   if (bytes.byteLength < 12) return null;
 
   // JPEG: FF D8 FF
@@ -137,6 +159,14 @@ export function validateMediaUploadBytes(bytes: Uint8Array): Result<DetectedMedi
   const format = detectMediaFormatByMagicBytes(bytes);
   if (!format) {
     return err(createAppError("VALIDATION_ERROR", 400, "adminStudio.errors.unsupportedMediaFormat"));
+  }
+
+  // SVG (logo/favicon — ADR-0011 §4): teto próprio de 1 MB, além de ser sanitizado no serviço.
+  if (format.mimeType === "image/svg+xml") {
+    if (bytes.byteLength > MAX_SVG_UPLOAD_BYTES) {
+      return err(createAppError("VALIDATION_ERROR", 413, "adminStudio.errors.svgTooLarge"));
+    }
+    return ok(format);
   }
 
   const limit =

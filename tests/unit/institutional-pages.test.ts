@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { AdminService } from "@/application/admin/admin.service";
 import type { UpsertInstitutionalPageInput } from "@/application/contracts/admin.contracts";
 import { ContentService } from "@/application/content/content.service";
+import { DEFAULT_UI_THEME } from "@/domain/content/theme";
 import type { AdminInstitutionalPageRecord } from "@/domain/admin/types";
 import type { AuthenticatedActor } from "@/domain/identity/types";
 import type { AdminRepositoryPort } from "@/domain/ports/admin.ports";
@@ -30,6 +31,7 @@ function makeRepo(overrides: Partial<ContentRepositoryPort> = {}): ContentReposi
     listPublishedFreeResources: async () => [],
     findFreeResourceForDownload: async () => null,
     incrementFreeResourceDownloadCount: async () => {},
+    getUiTheme: async () => DEFAULT_UI_THEME,
     getPublicSiteSettings: async () => ({
       whatsappEnabled: false,
       whatsappNumber: null,

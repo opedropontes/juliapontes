@@ -64,14 +64,17 @@ import {
   type RichTextDoc,
 } from "@/domain/content/rich-doc";
 import { collectSiteTextLeaves } from "@/domain/content/site-texts";
+import { parseStoredUiTheme } from "@/domain/content/theme";
 import { editorialBlocksToRagMarkdown } from "@/domain/content/tiptap-converter";
-import type { ContentStatus } from "@/domain/content/types";
+import type { ContentStatus, UiThemeConfig } from "@/domain/content/types";
+import { findContrastViolations } from "@/domain/design/theme-contrast";
 import { assertPermission } from "@/domain/identity/rbac";
 import type { AuthenticatedActor, SupportedLocale, UserRole } from "@/domain/identity/types";
 import {
   slugifyEditorialText,
   validateMediaUploadBytes,
 } from "@/domain/media/media-security";
+import { sanitizeSvg } from "@/domain/media/svg-sanitizer";
 import type {
   AdminRepositoryPort,
   ImageOptimizerPort,
@@ -120,6 +123,15 @@ const SITE_TEXT_NAMESPACES: readonly string[] = Object.freeze(
     a.localeCompare(b),
   ),
 );
+
+/** Teto de 1 MB para os assets de marca (logo/favicon — ADR-0011 §4). */
+const BRAND_ASSET_MAX_BYTES = 1024 * 1024;
+/** Formatos aceitos como logo/favicon: PNG, WEBP e SVG (já sanitizado no upload). */
+const BRAND_ASSET_MIME_TYPES: ReadonlySet<string> = new Set([
+  "image/png",
+  "image/webp",
+  "image/svg+xml",
+]);
 
 /**
  * Casos de uso do Estúdio Administrativo (Fase 9 — Issues #10 e #26).
@@ -716,6 +728,134 @@ export class AdminService {
   }
 
   // ==========================================================================
+  // Aparência configurável (tema + marca — ADR-0011 §4, item 4 do PO)
+  // ==========================================================================
+
+  /**
+   * Carrega o tema configurável para o Estúdio (`/admin/aparencia`), sempre completo:
+   * lê `site_settings` key `ui_theme` e mescla/valida sobre `DEFAULT_UI_THEME`.
+   *
+   * @param actor Ator autenticado; exige `content:manage_site_ui` (ADMIN com 2FA).
+   * @returns Tema válido (`UiThemeConfig`) com hex em minúsculas.
+   * @throws Nunca lança — erros de RBAC/2FA retornam `err` (`FORBIDDEN`/`TWO_FACTOR_REQUIRED`).
+   * @example
+   * const res = await adminService.getUiThemeSettings(admin2fa);
+   * if (res.ok) res.data.public.light.brandPrimary; // "#8e3524"
+   */
+  async getUiThemeSettings(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<UiThemeConfig, AppError>> {
+    const auth = assertPermission(actor, "content:manage_site_ui");
+    if (!auth.ok) return auth;
+    return ok(parseStoredUiTheme(await this.deps.repo.getUiThemeValue()));
+  }
+
+  /**
+   * Valida e grava o tema configurável: recusa com `422 VALIDATION_ERROR` listando os
+   * pares de contraste AA violados (`details.violations`) e com `400` assets de marca
+   * inexistentes/excluídos/fora de PNG·WEBP·SVG/acima de 1 MB. Grava `ui_theme` e audita
+   * `UI_THEME_UPDATED` (metadata segura, sem o tema inteiro).
+   *
+   * @param actor Ator autenticado; exige `content:manage_site_ui` (ADMIN com 2FA).
+   * @param input Tema completo já validado por `uiThemeSchema`.
+   * @param reqCtx Contexto da requisição para auditoria (IP hash).
+   * @returns O tema normalizado (hex minúsculo, alts com trim) que foi persistido.
+   * @throws Nunca lança — RBAC, contraste e assets retornam `err` explícito.
+   * @example
+   * const res = await adminService.saveUiThemeSettings(admin2fa, { ...DEFAULT_UI_THEME }, ctx);
+   * if (!res.ok) res.error.details?.violations; // [{ theme: "light", pair: "primary×canvas", ratio: 1.1, min: 4.5 }]
+   */
+  async saveUiThemeSettings(
+    actor: AuthenticatedActor | null,
+    input: UiThemeConfig,
+    reqCtx?: RequestContext,
+  ): Promise<Result<UiThemeConfig, AppError>> {
+    const auth = assertPermission(actor, "content:manage_site_ui");
+    if (!auth.ok) return auth;
+
+    const violations = findContrastViolations(input);
+    if (violations.length > 0) {
+      return err(
+        createAppError("VALIDATION_ERROR", 422, "adminStudio.appearance.errors.contrast", {
+          violations,
+        }),
+      );
+    }
+
+    const brandError = await this.validateBrandAssets(input.brand);
+    if (brandError) return err(brandError);
+
+    const theme: UiThemeConfig = {
+      ...input,
+      brand: {
+        ...input.brand,
+        logoAltPt: input.brand.logoAltPt.trim(),
+        logoAltIt: input.brand.logoAltIt.trim(),
+      },
+    };
+    await this.deps.repo.saveUiThemeValue(theme, auth.data.user.id, this.deps.clock.now());
+    await this.logAudit(
+      auth.data,
+      "UI_THEME_UPDATED",
+      "site_settings",
+      null,
+      {
+        fonts: theme.fonts,
+        hasLogoLight: theme.brand.logoLightAssetId !== null,
+        hasLogoDark: theme.brand.logoDarkAssetId !== null,
+        hasFavicon: theme.brand.faviconAssetId !== null,
+      },
+      reqCtx,
+    );
+    return ok(theme);
+  }
+
+  /**
+   * Confere as referências de marca do tema: cada assetId precisa existir, não estar
+   * excluído, ser PNG/WEBP/SVG e ter até 1 MB (regra do PO para logo/favicon).
+   *
+   * @param brand Campo `brand` do tema.
+   * @returns `AppError` (400 `VALIDATION_ERROR`) na primeira divergência ou `null` se tudo ok.
+   * @throws Propaga erro de banco do repositório.
+   * @example
+   * await adminService.saveUiThemeSettings(admin2fa, { ...theme, brand: { ...theme.brand, faviconAssetId: uuid } });
+   */
+  private async validateBrandAssets(brand: UiThemeConfig["brand"]): Promise<AppError | null> {
+    const assetIds = [
+      ...new Set(
+        [brand.logoLightAssetId, brand.logoDarkAssetId, brand.faviconAssetId].filter(
+          (id): id is string => id !== null,
+        ),
+      ),
+    ];
+    for (const assetId of assetIds) {
+      const asset = await this.deps.repo.findMediaAssetById(assetId);
+      if (!asset || asset.deletedAt !== null) {
+        return createAppError(
+          "VALIDATION_ERROR",
+          400,
+          "adminStudio.appearance.errors.assetNotFound",
+        );
+      }
+      if (!BRAND_ASSET_MIME_TYPES.has(asset.mimeType)) {
+        return createAppError(
+          "VALIDATION_ERROR",
+          400,
+          "adminStudio.appearance.errors.assetUnsupported",
+        );
+      }
+      if (asset.fileSizeBytes > BRAND_ASSET_MAX_BYTES) {
+        return createAppError(
+          "VALIDATION_ERROR",
+          400,
+          "adminStudio.appearance.errors.assetTooLarge",
+        );
+      }
+    }
+    return null;
+  }
+
+  // ==========================================================================
   // Área Gratuita
   // ==========================================================================
 
@@ -1032,7 +1172,17 @@ export class AdminService {
     let width: number | null = null;
     let height: number | null = null;
 
-    if (input.detectedKind === "IMAGE") {
+    if (input.rawMimeType === "image/svg+xml") {
+      // SVG é ativo: passa pelo sanitizador de allowlist antes de persistir (nunca pelo sharp,
+      // que rasterizaria o vetor) — fora da allowlist reprova o upload inteiro.
+      const sanitized = sanitizeSvg(new TextDecoder().decode(input.rawBytes));
+      if (sanitized === null) {
+        return err(createAppError("VALIDATION_ERROR", 400, "adminStudio.errors.invalidSvg"));
+      }
+      finalBytes = new TextEncoder().encode(sanitized);
+      finalMime = "image/svg+xml";
+      finalExt = "svg";
+    } else if (input.detectedKind === "IMAGE") {
       const optimized = await this.deps.optimizer.optimizeToWebp({ bytes: input.rawBytes });
       if (!optimized.ok) return optimized;
       finalBytes = optimized.data.bytes;

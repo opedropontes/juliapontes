@@ -15,6 +15,7 @@ import type {
   PublicNavigation,
   PublicSiteSettings,
   SitemapPostEntry,
+  UiThemeConfig,
 } from "@/domain/content/types";
 import { normalizeEmail } from "@/domain/identity/password-policy";
 import type { AuthenticatedActor, SupportedLocale } from "@/domain/identity/types";
@@ -157,6 +158,20 @@ export class ContentService {
 
   async getPublicSettings(): Promise<PublicSiteSettings> {
     return this.deps.repo.getPublicSiteSettings();
+  }
+
+  /**
+   * Tema configurável do site e do admin (`site_settings` key `ui_theme` — ADR-0011 §4):
+   * o layout `[locale]` usa para injetar o CSS dinâmico e o `SiteHeader` para o logo.
+   *
+   * @returns Tema completo (sempre válido; sem linha no banco devolve `DEFAULT_UI_THEME`).
+   * @throws Propaga erro de banco (o chamador de layout cai no tema padrão).
+   * @example
+   * const theme = await contentService.getUiTheme();
+   * theme.brand.logoLightAssetId; // null | uuid
+   */
+  async getUiTheme(): Promise<UiThemeConfig> {
+    return this.deps.repo.getUiTheme();
   }
 
   /**

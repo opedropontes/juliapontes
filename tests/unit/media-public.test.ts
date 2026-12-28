@@ -109,6 +109,31 @@ describe("GET /api/media/[assetId] — asset público com cache curto, rate limi
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(BYTES);
   });
 
+  it("SVG (logo/favicon) sai com CSP própria e nosniff, e imagens raster não recebem CSP", async () => {
+    const svgBytes = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
+    mocks.getPublicMediaAssetBytes.mockResolvedValue(
+      ok({ bytes: svgBytes, mimeType: "image/svg+xml", fileName: "logo.svg" }),
+    );
+
+    const svgResponse = await GET(mediaRequest({ "cf-connecting-ip": "203.0.113.15" }), ROUTE_CONTEXT);
+
+    expect(svgResponse.status).toBe(200);
+    expect(svgResponse.headers.get("content-type")).toBe("image/svg+xml");
+    expect(svgResponse.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'",
+    );
+    expect(svgResponse.headers.get("x-content-type-options")).toBe("nosniff");
+
+    mocks.getPublicMediaAssetBytes.mockResolvedValue(
+      ok({ bytes: BYTES, mimeType: "image/webp", fileName: "foto.webp" }),
+    );
+    const rasterResponse = await GET(
+      mediaRequest({ "cf-connecting-ip": "203.0.113.16" }),
+      ROUTE_CONTEXT,
+    );
+    expect(rasterResponse.headers.get("content-security-policy")).toBeNull();
+  });
+
   it("aplica o rate limit por IP antes de consultar o serviço", async () => {
     mocks.getPublicMediaAssetBytes.mockResolvedValue(
       ok({ bytes: BYTES, mimeType: "image/webp", fileName: "foto.webp" }),

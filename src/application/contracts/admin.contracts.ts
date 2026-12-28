@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSafeNavigationHref } from "@/domain/content/navigation";
 import { richTextDocSchema } from "@/domain/content/rich-doc";
 
 const slugSchema = z
@@ -555,3 +556,81 @@ export const updateAdminUserContractSchema = z
   .strict();
 
 export type UpdateAdminUserDto = z.infer<typeof updateAdminUserContractSchema>;
+
+/**
+ * Contrato de atualização em lote de textos da UI (`PUT /api/admin/site-texts`, item 3 do PO).
+ * `value: null` (ou em branco) remove o override e volta ao default de `messages/<locale>.json`.
+ *
+ * @example
+ * updateSiteTextsContractSchema.parse({
+ *   updates: [{ key: "nav.catalog", locale: "pt", value: "Cursos e Materiais" }],
+ * });
+ */
+export const updateSiteTextsContractSchema = z
+  .object({
+    updates: z
+      .array(
+        z
+          .object({
+            key: z.string().trim().min(2).max(160),
+            locale: z.enum(["pt", "it"]),
+            value: z.string().max(4000).nullable(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(200),
+  })
+  .strict();
+
+export type UpdateSiteTextsInput = z.infer<typeof updateSiteTextsContractSchema>;
+
+/** Área do menu público (`navigation_items.area` — ADR-0011 §3). */
+export const navigationAreaSchema = z.enum(["HEADER", "FOOTER"]);
+
+/**
+ * Contrato de criação/edição de item de menu (`POST /api/admin/navigation`, item 3 do PO):
+ * destino seguro (`/…` ou `https://…`), rótulos PT/IT e posição de ordenação.
+ *
+ * @example
+ * upsertNavigationItemContractSchema.parse({
+ *   area: "HEADER", href: "/cursos", labelPt: "Cursos", labelIt: "Corsi", position: 2,
+ * });
+ */
+export const upsertNavigationItemContractSchema = z
+  .object({
+    id: z.string().uuid().optional(),
+    area: navigationAreaSchema,
+    href: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .refine(isSafeNavigationHref, { message: "Destino de menu inválido." }),
+    labelPt: z.string().trim().min(1).max(120),
+    labelIt: z.string().trim().min(1).max(120),
+    position: z.coerce.number().int().min(1).max(999).default(1),
+    isVisible: z.boolean().default(true),
+  })
+  .strict();
+
+export type UpsertNavigationItemInput = z.infer<typeof upsertNavigationItemContractSchema>;
+
+/** Query string de `GET /api/admin/site-texts`: filtro por namespace e busca textual. */
+export const adminSiteTextsQuerySchema = z
+  .object({
+    namespace: z.string().trim().min(1).max(60).optional(),
+    q: z.string().trim().max(120).optional(),
+  })
+  .strict();
+
+export type AdminSiteTextsQueryInput = z.infer<typeof adminSiteTextsQuerySchema>;
+
+/** Query string de `GET /api/admin/navigation`: filtro opcional por área. */
+export const adminNavigationQuerySchema = z
+  .object({
+    area: navigationAreaSchema.optional(),
+  })
+  .strict();
+
+export type AdminNavigationQueryInput = z.infer<typeof adminNavigationQuerySchema>;

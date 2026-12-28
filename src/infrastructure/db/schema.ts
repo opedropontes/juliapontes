@@ -455,6 +455,45 @@ export const institutionalPageTranslations = pgTable(
   ],
 );
 
+/**
+ * Overrides de textos da interface por chave i18n (`nav.catalog`, `home.heroTitle`, …),
+ * mesclados sobre `messages/<locale>.json` no render (ADR-0011 §2). A ausência da linha
+ * significa "usar o default versionado no Git"; o valor nunca é vazio.
+ */
+export const siteTexts = pgTable(
+  "site_texts",
+  {
+    key: text("key").notNull(),
+    locale: localeEnum("locale").notNull(),
+    value: text("value").notNull(),
+    updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.key, table.locale] })],
+);
+
+export const navigationItemAreaEnum = pgEnum("navigation_item_area", ["HEADER", "FOOTER"]);
+
+/**
+ * Itens configuráveis dos menus do cabeçalho e do rodapé público (ADR-0011 §3).
+ * Sem linhas visíveis numa área, `SiteHeader`/`SiteFooter` caem no fallback de links padrão.
+ */
+export const navigationItems = pgTable(
+  "navigation_items",
+  {
+    id: uuid("id").primaryKey(),
+    area: navigationItemAreaEnum("area").notNull(),
+    href: text("href").notNull(),
+    labelPt: text("label_pt").notNull(),
+    labelIt: text("label_it").notNull(),
+    position: integer("position").notNull().default(1),
+    isVisible: boolean("is_visible").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("navigation_items_area_pos_idx").on(table.area, table.position)],
+);
+
 // ============================================================================
 // Módulos catalog & billing (Fase 5): 5 Formatos, Cupons, Turmas, Asaas SAQ-A, Entitlements
 // ============================================================================

@@ -14,6 +14,7 @@ import type {
   ContentStatus,
   EditorialBlock,
   FreeResourceType,
+  NavigationArea,
   PublicSiteSettings,
   VideoProvider,
 } from "@/domain/content/types";
@@ -427,4 +428,62 @@ export interface AdminTeamMemberRecord {
 
 export interface AdminTeamQuery extends AdminPaginationQuery {
   readonly search?: string;
+}
+
+/** Override de texto da UI persistido em `site_texts` (chave i18n + locale + valor). */
+export interface AdminSiteTextOverrideRecord {
+  readonly key: string;
+  readonly locale: SupportedLocale;
+  readonly value: string;
+}
+
+/** Alteração em lote de textos da UI; `value: null` remove o override (volta ao default). */
+export interface AdminSiteTextChange {
+  readonly key: string;
+  readonly locale: SupportedLocale;
+  readonly value: string | null;
+}
+
+/** Resultado de `saveSiteTexts`: quantos overrides foram gravados e quantos removidos. */
+export interface AdminSiteTextsSaveResult {
+  readonly updated: number;
+  readonly removed: number;
+}
+
+/** Folha de texto da UI exibida em `/admin/textos` (default PT/IT + override por locale). */
+export interface AdminSiteTextItem {
+  readonly key: string;
+  readonly namespace: string;
+  readonly defaultPt: string;
+  readonly defaultIt: string;
+  readonly overridePt: string | null;
+  readonly overrideIt: string | null;
+}
+
+/** Resposta de `listSiteTexts`: itens filtrados + todos os namespaces disponíveis. */
+export interface AdminSiteTextsView {
+  readonly items: readonly AdminSiteTextItem[];
+  readonly namespaces: readonly string[];
+}
+
+export interface AdminSiteTextsQuery {
+  readonly namespace?: string;
+  readonly search?: string;
+}
+
+/** Item de menu do cabeçalho/rodapé no Estúdio (`/admin/textos` — ADR-0011 §3). */
+export interface AdminNavigationItemRecord {
+  readonly id: string;
+  readonly area: NavigationArea;
+  readonly href: string;
+  readonly labelPt: string;
+  readonly labelIt: string;
+  readonly position: number;
+  readonly isVisible: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface AdminNavigationQuery {
+  readonly area?: NavigationArea;
 }

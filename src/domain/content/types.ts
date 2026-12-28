@@ -140,3 +140,27 @@ export interface SitemapPostEntry {
   readonly updatedAt: Date;
   readonly slugsByLocale: Readonly<Partial<Record<SupportedLocale, string>>>;
 }
+
+/** Áreas configuráveis do menu público (ADR-0011 §3). */
+export type NavigationArea = "HEADER" | "FOOTER";
+
+/**
+ * Link já resolvido para renderização no cabeçalho/rodapé: itens do banco trazem o
+ * rótulo no locale pedido; o fallback padrão traz a chave `nav.*` para `getTranslations`.
+ */
+export type PublicNavigationLink =
+  | { readonly source: "db"; readonly id: string; readonly href: string; readonly label: string }
+  | { readonly source: "default"; readonly href: string; readonly labelKey: string };
+
+export interface PublicNavigation {
+  readonly header: readonly PublicNavigationLink[];
+  readonly footer: readonly PublicNavigationLink[];
+}
+
+/** Linha de `navigation_items` já com o rótulo resolvido pelo locale. */
+export interface StoredNavigationRow {
+  readonly id: string;
+  readonly area: NavigationArea;
+  readonly href: string;
+  readonly label: string;
+}

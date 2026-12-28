@@ -14,6 +14,7 @@
     "contact": "Contato",
     "studentArea": "Área do Aluno",
     "mainNavLabel": "Navegação principal",
+    "mobileNavLabel": "Navegação principal (mobile)",
     "switchLanguageLabel": "Alternar para Italiano",
     "backToHome": "Voltar à página inicial",
     "switchLanguageText": "PT / IT"
@@ -1898,6 +1899,68 @@
         "saveFailed": "Não foi possível salvar a página.",
         "deleteFailed": "Não foi possível excluir a página.",
         "restoreFailed": "Não foi possível restaurar a página."
+      }
+    },
+    "texts": {
+      "title": "Textos e menus",
+      "subtitle": "Edite qualquer texto do site, o menu do cabeçalho e o menu do rodapé — sem deploy.",
+      "tabsLabel": "Seções de textos e menus",
+      "tabTexts": "Textos da UI",
+      "tabHeader": "Menu do cabeçalho",
+      "tabFooter": "Menu do rodapé",
+      "namespaceLabel": "Namespace",
+      "allNamespaces": "Todos os namespaces",
+      "searchPlaceholder": "Buscar por chave ou texto",
+      "tableCaption": "Textos da interface com valores padrão e personalizados em PT e IT",
+      "columns": {
+        "key": "Chave",
+        "pt": "Português (PT)",
+        "it": "Italiano (IT)"
+      },
+      "defaultLabel": "Padrão",
+      "overridePlaceholder": "Usar o padrão",
+      "overrideInputAria": "Texto personalizado de {key} em {locale}",
+      "localePt": "Português",
+      "localeIt": "Italiano",
+      "restoreCta": "Restaurar padrão",
+      "restoreAria": "Restaurar o padrão de {key} em {locale}",
+      "saveCta": "Salvar alterações",
+      "savingCta": "Salvando…",
+      "savedSuccess": "Textos salvos.",
+      "restoredSuccess": "Texto restaurado ao padrão.",
+      "emptyTitle": "Nenhum texto encontrado",
+      "emptyDescription": "Ajuste o namespace ou a busca para ver outros textos.",
+      "errors": {
+        "loadFailed": "Não foi possível carregar os textos.",
+        "saveFailed": "Não foi possível salvar os textos.",
+        "unknownKey": "Chave de texto desconhecida no dicionário padrão."
+      },
+      "menu": {
+        "headerTitle": "Menu do cabeçalho",
+        "headerSubtitle": "Itens exibidos no topo do site (desktop e mobile), na ordem da posição.",
+        "footerTitle": "Menu do rodapé",
+        "footerSubtitle": "Itens exibidos na coluna Explorar do rodapé, na ordem da posição.",
+        "addCta": "Adicionar item",
+        "newItemBadge": "Novo",
+        "emptyTitle": "Nenhum item configurado",
+        "emptyDescription": "Sem itens no banco, o site usa o menu padrão. Adicione um item para personalizar.",
+        "labelPt": "Rótulo em português",
+        "labelIt": "Rótulo em italiano",
+        "href": "Destino (ex.: /cursos ou https://…)",
+        "position": "Posição",
+        "visible": "Visível no site",
+        "saveCta": "Salvar item",
+        "savingCta": "Salvando…",
+        "savedSuccess": "Item de menu salvo.",
+        "deletedSuccess": "Item de menu excluído.",
+        "confirmDelete": "Excluir este item do menu? Ele deixa de aparecer no site.",
+        "confirmDeleteLabel": "Excluir item",
+        "invalid": "Preencha os dois rótulos, um destino seguro (/caminho ou https://…) e a posição entre 1 e 999.",
+        "errors": {
+          "loadFailed": "Não foi possível carregar os itens do menu.",
+          "saveFailed": "Não foi possível salvar o item do menu.",
+          "deleteFailed": "Não foi possível excluir o item do menu."
+        }
       }
     }
   },

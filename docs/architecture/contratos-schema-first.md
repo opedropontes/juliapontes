@@ -260,9 +260,9 @@ Rotas de `identity`, `assessments`, `lms`, `billing` e `content` que ainda não 
 
 ---
 
-### 2.11 Inventário Completo das Rotas HTTP (113/113)
+### 2.11 Inventário Completo das Rotas HTTP (116/116)
 
-Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139 handlers exportados). O Squad Audit 26/12 contou 104 porque `/api/admin/contacts` e `/api/admin/orders` entraram na Etapa 2 — ambos já contratados em §2.8. Cada linha aponta a seção onde estão os métodos, o payload Zod, o acesso e as respostas; nenhuma rota fica sem seção. `juliapontes#73` adicionou `/api/metrics` (§2.12) — 107º arquivo (140 handlers). O PR `#94` (pré-go-live) acrescentou `/api/account/profile`, `/api/admin/admin-users`, `/api/admin/admin-users/[userId]` e `/api/admin/contacts/[messageId]` (§2.8/§2.10.1) e `juliapontes#83` adicionou `/api/admin/pages` e `/api/admin/pages/[pageId]` (§2.13) — **113 arquivos (150 handlers)**.
+Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139 handlers exportados). O Squad Audit 26/12 contou 104 porque `/api/admin/contacts` e `/api/admin/orders` entraram na Etapa 2 — ambos já contratados em §2.8. Cada linha aponta a seção onde estão os métodos, o payload Zod, o acesso e as respostas; nenhuma rota fica sem seção. `juliapontes#73` adicionou `/api/metrics` (§2.12) — 107º arquivo (140 handlers). O PR `#94` (pré-go-live) acrescentou `/api/account/profile`, `/api/admin/admin-users`, `/api/admin/admin-users/[userId]` e `/api/admin/contacts/[messageId]` (§2.8/§2.10.1), `juliapontes#83` adicionou `/api/admin/pages` e `/api/admin/pages/[pageId]` (§2.13) e `juliapontes#84` adicionou `/api/admin/site-texts`, `/api/admin/navigation` e `/api/admin/navigation/[itemId]` (§2.14) — **116 arquivos (155 handlers)**.
 
 | Rota | Métodos | Contrato |
 | :--- | :--- | :--- |
@@ -320,6 +320,8 @@ Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139
 | `/api/admin/media/stock/preview` | `GET` | §2.8 |
 | `/api/admin/media/stock/search` | `GET` | §2.8 |
 | `/api/admin/media/upload` | `POST` | §2.8 |
+| `/api/admin/navigation` | `GET`, `POST` | §2.14 |
+| `/api/admin/navigation/[itemId]` | `DELETE` | §2.14 |
 | `/api/admin/orders` | `GET` | §2.8 |
 | `/api/admin/pages` | `GET`, `POST` | §2.13 |
 | `/api/admin/pages/[pageId]` | `DELETE`, `PATCH` | §2.13 |
@@ -328,6 +330,7 @@ Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139
 | `/api/admin/questions` | `GET`, `POST` | §2.8 · §2.9.1 |
 | `/api/admin/questions/[questionId]` | `DELETE`, `PUT` | §2.9.1 |
 | `/api/admin/settings` | `GET`, `PUT` | §2.8 |
+| `/api/admin/site-texts` | `GET`, `PUT` | §2.14 |
 | `/api/admin/students` | `GET` | §2.8 |
 | `/api/admin/submissions` | `GET` | §2.8 |
 | `/api/admin/taxonomy` | `GET` | §2.9.2 |
@@ -411,4 +414,19 @@ Levantamento de `src/app/api/**/route.ts` no commit `f113eef` (106 arquivos, 139
   - **Sitemap** (`src/app/sitemap.ts`) — inclui `/pt/paginas/<slug>` e `/it/paginas/<slug>` para cada página publicada fora dos slugs legados (`sobre`, `privacidade`, `termos`).
 - **Admin UI:** `/admin/paginas` (`PagesStudioClient` + `PagesListPanel` + `PageEditorDrawer` com `EditorialTiptapEditor` PT/IT, slug, status, SEO, Lixeira e restauração); chaves `adminStudio.pages.*` em `messages/pt.json` e `messages/it.json`.
 - **Erros estáveis:** `400 VALIDATION_ERROR` (query/corpo/id inválidos), `401 UNAUTHORIZED`, `403 FORBIDDEN`/`TWO_FACTOR_REQUIRED`, `404 NOT_FOUND`, `409 VALIDATION_ERROR` (slug em uso). Nenhum código novo de `ErrorCode`.
+
+---
+
+### 2.14 Textos da UI e Menus Configuráveis (`admin` / `content` — ADR-0011, item 3 do PO, juliapontes#84)
+
+- **Rotas administrativas** (todas com `assertPermission(actor, "content:manage_site_ui")`: somente `ADMIN` com 2FA verificado; mutações exigem mesma origem; resposta `Cache-Control: no-store`):
+  - **`GET /api/admin/site-texts`** — folhas de `messages/pt.json` + `messages/it.json` (1.748 folhas em 30 namespaces) com os overrides de `site_texts`: `adminSiteTextsQuerySchema` `.strict()` (`namespace` 1..60, `q` ≤ 120 — busca case-insensitive em chave/PT/IT). Resposta `{ items: [{ key, namespace, defaultPt, defaultIt, overridePt, overrideIt }], namespaces }`; `namespaces` sempre lista todos.
+  - **`PUT /api/admin/site-texts`** — lote pelo `updateSiteTextsContractSchema` (`.strict()`): `{ updates: [{ key (2..160), locale: 'pt' | 'it', value: string ≤ 4000 | null }] }` (1..200 itens). `value` em branco ou `null` remove o override (volta ao default); chave fora de `messages/*.json` → `400 VALIDATION_ERROR` (`adminStudio.texts.errors.unknownKey`). Escrita transacional (`applySiteTextChanges`: upsert `ON CONFLICT (key, locale)` ou `DELETE`); resposta `{ updated, removed }`. Auditoria `SITE_TEXTS_UPDATED` (`resource_type = 'site_texts'`, metadata `{ updated, removed }`).
+  - **`GET /api/admin/navigation`** — itens de `navigation_items` (visíveis e ocultos) ordenados por `(area, position, created_at)`; `adminNavigationQuerySchema` `.strict()` (`area?: 'HEADER' | 'FOOTER'`). Resposta `{ items }`.
+  - **`POST /api/admin/navigation`** — cria (`201`, sem `id`) ou atualiza (`200`, com `id`) pelo `upsertNavigationItemContractSchema` (`.strict()`): `{ id?: uuid, area: 'HEADER' | 'FOOTER', href (≤ 500; caminho interno `/…` sem `//` ou URL `https://`, validado por `isSafeNavigationHref`), labelPt (1..120), labelIt (1..120), position (1..999, padrão 1), isVisible (padrão true) }`. Upsert por `id` (PK); resposta `{ item }`. Auditoria `NAVIGATION_ITEM_CREATED`/`NAVIGATION_ITEM_UPDATED` (`resource_type = 'navigation_item'`, metadata `{ area, href, position, isVisible }`).
+  - **`DELETE /api/admin/navigation/[itemId]`** — remoção física do item (o menu público reflete imediatamente); `400` id inválido, `404 NOT_FOUND` inexistente; resposta `{ ok: true }`. Auditoria `NAVIGATION_ITEM_DELETED`.
+- **Merge no render (`src/i18n/request.ts`):** `applyMessageOverrides(base, overrides)` (ADR-0011 §2) só substitui folhas string existentes, ignora chave desconhecida/vazia e não muta o dicionário base; `loadSiteTextOverrides(DATABASE_URL, locale)` devolve `{}` em qualquer falha de banco (log `site_texts.overrides_fallback`), então o render nunca cai.
+- **Menu público:** `SiteHeader`/`SiteFooter` chamam `contentService.getPublicNavigation(locale)` (`buildPublicNavigation`: filtra `href` inseguro e cai no fallback `DEFAULT_NAVIGATION_LINKS` por área quando vazia; rótulos do fallback vêm de `nav.*`); itens externos (`https://`) renderizam `<a target="_blank" rel="noopener noreferrer">` e internos usam o `<Link>` i18n.
+- **Admin UI:** `/admin/textos` (`TextsStudioClient` + `SiteTextsPanel` + `NavItemsPanel`; abas "Textos da UI" | "Menu do cabeçalho" | "Menu do rodapé"; tabela com `<caption>`/`<th scope="col">`); chaves `adminStudio.texts.*` em `messages/pt.json` e `messages/it.json`.
+- **Erros estáveis:** `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 FORBIDDEN`/`TWO_FACTOR_REQUIRED`, `404 NOT_FOUND`. Nenhum código novo de `ErrorCode`.
 

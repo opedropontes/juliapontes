@@ -4,6 +4,7 @@ import type {
 } from "@/application/contracts/content.contracts";
 import type { RequestContext } from "@/application/identity/identity.service";
 import { createConsentDecision, type CookieConsentDecision } from "@/domain/content/consent";
+import { buildPublicNavigation } from "@/domain/content/navigation";
 import type {
   BlogPostDetail,
   BlogPostSummary,
@@ -11,6 +12,7 @@ import type {
   FreeResourceItem,
   FreeResourceType,
   InstitutionalPageView,
+  PublicNavigation,
   PublicSiteSettings,
   SitemapPostEntry,
 } from "@/domain/content/types";
@@ -155,6 +157,21 @@ export class ContentService {
 
   async getPublicSettings(): Promise<PublicSiteSettings> {
     return this.deps.repo.getPublicSiteSettings();
+  }
+
+  /**
+   * Menus do cabeçalho e do rodapé público (ADR-0011 §3): lê os itens visíveis de
+   * `navigation_items` em uma única query e cai no fallback padrão por área quando vazia.
+   *
+   * @param locale Locale para resolver `label_pt`/`label_it`.
+   * @returns `{ header, footer }` com links do banco ou o fallback `nav.*`.
+   * @throws Propaga erro de banco (o chamador decide o fallback de render).
+   * @example
+   * const { header } = await contentService.getPublicNavigation("pt");
+   */
+  async getPublicNavigation(locale: SupportedLocale): Promise<PublicNavigation> {
+    const rows = await this.deps.repo.listVisibleNavigationItems(locale);
+    return buildPublicNavigation(rows);
   }
 
   /**

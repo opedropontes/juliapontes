@@ -7,6 +7,7 @@ import type {
   InstitutionalPageView,
   PublicSiteSettings,
   SitemapPostEntry,
+  StoredNavigationRow,
   VideoProvider,
 } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
@@ -60,6 +61,12 @@ export interface ContentRepositoryPort {
   incrementFreeResourceDownloadCount(resourceId: string): Promise<void>;
 
   getPublicSiteSettings(): Promise<PublicSiteSettings>;
+
+  /**
+   * Itens visíveis dos menus do site público (`navigation_items`), com rótulo no locale
+   * pedido e ordenados por `position`; lista vazia → componente usa o fallback padrão.
+   */
+  listVisibleNavigationItems(locale: SupportedLocale): Promise<readonly StoredNavigationRow[]>;
 
   saveContactMessage(input: {
     readonly id: string;

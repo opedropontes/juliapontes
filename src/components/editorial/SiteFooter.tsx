@@ -1,20 +1,29 @@
 import { getTranslations } from "next-intl/server";
 import { CookiePreferencesTrigger } from "@/components/privacy/CookiePreferencesTrigger";
-import type { PublicSiteSettings } from "@/domain/content/types";
+import type { PublicNavigationLink, PublicSiteSettings } from "@/domain/content/types";
+import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
+import { loadPublicNavigation } from "./public-navigation";
 
 export interface SiteFooterProps {
-  readonly locale: "pt" | "it";
+  readonly locale: SupportedLocale;
   readonly settings?: PublicSiteSettings | null;
+}
+
+function linkKey(link: PublicNavigationLink): string {
+  return link.source === "db" ? `db-${link.id}` : `default-${link.labelKey}`;
 }
 
 /**
  * Rodapé editorial compartilhado com revogação permanente de cookies (ANPD / Garante)
- * e atalho opcional de WhatsApp controlado por `site_settings`.
+ * e atalho opcional de WhatsApp controlado por `site_settings`. A coluna "Explorar" vem
+ * de `loadPublicNavigation` (que consulta `getPublicNavigation` — configurável em
+ * `/admin/textos`; fallback para `nav.*`).
  */
 export async function SiteFooter({ locale, settings }: SiteFooterProps) {
   const tNav = await getTranslations("nav");
   const tFooter = await getTranslations("footer");
+  const navigation = await loadPublicNavigation(locale);
 
   const whatsappHref =
     settings?.whatsappEnabled && settings.whatsappNumber
@@ -22,6 +31,9 @@ export async function SiteFooter({ locale, settings }: SiteFooterProps) {
           locale === "it" ? settings.whatsappMessageIt : settings.whatsappMessagePt,
         )}`
       : null;
+
+  const labelOf = (link: PublicNavigationLink): string =>
+    link.source === "db" ? link.label : tNav(link.labelKey);
 
   return (
     <footer className="mt-16 border-t border-[var(--color-hairline)] bg-[var(--color-surface)]">
@@ -52,31 +64,27 @@ export async function SiteFooter({ locale, settings }: SiteFooterProps) {
             {tFooter("exploreTitle")}
           </p>
           <ul className="mt-3 space-y-2 text-meta">
-            <li>
-              <Link href="/sobre" className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline">
-                {tNav("about")}
-              </Link>
-            </li>
-            <li>
-              <Link href="/cursos" className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline">
-                {tNav("catalog")}
-              </Link>
-            </li>
-            <li>
-              <Link href="/gratis" className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline">
-                {tNav("freeArea")}
-              </Link>
-            </li>
-            <li>
-              <Link href="/blog" className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline">
-                {tNav("blog")}
-              </Link>
-            </li>
-            <li>
-              <Link href="/contato" className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline">
-                {tNav("contact")}
-              </Link>
-            </li>
+            {navigation.footer.map((link) => (
+              <li key={linkKey(link)}>
+                {link.href.startsWith("https://") ? (
+                  <a
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline"
+                  >
+                    {labelOf(link)}
+                  </a>
+                ) : (
+                  <Link
+                    href={link.href}
+                    className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline"
+                  >
+                    {labelOf(link)}
+                  </Link>
+                )}
+              </li>
+            ))}
           </ul>
         </div>
 
@@ -86,17 +94,26 @@ export async function SiteFooter({ locale, settings }: SiteFooterProps) {
           </p>
           <ul className="mt-3 space-y-2 text-meta">
             <li>
-              <Link href="/privacidade" className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline">
+              <Link
+                href="/privacidade"
+                className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline"
+              >
                 {tFooter("privacy")}
               </Link>
             </li>
             <li>
-              <Link href="/cookies" className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline">
+              <Link
+                href="/cookies"
+                className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline"
+              >
                 {tFooter("cookiePolicy")}
               </Link>
             </li>
             <li>
-              <Link href="/termos" className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline">
+              <Link
+                href="/termos"
+                className="inline-flex min-h-6 items-center text-[var(--color-primary)] hover:underline"
+              >
                 {tFooter("terms")}
               </Link>
             </li>

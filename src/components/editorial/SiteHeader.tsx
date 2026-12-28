@@ -1,15 +1,25 @@
 import { getTranslations } from "next-intl/server";
 import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
+import type { PublicNavigationLink } from "@/domain/content/types";
+import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
+import { loadPublicNavigation } from "./public-navigation";
 
 export interface SiteHeaderProps {
-  readonly locale: "pt" | "it";
+  readonly locale: SupportedLocale;
   readonly currentPath?: string;
   readonly alternateHref?: string;
 }
 
+function linkKey(link: PublicNavigationLink): string {
+  return link.source === "db" ? `db-${link.id}` : `default-${link.labelKey}`;
+}
+
 /**
  * Cabeçalho editorial bilíngue compartilhado por todas as páginas públicas (Design System §6).
+ * Os itens do menu vêm de `loadPublicNavigation` (que consulta `getPublicNavigation` —
+ * configuráveis em `/admin/textos`; fallback para `nav.*` quando a tabela está vazia) —
+ * nenhum rótulo/destino fixo em JSX.
  */
 export async function SiteHeader({
   locale,
@@ -19,6 +29,10 @@ export async function SiteHeader({
   const tNav = await getTranslations("nav");
   const tTheme = await getTranslations("theme");
   const otherLocale = locale === "pt" ? "it" : "pt";
+  const navigation = await loadPublicNavigation(locale);
+
+  const labelOf = (link: PublicNavigationLink): string =>
+    link.source === "db" ? link.label : tNav(link.labelKey);
 
   return (
     <header className="border-b border-[var(--color-hairline)] bg-[var(--color-canvas)]">
@@ -34,36 +48,27 @@ export async function SiteHeader({
           aria-label={tNav("mainNavLabel")}
           className="hidden items-center gap-6 text-body lg:flex"
         >
-          <Link
-            href="/sobre"
-            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
-          >
-            {tNav("about")}
-          </Link>
-          <Link
-            href="/cursos"
-            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
-          >
-            {tNav("catalog")}
-          </Link>
-          <Link
-            href="/gratis"
-            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
-          >
-            {tNav("freeArea")}
-          </Link>
-          <Link
-            href="/blog"
-            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
-          >
-            {tNav("blog")}
-          </Link>
-          <Link
-            href="/contato"
-            className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
-          >
-            {tNav("contact")}
-          </Link>
+          {navigation.header.map((link) =>
+            link.href.startsWith("https://") ? (
+              <a
+                key={linkKey(link)}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+              >
+                {labelOf(link)}
+              </a>
+            ) : (
+              <Link
+                key={linkKey(link)}
+                href={link.href}
+                className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)] hover:text-[var(--color-brand-primary)]"
+              >
+                {labelOf(link)}
+              </Link>
+            ),
+          )}
         </nav>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -95,24 +100,30 @@ export async function SiteHeader({
 
       {/* Navegação móvel limpa sem depender de JS extra */}
       <nav
-        aria-label={`${tNav("mainNavLabel")} (mobile)`}
+        aria-label={tNav("mobileNavLabel")}
         className="flex flex-wrap items-center gap-4 border-t border-[var(--color-hairline)] px-6 py-2.5 text-meta lg:hidden"
       >
-        <Link href="/sobre" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
-          {tNav("about")}
-        </Link>
-        <Link href="/cursos" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
-          {tNav("catalog")}
-        </Link>
-        <Link href="/gratis" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
-          {tNav("freeArea")}
-        </Link>
-        <Link href="/blog" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
-          {tNav("blog")}
-        </Link>
-        <Link href="/contato" className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]">
-          {tNav("contact")}
-        </Link>
+        {navigation.header.map((link) =>
+          link.href.startsWith("https://") ? (
+            <a
+              key={linkKey(link)}
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]"
+            >
+              {labelOf(link)}
+            </a>
+          ) : (
+            <Link
+              key={linkKey(link)}
+              href={link.href}
+              className="inline-flex min-h-6 items-center font-medium text-[var(--color-primary)]"
+            >
+              {labelOf(link)}
+            </Link>
+          ),
+        )}
       </nav>
     </header>
   );

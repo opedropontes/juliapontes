@@ -123,6 +123,7 @@ describe("Domínio de conteúdo, fallback bilíngue e consentimento ANPD/Garante
       appendConsentRecord: async () => {},
       getPublishedInstitutionalPage: async () => null,
       listPublishedInstitutionalPageSlugs: async () => [],
+      listVisibleNavigationItems: async () => [],
     };
 
     const storage: ObjectStoragePort = {

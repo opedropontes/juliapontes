@@ -13,7 +13,9 @@ import type {
   UpsertFreeResourceInput,
   UpsertLessonInput,
   UpdateAdminUserDto,
+  UpdateSiteTextsInput,
   UpsertInstitutionalPageInput,
+  UpsertNavigationItemInput,
   UpsertOfferCampaignInput,
   UpsertProductInput,
 } from "@/application/contracts/admin.contracts";
@@ -33,6 +35,8 @@ import type {
   AdminFreeResourceRecord,
   AdminInstitutionalPageRecord,
   AdminInstitutionalPagesQuery,
+  AdminNavigationItemRecord,
+  AdminNavigationQuery,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
   AdminOrdersQuery,
@@ -40,6 +44,10 @@ import type {
   AdminPaginationQuery,
   AdminProductCourseSummary,
   AdminSiteSettingsView,
+  AdminSiteTextChange,
+  AdminSiteTextsQuery,
+  AdminSiteTextsSaveResult,
+  AdminSiteTextsView,
   AdminStudentRecord,
   AdminStudentsQuery,
   AdminSubmissionQueueItem,
@@ -55,6 +63,7 @@ import {
   richTextDocToRagMarkdown,
   type RichTextDoc,
 } from "@/domain/content/rich-doc";
+import { collectSiteTextLeaves } from "@/domain/content/site-texts";
 import { editorialBlocksToRagMarkdown } from "@/domain/content/tiptap-converter";
 import type { ContentStatus } from "@/domain/content/types";
 import { assertPermission } from "@/domain/identity/rbac";
@@ -74,6 +83,8 @@ import type { EmailProviderPort, SecretCipherPort } from "@/domain/ports/securit
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { deriveLegacyLanguageLevel, normalizeCefrLevels } from "@/domain/shared/soft-delete";
 import { generateUuidV7, isValidUuid } from "@/domain/shared/uuid";
+import itMessages from "../../../messages/it.json";
+import ptMessages from "../../../messages/pt.json";
 
 export interface AdminServiceDeps {
   readonly repo: AdminRepositoryPort;
@@ -95,6 +106,20 @@ const STOCK_PROVIDER_NAMES: Readonly<Record<StockMediaProvider, string>> = {
   PEXELS: "Pexels",
   PIXABAY: "Pixabay",
 };
+
+/** Folhas editáveis de `messages/*.json` (defaults versionados — base do `site_texts`). */
+const DEFAULT_SITE_TEXT_LEAVES = collectSiteTextLeaves(
+  ptMessages as Readonly<Record<string, unknown>>,
+  itMessages as Readonly<Record<string, unknown>>,
+);
+const DEFAULT_SITE_TEXT_KEYS: ReadonlySet<string> = new Set(
+  DEFAULT_SITE_TEXT_LEAVES.map((leaf) => leaf.key),
+);
+const SITE_TEXT_NAMESPACES: readonly string[] = Object.freeze(
+  [...new Set(DEFAULT_SITE_TEXT_LEAVES.map((leaf) => leaf.namespace))].sort((a, b) =>
+    a.localeCompare(b),
+  ),
+);
 
 /**
  * Casos de uso do Estúdio Administrativo (Fase 9 — Issues #10 e #26).
@@ -489,6 +514,204 @@ export class AdminService {
       {},
       reqCtx,
     );
+    return ok(undefined);
+  }
+
+  // ==========================================================================
+  // Textos da UI e menus (ADR-0011 — item 3 do PO)
+  // ==========================================================================
+
+  /**
+   * Lista as folhas de texto da UI (defaults PT/IT de `messages/*.json` + overrides do
+   * banco) com filtro opcional por namespace e busca textual (chave, PT ou IT).
+   *
+   * @param actor Ator autenticado; exige `content:manage_site_ui` (ADMIN com 2FA).
+   * @param query Filtros `namespace` e `search` (ambos opcionais).
+   * @returns `{ items, namespaces }` — `namespaces` sempre traz todos os 30 namespaces.
+   * @throws Nunca lança — erros de RBAC/2FA retornam `err` (`FORBIDDEN`/`TWO_FACTOR_REQUIRED`).
+   * @example
+   * const res = await adminService.listSiteTexts(admin2fa, { namespace: "nav", search: "blog" });
+   */
+  async listSiteTexts(
+    actor: AuthenticatedActor | null,
+    query: AdminSiteTextsQuery = {},
+  ): Promise<Result<AdminSiteTextsView, AppError>> {
+    const auth = assertPermission(actor, "content:manage_site_ui");
+    if (!auth.ok) return auth;
+
+    const overrides = await this.deps.repo.listSiteTextOverrides();
+    const overrideMap = new Map<string, string>();
+    for (const override of overrides) {
+      overrideMap.set(`${override.locale}:${override.key}`, override.value);
+    }
+
+    const namespace = query.namespace?.trim();
+    const search = query.search?.trim().toLowerCase();
+    const items = DEFAULT_SITE_TEXT_LEAVES.filter((leaf) => {
+      if (namespace && leaf.namespace !== namespace) return false;
+      if (!search) return true;
+      return (
+        leaf.key.toLowerCase().includes(search) ||
+        leaf.pt.toLowerCase().includes(search) ||
+        leaf.it.toLowerCase().includes(search)
+      );
+    }).map((leaf) => ({
+      key: leaf.key,
+      namespace: leaf.namespace,
+      defaultPt: leaf.pt,
+      defaultIt: leaf.it,
+      overridePt: overrideMap.get(`pt:${leaf.key}`) ?? null,
+      overrideIt: overrideMap.get(`it:${leaf.key}`) ?? null,
+    }));
+
+    return ok({ items, namespaces: SITE_TEXT_NAMESPACES });
+  }
+
+  /**
+   * Salva overrides de textos da UI em lote (transação única): valor preenchido faz upsert;
+   * `null`/branco remove o override (volta ao default). Chave fora de `messages/*.json` → 400.
+   *
+   * @param actor Ator autenticado; exige `content:manage_site_ui` (ADMIN com 2FA).
+   * @param input Contrato `updateSiteTextsContractSchema` (1..200 alterações).
+   * @param reqCtx Contexto da requisição para auditoria (IP hash).
+   * @returns `{ updated, removed }` com a contagem real de overrides gravados/removidos.
+   * @throws Nunca lança — erros de RBAC/validação retornam `err`.
+   * @example
+   * const res = await adminService.saveSiteTexts(admin2fa, {
+   *   updates: [{ key: "nav.catalog", locale: "pt", value: "Cursos e Materiais" }],
+   * }, ctx);
+   */
+  async saveSiteTexts(
+    actor: AuthenticatedActor | null,
+    input: UpdateSiteTextsInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminSiteTextsSaveResult, AppError>> {
+    const auth = assertPermission(actor, "content:manage_site_ui");
+    if (!auth.ok) return auth;
+
+    const changes: AdminSiteTextChange[] = [];
+    for (const update of input.updates) {
+      const key = update.key.trim();
+      if (!DEFAULT_SITE_TEXT_KEYS.has(key)) {
+        return err(
+          createAppError("VALIDATION_ERROR", 400, "adminStudio.texts.errors.unknownKey"),
+        );
+      }
+      const trimmed = update.value?.trim() ?? "";
+      changes.push({
+        key,
+        locale: update.locale,
+        value: trimmed.length > 0 ? trimmed : null,
+      });
+    }
+
+    const result = await this.deps.repo.applySiteTextChanges(
+      changes,
+      auth.data.user.id,
+      this.deps.clock.now(),
+    );
+    await this.logAudit(
+      auth.data,
+      "SITE_TEXTS_UPDATED",
+      "site_texts",
+      null,
+      { updated: result.updated, removed: result.removed },
+      reqCtx,
+    );
+    return ok(result);
+  }
+
+  /**
+   * Lista os itens de menu do cabeçalho/rodapé (visíveis e ocultos) para o Estúdio.
+   *
+   * @param actor Ator autenticado; exige `content:manage_site_ui` (ADMIN com 2FA).
+   * @param query Filtro opcional por área (`HEADER` | `FOOTER`).
+   * @returns Itens ordenados por posição.
+   * @throws Nunca lança — erros de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.listNavigationItems(admin2fa, { area: "HEADER" });
+   */
+  async listNavigationItems(
+    actor: AuthenticatedActor | null,
+    query: AdminNavigationQuery = {},
+  ): Promise<Result<readonly AdminNavigationItemRecord[], AppError>> {
+    const auth = assertPermission(actor, "content:manage_site_ui");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listNavigationItems(query.area));
+  }
+
+  /**
+   * Cria (sem `id`) ou atualiza (com `id`) um item de menu do cabeçalho/rodapé e registra
+   * auditoria `NAVIGATION_ITEM_CREATED`/`NAVIGATION_ITEM_UPDATED`.
+   *
+   * @param actor Ator autenticado; exige `content:manage_site_ui` (ADMIN com 2FA).
+   * @param input Contrato `upsertNavigationItemContractSchema`.
+   * @param reqCtx Contexto da requisição para auditoria (IP hash).
+   * @returns Item persistido.
+   * @throws Nunca lança — erros de RBAC retornam `err`.
+   * @example
+   * const res = await adminService.upsertNavigationItem(admin2fa, {
+   *   area: "HEADER", href: "/cursos", labelPt: "Cursos", labelIt: "Corsi", position: 2,
+   * }, ctx);
+   */
+  async upsertNavigationItem(
+    actor: AuthenticatedActor | null,
+    input: UpsertNavigationItemInput,
+    reqCtx?: RequestContext,
+  ): Promise<Result<AdminNavigationItemRecord, AppError>> {
+    const auth = assertPermission(actor, "content:manage_site_ui");
+    if (!auth.ok) return auth;
+
+    const now = this.deps.clock.now();
+    const id = input.id ?? generateUuidV7(now.getTime());
+    const saved = await this.deps.repo.upsertNavigationItem({
+      id,
+      area: input.area,
+      href: input.href.trim(),
+      labelPt: input.labelPt.trim(),
+      labelIt: input.labelIt.trim(),
+      position: input.position,
+      isVisible: input.isVisible,
+      now,
+    });
+    await this.logAudit(
+      auth.data,
+      input.id ? "NAVIGATION_ITEM_UPDATED" : "NAVIGATION_ITEM_CREATED",
+      "navigation_item",
+      saved.id,
+      { area: saved.area, href: saved.href, position: saved.position, isVisible: saved.isVisible },
+      reqCtx,
+    );
+    return ok(saved);
+  }
+
+  /**
+   * Exclui um item de menu (remoção física; o menu público deixa de exibi-lo na hora) e
+   * registra auditoria `NAVIGATION_ITEM_DELETED`.
+   *
+   * @param actor Ator autenticado; exige `content:manage_site_ui` (ADMIN com 2FA).
+   * @param itemId Id do item (UUID); inválido ou inexistente → 404 `NOT_FOUND`.
+   * @param reqCtx Contexto da requisição para auditoria (IP hash).
+   * @returns `ok(undefined)` quando o item foi removido.
+   * @throws Nunca lança — erros retornam `err`.
+   * @example
+   * const res = await adminService.deleteNavigationItem(admin2fa, itemId, ctx);
+   */
+  async deleteNavigationItem(
+    actor: AuthenticatedActor | null,
+    itemId: string,
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_site_ui");
+    if (!auth.ok) return auth;
+    if (!isValidUuid(itemId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const deleted = await this.deps.repo.deleteNavigationItem(itemId);
+    if (!deleted) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "NAVIGATION_ITEM_DELETED", "navigation_item", itemId, {}, reqCtx);
     return ok(undefined);
   }
 

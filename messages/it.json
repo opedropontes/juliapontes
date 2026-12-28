@@ -14,6 +14,7 @@
     "contact": "Contatti",
     "studentArea": "Area Studenti",
     "mainNavLabel": "Navigazione principale",
+    "mobileNavLabel": "Navigazione principale (mobile)",
     "switchLanguageLabel": "Passa al Portoghese",
     "backToHome": "Torna alla pagina iniziale",
     "switchLanguageText": "IT / PT"
@@ -1898,6 +1899,68 @@
         "saveFailed": "Non è stato possibile salvare la pagina.",
         "deleteFailed": "Non è stato possibile eliminare la pagina.",
         "restoreFailed": "Non è stato possibile ripristinare la pagina."
+      }
+    },
+    "texts": {
+      "title": "Testi e menu",
+      "subtitle": "Modifica qualsiasi testo del sito, il menu dell'intestazione e il menu del piè di pagina — senza deploy.",
+      "tabsLabel": "Sezioni di testi e menu",
+      "tabTexts": "Testi della UI",
+      "tabHeader": "Menu dell'intestazione",
+      "tabFooter": "Menu del piè di pagina",
+      "namespaceLabel": "Namespace",
+      "allNamespaces": "Tutti i namespace",
+      "searchPlaceholder": "Cerca per chiave o testo",
+      "tableCaption": "Testi dell'interfaccia con valori predefiniti e personalizzati in PT e IT",
+      "columns": {
+        "key": "Chiave",
+        "pt": "Portoghese (PT)",
+        "it": "Italiano (IT)"
+      },
+      "defaultLabel": "Predefinito",
+      "overridePlaceholder": "Usa il predefinito",
+      "overrideInputAria": "Testo personalizzato di {key} in {locale}",
+      "localePt": "Portoghese",
+      "localeIt": "Italiano",
+      "restoreCta": "Ripristina predefinito",
+      "restoreAria": "Ripristina il predefinito di {key} in {locale}",
+      "saveCta": "Salva modifiche",
+      "savingCta": "Salvataggio…",
+      "savedSuccess": "Testi salvati.",
+      "restoredSuccess": "Testo ripristinato al predefinito.",
+      "emptyTitle": "Nessun testo trovato",
+      "emptyDescription": "Regola il namespace o la ricerca per vedere altri testi.",
+      "errors": {
+        "loadFailed": "Non è stato possibile caricare i testi.",
+        "saveFailed": "Non è stato possibile salvare i testi.",
+        "unknownKey": "Chiave di testo sconosciuta nel dizionario predefinito."
+      },
+      "menu": {
+        "headerTitle": "Menu dell'intestazione",
+        "headerSubtitle": "Voci mostrate in cima al sito (desktop e mobile), nell'ordine della posizione.",
+        "footerTitle": "Menu del piè di pagina",
+        "footerSubtitle": "Voci mostrate nella colonna Esplora del piè di pagina, nell'ordine della posizione.",
+        "addCta": "Aggiungi voce",
+        "newItemBadge": "Nuovo",
+        "emptyTitle": "Nessuna voce configurata",
+        "emptyDescription": "Senza voci nel database, il sito usa il menu predefinito. Aggiungi una voce per personalizzare.",
+        "labelPt": "Etichetta in portoghese",
+        "labelIt": "Etichetta in italiano",
+        "href": "Destinazione (es.: /cursos o https://…)",
+        "position": "Posizione",
+        "visible": "Visibile nel sito",
+        "saveCta": "Salva voce",
+        "savingCta": "Salvataggio…",
+        "savedSuccess": "Voce di menu salvata.",
+        "deletedSuccess": "Voce di menu eliminata.",
+        "confirmDelete": "Eliminare questa voce dal menu? Non apparirà più nel sito.",
+        "confirmDeleteLabel": "Elimina voce",
+        "invalid": "Compila entrambe le etichette, una destinazione sicura (/percorso o https://…) e la posizione tra 1 e 999.",
+        "errors": {
+          "loadFailed": "Non è stato possibile caricare le voci del menu.",
+          "saveFailed": "Non è stato possibile salvare la voce del menu.",
+          "deleteFailed": "Non è stato possibile eliminare la voce del menu."
+        }
       }
     }
   },

@@ -407,6 +407,54 @@ export const contactMessages = pgTable(
   (table) => [index("contact_messages_created_idx").on(table.createdAt)],
 );
 
+/**
+ * Páginas institucionais editáveis no Estúdio (ADR-0011 — item 2 do PO): entidade-pai
+ * independente de idioma com slug único compartilhado entre PT e IT, status editorial e
+ * exclusão lógica (`deleted_at`). As rotas legadas `/sobre`, `/privacidade` e `/termos`
+ * continuam com o JSX atual como fallback quando não existe registro publicado.
+ */
+export const institutionalPages = pgTable(
+  "institutional_pages",
+  {
+    id: uuid("id").primaryKey(),
+    slug: text("slug").notNull(),
+    status: contentStatusEnum("status").notNull().default("DRAFT"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("institutional_pages_slug_unique_idx").on(table.slug),
+    index("institutional_pages_status_idx").on(table.status),
+  ],
+);
+
+/**
+ * Traduções das páginas institucionais (`PT-BR` e/ou `IT`, fallback automático — ADR-0006).
+ * `rich_content_json` guarda o `RichTextDoc` validado por Zod (mesmo renderer do blog).
+ */
+export const institutionalPageTranslations = pgTable(
+  "institutional_page_translations",
+  {
+    id: uuid("id").primaryKey(),
+    pageId: uuid("page_id")
+      .notNull()
+      .references(() => institutionalPages.id, { onDelete: "cascade" }),
+    locale: localeEnum("locale").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    richContentJson: jsonb("rich_content_json").$type<Readonly<Record<string, unknown>> | null>(),
+    seoTitle: text("seo_title"),
+    seoDescription: text("seo_description"),
+  },
+  (table) => [
+    uniqueIndex("institutional_page_translations_page_locale_unique_idx").on(
+      table.pageId,
+      table.locale,
+    ),
+  ],
+);
+
 // ============================================================================
 // Módulos catalog & billing (Fase 5): 5 Formatos, Cupons, Turmas, Asaas SAQ-A, Entitlements
 // ============================================================================

@@ -789,6 +789,10 @@ export const orders = pgTable(
     index("orders_user_id_idx").on(table.userId),
     index("orders_status_created_idx").on(table.status, table.createdAt),
     index("orders_created_at_idx").on(table.createdAt, table.id),
+    // Relatórios comerciais (ADR-0015): acelera somas/séries por `paid_at` somente dos pedidos PAID.
+    index("orders_paid_at_paid_idx")
+      .on(table.paidAt)
+      .where(sql`${table.status} = 'PAID'`),
   ],
 );
 

@@ -282,7 +282,10 @@ describe("Paginação administrativa — URL da API usada pela UI", () => {
 
   it("componentes administrativos consomem a paginação da API (sem fatiar lista local)", () => {
     const adminDir = resolve(import.meta.dirname, "../../src/components/admin");
-    const commercial = readFileSync(join(adminDir, "AdminCommercialClient.tsx"), "utf8");
+    const commercial = [
+      readFileSync(join(adminDir, "AdminCommercialClient.tsx"), "utf8"),
+      readFileSync(join(adminDir, "commercial/useCommercialPagedLists.ts"), "utf8"),
+    ].join("\n");
     const settings = readFileSync(join(adminDir, "AdminSettingsClient.tsx"), "utf8");
 
     expect(commercial).toContain("useAdminPagedList");

@@ -1,9 +1,10 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
-import { buildPagedListUrl, SegmentedControl, useAdminPagedList, useDebouncedValue } from "@/components/admin/ui";
+import { useState } from "react";
+import { SegmentedControl } from "@/components/admin/ui";
 import type {
+  AdminCommercialRuleRecord,
   AdminContactMessageRecord,
   AdminCouponRecord,
   AdminOfferCampaignRecord,
@@ -11,15 +12,18 @@ import type {
   AdminPagedResult,
   AdminProductCourseSummary,
   AdminStudentRecord,
-  AdminCommercialRuleRecord,
+  AdminSubscriptionRecord,
 } from "@/domain/admin/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { CommercialCampaignsPanel } from "./commercial/CommercialCampaignsPanel";
 import { CommercialContactsPanel } from "./commercial/CommercialContactsPanel";
 import { CommercialCouponsPanel } from "./commercial/CommercialCouponsPanel";
 import { CommercialOrdersPanel } from "./commercial/CommercialOrdersPanel";
+import { CommercialReportsPanel } from "./commercial/CommercialReportsPanel";
 import { CommercialRulesPanel } from "./commercial/CommercialRulesPanel";
 import { CommercialStudentsPanel } from "./commercial/CommercialStudentsPanel";
+import { CommercialSubscriptionsPanel } from "./commercial/CommercialSubscriptionsPanel";
+import { useCommercialPagedLists } from "./commercial/useCommercialPagedLists";
 
 export interface AdminCommercialClientProps {
   readonly locale: SupportedLocale;
@@ -29,25 +33,36 @@ export interface AdminCommercialClientProps {
   readonly initialStudentsPage: AdminPagedResult<AdminStudentRecord>;
   readonly initialOrdersPage: AdminPagedResult<AdminOrderSummary>;
   readonly initialContactsPage: AdminPagedResult<AdminContactMessageRecord>;
+  readonly initialSubscriptionsPage: AdminPagedResult<AdminSubscriptionRecord>;
   readonly products: readonly AdminProductCourseSummary[];
 }
 
-type CommercialTab = "rules" | "campaigns" | "coupons" | "students" | "orders" | "contacts";
+type CommercialTab =
+  | "rules"
+  | "campaigns"
+  | "coupons"
+  | "students"
+  | "orders"
+  | "contacts"
+  | "reports"
+  | "subscriptions";
 
 /**
  * Painel Comercial (`/admin/comercial`): orquestrador das abas Condições Comerciais,
- * Campanhas, Cupons, Alunos, Pedidos e Mensagens (DT-07).
+ * Campanhas, Cupons, Alunos, Pedidos, Mensagens, Relatórios e Assinaturas (DT-07).
  *
  * Mantém no nível superior as listas que alimentam os badges das abas e que precisam
- * persistir ao alternar entre elas (regras, campanhas, cupons e as três listagens paginadas
- * da API); cada aba é renderizada pelo seu painel em `src/components/admin/commercial/`.
+ * persistir ao alternar entre elas; o estado das listagens paginadas vive em
+ * `useCommercialPagedLists` e cada aba é renderizada pelo seu painel em
+ * `src/components/admin/commercial/`.
  *
  * @param props Dados iniciais carregados pelo Server Component.
  * @returns Seletor de abas + painel da aba ativa.
  * @throws Nunca lança.
  * @example
  * <AdminCommercialClient locale={locale} initialCommercialRules={rules} initialCampaigns={c}
- *   initialCoupons={coupons} initialStudentsPage={s} initialOrdersPage={o} initialContactsPage={m} products={p} />
+ *   initialCoupons={coupons} initialStudentsPage={s} initialOrdersPage={o} initialContactsPage={m}
+ *   initialSubscriptionsPage={subs} products={p} />
  */
 export function AdminCommercialClient({
   locale,
@@ -57,6 +72,7 @@ export function AdminCommercialClient({
   initialStudentsPage,
   initialOrdersPage,
   initialContactsPage,
+  initialSubscriptionsPage,
   products,
 }: AdminCommercialClientProps) {
   const t = useTranslations();
@@ -67,53 +83,36 @@ export function AdminCommercialClient({
   const [coupons, setCoupons] = useState<readonly AdminCouponRecord[]>(initialCoupons);
   const [showTrashCoupons, setShowTrashCoupons] = useState(false);
 
-  const [searchStudents, setSearchStudents] = useState("");
-  const [studentPage, setStudentPage] = useState(1);
-  const [studentPageSize, setStudentPageSize] = useState(initialStudentsPage.pageSize);
-  const studentsQuery = useDebouncedValue(searchStudents.trim(), 250);
-  const studentsUrl = useMemo(
-    () =>
-      buildPagedListUrl("/api/admin/students", {
-        locale,
-        q: studentsQuery,
-        page: studentPage,
-        pageSize: studentPageSize,
-      }),
-    [locale, studentsQuery, studentPage, studentPageSize],
-  );
-  const studentsList = useAdminPagedList(initialStudentsPage, studentsUrl);
-
-  const [orderSearch, setOrderSearch] = useState("");
-  const [orderStatusFilter, setOrderStatusFilter] = useState("");
-  const [orderPage, setOrderPage] = useState(1);
-  const [orderPageSize, setOrderPageSize] = useState(initialOrdersPage.pageSize);
-  const ordersQuery = useDebouncedValue(orderSearch.trim(), 250);
-  const ordersUrl = useMemo(
-    () =>
-      buildPagedListUrl("/api/admin/orders", {
-        q: ordersQuery,
-        status: orderStatusFilter,
-        page: orderPage,
-        pageSize: orderPageSize,
-      }),
-    [ordersQuery, orderStatusFilter, orderPage, orderPageSize],
-  );
-  const ordersList = useAdminPagedList(initialOrdersPage, ordersUrl);
-
-  const [contactSearch, setContactSearch] = useState("");
-  const [contactPage, setContactPage] = useState(1);
-  const [contactPageSize, setContactPageSize] = useState(initialContactsPage.pageSize);
-  const contactsQuery = useDebouncedValue(contactSearch.trim(), 250);
-  const contactsUrl = useMemo(
-    () =>
-      buildPagedListUrl("/api/admin/contacts", {
-        q: contactsQuery,
-        page: contactPage,
-        pageSize: contactPageSize,
-      }),
-    [contactsQuery, contactPage, contactPageSize],
-  );
-  const contactsList = useAdminPagedList(initialContactsPage, contactsUrl);
+  const {
+    studentsList,
+    searchStudents,
+    setSearchStudents,
+    studentPage,
+    setStudentPage,
+    studentPageSize,
+    setStudentPageSize,
+    ordersList,
+    orderSearch,
+    setOrderSearch,
+    orderStatusFilter,
+    setOrderStatusFilter,
+    orderPage,
+    setOrderPage,
+    orderPageSize,
+    setOrderPageSize,
+    contactsList,
+    contactSearch,
+    setContactSearch,
+    contactPage,
+    setContactPage,
+    contactPageSize,
+    setContactPageSize,
+  } = useCommercialPagedLists({
+    locale,
+    initialStudentsPage,
+    initialOrdersPage,
+    initialContactsPage,
+  });
 
   async function refreshCommercial(includeDeletedCoupons = showTrashCoupons) {
     const res = await fetch(
@@ -160,6 +159,12 @@ export function AdminCommercialClient({
               value: "contacts",
               label: t("adminStudio.tabContacts"),
               badge: contactsList.data.total,
+            },
+            { value: "reports", label: t("adminStudio.navReports") },
+            {
+              value: "subscriptions",
+              label: t("adminStudio.navSubscriptions"),
+              badge: initialSubscriptionsPage.total,
             },
           ]}
         />
@@ -235,6 +240,14 @@ export function AdminCommercialClient({
           setContactPageSize={setContactPageSize}
           locale={locale}
         />
+      ) : null}
+
+      {/* RELATÓRIOS */}
+      {tab === "reports" ? <CommercialReportsPanel locale={locale} /> : null}
+
+      {/* ASSINATURAS */}
+      {tab === "subscriptions" ? (
+        <CommercialSubscriptionsPanel locale={locale} initialPage={initialSubscriptionsPage} />
       ) : null}
     </div>
   );

@@ -198,6 +198,21 @@ vi.mock("@/components/admin/AdminScheduleClient", () => ({
 vi.mock("@/components/admin/AdminDashboardClient", () => ({
   AdminDashboardClient: vi.fn(() => null),
 }));
+vi.mock("@/components/admin/site/SiteArticlesClient", () => ({
+  SiteArticlesClient: vi.fn(() => null),
+}));
+vi.mock("@/components/admin/courses/CoursesCatalogClient", () => ({
+  CoursesCatalogClient: vi.fn(() => null),
+}));
+vi.mock("@/components/admin/courses/CoursesCommentsClient", () => ({
+  CoursesCommentsClient: vi.fn(() => null),
+}));
+vi.mock("@/components/admin/exercises/ExercisesBankClient", () => ({
+  ExercisesBankClient: vi.fn(() => null),
+}));
+vi.mock("@/components/admin/commercial/CommercialRulesClient", () => ({
+  CommercialRulesClient: vi.fn(() => null),
+}));
 
 /**
  * Percorre a árvore de elementos React devolvida por um Server Component sem renderizá-la.
@@ -742,88 +757,88 @@ describe("Detalhes (/blog/[slug] e /cursos/[slug]) — 404 real ≠ falha de ser
 describe("Estúdio Administrativo — falha de fetch mostra erro + retry, não EmptyStateCard", () => {
   const localeParams = { params: Promise.resolve({ locale: "pt" }) };
 
-  it("admin/conteudo: falha em uma listagem troca o client pelo callout de erro", async () => {
-    mocks.adminService.listMediaAssets.mockResolvedValue(FAILURE);
-    const { default: AdminContentPage } = await import("@/app/[locale]/admin/conteudo/page");
-    const { AdminContentClient } = await import("@/components/admin/AdminContentClient");
+  it("admin/site/artigos: falha em listBlogPosts troca o client pelo callout de erro", async () => {
+    mocks.adminService.listBlogPosts.mockResolvedValue(FAILURE);
+    const { default: AdminSiteArticlesPage } = await import("@/app/[locale]/admin/site/artigos/page");
+    const { SiteArticlesClient } = await import("@/components/admin/site/SiteArticlesClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminContentPage(localeParams);
+    const tree = await AdminSiteArticlesPage(localeParams);
 
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(1);
-    expect(findElements(tree, AdminContentClient)).toHaveLength(0);
+    expect(findElements(tree, SiteArticlesClient)).toHaveLength(0);
   });
 
-  it("admin/conteudo: com todas as listagens ok renderiza o client sem callout", async () => {
-    const { default: AdminContentPage } = await import("@/app/[locale]/admin/conteudo/page");
-    const { AdminContentClient } = await import("@/components/admin/AdminContentClient");
+  it("admin/site/artigos: com todas as listagens ok renderiza o client sem callout", async () => {
+    const { default: AdminSiteArticlesPage } = await import("@/app/[locale]/admin/site/artigos/page");
+    const { SiteArticlesClient } = await import("@/components/admin/site/SiteArticlesClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminContentPage(localeParams);
+    const tree = await AdminSiteArticlesPage(localeParams);
 
-    expect(findElements(tree, AdminContentClient)).toHaveLength(1);
+    expect(findElements(tree, SiteArticlesClient)).toHaveLength(1);
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(0);
   });
 
-  it("admin/cursos (ADMIN): falha em fila de avaliações troca o client pelo callout", async () => {
-    mocks.assessmentsService.listEssayQueue.mockResolvedValue(FAILURE);
-    const { default: AdminCoursesPage } = await import("@/app/[locale]/admin/cursos/page");
-    const { AdminCoursesClient } = await import("@/components/admin/AdminCoursesClient");
+  it("admin/ensino/cursos (ADMIN): falha em listAssessments troca o client pelo callout", async () => {
+    mocks.assessmentsService.listAssessments.mockResolvedValue(FAILURE);
+    const { default: AdminTeachingCoursesPage } = await import("@/app/[locale]/admin/ensino/cursos/page");
+    const { CoursesCatalogClient } = await import("@/components/admin/courses/CoursesCatalogClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminCoursesPage(localeParams);
+    const tree = await AdminTeachingCoursesPage(localeParams);
 
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(1);
-    expect(findElements(tree, AdminCoursesClient)).toHaveLength(0);
+    expect(findElements(tree, CoursesCatalogClient)).toHaveLength(0);
   });
 
-  it("admin/cursos (ADMIN): com todas as listagens ok renderiza o client sem callout", async () => {
-    const { default: AdminCoursesPage } = await import("@/app/[locale]/admin/cursos/page");
-    const { AdminCoursesClient } = await import("@/components/admin/AdminCoursesClient");
+  it("admin/ensino/cursos (ADMIN): com todas as listagens ok renderiza o client sem callout", async () => {
+    const { default: AdminTeachingCoursesPage } = await import("@/app/[locale]/admin/ensino/cursos/page");
+    const { CoursesCatalogClient } = await import("@/components/admin/courses/CoursesCatalogClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminCoursesPage(localeParams);
+    const tree = await AdminTeachingCoursesPage(localeParams);
 
-    expect(findElements(tree, AdminCoursesClient)).toHaveLength(1);
+    expect(findElements(tree, CoursesCatalogClient)).toHaveLength(1);
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(0);
   });
 
-  it("admin/cursos (EDITOR): moderador vê o client com comentários; falha vira callout", async () => {
+  it("admin/ensino/comentarios (EDITOR): moderador vê o client com comentários; falha vira callout", async () => {
     mocks.getServerSessionActor.mockResolvedValue({ container: null, actor: EDITOR_ACTOR });
-    const { default: AdminCoursesPage } = await import("@/app/[locale]/admin/cursos/page");
-    const { AdminCoursesClient } = await import("@/components/admin/AdminCoursesClient");
+    const { default: AdminTeachingCommentsPage } = await import("@/app/[locale]/admin/ensino/comentarios/page");
+    const { CoursesCommentsClient } = await import("@/components/admin/courses/CoursesCommentsClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const okTree = await AdminCoursesPage(localeParams);
-    expect(findElements(okTree, AdminCoursesClient)).toHaveLength(1);
+    const okTree = await AdminTeachingCommentsPage(localeParams);
+    expect(findElements(okTree, CoursesCommentsClient)).toHaveLength(1);
     expect(findElements(okTree, ErrorRetryCallout)).toHaveLength(0);
 
     mocks.adminService.listCommentsForModeration.mockResolvedValue(FAILURE);
-    const failedTree = await AdminCoursesPage(localeParams);
+    const failedTree = await AdminTeachingCommentsPage(localeParams);
     expect(findElements(failedTree, ErrorRetryCallout)).toHaveLength(1);
-    expect(findElements(failedTree, AdminCoursesClient)).toHaveLength(0);
+    expect(findElements(failedTree, CoursesCommentsClient)).toHaveLength(0);
   });
 
-  it("admin/exercicios: falha em listQuestions troca o client pelo callout", async () => {
+  it("admin/ensino/perguntas: falha em listQuestions troca o client pelo callout", async () => {
     mocks.assessmentsService.listQuestions.mockResolvedValue(FAILURE);
-    const { default: AdminExercisesPage } = await import("@/app/[locale]/admin/exercicios/page");
-    const { AdminExercisesClient } = await import("@/components/admin/AdminExercisesClient");
+    const { default: AdminTeachingQuestionsPage } = await import("@/app/[locale]/admin/ensino/perguntas/page");
+    const { ExercisesBankClient } = await import("@/components/admin/exercises/ExercisesBankClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminExercisesPage(localeParams);
+    const tree = await AdminTeachingQuestionsPage(localeParams);
 
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(1);
-    expect(findElements(tree, AdminExercisesClient)).toHaveLength(0);
+    expect(findElements(tree, ExercisesBankClient)).toHaveLength(0);
   });
 
-  it("admin/exercicios: com todas as listagens ok renderiza o client sem callout", async () => {
-    const { default: AdminExercisesPage } = await import("@/app/[locale]/admin/exercicios/page");
-    const { AdminExercisesClient } = await import("@/components/admin/AdminExercisesClient");
+  it("admin/ensino/perguntas: com todas as listagens ok renderiza o client sem callout", async () => {
+    const { default: AdminTeachingQuestionsPage } = await import("@/app/[locale]/admin/ensino/perguntas/page");
+    const { ExercisesBankClient } = await import("@/components/admin/exercises/ExercisesBankClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminExercisesPage(localeParams);
+    const tree = await AdminTeachingQuestionsPage(localeParams);
 
-    expect(findElements(tree, AdminExercisesClient)).toHaveLength(1);
+    expect(findElements(tree, ExercisesBankClient)).toHaveLength(1);
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(0);
   });
 
@@ -879,25 +894,25 @@ describe("Estúdio Administrativo — falha de fetch mostra erro + retry, não E
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(0);
   });
 
-  it("admin/comercial: falha no overview mostra callout com retry", async () => {
-    mocks.adminService.getCommercialOverview.mockResolvedValue(FAILURE);
-    const { default: AdminCommercialPage } = await import("@/app/[locale]/admin/comercial/page");
-    const { AdminCommercialClient } = await import("@/components/admin/AdminCommercialClient");
+  it("admin/comercial/condicoes: falha em listCommercialRules mostra callout com retry", async () => {
+    mocks.adminService.listCommercialRules.mockResolvedValue(FAILURE);
+    const { default: AdminCommercialRulesPage } = await import("@/app/[locale]/admin/comercial/condicoes/page");
+    const { CommercialRulesClient } = await import("@/components/admin/commercial/CommercialRulesClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminCommercialPage(localeParams);
+    const tree = await AdminCommercialRulesPage(localeParams);
 
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(1);
-    expect(findElements(tree, AdminCommercialClient)).toHaveLength(0);
+    expect(findElements(tree, CommercialRulesClient)).toHaveLength(0);
   });
 
-  it("admin/agenda: falha no overview mostra callout com retry", async () => {
+  it("admin/ensino/aulas-101: falha no overview mostra callout com retry", async () => {
     mocks.bookingService.getAdminScheduleOverview.mockResolvedValue(FAILURE);
-    const { default: AdminSchedulePage } = await import("@/app/[locale]/admin/agenda/page");
+    const { default: AdminTeachingLive101Page } = await import("@/app/[locale]/admin/ensino/aulas-101/page");
     const { AdminScheduleClient } = await import("@/components/admin/AdminScheduleClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminSchedulePage(localeParams);
+    const tree = await AdminTeachingLive101Page(localeParams);
 
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(1);
     expect(findElements(tree, AdminScheduleClient)).toHaveLength(0);

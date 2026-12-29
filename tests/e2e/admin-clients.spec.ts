@@ -22,7 +22,7 @@ async function waitForStreamedPage(page: Page): Promise<void> {
 }
 
 /**
- * Item 6 do PO (issue #87): menu Clientes (`/admin/clientes`) — criar cliente manualmente
+ * Item 6 do PO (issue #87): menu Clientes (`/admin/comercial/clientes`) — criar cliente manualmente
  * (CPF obrigatório + convite), filtrar Todos/Alunos/Gratuitos, abrir o detalhe, liberar acesso
  * à Área do Aluno (matrícula manual em produto) e revogar.
  */
@@ -100,7 +100,7 @@ test.describe("Clientes — criar manualmente e liberar Área do Aluno (item 6 d
       }
 
       // 3. /admin/clientes: heading, axe e criação manual
-      await page.goto("/pt/admin/clientes");
+      await page.goto("/pt/admin/comercial/clientes");
       await waitForStreamedPage(page);
       await expect(page.getByRole("heading", { name: "Clientes", exact: true }).first()).toBeVisible();
       const listAudit = await new AxeBuilder({ page }).analyze();

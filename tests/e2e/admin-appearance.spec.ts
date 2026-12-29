@@ -11,7 +11,7 @@ import { cleanupE2eTestUser, cleanupE2eUiTheme } from "./db-cleanup";
  * → o servidor recusa (contraste AA) com a mensagem de erro. Por fim restaura os padrões e
  * a cor original volta ao HTML público.
  */
-test.describe("Aparência configurável — /admin/aparencia (item 4 do PO)", () => {
+test.describe("Aparência configurável — /admin/site/aparencia (item 4 do PO)", () => {
   test.use({
     extraHTTPHeaders: {
       "x-forwarded-for": `198.51.107.${((Date.now() + 37) % 200) + 10}`,
@@ -69,7 +69,7 @@ test.describe("Aparência configurável — /admin/aparencia (item 4 do PO)", ()
       }
 
       // 2. /admin/aparencia: título, paleta clara ativa, CSS do admin aplicado e axe limpo.
-      await page.goto("/pt/admin/aparencia");
+      await page.goto("/pt/admin/site/aparencia");
       await expect(page.locator("main")).toHaveCount(1);
       await expect(
         page.getByRole("heading", { name: "Aparência do site e do admin", exact: true }),
@@ -97,7 +97,7 @@ test.describe("Aparência configurável — /admin/aparencia (item 4 do PO)", ()
       expect(publicBrandPrimary).toBe("#0055aa");
 
       // 5. Contraste insuficiente (texto amarelo sobre o fundo claro) é recusado com mensagem.
-      await page.goto("/pt/admin/aparencia");
+      await page.goto("/pt/admin/site/aparencia");
       await expect(page.getByLabel("Cor da marca", { exact: true })).toHaveValue("#0055aa");
       await page.getByLabel("Texto principal", { exact: true }).fill("#ffff00");
       await page.getByRole("button", { name: "Salvar aparência" }).click();

@@ -7,7 +7,7 @@ import { cleanupE2eInstitutionalPage, cleanupE2eTestUser } from "./db-cleanup";
 const PAGE_SLUG = "imprensa";
 
 /**
- * Item 2 do PO (issue #83): CRUD de páginas institucionais no Estúdio (`/admin/paginas`)
+ * Item 2 do PO (issue #83): CRUD de páginas institucionais no Estúdio (`/admin/site/paginas`)
  * e render público em `/paginas/<slug>` com fallback bilíngue PT→IT.
  */
 test.describe("Páginas institucionais — CRUD no Estúdio e rota pública (item 2 do PO)", () => {
@@ -53,7 +53,7 @@ test.describe("Páginas institucionais — CRUD no Estúdio e rota pública (ite
       }
 
       // 2. /admin/paginas: lista vazia → cria página PUBLISHED pelo drawer
-      await page.goto("/pt/admin/paginas");
+      await page.goto("/pt/admin/site/paginas");
       await expect(page.getByRole("heading", { name: "Páginas institucionais" }).first()).toBeVisible();
       const listAudit = await new AxeBuilder({ page }).analyze();
       expect(blockingAxeViolations(listAudit.violations)).toEqual([]);
@@ -72,7 +72,11 @@ test.describe("Páginas institucionais — CRUD no Estúdio e rota pública (ite
       await drawer.getByRole("button", { name: "Salvar página" }).click();
       await expect(page.locator("dialog[open]")).toHaveCount(0);
       await expect(page.getByRole("cell", { name: "/imprensa" })).toBeVisible();
-      await expect(page.getByRole("cell", { name: "Publicada" })).toBeVisible();
+      await expect(
+        page
+          .getByRole("row", { name: /\/imprensa/ })
+          .getByRole("cell", { name: "Publicada" }),
+      ).toBeVisible();
 
       // 3. Rota pública renderiza a página publicada em PT e cai no fallback PT em IT
       await page.goto("/pt/paginas/imprensa");
@@ -87,7 +91,7 @@ test.describe("Páginas institucionais — CRUD no Estúdio e rota pública (ite
       await expect(page.getByRole("heading", { level: 1, name: "Imprensa" })).toBeVisible();
 
       // 4. Editar o título no drawer → reflete na rota pública
-      await page.goto("/pt/admin/paginas");
+      await page.goto("/pt/admin/site/paginas");
       await page.getByRole("button", { name: "Editar", exact: true }).first().click();
       await expect(drawer).toBeVisible();
       await drawer.locator("#page-title-input").fill("Sala de imprensa");
@@ -102,7 +106,7 @@ test.describe("Páginas institucionais — CRUD no Estúdio e rota pública (ite
       // Nota: `src/app/[locale]/loading.tsx` inicia o streaming antes do `notFound()`, então o
       // status HTTP permanece 200 (comportamento do Next documentado em loading.md#status-codes
       // e idêntico ao blog/cursos); o HTML traz a UI 404 e `<meta name="robots" content="noindex">`.
-      await page.goto("/pt/admin/paginas");
+      await page.goto("/pt/admin/site/paginas");
       await page.getByRole("button", { name: "Editar", exact: true }).first().click();
       await expect(drawer).toBeVisible();
       await drawer.locator("#page-status-select").selectOption("DRAFT");
@@ -118,7 +122,7 @@ test.describe("Páginas institucionais — CRUD no Estúdio e rota pública (ite
       );
 
       // 6. Excluir (soft delete) → vai para a Lixeira; restaurar devolve à lista ativa
-      await page.goto("/pt/admin/paginas");
+      await page.goto("/pt/admin/site/paginas");
       await page.getByRole("button", { name: "Excluir", exact: true }).first().click();
       await page.getByRole("button", { name: "Excluir página", exact: true }).click();
       await expect(page.getByText("Nenhuma página institucional ainda")).toBeVisible();

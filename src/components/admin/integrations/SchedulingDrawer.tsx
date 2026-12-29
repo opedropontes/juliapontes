@@ -151,7 +151,7 @@ export function SchedulingDrawer({ mode, onClose, policy }: SchedulingDrawerProp
           </Button>
 
           <Link
-            href="/admin/agenda"
+            href="/admin/ensino/aulas-101"
             className="inline-flex min-h-[40px] items-center justify-center rounded-control border border-[var(--admin-border)] text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
           >
             {t("adminStudio.hub.openFullScheduleCta")} →

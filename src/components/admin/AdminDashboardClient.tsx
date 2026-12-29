@@ -120,7 +120,7 @@ export function AdminDashboardClient({
                 action={
                   isAdmin ? (
                     <Link
-                      href="/admin/agenda"
+                      href="/admin/ensino/aulas-101"
                       className="inline-flex min-h-[36px] items-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                     >
                       {t("dashboard.scheduleManageCta")}
@@ -155,7 +155,7 @@ export function AdminDashboardClient({
                     </a>
                   ) : (
                     <Link
-                      href="/admin/agenda"
+                      href="/admin/ensino/aulas-101"
                       className="inline-flex min-h-[36px] shrink-0 items-center rounded-control border border-[var(--admin-border)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                     >
                       {t("dashboard.scheduleManageCta")}
@@ -179,7 +179,7 @@ export function AdminDashboardClient({
           <ul className="divide-y divide-[var(--admin-border)]/70">
             <li>
               <Link
-                href="/admin/cursos"
+                href="/admin/ensino/cursos"
                 className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
               >
                 <span className="inline-flex items-center gap-2.5">
@@ -199,7 +199,7 @@ export function AdminDashboardClient({
             </li>
             <li>
               <Link
-                href="/admin/cursos"
+                href="/admin/ensino/cursos"
                 className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
               >
                 <span className="inline-flex items-center gap-2.5">
@@ -220,7 +220,7 @@ export function AdminDashboardClient({
             {isAdmin ? (
               <li>
                 <Link
-                  href="/admin/comercial"
+                  href="/admin/comercial/condicoes"
                   className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
                 >
                   <span className="inline-flex items-center gap-2.5">

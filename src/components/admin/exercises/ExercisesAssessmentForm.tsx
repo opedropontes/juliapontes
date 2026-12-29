@@ -45,6 +45,8 @@ export interface ExercisesAssessmentFormProps {
   readonly onClose: () => void;
   /** Persiste no servidor: o pai recarrega a lista e fecha o formulário antes do toast de sucesso. */
   readonly onSaved: () => Promise<void> | void;
+  /** Tipo pré-selecionado ao criar um novo item (listas = EXERCISE_LIST; quizzes = QUIZ). */
+  readonly defaultKind?: AssessmentKind;
 }
 
 /**
@@ -69,6 +71,7 @@ export function ExercisesAssessmentForm({
   setTaxonomy,
   onClose,
   onSaved,
+  defaultKind,
 }: ExercisesAssessmentFormProps) {
   const t = useTranslations("adminStudio");
   const tEx = useTranslations("adminStudio.exercises");
@@ -81,7 +84,7 @@ export function ExercisesAssessmentForm({
     editingAssessment ? (editingAssessment.titlePt ? "pt" : "it") : "pt",
   );
   const [aKind, setAKind] = useState<AssessmentKind>(
-    () => editingAssessment?.kind ?? "EXERCISE_LIST",
+    () => editingAssessment?.kind ?? defaultKind ?? "EXERCISE_LIST",
   );
   const [aMode, setAMode] = useState<AssessmentSelectionMode>(
     () => editingAssessment?.selectionMode ?? "MANUAL",

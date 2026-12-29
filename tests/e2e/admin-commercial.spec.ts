@@ -117,16 +117,14 @@ test.describe("Comercial — relatórios comparados, Curva ABC e assinaturas (it
         }
       }
 
-      // 3. /admin/comercial → aba Relatórios
-      await page.goto("/pt/admin/comercial");
-      await waitForStreamedPage(page);
-      await expect(page.getByRole("heading", { name: "Comercial, Alunos e Matrículas" })).toBeVisible();
-
+      // 3. /admin/relatorios → Relatórios comerciais (grupo Visão geral)
       const overviewResponse = page.waitForResponse(
         (res) => res.url().includes("/api/admin/reports/overview") && res.status() === 200,
       );
-      await page.getByRole("radio", { name: "Relatórios" }).click();
+      await page.goto("/pt/admin/relatorios");
+      await waitForStreamedPage(page);
       await overviewResponse;
+      await expect(page.getByRole("heading", { name: "Relatórios", exact: true })).toBeVisible();
 
       await expect(page.getByRole("heading", { name: "Relatórios comerciais" })).toBeVisible();
       await expect(page.getByRole("radio", { name: "Mês atual" })).toBeChecked();
@@ -166,8 +164,10 @@ test.describe("Comercial — relatórios comparados, Curva ABC e assinaturas (it
       const reportsAudit = await new AxeBuilder({ page }).analyze();
       expect(blockingAxeViolations(reportsAudit.violations)).toEqual([]);
 
-      // 7. Aba Assinaturas: lista (pré-carregada no servidor) traz o assinante e o status
-      await page.getByRole("radio", { name: "Assinaturas" }).click();
+      // 7. /admin/comercial/assinaturas: lista (pré-carregada no servidor) traz o assinante e o status
+      await page.goto("/pt/admin/comercial/assinaturas");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Assinaturas", exact: true })).toBeVisible();
       const subscriptionRow = page.getByRole("row", { name: new RegExp(planTitle) });
       await expect(subscriptionRow).toBeVisible();
       await expect(subscriptionRow).toContainText("Júlia Admin Relatórios");

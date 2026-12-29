@@ -30,6 +30,8 @@ export interface ExercisesListsPanelProps {
   readonly setAssessments: Dispatch<SetStateAction<readonly AssessmentRecord[]>>;
   readonly taxonomy: TaxonomySnapshot;
   readonly setTaxonomy: Dispatch<SetStateAction<TaxonomySnapshot>>;
+  /** Quando definido (páginas de Listas ou Quizzes), restringe a listagem e o novo item a este tipo. */
+  readonly fixedKind?: AssessmentKind;
 }
 
 /**
@@ -51,6 +53,7 @@ export function ExercisesListsPanel({
   setAssessments,
   taxonomy,
   setTaxonomy,
+  fixedKind,
 }: ExercisesListsPanelProps) {
   const t = useTranslations("adminStudio");
   const tEx = useTranslations("adminStudio.exercises");
@@ -63,7 +66,7 @@ export function ExercisesListsPanel({
   const [editingA, setEditingA] = useState<AssessmentRecord | null>(null);
 
   const [aSearch, setASearch] = useState("");
-  const [aKindFilter, setAKindFilter] = useState<"ALL" | AssessmentKind>("ALL");
+  const [aKindFilter, setAKindFilter] = useState<"ALL" | AssessmentKind>(fixedKind ?? "ALL");
   const [aPage, setAPage] = useState(1);
   const [aPageSize, setAPageSize] = useState(10);
   const [showTrashAssessments, setShowTrashAssessments] = useState(false);
@@ -171,20 +174,22 @@ export function ExercisesListsPanel({
             searchPlaceholder={t("toolbar.searchPlaceholder")}
             totalCount={filteredAssessments.length}
             filters={
-              <select
-                aria-label={tEx("kindLabel")}
-                title={tEx("kindLabel")}
-                value={aKindFilter}
-                onChange={(e) => {
-                  setAKindFilter(e.target.value as "ALL" | AssessmentKind);
-                  setAPage(1);
-                }}
-                className="jp-input jp-toolbar-select"
-              >
-                <option value="ALL">{tEx("allTypes")}</option>
-                <option value="EXERCISE_LIST">{tEx("kindExerciseList")}</option>
-                <option value="QUIZ">{tEx("kindQuiz")}</option>
-              </select>
+              fixedKind ? undefined : (
+                <select
+                  aria-label={tEx("kindLabel")}
+                  title={tEx("kindLabel")}
+                  value={aKindFilter}
+                  onChange={(e) => {
+                    setAKindFilter(e.target.value as "ALL" | AssessmentKind);
+                    setAPage(1);
+                  }}
+                  className="jp-input jp-toolbar-select"
+                >
+                  <option value="ALL">{tEx("allTypes")}</option>
+                  <option value="EXERCISE_LIST">{tEx("kindExerciseList")}</option>
+                  <option value="QUIZ">{tEx("kindQuiz")}</option>
+                </select>
+              )
             }
             actions={
               <div className="flex flex-wrap items-center gap-2">
@@ -211,6 +216,7 @@ export function ExercisesListsPanel({
               questions={questions}
               taxonomy={taxonomy}
               setTaxonomy={setTaxonomy}
+              defaultKind={fixedKind}
               onClose={closeAssessmentForm}
               onSaved={handleAssessmentSaved}
             />

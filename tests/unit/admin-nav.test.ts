@@ -1,5 +1,9 @@
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildAdminNavGroups, type AdminNavLabels } from "@/components/admin/admin-nav";
+
+const ADMIN_APP_DIR = resolve(import.meta.dirname, "../../src/app/[locale]/admin");
 
 const L: AdminNavLabels = {
   headings: { overview: "Visão geral", teaching: "Ensino", site: "Site", commercial: "Comercial", settings: "Configurações" },
@@ -69,5 +73,16 @@ describe("admin-nav v2 — árvore do Estúdio", () => {
     expect(withBadge.flatMap((g) => g.items).filter((i) => i.badge !== undefined)).toHaveLength(1);
     const noBadge = buildAdminNavGroups({ role: "ADMIN", labels: L, pendingCoursesCount: 0 });
     expect(noBadge.flatMap((g) => g.items).every((i) => i.badge === undefined)).toBe(true);
+  });
+
+  it("toda rota da árvore ADMIN (itens e subitens) tem page.tsx canônico no App Router", () => {
+    const groups = buildAdminNavGroups({ role: "ADMIN", labels: L });
+    const hrefs = groups.flatMap((g) =>
+      g.items.flatMap((i) => [i.href, ...(i.children?.map((c) => c.href) ?? [])]),
+    );
+    const missing = hrefs.filter(
+      (href) => !existsSync(join(ADMIN_APP_DIR, href.replace(/^\/admin\/?/, ""), "page.tsx")),
+    );
+    expect(missing).toEqual([]);
   });
 });

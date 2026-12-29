@@ -19,7 +19,7 @@ async function waitForStreamedPage(page: Page): Promise<void> {
 }
 
 /**
- * Item 9 do PO (issue #90): biblioteca de Aulas reutilizável em `/admin/cursos` → aba "Aulas":
+ * Item 9 do PO (issue #90): biblioteca de Aulas reutilizável em `/admin/ensino/aulas`:
  * criar aula sem curso, anexar ao módulo de um curso, editar e excluir (sem progresso).
  */
 test.describe("Biblioteca de Aulas reutilizável entre cursos (item 9 do PO)", () => {
@@ -111,13 +111,10 @@ test.describe("Biblioteca de Aulas reutilizável entre cursos (item 9 do PO)", (
         );
       }
 
-      // 2. /admin/cursos → aba Aulas
-      await page.goto("/pt/admin/cursos");
+      // 2. /admin/ensino/aulas → biblioteca de Aulas
+      await page.goto("/pt/admin/ensino/aulas");
       await waitForStreamedPage(page);
-      await expect(
-        page.getByRole("heading", { name: "Cursos, Correções e Moderação" }),
-      ).toBeVisible();
-      await page.getByRole("radio", { name: /Aulas/ }).click();
+      await expect(page.getByRole("heading", { name: "Aulas", exact: true })).toBeVisible();
       const libraryList = page.getByRole("list", { name: "Biblioteca de Aulas" });
       await expect(libraryList).toBeVisible();
 

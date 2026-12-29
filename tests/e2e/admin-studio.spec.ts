@@ -44,6 +44,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
     try {
       // 1. Cria conta e promove a ADMIN com sessão já verificada em 2FA diretamente via banco de teste
       await page.goto("/pt/cadastro");
+      await waitForStreamedPage(page);
       await page.getByLabel("Nome completo").fill("Júlia Admin Teste");
       await page.locator("#register-cpf").fill("529.982.247-25");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);
@@ -511,6 +512,30 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       const leadsAudit = await new AxeBuilder({ page }).analyze();
       expect(blockingAxeViolations(leadsAudit.violations)).toEqual([]);
 
+      // 5d. Newsletter (Fase 5): formulário público /pt/newsletter → inscrição PENDING →
+      // painel /admin/site/newsletter lista o inscrito com status "Pendente" + export CSV
+      const newsletterEmail = `newsletter-e2e-${Date.now()}@juliapontes.test`;
+      await page.goto("/pt/newsletter");
+      await waitForStreamedPage(page);
+      await expect(
+        page.getByRole("heading", { name: "Cartas de Italiano e Português", level: 1 }),
+      ).toBeVisible();
+      await page.getByLabel("Seu e-mail").fill(newsletterEmail);
+      await page.getByRole("button", { name: "Quero receber" }).click();
+      await expect(page.getByText("Quase lá!")).toBeVisible();
+      const newsletterPublicAudit = await new AxeBuilder({ page }).analyze();
+      expect(blockingAxeViolations(newsletterPublicAudit.violations)).toEqual([]);
+
+      await page.goto("/pt/admin/site/newsletter");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Newsletter", level: 1 })).toBeVisible();
+      const newsletterRow = page.getByRole("row", { name: new RegExp(newsletterEmail) });
+      await expect(newsletterRow).toBeVisible();
+      await expect(newsletterRow.getByText("Pendente")).toBeVisible();
+      await expect(page.getByRole("link", { name: /Exportar CSV/ })).toBeVisible();
+      const newsletterAdminAudit = await new AxeBuilder({ page }).analyze();
+      expect(blockingAxeViolations(newsletterAdminAudit.violations)).toEqual([]);
+
       // 6. Aulas 101 (/admin/ensino/aulas-101)
       await page.goto("/pt/admin/ensino/aulas-101");
       await waitForStreamedPage(page);
@@ -609,6 +634,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         await pool.query("DELETE FROM commercial_rules WHERE name LIKE 'Regra E2E %'");
         await pool.query("DELETE FROM offer_campaigns WHERE name LIKE 'Campanha E2E %'");
         await pool.query("DELETE FROM leads WHERE name LIKE 'Lead E2E %'");
+        await pool.query("DELETE FROM newsletter_subscribers WHERE email LIKE 'newsletter-e2e-%'");
         await pool.end();
       }
       await cleanupE2eTestUser(uniqueEmail);

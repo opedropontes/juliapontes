@@ -12,6 +12,20 @@ import {
 const MENU_HREF_PREFIX = "/sobre?e2e-menu";
 
 /**
+ * Aguarda a fronteira de Suspense do layout (`loading.tsx` + streaming RSC) assentar:
+ * enquanto o chunk oculto `div[hidden][id^="S:"]` não é removido pela hidratação, o DOM
+ * contém duas cópias dos campos e o modo estrito do Playwright acusa violação em `#register-cpf`.
+ */
+async function waitForStreamedPage(page: import("@playwright/test").Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('div[hidden][id^="S:"]').length === 0 &&
+      document.querySelectorAll("main").length === 1 &&
+      document.querySelector("h1") !== null,
+  );
+}
+
+/**
  * Item 3 do PO (issue #84): textos da UI e menus configuráveis no Estúdio
  * (`/admin/site/aparencia/textos` e `/admin/site/aparencia/menus`).
  * Edita `nav.catalog` PT → `/pt` exibe o novo rótulo no header → restaura o padrão.
@@ -47,6 +61,7 @@ test.describe("Textos e menus configuráveis — /admin/site/aparencia (item 3 d
 
       // 1. Cria conta e promove a ADMIN com sessão verificada em 2FA (content:manage_site_ui)
       await page.goto("/pt/cadastro");
+      await waitForStreamedPage(page);
       await page.getByLabel("Nome completo").fill("Admin Textos Teste");
       await page.locator("#register-cpf").fill("529.982.247-25");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);

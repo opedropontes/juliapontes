@@ -5,6 +5,20 @@ import { blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser, cleanupE2eUiTheme } from "./db-cleanup";
 
 /**
+ * Aguarda a fronteira de Suspense do layout (`loading.tsx` + streaming RSC) assentar:
+ * enquanto o chunk oculto `div[hidden][id^="S:"]` não é removido pela hidratação, o DOM
+ * contém duas cópias dos campos e o modo estrito do Playwright acusa violação em `#register-cpf`.
+ */
+async function waitForStreamedPage(page: import("@playwright/test").Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('div[hidden][id^="S:"]').length === 0 &&
+      document.querySelectorAll("main").length === 1 &&
+      document.querySelector("h1") !== null,
+  );
+}
+
+/**
  * Item 4 do PO (issue #85): aparência configurável em `/admin/aparencia`.
  * Salva a paleta clara com `--color-brand-primary` = #0055AA → o site público serve a nova
  * cor no CSS dinâmico (`getComputedStyle`). Tenta salvar texto amarelo sobre o fundo claro
@@ -45,6 +59,7 @@ test.describe("Aparência configurável — /admin/site/aparencia (item 4 do PO)
 
       // 1. Conta nova promovida a ADMIN com sessão verificada em 2FA (content:manage_site_ui).
       await page.goto("/pt/cadastro");
+      await waitForStreamedPage(page);
       await page.getByLabel("Nome completo").fill("Admin Aparência Teste");
       await page.locator("#register-cpf").fill("529.982.247-25");
       await page.getByLabel("Endereço de e-mail").fill(uniqueEmail);

@@ -295,7 +295,7 @@ describe.skipIf(!databaseUrl)(
         action: "TAXONOMY_CATEGORY_CREATED",
         resourceType: "category",
         resourceId: catRes.data.id,
-        metadataSafe: { slug: catSlug, disciplineId: discRes.data.id },
+        metadataSafe: { slug: catSlug, disciplineId: discRes.data.id, parentId: null },
       });
 
       expect((await service.deleteCategory(admin, catRes.data.id)).ok).toBe(true);

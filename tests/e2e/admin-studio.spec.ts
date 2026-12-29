@@ -27,7 +27,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
   test("admin com 2FA usa o Caderno Modular (sidebar colapsável, Bento Home, tooltips, cards + drawer) sem overflow nem violações críticas", async ({
     page,
   }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(150_000);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
     page.on("console", (msg) => {
@@ -478,6 +478,39 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         blockingAxeViolations(commercialAudit.violations),
       ).toEqual([]);
 
+      // 5b. Produtos (/admin/comercial/produtos — casca comercial da entidade vendável, Fase 4)
+      await page.goto("/pt/admin/comercial/produtos");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Produtos", level: 1 })).toBeVisible();
+      await page.getByRole("button", { name: /Novo produto/ }).click();
+      await expect(page.getByLabel("Entidade vendável")).toBeVisible();
+      await expect(page.locator("main form").getByRole("button", { name: "Salvar alterações" })).toBeVisible();
+      await page.locator("main").getByRole("button", { name: "Cancelar" }).click();
+      const productsAudit = await new AxeBuilder({ page }).analyze();
+      expect(blockingAxeViolations(productsAudit.violations)).toEqual([]);
+
+      // 5c. Leads (/admin/comercial/leads — kanban: criar lead, anotar histórico e excluir)
+      await page.goto("/pt/admin/comercial/leads");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Leads", level: 1 })).toBeVisible();
+      const uniqueLeadName = `Lead E2E ${Date.now()}`;
+      await page.locator("main").getByRole("button", { name: "Novo lead" }).first().click();
+      await page.getByLabel("Nome completo").fill(uniqueLeadName);
+      await page.getByLabel("Como conheceu").fill("Instagram");
+      await page.locator("main form").getByRole("button", { name: "Salvar lead" }).click();
+      const leadCard = page.locator("main article", { hasText: uniqueLeadName });
+      await expect(leadCard).toBeVisible();
+      await leadCard.getByRole("button", { name: `Abrir detalhes de ${uniqueLeadName}` }).click();
+      const leadDrawer = page.locator("dialog[open]");
+      await expect(leadDrawer).toBeVisible();
+      await leadDrawer.getByLabel("Nova anotação").fill("Ligação: pediu proposta.");
+      await leadDrawer.getByRole("button", { name: "Adicionar anotação" }).click();
+      await expect(leadDrawer.getByText("Ligação: pediu proposta.")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("dialog[open]")).toHaveCount(0);
+      const leadsAudit = await new AxeBuilder({ page }).analyze();
+      expect(blockingAxeViolations(leadsAudit.violations)).toEqual([]);
+
       // 6. Aulas 101 (/admin/ensino/aulas-101)
       await page.goto("/pt/admin/ensino/aulas-101");
       await waitForStreamedPage(page);
@@ -575,6 +608,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         );
         await pool.query("DELETE FROM commercial_rules WHERE name LIKE 'Regra E2E %'");
         await pool.query("DELETE FROM offer_campaigns WHERE name LIKE 'Campanha E2E %'");
+        await pool.query("DELETE FROM leads WHERE name LIKE 'Lead E2E %'");
         await pool.end();
       }
       await cleanupE2eTestUser(uniqueEmail);

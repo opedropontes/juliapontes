@@ -169,6 +169,13 @@
       "when": 1798512114021,
       "tag": "0023_comercial_products_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798551857141,
+      "tag": "0024_newsletter_subscribers",
+      "breakpoints": true
     }
   ]
 }

@@ -57,6 +57,7 @@ describe("Matriz RBAC e exigência de 2FA para ADMIN (STRIDE §1.1)", () => {
     "users:manage_team",
     "reports:view_commercial",
     "content:manage_taxonomy",
+    "content:manage_newsletter",
   ];
 
   const editorActions: readonly PermissionAction[] = [

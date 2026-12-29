@@ -164,7 +164,7 @@ test.describe("Site Público, Blog, Área Gratuita e Privacidade ANPD/Garante (F
 
     await page.goto("/pt/contato");
     await page.getByLabel("Seu nome").fill("Visitante E2E");
-    await page.getByLabel("Seu e-mail").fill("visitante-e2e@juliapontes.test");
+    await page.locator("#contact-email").fill("visitante-e2e@juliapontes.test");
     await page.getByLabel("Assunto").fill("Aula experimental");
     await page
       .getByLabel("Mensagem")

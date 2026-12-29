@@ -3,11 +3,18 @@ import { CookiePreferencesTrigger } from "@/components/privacy/CookiePreferences
 import type { PublicNavigationLink, PublicSiteSettings } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
+import { NewsletterForm } from "./NewsletterForm";
 import { loadPublicNavigation } from "./public-navigation";
 
 export interface SiteFooterProps {
   readonly locale: SupportedLocale;
   readonly settings?: PublicSiteSettings | null;
+  /**
+   * Exibe o formulário de inscrição na newsletter (padrão `true`). A página `/newsletter`
+   * passa `false` porque renderiza o formulário principal no corpo da página — evita dois
+   * formulários com os mesmos ids de campo na mesma página.
+   */
+  readonly showNewsletter?: boolean;
 }
 
 function linkKey(link: PublicNavigationLink): string {
@@ -20,7 +27,7 @@ function linkKey(link: PublicNavigationLink): string {
  * de `loadPublicNavigation` (que consulta `getPublicNavigation` — configurável em
  * `/admin/textos`; fallback para `nav.*`).
  */
-export async function SiteFooter({ locale, settings }: SiteFooterProps) {
+export async function SiteFooter({ locale, settings, showNewsletter = true }: SiteFooterProps) {
   const tNav = await getTranslations("nav");
   const tFooter = await getTranslations("footer");
   const navigation = await loadPublicNavigation(locale);
@@ -56,6 +63,20 @@ export async function SiteFooter({ locale, settings }: SiteFooterProps) {
                 {tFooter("whatsappCta")}
               </a>
             </p>
+          ) : null}
+
+          {showNewsletter ? (
+            <div className="mt-6 border-t border-[var(--color-hairline)] pt-5">
+              <p className="font-serif text-reading font-medium text-[var(--color-primary)]">
+                {tFooter("newsletterTitle")}
+              </p>
+              <p className="mt-1 text-meta leading-5 text-[var(--color-secondary)]">
+                {tFooter("newsletterBody")}
+              </p>
+              <div className="mt-3 max-w-[440px]">
+                <NewsletterForm locale={locale} source="footer" compact />
+              </div>
+            </div>
           ) : null}
         </div>
 

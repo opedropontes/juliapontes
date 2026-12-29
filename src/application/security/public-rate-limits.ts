@@ -72,6 +72,24 @@ export const PUBLIC_RATE_LIMITS = Object.freeze({
     windowMs: 15 * 60_000,
     lockoutMs: 15 * 60_000,
   }),
+  newsletterSubscribe: Object.freeze({
+    namespace: "newsletter-subscribe",
+    maxAttempts: 10,
+    windowMs: 15 * 60_000,
+    lockoutMs: 15 * 60_000,
+  }),
+  newsletterConfirm: Object.freeze({
+    namespace: "newsletter-confirm",
+    maxAttempts: 30,
+    windowMs: 60_000,
+    lockoutMs: 5 * 60_000,
+  }),
+  newsletterUnsubscribe: Object.freeze({
+    namespace: "newsletter-unsubscribe",
+    maxAttempts: 20,
+    windowMs: 15 * 60_000,
+    lockoutMs: 15 * 60_000,
+  }),
 } satisfies Readonly<Record<string, RateLimitRule>>);
 
 /**

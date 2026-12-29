@@ -8,7 +8,7 @@
 - **Idiomas:** enum `locale` (`'pt' | 'it'`); conteúdo traduzível armazenado em tabelas `*_translations` com chave única `(parent_id, locale)`.
 - **Exclusão Lógica & LGPD:** `deleted_at` (`timestamptz`) nas 15 tabelas de negócio, conteúdo, ensino, comercial e agenda definidas na ADR-0010 (`products`, `blog_posts`, `support_materials`, `free_resources`, `media_assets`, `question_bank_items`, `assessments`, `disciplines`, `categories`, `tags`, `commercial_rules`, `offer_campaigns`, `coupons`, `availability_rules`, `availability_blocks`) e em `institutional_pages` (ADR-0011) — toda leitura pública filtra `deleted_at IS NULL`. A rotina dedicada de **anonimização PII** em `users` (`anonymized_at`) preserva obrigações fiscais de pedidos por 5 anos.
 - **Migrações Seguras:** todas as alterações seguem o padrão **Expand-and-Contract** via Drizzle migrations (reversíveis, sem `DROP` destrutivo acoplado a deploy de código).
-- **Inventário:** 77 tabelas (migrações `0000`–`0024`; inclui `entity_disciplines` da 0022, `lead_stages`/`leads`/`lead_notes` da 0023 e `newsletter_subscribers` da 0024); todas representadas no diagrama da §2 e detalhadas na §3.
+- **Inventário:** 84 tabelas (migrações `0000`–`0025`; inclui `entity_disciplines` da 0022, `lead_stages`/`leads`/`lead_notes` da 0023, `newsletter_subscribers` da 0024 e `course_modules`/`module_lessons`/`content_links`/`formations`/`formation_translations`/`formation_courses`/`prerequisites` da 0025); todas representadas no diagrama da §2 e detalhadas na §3.
 
 ---
 
@@ -59,6 +59,15 @@ erDiagram
     COURSES ||--o{ MODULES : "organiza"
     MODULES ||--o{ LESSONS : "contem"
     MODULES ||--o{ MODULE_ITEMS : "ordena"
+    COURSES ||--o{ COURSE_MODULES : "reutiliza_modulo"
+    MODULES ||--o{ COURSE_MODULES : "reutilizado_em"
+    MODULES ||--o{ MODULE_LESSONS : "reutiliza_aula"
+    LESSONS ||--o{ MODULE_LESSONS : "reutilizada_em"
+    FORMATIONS ||--o{ FORMATION_TRANSLATIONS : "traduz"
+    FORMATIONS ||--o{ FORMATION_COURSES : "agrupa"
+    COURSES ||--o{ FORMATION_COURSES : "compoe"
+    CONTENT_LINKS
+    PREREQUISITES
     LESSONS ||--o{ LESSON_TRANSLATIONS : "traduz"
     LESSONS ||--o{ LESSON_ATTACHMENTS : "anexa_r2"
     LESSONS ||--o{ LESSON_PROGRESS : "acompanha"
@@ -230,3 +239,17 @@ erDiagram
 - **Máquina de estados**: `PENDING → CONFIRMED → UNSUBSCRIBED`; nova inscrição de `UNSUBSCRIBED` volta para `PENDING` (novo `consent_at`, limpa `confirmed_at`/`unsubscribed_at`); `CONFIRMED` **não** é rebaixado por POST anônimo; `UNSUBSCRIBED` não é reativado por link de confirmação antigo. Transições são CAS no banco (`UPDATE … WHERE status = …`) dentro do serviço; o upsert roda em transação (`INSERT … ON CONFLICT DO NOTHING` → `SELECT … FOR UPDATE` → `UPDATE`).
 - **Sem tabela de tokens**: os links de confirmação/descadastro usam token assinado (HMAC-SHA256, `src/domain/newsletter/token.ts`) com finalidade + e-mail + expiração (24 h confirmar / 365 dias descadastrar).
 - **Exclusão física**: não há `deleted_at` (o próprio `UNSUBSCRIBED` é o estado de saída e preserva a prova de consentimento/revogação — LGPD).
+
+### 3.10 Ensino — Relações Reutilizáveis (`course_modules`, `module_lessons`, `content_links`, `formations`, `prerequisites`, migração `0025`, `juliapontes#115`)
+
+- **Enums novos:** `teaching_entity_type` (`'SUPPORT_MATERIAL' | 'LESSON' | 'QUESTION' | 'ASSESSMENT' | 'MODULE' | 'COURSE' | 'FORMATION'`), `content_link_parent` (`'LESSON' | 'MODULE' | 'COURSE' | 'FORMATION'`) e `content_link_child` (`'SUPPORT_MATERIAL' | 'ASSESSMENT'`).
+- **`course_modules`**: vínculo N-N Curso ↔ Módulo reutilizável — `course_id` (FK `courses`, cascade), `module_id` (FK `modules`, cascade), `position` (default `1`); PK `(course_id, module_id)`, índice `course_modules_course_pos_idx(course_id, position)`. Backfill da 0025: `modules.course_id` → `course_modules` (`ON CONFLICT DO NOTHING`); `modules.course_id` fica legado nullable (como `lessons.module_id` no ADR-0013).
+- **`module_lessons`**: vínculo N-N Módulo ↔ Aula reutilizável — `module_id` (FK `modules`, cascade), `lesson_id` (FK `lessons`, cascade), `position` (default `1`); PK `(module_id, lesson_id)`, índice `module_lessons_module_pos_idx(module_id, position)`. Backfill da 0025: `module_items` (`item_type = 'LESSON'`) → `module_lessons`. Durante a transição o service espelha o vínculo em `module_items` (`item_type = 'LESSON'`) na mesma transação (`DT-10`).
+- **`modules`** (alterada): ganha `slug` (nullable, unique `modules_slug_unique_idx`), `status content_status DEFAULT 'DRAFT'` e `deleted_at`; `course_id` passa a nullable (legado). `created_at` já existia.
+- **`content_links`**: vínculo polimórfico pai → filho — `id` (UUIDv7), `parent_type` (`content_link_parent`), `parent_id` (uuid, sem FK), `child_type` (`content_link_child`), `child_id` (uuid, sem FK), `position` (default `1`), `created_at`; unique `content_links_unique_idx(parent_type, parent_id, child_type, child_id)`, índices `content_links_parent_pos_idx(parent_type, parent_id, position)` e `content_links_child_idx(child_type, child_id)`. Integridade (pai/filho existem) validada no `ContentLinksService` + testes de integração (tradeoff de polimorfismo sem FK já aceito no plano).
+- **`formations`**: agrupamento pedagógico de cursos — `id`, `slug` (unique `formations_slug_unique_idx`), `status` (`content_status`, default `'DRAFT'`), `position` (default `0`), `created_at`, `updated_at`, `deleted_at`. Publicação exige ≥ 2 cursos (`422 FORMATION_MIN_COURSES`).
+- **`formation_translations`**: `id`, `formation_id` (FK `formations`, cascade), `locale`, `title`, `summary`, `description` (default `''`); unique `formation_tr_formation_locale_unique_idx(formation_id, locale)`.
+- **`formation_courses`**: vínculo N-N Formação ↔ Curso — `formation_id` (FK `formations`, cascade), `course_id` (FK `courses`, cascade), `position` (default `1`); PK `(formation_id, course_id)`, índice `formation_courses_formation_pos_idx(formation_id, position)`.
+- **`prerequisites`**: pré-requisito configurável entre entidades de Ensino — `id`, `entity_type` (`teaching_entity_type`), `entity_id` (uuid, sem FK), `prerequisite_type` (`teaching_entity_type`), `prerequisite_id` (uuid, sem FK), `blocks_access` (boolean, default `false`); unique `prerequisites_unique_idx(entity_type, entity_id, prerequisite_type, prerequisite_id)`, índices `prerequisites_entity_idx(entity_type, entity_id)` e `prerequisites_prereq_idx(prerequisite_type, prerequisite_id)`, `CHECK prerequisites_not_self` (`NOT (entity_type = prerequisite_type AND entity_id = prerequisite_id)`). Ciclo barrado no service (`hasPrerequisiteCycle`, Kahn) → `422 PREREQUISITE_CYCLE`; `blocks_access = true` não concluído → `403 PREREQUISITE_NOT_MET` no acesso do aluno.
+- **`quizzes.lesson_id`** (alterada): nullable desde a 0025 — o Quiz novo é independente de aula (`assessments.kind = 'QUIZ'`, anexável via `content_links`); a tabela `quizzes` fica legada.
+- **`entity_disciplines`** (0022) passa a receber `disciplineIds[]` de materiais, questões, avaliações, aulas e cursos (N-N); a coluna única legada `discipline_id` permanece.

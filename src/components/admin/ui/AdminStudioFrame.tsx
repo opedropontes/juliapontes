@@ -304,8 +304,8 @@ function AdminStudioFrameInner({
     <div className="jp-admin-studio min-h-screen bg-[var(--admin-bg)] text-[var(--admin-text)]">
       <AdminToastProvider>
         <div
-          className={`mx-auto flex w-full gap-4 p-3 sm:p-4 lg:gap-5 ${
-            focusMode ? "max-w-[1680px] lg:p-3" : "max-w-[1440px] lg:p-5"
+          className={`flex w-full min-w-0 gap-4 p-3 sm:p-4 lg:gap-5 ${
+            focusMode ? "lg:p-3" : "lg:p-5"
           }`}
         >
           {/* Rail lateral flutuante arredondado colapsável (Desktop) */}

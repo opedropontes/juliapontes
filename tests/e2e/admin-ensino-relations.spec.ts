@@ -229,24 +229,30 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
     const lessonTitle = `Aula E2E N-N ${suffix}`;
     const questionPrompt = `Pergunta E2E N-N ${suffix}: il verbo essere è irregolare?`;
     const quizTitle = `Quiz E2E Sem Aula ${suffix}`;
+    const disciplineId = randomUUID();
+    const categoryId = randomUUID();
+    const tagId = randomUUID();
 
     try {
       await registerAdmin(page, adminEmail, pool);
+      if (!pool) throw new Error("DATABASE_URL é obrigatório no e2e de Ensino");
 
-      // Taxonomia do seed (CI/local rodam `db:migrate` + `db:seed`)
-      const discRes = await pool?.query<{ id: string }>(
-        "SELECT id FROM disciplines WHERE deleted_at IS NULL ORDER BY position LIMIT 1",
+      // Taxonomia própria do teste (não depende do seed: o CI não cria categorias no db:seed)
+      await pool.query(
+        `INSERT INTO disciplines (id, slug, name_pt, name_it, position)
+         VALUES ($1, $2, 'Disciplina E2E', 'Disciplina E2E', 999)`,
+        [disciplineId, `disciplina-e2e-${suffix}`],
       );
-      const catRes = await pool?.query<{ id: string }>(
-        "SELECT id FROM categories WHERE deleted_at IS NULL ORDER BY position LIMIT 1",
+      await pool.query(
+        `INSERT INTO categories (id, slug, name_pt, name_it, position)
+         VALUES ($1, $2, 'Categoria E2E', 'Categoria E2E', 999)`,
+        [categoryId, `categoria-e2e-${suffix}`],
       );
-      const tagRes = await pool?.query<{ id: string }>("SELECT id FROM tags LIMIT 1");
-      const disciplineId = discRes?.rows[0]?.id;
-      const categoryId = catRes?.rows[0]?.id;
-      const tagId = tagRes?.rows[0]?.id;
-      expect(disciplineId, "seed deve ter ao menos 1 disciplina").toBeTruthy();
-      expect(categoryId, "seed deve ter ao menos 1 categoria").toBeTruthy();
-      expect(tagId, "seed deve ter ao menos 1 palavra-chave").toBeTruthy();
+      await pool.query(
+        `INSERT INTO tags (id, slug, name_pt, name_it)
+         VALUES ($1, $2, 'Tag E2E', 'Tag E2E')`,
+        [tagId, `tag-e2e-${suffix}`],
+      );
 
       // 1. Aulas: cria aula com Categoria (árvore) + Disciplina + Palavra-chave (N-N)
       await page.goto("/pt/admin/ensino/aulas");
@@ -353,7 +359,8 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
           "SELECT discipline_id FROM entity_disciplines WHERE entity_type = 'QUESTION' AND entity_id = $1",
           [questionId],
         );
-        expect(qDisc.rows.map((r) => r.discipline_id)).toEqual([disciplineId]);
+        // O formulário pré-seleciona a primeira disciplina do snapshot; a disciplina do teste é somada
+        expect(qDisc.rows.map((r) => r.discipline_id)).toContain(disciplineId);
       }
 
       // Remove o pré-requisito e confirma no banco
@@ -469,6 +476,9 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
             assessmentRes.rows.map((r) => r.id),
           ]);
         }
+        await pool.query("DELETE FROM categories WHERE id = $1", [categoryId]);
+        await pool.query("DELETE FROM tags WHERE id = $1", [tagId]);
+        await pool.query("DELETE FROM disciplines WHERE id = $1", [disciplineId]);
         await pool.end();
       }
       await cleanupE2eTestUser(adminEmail);

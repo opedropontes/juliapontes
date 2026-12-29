@@ -78,6 +78,7 @@ Entregas: migração `0025` (`course_modules`, `module_lessons`, `content_links`
 - **E2E strict mode:** o subtítulo do painel aparece no cabeçalho do shell e no painel (2 elementos) → asserções passaram a mirar os CTAs reais ("Nova formação"/"Novo módulo"); o `<option>` do select colidia com o `getByText` do título do curso → asserção passou a contar "Cursos vinculados: N".
 - **Console 422 no e2e:** o caminho negativo de publicação (esperado) gera log de recurso 422 no browser → filtrado no listener (documentado no spec, como o 401 já era).
 - **Playwright local:** `PLAYWRIGHT_BROWSERS_PATH` do ambiente global apontava para um diretório sem o `chromium_headless_shell-1260`; execução com `PLAYWRIGHT_BROWSERS_PATH="$LOCALAPPDATA/ms-playwright"` (sem alteração no repo).
+- **E2E CI (seed sem categorias):** o `db:seed` do CI cria disciplinas e palavras-chave mas **não** categorias; o spec `admin-ensino-relations` passou a inserir a própria disciplina/categoria/palavra-chave (ids UUID por execução, removidas no `finally`) em vez de depender do seed. O formulário de pergunta pré-seleciona a primeira disciplina do snapshot, então o teste valida a disciplina do teste por `toContain` em `entity_disciplines`.
 - **Fixtures de teste:** `FormationRecord.createdAt/updatedAt` e `ModuleRecord.createdAt` são `Date` (não string) — fixtures ajustadas.
 
 ## 5. Como verificar

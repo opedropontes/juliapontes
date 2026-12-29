@@ -1,21 +1,22 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type * as schema from "@/infrastructure/db/schema";
-import { moduleItems } from "@/infrastructure/db/schema";
+import { moduleItems, moduleLessons } from "@/infrastructure/db/schema";
 
 /** Conexão Drizzle do schema da aplicação (aceita tanto o `db` raiz quanto uma transação). */
 export type LmsDb = NodePgDatabase<typeof schema>;
 
 /**
- * Devolve, para cada `moduleId`, os ids das aulas vinculadas via `module_items`
- * (`item_type = 'LESSON'`), na ordem de `module_items.position` (empate por `created_at`).
+ * Devolve, para cada `moduleId`, os ids das aulas vinculadas ao módulo na ordem de posição.
  *
- * É a leitura canônica aula↔módulo (`ADR-0013`): substitui `lessons.module_id` (legado).
- * Módulos sem aulas não aparecem no `Map` (o chamador usa `get(id) ?? []`).
+ * Lê o vínculo canônico `module_lessons` (M2, `juliapontes#115`) em união com o espelho
+ * legado `module_items` (`item_type = 'LESSON'`, ADR-0013); a menor `position` vence e o
+ * empate é resolvido por `lessonId` (ordem estável). Módulos sem aulas não aparecem no `Map`
+ * (o chamador usa `get(id) ?? []`).
  *
  * @param db Conexão Drizzle (raiz ou transação em andamento).
  * @param moduleIds Ids dos módulos a consultar (lista vazia → `Map` vazio, sem query).
- * @returns `Map<moduleId, lessonIds[]>` ordenado pela posição do item no módulo.
+ * @returns `Map<moduleId, lessonIds[]>` ordenado pela posição da aula no módulo.
  * @throws Propaga erro do PostgreSQL.
  * @example
  * const byModule = await listLessonIdsByModule(db, [moduleA, moduleB]);
@@ -28,22 +29,49 @@ export async function listLessonIdsByModule(
   const byModule = new Map<string, string[]>();
   if (moduleIds.length === 0) return byModule;
 
-  const rows = await db
-    .select({ moduleId: moduleItems.moduleId, lessonId: moduleItems.lessonId })
-    .from(moduleItems)
-    .where(
-      and(
-        inArray(moduleItems.moduleId, [...moduleIds]),
-        eq(moduleItems.itemType, "LESSON"),
-      ),
-    )
-    .orderBy(asc(moduleItems.position), asc(moduleItems.createdAt));
+  const [canonicalRows, legacyRows] = await Promise.all([
+    db
+      .select({
+        moduleId: moduleLessons.moduleId,
+        lessonId: moduleLessons.lessonId,
+        position: moduleLessons.position,
+      })
+      .from(moduleLessons)
+      .where(inArray(moduleLessons.moduleId, [...moduleIds])),
+    db
+      .select({
+        moduleId: moduleItems.moduleId,
+        lessonId: moduleItems.lessonId,
+        position: moduleItems.position,
+      })
+      .from(moduleItems)
+      .where(
+        and(
+          inArray(moduleItems.moduleId, [...moduleIds]),
+          eq(moduleItems.itemType, "LESSON"),
+        ),
+      )
+      .orderBy(asc(moduleItems.position), asc(moduleItems.createdAt)),
+  ]);
 
-  for (const row of rows) {
-    if (!row.lessonId) continue;
-    const list = byModule.get(row.moduleId) ?? [];
-    list.push(row.lessonId);
-    byModule.set(row.moduleId, list);
+  const positionByModule = new Map<string, Map<string, number>>();
+  const addLink = (moduleId: string, lessonId: string | null, position: number): void => {
+    if (!lessonId) return;
+    const byLesson = positionByModule.get(moduleId) ?? new Map<string, number>();
+    const current = byLesson.get(lessonId);
+    if (current === undefined || position < current) byLesson.set(lessonId, position);
+    positionByModule.set(moduleId, byLesson);
+  };
+  for (const row of canonicalRows) addLink(row.moduleId, row.lessonId, row.position);
+  for (const row of legacyRows) addLink(row.moduleId, row.lessonId, row.position);
+
+  for (const [moduleId, byLesson] of positionByModule) {
+    byModule.set(
+      moduleId,
+      [...byLesson.entries()]
+        .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
+        .map(([lessonId]) => lessonId),
+    );
   }
   return byModule;
 }

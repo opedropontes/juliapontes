@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { selectTranslationWithFallback } from "@/domain/content/locale-fallback";
 import { maskCpf } from "@/domain/billing/cpf-cnpj";
 import type { SupportedLocale } from "@/domain/identity/types";
@@ -30,6 +30,7 @@ import {
   assignmentSubmissions,
   auditLogs,
   certificates,
+  courseModules,
   courses,
   entitlements,
   lessonAttachments,
@@ -39,6 +40,7 @@ import {
   lessons,
   lessonTranslations,
   moduleItems,
+  moduleLessons,
   modules,
   products,
   productTranslations,
@@ -72,6 +74,52 @@ export class PgLmsRepository implements LmsRepositoryPort {
 
   private db() {
     return getDb(this.databaseUrl).db;
+  }
+
+  /**
+   * Módulos de cada curso (M2, `juliapontes#115`): vínculo canônico `course_modules`
+   * (ordenado por `course_modules.position`) em união com o legado `modules.course_id`
+   * (módulos ainda sem linha em `course_modules`), sem duplicar e ignorando soft-deleted.
+   */
+  private async listModulesByCourse(
+    courseIds: readonly string[],
+  ): Promise<Map<string, (typeof modules.$inferSelect)[]>> {
+    const byCourse = new Map<string, (typeof modules.$inferSelect)[]>();
+    if (courseIds.length === 0) return byCourse;
+
+    const [linkedRows, legacyRows] = await Promise.all([
+      this.db()
+        .select({ courseId: courseModules.courseId, module: modules })
+        .from(courseModules)
+        .innerJoin(modules, eq(courseModules.moduleId, modules.id))
+        .where(
+          and(inArray(courseModules.courseId, [...courseIds]), isNull(modules.deletedAt)),
+        )
+        .orderBy(asc(courseModules.position), asc(modules.position), asc(modules.id)),
+      this.db()
+        .select()
+        .from(modules)
+        .where(and(inArray(modules.courseId, [...courseIds]), isNull(modules.deletedAt)))
+        .orderBy(asc(modules.position), asc(modules.id)),
+    ]);
+
+    const seen = new Set<string>();
+    for (const row of linkedRows) {
+      seen.add(`${row.courseId}:${row.module.id}`);
+      const list = byCourse.get(row.courseId) ?? [];
+      list.push(row.module);
+      byCourse.set(row.courseId, list);
+    }
+    for (const m of legacyRows) {
+      if (!m.courseId) continue;
+      const key = `${m.courseId}:${m.id}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const list = byCourse.get(m.courseId) ?? [];
+      list.push(m);
+      byCourse.set(m.courseId, list);
+    }
+    return byCourse;
   }
 
   async hasActiveProductEntitlement(
@@ -162,18 +210,15 @@ export class PgLmsRepository implements LmsRepositoryPort {
     }
 
     const courseIds = courseRows.map((r) => r.course.id);
-    const [prodTranslations, modRows] = await Promise.all([
+    const [prodTranslations, modulesByCourse] = await Promise.all([
       this.db()
         .select()
         .from(productTranslations)
         .where(inArray(productTranslations.productId, productIds)),
-      this.db()
-        .select()
-        .from(modules)
-        .where(inArray(modules.courseId, courseIds))
-        .orderBy(asc(modules.position)),
+      this.listModulesByCourse(courseIds),
     ]);
 
+    const modRows = [...modulesByCourse.values()].flat();
     const moduleIds = modRows.map((m) => m.id);
     const lessonIdsByModule = await listLessonIdsByModule(this.db(), moduleIds);
     const allLessonIds = [...new Set([...lessonIdsByModule.values()].flat())];
@@ -206,14 +251,6 @@ export class PgLmsRepository implements LmsRepositoryPort {
       const list = trByProd.get(tr.productId) ?? [];
       list.push(tr);
       trByProd.set(tr.productId, list);
-    }
-
-    const modulesByCourse = new Map<string, (typeof modRows)[number][]>();
-    for (const m of modRows) {
-      if (!m.courseId) continue;
-      const list = modulesByCourse.get(m.courseId) ?? [];
-      list.push(m);
-      modulesByCourse.set(m.courseId, list);
     }
 
     const enrolledCourses: EnrolledCourseCardView[] = courseRows.map(({ course, product }) => {
@@ -285,16 +322,12 @@ export class PgLmsRepository implements LmsRepositoryPort {
     const head = courseRows[0];
     if (!head) return null;
 
-    const [prodTranslations, modRows, certRows] = await Promise.all([
+    const [prodTranslations, modulesByCourse, certRows] = await Promise.all([
       this.db()
         .select()
         .from(productTranslations)
         .where(eq(productTranslations.productId, head.product.id)),
-      this.db()
-        .select()
-        .from(modules)
-        .where(eq(modules.courseId, head.course.id))
-        .orderBy(asc(modules.position)),
+      this.listModulesByCourse([head.course.id]),
       this.db()
         .select()
         .from(certificates)
@@ -307,6 +340,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
         )
         .limit(1),
     ]);
+    const modRows = modulesByCourse.get(head.course.id) ?? [];
 
     const selectedCourseTr = selectTranslationWithFallback(prodTranslations, input.locale);
     const moduleIds = modRows.map((m) => m.id);
@@ -594,30 +628,65 @@ export class PgLmsRepository implements LmsRepositoryPort {
   }
 
   /**
-   * Vínculos da aula com cursos/produtos via `module_items` (`item_type = 'LESSON'`).
-   * Ordem: (com `access`) curso em que o usuário tem entitlement ativo primeiro; depois
-   * `courses.created_at`, `courses.id` e `module_items.position` (determinístico).
+   * Cursos/produtos que contêm a aula (M2, `juliapontes#115`): união do espelho legado
+   * (`module_items` → `modules.course_id`) com o vínculo canônico (`module_lessons` →
+   * `course_modules`), sem duplicar por curso. Com `access`, cursos com entitlement ativo
+   * do usuário vêm primeiro; empate resolvido por `courses.created_at` e `courses.id`.
    */
   private async lessonCourseLinks(
     lessonId: string,
     access?: { readonly userId: string; readonly now: Date },
   ): Promise<readonly { readonly courseId: string; readonly productId: string }[]> {
-    const orderBy: SQL[] = access
-      ? [
-          sql`(EXISTS (SELECT 1 FROM ${entitlements} e WHERE e.user_id = ${access.userId} AND e.product_id = ${courses.productId} AND e.status = 'ACTIVE' AND (e.expires_at IS NULL OR e.expires_at > ${access.now}))) DESC`,
-          asc(courses.createdAt),
-          asc(courses.id),
-          asc(moduleItems.position),
-        ]
-      : [asc(courses.createdAt), asc(courses.id), asc(moduleItems.position)];
+    const db = this.db();
+    const [legacyRows, canonicalRows, entitledRows] = await Promise.all([
+      db
+        .select({ courseId: courses.id, productId: courses.productId, createdAt: courses.createdAt })
+        .from(moduleItems)
+        .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
+        .innerJoin(courses, eq(modules.courseId, courses.id))
+        .where(and(eq(moduleItems.lessonId, lessonId), eq(moduleItems.itemType, "LESSON"))),
+      db
+        .select({ courseId: courses.id, productId: courses.productId, createdAt: courses.createdAt })
+        .from(moduleLessons)
+        .innerJoin(modules, eq(moduleLessons.moduleId, modules.id))
+        .innerJoin(courseModules, eq(courseModules.moduleId, modules.id))
+        .innerJoin(courses, eq(courseModules.courseId, courses.id))
+        .where(and(eq(moduleLessons.lessonId, lessonId), isNull(modules.deletedAt))),
+      access
+        ? db
+            .select({ productId: entitlements.productId })
+            .from(entitlements)
+            .where(
+              and(
+                eq(entitlements.userId, access.userId),
+                eq(entitlements.status, "ACTIVE"),
+                or(isNull(entitlements.expiresAt), gt(entitlements.expiresAt, access.now)),
+              ),
+            )
+        : Promise.resolve([] as { productId: string }[]),
+    ]);
 
-    return this.db()
-      .select({ courseId: courses.id, productId: courses.productId })
-      .from(moduleItems)
-      .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
-      .innerJoin(courses, eq(modules.courseId, courses.id))
-      .where(and(eq(moduleItems.lessonId, lessonId), eq(moduleItems.itemType, "LESSON")))
-      .orderBy(...orderBy);
+    const entitledProducts = new Set(entitledRows.map((r) => r.productId));
+    const byCourse = new Map<
+      string,
+      { courseId: string; productId: string; createdAt: Date }
+    >();
+    for (const row of [...legacyRows, ...canonicalRows]) {
+      if (!byCourse.has(row.courseId)) byCourse.set(row.courseId, row);
+    }
+
+    return [...byCourse.values()]
+      .sort((a, b) => {
+        if (access) {
+          const aEntitled = entitledProducts.has(a.productId) ? 0 : 1;
+          const bEntitled = entitledProducts.has(b.productId) ? 0 : 1;
+          if (aEntitled !== bEntitled) return aEntitled - bEntitled;
+        }
+        return (
+          a.createdAt.getTime() - b.createdAt.getTime() || a.courseId.localeCompare(b.courseId)
+        );
+      })
+      .map(({ courseId, productId }) => ({ courseId, productId }));
   }
 
   async findLessonOwnership(
@@ -674,17 +743,10 @@ export class PgLmsRepository implements LmsRepositoryPort {
         },
       });
 
-    const allCourseLessons = await this.db()
-      .selectDistinct({ id: moduleItems.lessonId })
-      .from(moduleItems)
-      .innerJoin(modules, eq(moduleItems.moduleId, modules.id))
-      .where(
-        and(eq(modules.courseId, input.courseId), eq(moduleItems.itemType, "LESSON")),
-      );
-
-    const ids = allCourseLessons
-      .map((l) => l.id)
-      .filter((id): id is string => Boolean(id));
+    const modulesByCourse = await this.listModulesByCourse([input.courseId]);
+    const moduleIds = (modulesByCourse.get(input.courseId) ?? []).map((m) => m.id);
+    const lessonIdsByModule = await listLessonIdsByModule(this.db(), moduleIds);
+    const ids = [...new Set([...lessonIdsByModule.values()].flat())];
     if (ids.length === 0) {
       return { completedLessons: 0, totalLessons: 0 };
     }

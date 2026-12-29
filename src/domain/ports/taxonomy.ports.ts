@@ -37,6 +37,15 @@ export interface TaxonomyRepositoryPort {
     now: Date,
     actorUserId: string,
   ): Promise<Result<CategoryRecord, AppError>>;
+  /** Move a categoria para `parentId` (`null` = raiz), validando ciclo dentro da transação. */
+  setCategoryParent(
+    categoryId: string,
+    parentId: string | null,
+    now: Date,
+    actorUserId: string,
+  ): Promise<Result<CategoryRecord, AppError>>;
+  /** Mapa `id → parentId` de todas as categorias (inclusive excluídas) para validação de ciclo. */
+  getCategoryParentLinks(): Promise<ReadonlyMap<string, string | null>>;
   deleteCategory(id: string, actorUserId: string): Promise<boolean>;
   restoreCategory(id: string, actorUserId: string): Promise<boolean>;
   findOrCreateTag(input: CreateTagInput, now: Date, actorUserId: string): Promise<TagRecord>;
@@ -66,4 +75,13 @@ export interface TaxonomyRepositoryPort {
     entityType: TaxonomyEntityType,
     entityIds: readonly string[],
   ): Promise<ReadonlyMap<string, EntityTaxonomyLinks>>;
+  /** Substitui o conjunto de disciplinas N-N de uma entidade (valida existência das disciplinas). */
+  setEntityDisciplines(
+    entityType: TaxonomyEntityType,
+    entityId: string,
+    disciplineIds: readonly string[],
+    actorUserId: string,
+  ): Promise<Result<void, AppError>>;
+  /** Lista os ids das disciplinas vinculadas a uma entidade. */
+  getEntityDisciplines(entityType: TaxonomyEntityType, entityId: string): Promise<readonly string[]>;
 }

@@ -9,6 +9,7 @@ import type { TaxonomyRepositoryPort } from "@/domain/ports/taxonomy.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { restoreSlugCandidate, tombstoneSlug } from "@/domain/shared/soft-delete";
 import { generateUuidV7 } from "@/domain/shared/uuid";
+import { wouldCreateCategoryCycle } from "@/domain/taxonomy/category-tree";
 import type {
   CreateTagInput,
   UpsertCategoryInput,
@@ -30,6 +31,7 @@ import {
   courses,
   disciplines,
   entityCategories,
+  entityDisciplines,
   entityTags,
   moduleItems,
   modules,
@@ -50,6 +52,21 @@ function isUniqueViolation(error: unknown): boolean {
 type TaxonomyTx = Parameters<
   Parameters<NodePgDatabase<typeof schemaTables>["transaction"]>[0]
 >[0];
+
+/** Converte a linha de `categories` no registro de domínio `CategoryRecord`. */
+function toCategoryRecord(row: typeof categories.$inferSelect): CategoryRecord {
+  return {
+    id: row.id,
+    parentId: row.parentId,
+    disciplineId: row.disciplineId,
+    slug: row.slug,
+    namePt: row.namePt,
+    nameIt: row.nameIt,
+    descriptionPt: row.descriptionPt,
+    descriptionIt: row.descriptionIt,
+    position: row.position,
+  };
+}
 
 /**
  * Adaptador Drizzle/PostgreSQL da porta `TaxonomyRepositoryPort`.
@@ -96,14 +113,7 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
         deletedAt: d.deletedAt ? d.deletedAt.toISOString() : null,
       })),
       categories: catRows.map((c) => ({
-        id: c.id,
-        disciplineId: c.disciplineId,
-        slug: c.slug,
-        namePt: c.namePt,
-        nameIt: c.nameIt,
-        descriptionPt: c.descriptionPt,
-        descriptionIt: c.descriptionIt,
-        position: c.position,
+        ...toCategoryRecord(c),
         deletedAt: c.deletedAt ? c.deletedAt.toISOString() : null,
       })),
       tags: tagRows.map((t) => ({
@@ -278,13 +288,17 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
   ): Promise<Result<CategoryRecord, AppError>> {
     const id = input.id ?? generateUuidV7(now.getTime());
     const slug = input.slug || slugifyEditorialText(input.namePt) || `cat-${id.slice(-6)}`;
+    const parentId = input.parentId ?? null;
 
     try {
       return await this.db.transaction(async (tx) => {
         if (input.id) {
+          const parentError = await this.validateCategoryParentTx(tx, id, parentId);
+          if (parentError) return parentError;
           const [updated] = await tx
             .update(categories)
             .set({
+              parentId,
               disciplineId: input.disciplineId ?? null,
               slug,
               namePt: input.namePt,
@@ -304,25 +318,19 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
             action: "TAXONOMY_CATEGORY_UPDATED",
             resourceType: "category",
             resourceId: updated.id,
-            metadataSafe: { slug: updated.slug, disciplineId: updated.disciplineId },
+            metadataSafe: { slug: updated.slug, disciplineId: updated.disciplineId, parentId: updated.parentId },
             now,
           });
-          return ok({
-            id: updated.id,
-            disciplineId: updated.disciplineId,
-            slug: updated.slug,
-            namePt: updated.namePt,
-            nameIt: updated.nameIt,
-            descriptionPt: updated.descriptionPt,
-            descriptionIt: updated.descriptionIt,
-            position: updated.position,
-          });
+          return ok(toCategoryRecord(updated));
         }
 
+        const parentError = await this.validateCategoryParentTx(tx, id, parentId);
+        if (parentError) return parentError;
         const [inserted] = await tx
           .insert(categories)
           .values({
             id,
+            parentId,
             disciplineId: input.disciplineId ?? null,
             slug,
             namePt: input.namePt,
@@ -340,19 +348,10 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
           action: "TAXONOMY_CATEGORY_CREATED",
           resourceType: "category",
           resourceId: inserted!.id,
-          metadataSafe: { slug: inserted!.slug, disciplineId: inserted!.disciplineId },
+          metadataSafe: { slug: inserted!.slug, disciplineId: inserted!.disciplineId, parentId: inserted!.parentId },
           now,
         });
-        return ok({
-          id: inserted!.id,
-          disciplineId: inserted!.disciplineId,
-          slug: inserted!.slug,
-          namePt: inserted!.namePt,
-          nameIt: inserted!.nameIt,
-          descriptionPt: inserted!.descriptionPt,
-          descriptionIt: inserted!.descriptionIt,
-          position: inserted!.position,
-        });
+        return ok(toCategoryRecord(inserted!));
       });
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -360,6 +359,86 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
       }
       throw error;
     }
+  }
+
+  /**
+   * Valida, dentro da transação que escreve, se a categoria mãe existe (não excluída)
+   * e se o movimento de `categoryId` para `parentId` não forma ciclo.
+   * Usa `SELECT ... FOR UPDATE` em `categories` para serializar movimentos concorrentes.
+   *
+   * @param tx Transação Drizzle em andamento.
+   * @param categoryId Categoria que está sendo criada/movida.
+   * @param parentId Categoria mãe desejada (`null` = raiz, nada a validar).
+   * @returns `Result` de erro (`422`) ou `null` quando o movimento é seguro.
+   */
+  private async validateCategoryParentTx(
+    tx: TaxonomyTx,
+    categoryId: string,
+    parentId: string | null,
+  ): Promise<Result<never, AppError> | null> {
+    if (parentId === null) return null;
+    const rows = await tx
+      .select({ id: categories.id, parentId: categories.parentId, deletedAt: categories.deletedAt })
+      .from(categories)
+      .for("update");
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const parent = byId.get(parentId);
+    if (!parent || parent.deletedAt) {
+      return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.parentCategoryNotFound"));
+    }
+    if (wouldCreateCategoryCycle(categoryId, parentId, (id) => byId.get(id)?.parentId ?? null)) {
+      return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.categoryCycle"));
+    }
+    return null;
+  }
+
+  async getCategoryParentLinks(): Promise<ReadonlyMap<string, string | null>> {
+    const rows = await this.db
+      .select({ id: categories.id, parentId: categories.parentId })
+      .from(categories);
+    return new Map(rows.map((row) => [row.id, row.parentId]));
+  }
+
+  async setCategoryParent(
+    categoryId: string,
+    parentId: string | null,
+    now: Date,
+    actorUserId: string,
+  ): Promise<Result<CategoryRecord, AppError>> {
+    return this.db.transaction(async (tx) => {
+      const rows = await tx
+        .select({ id: categories.id, parentId: categories.parentId, deletedAt: categories.deletedAt })
+        .from(categories)
+        .for("update");
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const current = byId.get(categoryId);
+      if (!current || current.deletedAt) {
+        return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+      }
+      if (parentId !== null) {
+        const parent = byId.get(parentId);
+        if (!parent || parent.deletedAt) {
+          return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.parentCategoryNotFound"));
+        }
+        if (wouldCreateCategoryCycle(categoryId, parentId, (id) => byId.get(id)?.parentId ?? null)) {
+          return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.categoryCycle"));
+        }
+      }
+      const [updated] = await tx
+        .update(categories)
+        .set({ parentId, updatedAt: now })
+        .where(eq(categories.id, categoryId))
+        .returning();
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "TAXONOMY_CATEGORY_MOVED",
+        resourceType: "category",
+        resourceId: categoryId,
+        metadataSafe: { parentId },
+        now,
+      });
+      return ok(toCategoryRecord(updated!));
+    });
   }
 
   async deleteCategory(id: string, actorUserId: string): Promise<boolean> {
@@ -670,6 +749,54 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
       map.get(row.entityId)?.tagIds.push(row.tagId);
     }
     return map;
+  }
+
+  async setEntityDisciplines(
+    entityType: TaxonomyEntityType,
+    entityId: string,
+    disciplineIds: readonly string[],
+    actorUserId: string,
+  ): Promise<Result<void, AppError>> {
+    const unique = [...new Set(disciplineIds)];
+    return this.db.transaction(async (tx) => {
+      if (unique.length > 0) {
+        const found = await tx
+          .select({ id: disciplines.id })
+          .from(disciplines)
+          .where(and(inArray(disciplines.id, unique), isNull(disciplines.deletedAt)));
+        if (found.length !== unique.length) {
+          return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.disciplineNotFound"));
+        }
+      }
+      await tx
+        .delete(entityDisciplines)
+        .where(and(eq(entityDisciplines.entityType, entityType), eq(entityDisciplines.entityId, entityId)));
+      if (unique.length > 0) {
+        await tx
+          .insert(entityDisciplines)
+          .values(unique.map((disciplineId) => ({ entityType, entityId, disciplineId })))
+          .onConflictDoNothing();
+      }
+      await writeAuditLog(tx, {
+        actorUserId,
+        action: "TAXONOMY_ENTITY_DISCIPLINES_UPDATED",
+        resourceType: "entity_disciplines",
+        resourceId: entityId,
+        metadataSafe: { entityType, disciplineCount: unique.length },
+      });
+      return ok(undefined);
+    });
+  }
+
+  async getEntityDisciplines(
+    entityType: TaxonomyEntityType,
+    entityId: string,
+  ): Promise<readonly string[]> {
+    const rows = await this.db
+      .select({ disciplineId: entityDisciplines.disciplineId })
+      .from(entityDisciplines)
+      .where(and(eq(entityDisciplines.entityType, entityType), eq(entityDisciplines.entityId, entityId)));
+    return rows.map((row) => row.disciplineId);
   }
 
   // ==========================================================================

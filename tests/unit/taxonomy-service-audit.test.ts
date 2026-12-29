@@ -39,6 +39,7 @@ function makeActor(role: "ADMIN" | "EDITOR" | "STUDENT"): AuthenticatedActor {
   };
 }
 
+const ADMIN = makeActor("ADMIN");
 const EDITOR = makeActor("EDITOR");
 const STUDENT = makeActor("STUDENT");
 
@@ -103,42 +104,42 @@ describe("TaxonomyService — actor_user_id propagado a cada mutação para audi
   it("disciplinas: cria, exclui e restaura repassando o ator", async () => {
     const { repo, service } = buildFixture();
 
-    expect((await service.upsertDiscipline(EDITOR, DISCIPLINE_INPUT)).ok).toBe(true);
+    expect((await service.upsertDiscipline(ADMIN, DISCIPLINE_INPUT)).ok).toBe(true);
     expect(repo.upsertDiscipline).toHaveBeenCalledWith(DISCIPLINE_INPUT, NOW, ACTOR_ID);
 
-    expect((await service.deleteDiscipline(EDITOR, DISCIPLINE_ID)).ok).toBe(true);
+    expect((await service.deleteDiscipline(ADMIN, DISCIPLINE_ID)).ok).toBe(true);
     expect(repo.deleteDiscipline).toHaveBeenCalledWith(DISCIPLINE_ID, ACTOR_ID);
 
-    expect((await service.restoreDiscipline(EDITOR, DISCIPLINE_ID)).ok).toBe(true);
+    expect((await service.restoreDiscipline(ADMIN, DISCIPLINE_ID)).ok).toBe(true);
     expect(repo.restoreDiscipline).toHaveBeenCalledWith(DISCIPLINE_ID, ACTOR_ID);
   });
 
   it("categorias: cria, exclui e restaura repassando o ator", async () => {
     const { repo, service } = buildFixture();
 
-    expect((await service.upsertCategory(EDITOR, CATEGORY_INPUT)).ok).toBe(true);
+    expect((await service.upsertCategory(ADMIN, CATEGORY_INPUT)).ok).toBe(true);
     expect(repo.upsertCategory).toHaveBeenCalledWith(CATEGORY_INPUT, NOW, ACTOR_ID);
 
-    expect((await service.deleteCategory(EDITOR, CATEGORY_ID)).ok).toBe(true);
+    expect((await service.deleteCategory(ADMIN, CATEGORY_ID)).ok).toBe(true);
     expect(repo.deleteCategory).toHaveBeenCalledWith(CATEGORY_ID, ACTOR_ID);
 
-    expect((await service.restoreCategory(EDITOR, CATEGORY_ID)).ok).toBe(true);
+    expect((await service.restoreCategory(ADMIN, CATEGORY_ID)).ok).toBe(true);
     expect(repo.restoreCategory).toHaveBeenCalledWith(CATEGORY_ID, ACTOR_ID);
   });
 
   it("tags: cria, atualiza, exclui e restaura repassando o ator", async () => {
     const { repo, service } = buildFixture();
 
-    expect((await service.createTag(EDITOR, TAG_INPUT)).ok).toBe(true);
+    expect((await service.createTag(ADMIN, TAG_INPUT)).ok).toBe(true);
     expect(repo.findOrCreateTag).toHaveBeenCalledWith(TAG_INPUT, NOW, ACTOR_ID);
 
-    expect((await service.updateTag(EDITOR, TAG_ID, TAG_INPUT)).ok).toBe(true);
+    expect((await service.updateTag(ADMIN, TAG_ID, TAG_INPUT)).ok).toBe(true);
     expect(repo.updateTag).toHaveBeenCalledWith(TAG_ID, TAG_INPUT, ACTOR_ID);
 
-    expect((await service.deleteTag(EDITOR, TAG_ID)).ok).toBe(true);
+    expect((await service.deleteTag(ADMIN, TAG_ID)).ok).toBe(true);
     expect(repo.deleteTag).toHaveBeenCalledWith(TAG_ID, ACTOR_ID);
 
-    expect((await service.restoreTag(EDITOR, TAG_ID)).ok).toBe(true);
+    expect((await service.restoreTag(ADMIN, TAG_ID)).ok).toBe(true);
     expect(repo.restoreTag).toHaveBeenCalledWith(TAG_ID, ACTOR_ID);
   });
 

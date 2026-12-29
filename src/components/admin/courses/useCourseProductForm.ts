@@ -31,30 +31,27 @@ export interface UseCourseProductFormOptions {
   readonly initialCommercialRules: readonly AdminCommercialRuleRecord[];
   readonly setProducts: Dispatch<SetStateAction<readonly AdminProductCourseSummary[]>>;
   readonly refreshCoursesList: (includeDeleted?: boolean) => Promise<void>;
-  readonly managingProductId: string | null;
-  readonly setManagingProductId: (productId: string | null) => void;
 }
 
 /**
- * Estado e ações do formulário inline de produto/curso da aba "Cursos e Turmas" (`/admin/cursos`).
+ * Estado e ações do formulário inline de produto/curso do catálogo (`/admin/ensino/cursos`).
  *
- * Concentra os campos PT/IT, níveis CEFR, condição comercial, preços, capa, erros de validação,
- * a guarda de alterações não salvas (`isCourseDirty` + `pendingCourseAction`) e as chamadas de
- * API de criar/editar, alterar status e excluir produto.
+ * Concentra os campos PT/IT, níveis CEFR, condição comercial, preços, capa, taxonomia N-N
+ * (`categoryIds`/`disciplineIds`/`tagIds`), erros de validação, a guarda de alterações não salvas
+ * (`isCourseDirty` + `pendingCourseAction`) e as chamadas de API de criar/editar, alterar status
+ * e excluir produto.
  *
- * @param options Regras comerciais iniciais, setter de produtos, recarga do catálogo e produto em currículo.
+ * @param options Regras comerciais iniciais, setter de produtos e recarga do catálogo.
  * @returns Controlador com todo o estado/setters/handlers do formulário de produto.
  * @throws Nunca lança — erros de API viram toasts.
  * @example
- * const productForm = useCourseProductForm({ initialCommercialRules, setProducts, refreshCoursesList, managingProductId, setManagingProductId });
- * <CourseProductForm form={productForm} />
+ * const productForm = useCourseProductForm({ initialCommercialRules, setProducts, refreshCoursesList });
+ * <CourseProductForm form={productForm} locale={locale} taxonomy={taxonomy} />
  */
 export function useCourseProductForm({
   initialCommercialRules,
   setProducts,
   refreshCoursesList,
-  managingProductId,
-  setManagingProductId,
 }: UseCourseProductFormOptions) {
   const t = useTranslations();
   const translateKey = useTranslateKey();
@@ -78,6 +75,9 @@ export function useCourseProductForm({
   const [prodCreditsGranted, setProdCreditsGranted] = useState("4");
   const [prodWorkloadHours, setProdWorkloadHours] = useState("12");
   const [prodCoverImagePath, setProdCoverImagePath] = useState("");
+  const [prodCategoryIds, setProdCategoryIds] = useState<readonly string[]>([]);
+  const [prodDisciplineIds, setProdDisciplineIds] = useState<readonly string[]>([]);
+  const [prodTagIds, setProdTagIds] = useState<readonly string[]>([]);
   const [prodErrors, setProdErrors] = useState<{
     readonly title?: string;
     readonly subtitle?: string;
@@ -131,6 +131,9 @@ export function useCourseProductForm({
         prodCoverImagePath,
         prodTutor,
         prodCert,
+        prodCategoryIds,
+        prodDisciplineIds,
+        prodTagIds,
       }),
     [
       prodType,
@@ -150,6 +153,9 @@ export function useCourseProductForm({
       prodCoverImagePath,
       prodTutor,
       prodCert,
+      prodCategoryIds,
+      prodDisciplineIds,
+      prodTagIds,
     ],
   );
 
@@ -204,6 +210,9 @@ export function useCourseProductForm({
     setProdCoverImagePath("");
     setProdTutor(true);
     setProdCert(true);
+    setProdCategoryIds([]);
+    setProdDisciplineIds([]);
+    setProdTagIds([]);
     setProdErrors({});
     setCourseBaseline(
       JSON.stringify({
@@ -224,6 +233,9 @@ export function useCourseProductForm({
         prodCoverImagePath: "",
         prodTutor: true,
         prodCert: true,
+        prodCategoryIds: [],
+        prodDisciplineIds: [],
+        prodTagIds: [],
       }),
     );
     setShowProductForm(true);
@@ -238,6 +250,9 @@ export function useCourseProductForm({
     const cover = p.coverImagePath ?? "";
     const levels = normalizeCefrLevels(p.cefrLevels);
     const ruleId = resolveInitialCommercialRuleId(activeCommercialRules, p.commercialRuleId);
+    const categoryIds = [...p.categoryIds];
+    const disciplineIds = [...p.disciplineIds];
+    const tagIds = [...p.tagIds];
 
     setEditingProductId(p.id);
     setProdLocale("pt");
@@ -258,6 +273,9 @@ export function useCourseProductForm({
     setProdCoverImagePath(cover);
     setProdTutor(p.includesAiTutor);
     setProdCert(p.certificateEnabled);
+    setProdCategoryIds(categoryIds);
+    setProdDisciplineIds(disciplineIds);
+    setProdTagIds(tagIds);
     setProdErrors({});
     setCourseBaseline(
       JSON.stringify({
@@ -278,6 +296,9 @@ export function useCourseProductForm({
         prodCoverImagePath: cover,
         prodTutor: p.includesAiTutor,
         prodCert: p.certificateEnabled,
+        prodCategoryIds: categoryIds,
+        prodDisciplineIds: disciplineIds,
+        prodTagIds: tagIds,
       }),
     );
     setShowProductForm(true);
@@ -422,6 +443,9 @@ export function useCourseProductForm({
           subtitleIt: subtitleItFinal,
           workloadHours: workloadNum,
           certificateEnabled: prodCert,
+          categoryIds: prodCategoryIds,
+          disciplineIds: prodDisciplineIds,
+          tagIds: prodTagIds,
         }),
       });
       const data = (await res.json()) as { readonly error?: { readonly messageKey?: string } };
@@ -506,9 +530,6 @@ export function useCourseProductForm({
       if (editingProductId === productId) {
         closeProductFormImmediately();
       }
-      if (managingProductId === productId) {
-        setManagingProductId(null);
-      }
       setProducts((prev) => prev.filter((p) => p.id !== productId));
       pushToast({ tone: "success", title: t("adminStudio.deletedSuccess") });
     } finally {
@@ -553,6 +574,12 @@ export function useCourseProductForm({
     setProdWorkloadHours,
     prodCoverImagePath,
     setProdCoverImagePath,
+    prodCategoryIds,
+    setProdCategoryIds,
+    prodDisciplineIds,
+    setProdDisciplineIds,
+    prodTagIds,
+    setProdTagIds,
     prodErrors,
     setProdErrors,
     prodTutor,

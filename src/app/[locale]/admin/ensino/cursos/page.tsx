@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
-import { createAssessmentsContainer } from "@/infrastructure/bootstrap/assessments.container";
 import { createTaxonomyContainer } from "@/infrastructure/bootstrap/taxonomy.container";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { CoursesCatalogClient } from "@/components/admin/courses/CoursesCatalogClient";
@@ -13,7 +12,12 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
-/** `/admin/ensino/cursos` — catálogo de cursos/produtos e construtor de currículo (aba "courses" de `/admin/cursos`). */
+/**
+ * `/admin/ensino/cursos` — catálogo de cursos/produtos com formulário de taxonomia N-N
+ * (categorias em árvore, disciplinas, palavras-chave). Os módulos e vínculos N-N
+ * (`course_modules`, `content_links`) são geridos em `/admin/ensino/modulos` — o catálogo não
+ * gerencia mais módulos embutidos (Estúdio IA v2, fase 6b — `juliapontes#117`).
+ */
 export default async function AdminTeachingCoursesPage({
   params,
 }: {
@@ -46,9 +50,8 @@ export default async function AdminTeachingCoursesPage({
   const tStudio = await getTranslations("adminStudio");
   const container = createAdminContainer();
   const taxContainer = createTaxonomyContainer();
-  const assessmentsContainer = createAssessmentsContainer();
 
-  const [productsRes, rulesRes, taxRes, materialsRes, assessmentsRes] = await Promise.all([
+  const [productsRes, rulesRes, taxRes] = await Promise.all([
     container.ok
       ? container.data.adminService.listProductsAndCourses(auth.data)
       : Promise.resolve({ ok: false as const }),
@@ -58,23 +61,15 @@ export default async function AdminTeachingCoursesPage({
     taxContainer.ok
       ? taxContainer.data.taxonomyService.getSnapshot(auth.data)
       : Promise.resolve({ ok: false as const }),
-    taxContainer.ok
-      ? taxContainer.data.taxonomyService.listSupportMaterials(auth.data)
-      : Promise.resolve({ ok: false as const }),
-    assessmentsContainer.ok
-      ? assessmentsContainer.data.assessmentsService.listAssessments(auth.data)
-      : Promise.resolve({ ok: false as const }),
   ]);
 
   // Falha de qualquer listagem ≠ lista vazia: callout único com retry (issue #42).
   const coursesData =
-    productsRes.ok && rulesRes.ok && taxRes.ok && materialsRes.ok && assessmentsRes.ok
+    productsRes.ok && rulesRes.ok && taxRes.ok
       ? {
           products: productsRes.data,
           rules: rulesRes.data,
           taxonomy: taxRes.data,
-          materials: materialsRes.data,
-          assessments: assessmentsRes.data,
         }
       : null;
 
@@ -95,8 +90,6 @@ export default async function AdminTeachingCoursesPage({
           initialProducts={coursesData.products}
           initialCommercialRules={coursesData.rules}
           initialTaxonomy={coursesData.taxonomy}
-          initialMaterials={coursesData.materials}
-          initialAssessments={coursesData.assessments}
         />
       ) : (
         <ErrorRetryCallout />

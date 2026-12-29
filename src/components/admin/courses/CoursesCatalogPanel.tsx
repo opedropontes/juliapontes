@@ -19,7 +19,7 @@ import {
   AlertCircle,
   Archive,
   BookOpen,
-  FolderKanban,
+  Layers,
   Pause,
   Pencil,
   Play,
@@ -34,8 +34,8 @@ import type { ProductDiscipline, ProductType } from "@/domain/catalog/types";
 import type { ContentStatus } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { CEFR_ORDER, formatCourseCefrLevelsLabel } from "@/domain/shared/soft-delete";
-import type { CefrLevel } from "@/domain/taxonomy/types";
-import { CourseManagePanel } from "./CourseManagePanel";
+import type { CefrLevel, TaxonomySnapshot } from "@/domain/taxonomy/types";
+import { Link } from "@/i18n/navigation";
 import { CourseProductForm } from "./CourseProductForm";
 import { useCourseProductForm } from "./useCourseProductForm";
 
@@ -47,22 +47,26 @@ export interface CoursesCatalogPanelProps {
   readonly setShowTrashCourses: (value: boolean) => void;
   readonly refreshCoursesList: (includeDeleted?: boolean) => Promise<void>;
   readonly initialCommercialRules: readonly AdminCommercialRuleRecord[];
-  readonly managingProductId: string | null;
-  readonly setManagingProductId: (productId: string | null) => void;
+  /** Taxonomia para os seletores N-N do formulário de curso (categorias em árvore, disciplinas, palavras-chave). */
+  readonly taxonomy: TaxonomySnapshot;
 }
 
 /**
- * Aba "Cursos e Turmas" de `/admin/cursos` (ADMIN): filtros/paginação do catálogo,
- * formulário inline de criação/edição de produto (com guarda de alterações não salvas),
- * lista de produtos e gestão contextual de módulos/aulas/turmas via `CourseManagePanel`.
+ * Catálogo de Cursos (`/admin/ensino/cursos`): filtros/paginação, formulário inline de
+ * criação/edição de produto (com guarda de alterações não salvas e taxonomia N-N) e lista de
+ * produtos com ciclo de vida (pausar/reativar/arquivar/excluir/Lixeira).
  *
- * @param props Produtos + setter, filtro de lixeira, `refreshCoursesList`, regras comerciais e estado de currículo.
+ * **Não gerencia mais módulos embutidos** (Estúdio IA v2, fase 6b — `juliapontes#117`): os
+ * módulos são entidades reutilizáveis em `/admin/ensino/modulos` e o vínculo com o curso é a
+ * relação N-N `course_modules` (`ModuleCoursesEditor`) — o catálogo apenas encaminha para lá.
+ *
+ * @param props Produtos + setter, filtro de lixeira, `refreshCoursesList`, regras comerciais e taxonomia.
  * @returns Seção com toolbar, formulário inline, lista de produtos e diálogos auxiliares.
  * @throws Nunca lança — erros de API viram toasts.
  * @example
  * <CoursesCatalogPanel locale={locale} products={products} setProducts={setProducts} showTrashCourses={showTrashCourses}
  *   setShowTrashCourses={setShowTrashCourses} refreshCoursesList={refreshCoursesList}
- *   initialCommercialRules={initialCommercialRules} managingProductId={managingProductId} setManagingProductId={setManagingProductId} />
+ *   initialCommercialRules={initialCommercialRules} taxonomy={taxonomy} />
  */
 export function CoursesCatalogPanel({
   locale,
@@ -72,8 +76,7 @@ export function CoursesCatalogPanel({
   setShowTrashCourses,
   refreshCoursesList,
   initialCommercialRules,
-  managingProductId,
-  setManagingProductId,
+  taxonomy,
 }: CoursesCatalogPanelProps) {
   const t = useTranslations();
   const translateKey = useTranslateKey();
@@ -83,8 +86,6 @@ export function CoursesCatalogPanel({
     initialCommercialRules,
     setProducts,
     refreshCoursesList,
-    managingProductId,
-    setManagingProductId,
   });
 
   const {
@@ -157,7 +158,6 @@ export function CoursesCatalogPanel({
     try {
       if (next) {
         closeProductFormImmediately();
-        setManagingProductId(null);
       }
       await refreshCoursesList(next);
       setShowTrashCourses(next);
@@ -306,7 +306,7 @@ export function CoursesCatalogPanel({
             }
           />
 
-          {showProductForm ? <CourseProductForm form={productForm} locale={locale} /> : null}
+          {showProductForm ? <CourseProductForm form={productForm} locale={locale} taxonomy={taxonomy} /> : null}
           {filteredProducts.length === 0 ? (
             <EmptyStateCard
               icon={<BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
@@ -335,7 +335,6 @@ export function CoursesCatalogPanel({
           ) : (
             <div className="divide-y divide-[var(--color-hairline)]">
               {pagedProducts.map((prod) => {
-                const isManaging = managingProductId === prod.id;
                 const isEditing = editingProductId === prod.id;
                 const isBusy = busyProductId === prod.id;
                 const isDeleted = Boolean(prod.deletedAt);
@@ -412,28 +411,15 @@ export function CoursesCatalogPanel({
                           />
                         ) : (
                           <>
-                            <AdminActionButton
-                              icon={isManaging ? <X className="h-3.5 w-3.5" /> : <FolderKanban className="h-3.5 w-3.5" />}
-                              label={
-                                isManaging
-                                  ? t("adminStudio.closeCurriculumCta")
-                                  : t("adminStudio.manageCurriculumCta")
-                              }
-                              tooltip={
-                                isManaging
-                                  ? t("adminStudio.closeCurriculumCta")
-                                  : `${t("adminStudio.manageCurriculumCta")}: ${prod.titlePt}`
-                              }
-                              variant={isManaging ? "primary" : "outline"}
-                              disabled={isBusy}
-                              onClick={() => {
-                                if (isManaging) {
-                                  setManagingProductId(null);
-                                } else {
-                                  setManagingProductId(prod.id);
-                                }
-                              }}
-                            />
+                            <Link
+                              href="/admin/ensino/modulos"
+                              prefetch={false}
+                              title={`${t("adminStudio.coursesLifecycle.manageModulesCta")}: ${prod.titlePt}`}
+                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]"
+                            >
+                              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{t("adminStudio.coursesLifecycle.manageModulesCta")}</span>
+                            </Link>
 
                             <AdminActionButton
                               icon={<Pencil className="h-3.5 w-3.5" />}
@@ -485,12 +471,6 @@ export function CoursesCatalogPanel({
                         )}
                       </div>
                     </div>
-                  {isManaging ? (
-                    <CourseManagePanel
-                      product={prod}
-                      refreshCoursesList={refreshCoursesList}
-                    />
-                  ) : null}
                 </article>
               );
               })}

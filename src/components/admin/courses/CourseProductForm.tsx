@@ -13,33 +13,38 @@ import {
   sanitizeBrlDecimalInput,
   sanitizeIntegerInput,
 } from "@/components/admin/ui";
+import { TaxonomyMultiPicker } from "@/components/admin/TaxonomyMultiPicker";
 import { Image as ImageIcon, Sparkles, Trash2 } from "lucide-react";
 import { formatBrlCents, formatCentsForBrlInput } from "@/domain/billing/pricing";
 import type { ProductDiscipline, ProductType } from "@/domain/catalog/types";
 import type { ContentStatus } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { slugifyEditorialText } from "@/domain/media/media-security";
+import type { TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { Link } from "@/i18n/navigation";
 import type { CourseProductFormController } from "./useCourseProductForm";
 
 export interface CourseProductFormProps {
   /** Controlador retornado por `useCourseProductForm` (estado + setters + handlers). */
   readonly form: CourseProductFormController;
-  /** Locale da interface (formatação BRL). */
+  /** Locale da interface (formatação BRL e nomes de taxonomia). */
   readonly locale: SupportedLocale;
+  /** Snapshot de taxonomia para os seletores múltiplos (categorias em árvore, disciplinas, palavras-chave). */
+  readonly taxonomy: TaxonomySnapshot;
 }
 
 /**
- * Formulário inline de criação/edição de produto/curso (`/admin/cursos`), com as 3 seções
- * (formato/disciplina/níveis/comercial, título e descrição PT/IT, capa e recursos inclusos).
+ * Formulário inline de criação/edição de produto/curso (`/admin/ensino/cursos`), com as 4 seções
+ * (formato/disciplina/níveis/comercial, título e descrição PT/IT, classificação N-N — categorias
+ * em árvore, disciplinas e palavras-chave —, e capa e recursos inclusos).
  *
- * @param props Controlador do formulário (`useCourseProductForm`).
+ * @param props Controlador do formulário (`useCourseProductForm`), locale e snapshot de taxonomia.
  * @returns `AdminInlineFormPanel` com os campos do produto.
  * @throws Nunca lança.
  * @example
- * <CourseProductForm form={productForm} />
+ * <CourseProductForm form={productForm} locale="pt" taxonomy={taxonomy} />
  */
-export function CourseProductForm({ form, locale }: CourseProductFormProps) {
+export function CourseProductForm({ form, locale, taxonomy }: CourseProductFormProps) {
   const t = useTranslations();
   const {
     editingProductId,
@@ -75,6 +80,12 @@ export function CourseProductForm({ form, locale }: CourseProductFormProps) {
     setProdWorkloadHours,
     prodCoverImagePath,
     setProdCoverImagePath,
+    prodCategoryIds,
+    setProdCategoryIds,
+    prodDisciplineIds,
+    setProdDisciplineIds,
+    prodTagIds,
+    setProdTagIds,
     prodErrors,
     setProdErrors,
     prodTutor,
@@ -473,7 +484,26 @@ export function CourseProductForm({ form, locale }: CourseProductFormProps) {
                 </div>
               </fieldset>
 
-              {/* 03 · Capa e recursos inclusos */}
+              {/* 03 · Classificação N-N (categorias em árvore, disciplinas e palavras-chave) */}
+              <fieldset className="space-y-4 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4">
+                <legend className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-accent)]">
+                  {t("adminStudio.courseTaxonomy.legend")}
+                </legend>
+                <TaxonomyMultiPicker
+                  idPrefix="prod-taxonomy"
+                  locale={locale}
+                  taxonomy={taxonomy}
+                  selectedCategoryIds={prodCategoryIds}
+                  selectedDisciplineIds={prodDisciplineIds}
+                  selectedTagIds={prodTagIds}
+                  onCategoryIdsChange={setProdCategoryIds}
+                  onDisciplineIdsChange={setProdDisciplineIds}
+                  onTagIdsChange={setProdTagIds}
+                  disabled={savingProd}
+                />
+              </fieldset>
+
+              {/* 04 · Capa e recursos inclusos */}
               <fieldset className="space-y-4 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4">
                 <legend className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-accent)]">
                   {t("adminStudio.coursesLifecycle.sectionMediaFeatures")}

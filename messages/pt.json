@@ -1108,6 +1108,7 @@
       "quickTagPlaceholder": "Nova palavra-chave...",
       "quickAddTag": "Criar palavra-chave rápida",
       "emptyCategories": "Nenhuma categoria cadastrada ainda.",
+      "emptyDisciplines": "Nenhuma disciplina cadastrada ainda.",
       "emptyTags": "Nenhuma palavra-chave cadastrada ainda.",
       "createError": "Não foi possível salvar este item agora.",
       "deleteError": "Não foi possível excluir este item agora.",
@@ -1266,7 +1267,7 @@
       "editTitle": "Editar curso ou produto",
       "sectionDetails": "01 · Formato, disciplina e preço",
       "sectionBilingual": "02 · Título e descrição (PT / IT)",
-      "sectionMediaFeatures": "03 · Capa e recursos inclusos",
+      "sectionMediaFeatures": "04 · Capa e recursos inclusos",
       "levelLabel": "Níveis CEFR",
       "levelAll": "Todos os níveis",
       "levelMultiHint": "Selecione um ou mais níveis CEFR atendidos, ou deixe em \"Todos os níveis\".",
@@ -1290,7 +1291,11 @@
       "archivedSuccess": "Curso arquivado preservando o histórico de alunos.",
       "confirmDeleteMessage": "Mover este curso para a Lixeira? Novas matrículas serão bloqueadas, mas alunos já inscritos e relatórios continuam preservados.",
       "emptyFiltered": "Nenhum curso encontrado neste filtro.",
+      "manageModulesCta": "Gerenciar módulos",
       "unsavedBody": "O curso aberto possui alterações pendentes. Deseja salvá-las ou descartá-las antes de continuar?"
+    },
+    "courseTaxonomy": {
+      "legend": "Classificação (categorias, disciplinas e palavras-chave)"
     },
     "priceBrlLabel": "Valor (R$)",
     "priceBrlHint": "Ex.: 297,00 (informe 0,00 para gratuito)",

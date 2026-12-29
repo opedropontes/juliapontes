@@ -512,6 +512,21 @@ export const productDisciplineEnum = pgEnum("product_discipline", [
   "BOTH",
 ]);
 
+/**
+ * Entidade vendável encapsulada por um produto (Estúdio IA v2, M3 — `juliapontes#111`):
+ * `products` vira casca comercial de uma entidade; `SUBSCRIPTION_PLAN` e `LESSON_PACK_101`
+ * são configurados no próprio produto (sem entidade alvo, `sellable_id` nulo).
+ */
+export const productSellableEnum = pgEnum("product_sellable_enum", [
+  "MATERIAL",
+  "LESSON",
+  "COURSE",
+  "FORMATION",
+  "LIVE_CLASS",
+  "SUBSCRIPTION_PLAN",
+  "LESSON_PACK_101",
+]);
+
 export const languageLevelEnum = pgEnum("language_level", [
   "A1",
   "A2",
@@ -643,6 +658,9 @@ export const products = pgTable(
   {
     id: uuid("id").primaryKey(),
     productType: productTypeEnum("product_type").notNull(),
+    /** Entidade vendável encapsulada (nullable nas linhas legadas sem backfill). */
+    sellableType: productSellableEnum("sellable_type"),
+    sellableId: uuid("sellable_id"),
     discipline: productDisciplineEnum("discipline").notNull().default("ITALIAN"),
     disciplineId: uuid("discipline_id").references(() => disciplines.id, { onDelete: "set null" }),
     level: languageLevelEnum("level").notNull().default("ALL"),
@@ -674,6 +692,10 @@ export const products = pgTable(
     check("products_max_installments_range", sql`${table.maxInstallments} >= 1 AND ${table.maxInstallments} <= 12`),
     index("products_status_position_idx").on(table.status, table.position),
     index("products_deleted_at_idx").on(table.deletedAt),
+    index("products_sellable_idx").on(table.sellableType, table.sellableId),
+    uniqueIndex("products_sellable_unique_idx")
+      .on(table.sellableType, table.sellableId)
+      .where(sql`${table.deletedAt} IS NULL`),
   ],
 );
 
@@ -2102,4 +2124,76 @@ export const moduleItems = pgTable(
       .on(table.moduleId, table.materialId)
       .where(sql`${table.materialId} IS NOT NULL`),
   ],
+);
+
+// ============================================================================
+// Comercial — Leads (kanban) (Estúdio IA v2, M3 — juliapontes#111)
+// ============================================================================
+
+/**
+ * Etapas configuráveis do funil de leads (colunas do kanban). `isWon` marca a etapa de
+ * cliente convertido e `isLost` a de lead perdido — a conversão move o lead para a primeira
+ * etapa `isWon` por `position`.
+ */
+export const leadStages = pgTable(
+  "lead_stages",
+  {
+    id: uuid("id").primaryKey(),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    isWon: boolean("is_won").notNull().default(false),
+    isLost: boolean("is_lost").notNull().default(false),
+    color: text("color"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("lead_stages_position_idx").on(table.position, table.id)],
+);
+
+/**
+ * Leads comerciais (contatos de vendas) com posição manual dentro da etapa do funil e
+ * vínculo opcional ao usuário criado quando o lead vira cliente (`converted_user_id`).
+ */
+export const leads = pgTable(
+  "leads",
+  {
+    id: uuid("id").primaryKey(),
+    stageId: uuid("stage_id")
+      .notNull()
+      .references(() => leadStages.id, { onDelete: "restrict" }),
+    position: integer("position").notNull().default(0),
+    name: text("name").notNull(),
+    email: text("email"),
+    phone: text("phone"),
+    locale: localeEnum("locale").notNull().default("pt"),
+    source: text("source"),
+    statusNote: text("status_note"),
+    convertedUserId: uuid("converted_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    convertedAt: timestamp("converted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("leads_stage_pos_idx").on(table.stageId, table.position, table.id),
+    index("leads_deleted_at_idx").on(table.deletedAt),
+  ],
+);
+
+/**
+ * Histórico de conversas/anotações de um lead (timeline do drawer do kanban).
+ */
+export const leadNotes = pgTable(
+  "lead_notes",
+  {
+    id: uuid("id").primaryKey(),
+    leadId: uuid("lead_id")
+      .notNull()
+      .references(() => leads.id, { onDelete: "cascade" }),
+    authorUserId: uuid("author_user_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("lead_notes_lead_id_idx").on(table.leadId, table.createdAt, table.id)],
 );

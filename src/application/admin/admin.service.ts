@@ -24,6 +24,7 @@ import type {
 import type { RequestContext } from "@/application/identity/identity.service";
 import { maskApiKey } from "@/domain/ai-tutor/types";
 import { isValidCpfOrCnpj, stripDocumentDigits } from "@/domain/billing/cpf-cnpj";
+import { isConfigOnlySellableType, isPendingSellableType } from "@/domain/catalog/sellable";
 import type {
   AdminAuditLogRecord,
   AdminAuditLogsQuery,
@@ -51,6 +52,7 @@ import type {
   AdminPagedResult,
   AdminPaginationQuery,
   AdminProductCourseSummary,
+  AdminSellableOptions,
   AdminSiteSettingsView,
   AdminSiteTextChange,
   AdminSiteTextsQuery,
@@ -1363,6 +1365,65 @@ export class AdminService {
     return ok(await this.deps.repo.listProductsAndCourses(includeDeleted));
   }
 
+  /**
+   * Entidades vendáveis disponíveis para o seletor do formulário de produtos
+   * (`/admin/comercial/produtos`, Estúdio IA v2, M3 — `juliapontes#111`).
+   *
+   * @param actor Ator autenticado; exige `lms:manage_courses` (ADMIN + 2FA).
+   * @returns Cursos, materiais de apoio e aulas (PT/IT) disponíveis para vínculo.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const options = await adminService.listSellableOptions(admin2fa);
+   */
+  async listSellableOptions(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<AdminSellableOptions, AppError>> {
+    const auth = assertPermission(actor, "lms:manage_courses");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.listSellableOptions());
+  }
+
+  /**
+   * Valida a casca comercial de um produto (M3): tipo pendente de fase (`FORMATION`/`LIVE_CLASS`)
+   * falha fechado; tipo com entidade exige que a entidade exista e que nenhum outro produto
+   * ativo a encapsule (`409 PRODUCT_ALREADY_EXISTS`).
+   *
+   * @param input Contrato de upsert já validado (inclui `sellableType`/`sellableId`).
+   * @param productId Id do próprio produto (excluído da checagem de duplicidade).
+   * @returns `ok(undefined)` quando não há violação.
+   * @throws Nunca lança — retorna `err` com `422 VALIDATION_ERROR` ou `409 PRODUCT_ALREADY_EXISTS`.
+   * @example
+   * const res = await service["validateSellable"](input, productId);
+   */
+  private async validateSellable(
+    input: UpsertProductInput,
+    productId: string,
+  ): Promise<Result<void, AppError>> {
+    const type = input.sellableType ?? null;
+    if (type === null) return ok(undefined);
+    if (isPendingSellableType(type)) {
+      return err(
+        createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.sellableTypeUnavailable"),
+      );
+    }
+    if (isConfigOnlySellableType(type)) return ok(undefined);
+    const targetId = input.sellableId ?? null;
+    if (!targetId || !isValidUuid(targetId)) {
+      return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.sellableNotFound"));
+    }
+    const exists = await this.deps.repo.sellableTargetExists(type, targetId);
+    if (!exists) {
+      return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.sellableNotFound"));
+    }
+    const owner = await this.deps.repo.findProductIdBySellable(type, targetId, productId);
+    if (owner) {
+      return err(
+        createAppError("PRODUCT_ALREADY_EXISTS", 409, "adminStudio.errors.productAlreadyExists"),
+      );
+    }
+    return ok(undefined);
+  }
+
   async upsertProductAndCourse(
     actor: AuthenticatedActor | null,
     input: UpsertProductInput,
@@ -1377,9 +1438,18 @@ export class AdminService {
     const derivedLevel =
       normalizedLevels.length > 0 ? deriveLegacyLanguageLevel(normalizedLevels) : input.level;
 
+    const sellableCheck = await this.validateSellable(input, id);
+    if (!sellableCheck.ok) return sellableCheck;
+
     const saved = await this.deps.repo.upsertProductAndCourse({
       id,
       productType: input.productType,
+      ...(input.sellableType !== undefined
+        ? {
+            sellableType: input.sellableType,
+            sellableId: input.sellableType === null ? null : (input.sellableId ?? null),
+          }
+        : {}),
       discipline: input.discipline,
       level: derivedLevel,
       cefrLevels: normalizedLevels,
@@ -1410,6 +1480,8 @@ export class AdminService {
       id,
       {
         productType: input.productType,
+        sellableType: input.sellableType ?? null,
+        sellableId: input.sellableId ?? null,
         priceCents: input.priceCents,
         status: input.status,
         commercialRuleId: input.commercialRuleId ?? null,

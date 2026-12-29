@@ -27,6 +27,8 @@ import type {
   AdminOrdersQuery,
   AdminPagedResult,
   AdminProductCourseSummary,
+  AdminSellableOption,
+  AdminSellableOptions,
   AdminSiteTextChange,
   AdminSiteTextOverrideRecord,
   AdminSiteTextsSaveResult,
@@ -48,7 +50,7 @@ import {
   normalizeAdminPagination,
   normalizeSearchTerm,
 } from "@/domain/admin/pagination";
-import type { CouponDiscountType } from "@/domain/catalog/types";
+import type { CouponDiscountType, ProductSellableType } from "@/domain/catalog/types";
 import { UI_THEME_SETTING_KEY } from "@/domain/content/theme";
 import type {
   ContentStatus,
@@ -119,6 +121,8 @@ import {
   siteSettings,
   siteTexts,
   subscriptions,
+  supportMaterialTranslations,
+  supportMaterials,
   users,
 } from "@/infrastructure/db/schema";
 
@@ -189,6 +193,24 @@ function mapMediaAsset(row: typeof mediaAssets.$inferSelect): MediaAssetRecord {
 function isUniqueViolation(error: unknown): boolean {
   const errObj = error as { readonly code?: string; readonly cause?: { readonly code?: string } };
   return errObj?.code === "23505" || errObj?.cause?.code === "23505";
+}
+
+/**
+ * Extrai o nome da constraint violada num erro `23505` do PostgreSQL (útil para distinguir
+ * o índice único parcial da casca de produto do índice de slug).
+ *
+ * @param error Erro capturado do Drizzle/pg.
+ * @returns Nome da constraint ou `null` quando indisponível.
+ * @throws Nunca lança.
+ * @example
+ * uniqueViolationConstraint({ code: "23505", constraint: "products_sellable_unique_idx" });
+ */
+function uniqueViolationConstraint(error: unknown): string | null {
+  const errObj = error as {
+    readonly constraint?: string;
+    readonly cause?: { readonly constraint?: string };
+  };
+  return errObj?.constraint ?? errObj?.cause?.constraint ?? null;
 }
 
 /**
@@ -1762,6 +1784,8 @@ export class PgAdminRepository implements AdminRepositoryPort {
       return Object.freeze({
         id: p.id,
         productType: p.productType,
+        sellableType: p.sellableType,
+        sellableId: p.sellableId,
         discipline: p.discipline,
         level: p.level,
         cefrLevels,
@@ -1802,6 +1826,12 @@ export class PgAdminRepository implements AdminRepositoryPort {
           await tx.insert(products).values({
             id: input.id,
             productType: input.productType,
+            ...(input.sellableType !== undefined
+              ? {
+                  sellableType: input.sellableType,
+                  sellableId: input.sellableType === null ? null : (input.sellableId ?? null),
+                }
+              : {}),
             discipline: input.discipline,
             level: input.level,
             cefrLevelsJson: [...input.cefrLevels],
@@ -1821,6 +1851,12 @@ export class PgAdminRepository implements AdminRepositoryPort {
             .update(products)
             .set({
               productType: input.productType,
+              ...(input.sellableType !== undefined
+                ? {
+                    sellableType: input.sellableType,
+                    sellableId: input.sellableType === null ? null : (input.sellableId ?? null),
+                  }
+                : {}),
               discipline: input.discipline,
               level: input.level,
               cefrLevelsJson: [...input.cefrLevels],
@@ -1888,7 +1924,9 @@ export class PgAdminRepository implements AdminRepositoryPort {
           }
         }
 
-        if (input.productType !== "PRIVATE_LESSON_PACK") {
+        // Casca comercial (M3): com entidade vendável definida o produto NÃO cria/atualiza a
+        // linha legada de `courses` (o alvo é a própria entidade: curso existente, material, aula…).
+        if ((input.sellableType ?? null) === null && input.productType !== "PRIVATE_LESSON_PACK") {
           const exCourse = await tx
             .select({ id: courses.id })
             .from(courses)
@@ -1919,10 +1957,173 @@ export class PgAdminRepository implements AdminRepositoryPort {
       return ok(input.id);
     } catch (error) {
       if (isUniqueViolation(error)) {
+        if (uniqueViolationConstraint(error) === "products_sellable_unique_idx") {
+          return err(
+            createAppError("PRODUCT_ALREADY_EXISTS", 409, "adminStudio.errors.productAlreadyExists"),
+          );
+        }
         return err(createAppError("VALIDATION_ERROR", 409, "adminStudio.errors.slugAlreadyExists"));
       }
       throw error;
     }
+  }
+
+  /**
+   * Verifica se a entidade vendável `(sellableType, sellableId)` existe no banco (ignorando
+   * registros soft-deleted quando a tabela tem `deleted_at`). `FORMATION`/`LIVE_CLASS` ainda não
+   * têm tabela (Fases 6/7) e falham fechado (`false`).
+   *
+   * @param sellableType Tipo da entidade vendável.
+   * @param sellableId Id da entidade alvo.
+   * @returns `true` quando o alvo existe.
+   * @throws Propaga erro do PostgreSQL.
+   * @example
+   * await repo.sellableTargetExists("MATERIAL", materialId);
+   */
+  async sellableTargetExists(
+    sellableType: ProductSellableType,
+    sellableId: string,
+  ): Promise<boolean> {
+    if (sellableType === "COURSE") {
+      const rows = await this.db()
+        .select({ id: courses.id })
+        .from(courses)
+        .where(eq(courses.id, sellableId))
+        .limit(1);
+      return rows.length > 0;
+    }
+    if (sellableType === "MATERIAL") {
+      const rows = await this.db()
+        .select({ id: supportMaterials.id })
+        .from(supportMaterials)
+        .where(and(eq(supportMaterials.id, sellableId), isNull(supportMaterials.deletedAt)))
+        .limit(1);
+      return rows.length > 0;
+    }
+    if (sellableType === "LESSON") {
+      const rows = await this.db()
+        .select({ id: lessons.id })
+        .from(lessons)
+        .where(eq(lessons.id, sellableId))
+        .limit(1);
+      return rows.length > 0;
+    }
+    return false;
+  }
+
+  /**
+   * Procura o produto ativo que já encapsula a entidade vendável (ignorando `excludeProductId`,
+   * normalmente o próprio produto em edição).
+   *
+   * @param sellableType Tipo da entidade vendável.
+   * @param sellableId Id da entidade alvo.
+   * @param excludeProductId Produto a excluir da checagem.
+   * @returns Id do produto dono ou `null`.
+   * @throws Propaga erro do PostgreSQL.
+   * @example
+   * await repo.findProductIdBySellable("COURSE", courseId, productId);
+   */
+  async findProductIdBySellable(
+    sellableType: ProductSellableType,
+    sellableId: string,
+    excludeProductId: string,
+  ): Promise<string | null> {
+    const rows = await this.db()
+      .select({ id: products.id })
+      .from(products)
+      .where(
+        and(
+          eq(products.sellableType, sellableType),
+          eq(products.sellableId, sellableId),
+          isNull(products.deletedAt),
+          ne(products.id, excludeProductId),
+        ),
+      )
+      .limit(1);
+    return rows[0]?.id ?? null;
+  }
+
+  /**
+   * Lista as entidades vendáveis disponíveis para o formulário de produtos (cursos, materiais
+   * de apoio e aulas) com títulos PT/IT — consultas em lote, sem 1+N.
+   *
+   * @returns `{ courses, materials, lessons }` com rótulos bilíngues.
+   * @throws Propaga erro do PostgreSQL.
+   * @example
+   * const options = await repo.listSellableOptions();
+   */
+  async listSellableOptions(): Promise<AdminSellableOptions> {
+    const [courseRows, courseTrs, materialRows, materialTrs, lessonRows, lessonTrs] =
+      await Promise.all([
+        this.db().select({ id: courses.id, productId: courses.productId }).from(courses),
+        this.db()
+          .select({
+            parentId: productTranslations.productId,
+            locale: productTranslations.locale,
+            title: productTranslations.title,
+          })
+          .from(productTranslations),
+        this.db()
+          .select({ id: supportMaterials.id })
+          .from(supportMaterials)
+          .where(isNull(supportMaterials.deletedAt)),
+        this.db()
+          .select({
+            parentId: supportMaterialTranslations.materialId,
+            locale: supportMaterialTranslations.locale,
+            title: supportMaterialTranslations.title,
+          })
+          .from(supportMaterialTranslations),
+        this.db().select({ id: lessons.id }).from(lessons),
+        this.db()
+          .select({
+            parentId: lessonTranslations.lessonId,
+            locale: lessonTranslations.locale,
+            title: lessonTranslations.title,
+          })
+          .from(lessonTranslations),
+      ]);
+
+    const groupTitles = (
+      rows: ReadonlyArray<{ readonly parentId: string; readonly locale: string; readonly title: string }>,
+    ): Map<string, readonly { readonly locale: string; readonly title: string }[]> => {
+      const map = new Map<string, Array<{ locale: string; title: string }>>();
+      for (const row of rows) {
+        const bucket = map.get(row.parentId);
+        if (bucket) bucket.push({ locale: row.locale, title: row.title });
+        else map.set(row.parentId, [{ locale: row.locale, title: row.title }]);
+      }
+      return map;
+    };
+    const courseTitles = groupTitles(courseTrs);
+    const materialTitles = groupTitles(materialTrs);
+    const lessonTitles = groupTitles(lessonTrs);
+
+    const toOption = (
+      id: string,
+      title: readonly { readonly locale: string; readonly title: string }[] | undefined,
+      fallback: string,
+    ): AdminSellableOption => {
+      const pt = title?.find((t) => t.locale === "pt")?.title ?? null;
+      const it = title?.find((t) => t.locale === "it")?.title ?? null;
+      return Object.freeze({
+        id,
+        labelPt: pt ?? it ?? `${fallback} ${id.slice(0, 8)}`,
+        labelIt: it ?? pt ?? `${fallback} ${id.slice(0, 8)}`,
+      });
+    };
+
+    return Object.freeze({
+      courses: Object.freeze(
+        courseRows.map((c) => toOption(c.id, courseTitles.get(c.productId), "Curso")),
+      ),
+      materials: Object.freeze(
+        materialRows.map((m) => toOption(m.id, materialTitles.get(m.id), "Material")),
+      ),
+      lessons: Object.freeze(
+        lessonRows.map((l) => toOption(l.id, lessonTitles.get(l.id), "Aula")),
+      ),
+    });
   }
 
   async updateProductStatus(

@@ -2561,5 +2561,15 @@
     "expectedAnswerLabel": "Risposta attesa / modello:",
     "submitCta": "Invia risposte",
     "imageAlt": "Immagine della domanda"
+  },
+  "teaching": {
+    "errors": {
+      "formationMinCourses": "Una formazione richiede almeno 2 corsi per essere pubblicata.",
+      "prerequisiteNotMet": "Completa i prerequisiti obbligatori per accedere a questo contenuto.",
+      "prerequisiteCycle": "Questo prerequisito creerebbe un ciclo nel grafo dei prerequisiti.",
+      "prerequisiteSelf": "Un'entità non può essere prerequisito di se stessa.",
+      "prerequisiteExists": "Questo prerequisito è già configurato per questa entità.",
+      "contentLinkExists": "Questo contenuto è già collegato a questa entità."
+    }
   }
 }

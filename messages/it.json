@@ -976,7 +976,6 @@
     "contentSubtitle": "Scrivi articoli bilingui con tabelle di coniugazione e immagini ospitate sulla piattaforma, organizza materiali aperti e riusa la libreria visiva.",
     "tabBlog": "Articoli del Blog",
     "tabFreeResources": "Materiali di Supporto",
-    "tabTaxonomy": "Tassonomia",
     "tabMediaLibrary": "Libreria Media",
     "newPostCta": "Nuovo articolo",
     "editCta": "Modifica",
@@ -1078,7 +1077,11 @@
       "emptyCategories": "Nessuna categoria presente al momento.",
       "emptyTags": "Nessuna parola chiave presente al momento.",
       "createError": "Impossibile salvare questo elemento ora.",
-      "deleteError": "Impossibile eliminare questo elemento ora."
+      "deleteError": "Impossibile eliminare questo elemento ora.",
+      "parentCategoryLabel": "Categoria madre",
+      "noParentCategory": "Nessuna categoria madre (radice)",
+      "categoryCycleError": "Non è possibile spostare la categoria dentro di sé o di una sottocategoria.",
+      "parentCategoryNotFoundError": "La categoria madre selezionata non esiste più."
     },
     "exercises": {
       "navLabel": "Esercizi",
@@ -1714,6 +1717,9 @@
     "errors": {
       "notFound": "Elemento non trovato.",
       "slugAlreadyExists": "Questo indirizzo breve (slug) è già utilizzato da un altro contenuto.",
+      "categoryCycle": "Spostare la categoria dentro di sé o di una sottocategoria creerebbe un ciclo nell'albero.",
+      "parentCategoryNotFound": "La categoria madre selezionata non esiste o è stata eliminata.",
+      "disciplineNotFound": "Una delle discipline selezionate non esiste o è stata eliminata.",
       "couponAlreadyExists": "Esiste già un coupon con questo codice.",
       "invalidMediaUrl": "Indirizzo media non valido.",
       "mediaHttpsRequired": "Per sicurezza l'indirizzo del media deve iniziare con https://.",

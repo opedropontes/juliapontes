@@ -17,16 +17,25 @@ import type {
   TagRecord,
   TaxonomySnapshot,
 } from "@/domain/taxonomy/types";
+import {
+  flattenCategoryTree,
+  wouldCreateCategoryCycle,
+} from "@/domain/taxonomy/category-tree";
+
+/** Seção exibida pelo `TaxonomyPanel` (páginas dedicadas mostram só a sua coluna). */
+export type TaxonomyPanelSection = "all" | "disciplines" | "categories" | "keywords";
 
 export interface TaxonomyPanelProps {
   readonly disciplines: readonly DisciplineRecord[];
   readonly categories: readonly CategoryRecord[];
   readonly tags: readonly TagRecord[];
   readonly onRefresh: () => Promise<void>;
+  /** `all` (padrão) exibe as 3 colunas; páginas dedicadas passam a própria seção. */
+  readonly section?: TaxonomyPanelSection;
 }
 
 /**
- * Painel de gestão da Taxonomia Compartilhada (Disciplinas, Categorias e Palavras-chave).
+ * Painel de gestão da Taxonomia Compartilhada (Disciplinas, Categorias em árvore e Palavras-chave).
  * Os mesmos cadastros alimentam Artigos, Materiais, Cursos, Perguntas e Listas.
  * Clicar no título de qualquer item abre sua edição no formulário da respectiva coluna.
  */
@@ -35,7 +44,11 @@ export function TaxonomyPanel({
   categories,
   tags,
   onRefresh,
+  section = "all",
 }: TaxonomyPanelProps) {
+  const showDisciplines = section === "all" || section === "disciplines";
+  const showCategories = section === "all" || section === "categories";
+  const showKeywords = section === "all" || section === "keywords";
   const t = useTranslations("adminStudio.taxonomy");
   const tStudio = useTranslations("adminStudio");
   const { pushToast } = useAdminToast();
@@ -51,6 +64,7 @@ export function TaxonomyPanel({
   const [catNamePt, setCatNamePt] = useState("");
   const [catNameIt, setCatNameIt] = useState("");
   const [catDiscId, setCatDiscId] = useState("");
+  const [catParentId, setCatParentId] = useState("");
   const [savingCat, setSavingCat] = useState(false);
 
   // Tag form (criação e edição)
@@ -168,6 +182,7 @@ export function TaxonomyPanel({
     setCatNamePt(cat.namePt);
     setCatNameIt(cat.nameIt);
     setCatDiscId(cat.disciplineId ?? "");
+    setCatParentId(cat.parentId ?? "");
   }
 
   function resetCategoryForm() {
@@ -175,6 +190,7 @@ export function TaxonomyPanel({
     setCatNamePt("");
     setCatNameIt("");
     setCatDiscId("");
+    setCatParentId("");
   }
 
   async function handleSaveCategory(e: FormEvent) {
@@ -192,6 +208,7 @@ export function TaxonomyPanel({
           namePt: catNamePt.trim(),
           nameIt: catNameIt.trim() || catNamePt.trim(),
           disciplineId: catDiscId || null,
+          parentId: catParentId || null,
           position: editingCatId
             ? (categories.find((c) => c.id === editingCatId)?.position ?? 0)
             : categories.length + 1,
@@ -202,7 +219,11 @@ export function TaxonomyPanel({
         await onRefresh();
         pushToast({ tone: "success", title: tStudio("savedSuccess") });
       } else {
-        pushToast({ tone: "error", title: t("createError") });
+        const data = (await res.json().catch(() => null)) as {
+          error?: { messageKey?: string };
+        } | null;
+        const cycle = data?.error?.messageKey === "adminStudio.errors.categoryCycle";
+        pushToast({ tone: "error", title: cycle ? t("categoryCycleError") : t("createError") });
       }
     } finally {
       setSavingCat(false);
@@ -284,6 +305,14 @@ export function TaxonomyPanel({
     ? (trashSnapshot?.tags ?? []).filter((tg) => Boolean(tg.deletedAt))
     : tags;
 
+  // Hierarquia: mapa id → parentId para filtrar mães inválidas (ciclo) e achatar em ordem de árvore.
+  const categoryParentById = new Map(categories.map((c) => [c.id, c.parentId]));
+  const categoryParentOf = (id: string) => categoryParentById.get(id) ?? null;
+  const selectableParents = categories.filter(
+    (c) => !editingCatId || !wouldCreateCategoryCycle(editingCatId, c.id, categoryParentOf),
+  );
+  const flatCategories = flattenCategoryTree(visibleCategories);
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-end">
@@ -294,8 +323,9 @@ export function TaxonomyPanel({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+      <div className={`grid grid-cols-1 gap-5 ${section === "all" ? "xl:grid-cols-3" : ""}`}>
         {/* Disciplinas */}
+        {showDisciplines ? (
         <section className="jp-bento-card flex flex-col overflow-hidden">
           <div className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4">
             <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
@@ -407,8 +437,10 @@ export function TaxonomyPanel({
             )}
           </ul>
         </section>
+        ) : null}
 
         {/* Categorias */}
+        {showCategories ? (
         <section className="jp-bento-card flex flex-col overflow-hidden">
           <div className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4">
             <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
@@ -452,6 +484,19 @@ export function TaxonomyPanel({
                   </option>
                 ))}
               </select>
+              <select
+                aria-label={t("parentCategoryLabel")}
+                value={catParentId}
+                onChange={(e) => setCatParentId(e.target.value)}
+                className="jp-input text-meta"
+              >
+                <option value="">{t("noParentCategory")}</option>
+                {selectableParents.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.namePt}
+                  </option>
+                ))}
+              </select>
               <div className="flex gap-2">
                 <AdminActionButton
                   type="submit"
@@ -475,26 +520,34 @@ export function TaxonomyPanel({
           ) : null}
 
           <ul className="divide-y divide-[var(--admin-border)]/70">
-            {visibleCategories.length === 0 ? (
+            {flatCategories.length === 0 ? (
               <li className="px-4 py-6 text-center text-meta text-[var(--admin-text-muted)]">
                 {showTrash ? tStudio("trash.emptyTrashTitle") : t("emptyCategories")}
               </li>
             ) : (
-              visibleCategories.map((cat) => (
+              flatCategories.map(({ category: cat, depth }) => (
                 <li
                   key={cat.id}
-                  className={`flex items-center justify-between gap-2 px-4 py-3 text-meta ${
+                  style={{ paddingLeft: `${16 + depth * 20}px` }}
+                  className={`flex items-center justify-between gap-2 py-3 pr-4 text-meta ${
                     editingCatId === cat.id ? "bg-[var(--admin-accent-soft)]/35" : ""
                   }`}
                 >
                   <div className="min-w-0">
-                    <AdminTitleEditButton
-                      label={cat.namePt}
-                      editTooltipPrefix={tStudio("editCta")}
-                      disabled={showTrash}
-                      onClick={() => openEditCategory(cat)}
-                      className="block truncate"
-                    />
+                    <div className="flex items-center gap-1">
+                      {depth > 0 ? (
+                        <span aria-hidden="true" className="shrink-0 text-[var(--admin-text-muted)]">
+                          ↳
+                        </span>
+                      ) : null}
+                      <AdminTitleEditButton
+                        label={cat.namePt}
+                        editTooltipPrefix={tStudio("editCta")}
+                        disabled={showTrash}
+                        onClick={() => openEditCategory(cat)}
+                        className="block truncate"
+                      />
+                    </div>
                     <p className="truncate text-[var(--admin-text-muted)]">
                       {disciplineName(cat.disciplineId)} · {cat.nameIt}
                     </p>
@@ -529,8 +582,10 @@ export function TaxonomyPanel({
             )}
           </ul>
         </section>
+        ) : null}
 
         {/* Palavras-chave */}
+        {showKeywords ? (
         <section className="jp-bento-card flex flex-col overflow-hidden">
           <div className="border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 p-4">
             <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
@@ -636,6 +691,7 @@ export function TaxonomyPanel({
             )}
           </ul>
         </section>
+        ) : null}
       </div>
     </div>
   );

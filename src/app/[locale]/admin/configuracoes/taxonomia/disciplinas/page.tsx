@@ -22,7 +22,7 @@ export default async function AdminTaxonomyDisciplinesPage({
   setRequestLocale(resolvedLocale);
 
   const { actor } = await getServerSessionActor();
-  const auth = assertPermission(actor, "content:manage_blog");
+  const auth = assertPermission(actor, "content:manage_taxonomy");
 
   if (!auth.ok) {
     if (auth.error.code === "UNAUTHORIZED") redirect(`/${resolvedLocale}/entrar?next=%2Fadmin%2Fconfiguracoes%2Ftaxonomia%2Fdisciplinas`);
@@ -59,7 +59,7 @@ export default async function AdminTaxonomyDisciplinesPage({
       subtitle={tStudio("taxonomy.disciplinesSubtitle")}
     >
       {snapshotRes && snapshotRes.ok ? (
-        <TaxonomyClient initialTaxonomy={snapshotRes.data} />
+        <TaxonomyClient initialTaxonomy={snapshotRes.data} section="disciplines" />
       ) : (
         <ErrorRetryCallout />
       )}

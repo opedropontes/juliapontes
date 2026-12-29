@@ -13,7 +13,6 @@ import type { SupportMaterialRecord, TaxonomySnapshot } from "@/domain/taxonomy/
 import { ContentBlogPanel } from "./content/ContentBlogPanel";
 import { ContentMaterialsPanel } from "./content/ContentMaterialsPanel";
 import { ContentMediaPanel } from "./content/ContentMediaPanel";
-import { ContentTaxonomyTab } from "./content/ContentTaxonomyTab";
 import type { BlogEditorDraft } from "./content/types";
 
 export interface AdminContentClientProps {
@@ -26,7 +25,8 @@ export interface AdminContentClientProps {
 
 /**
  * Estúdio de Conteúdo (`/admin/conteudo`): orquestrador das abas Artigos do Blog,
- * Materiais de Apoio, Biblioteca de Mídia e Taxonomia (DT-07).
+ * Materiais de Apoio e Biblioteca de Mídia (DT-07). A Taxonomia virou páginas próprias
+ * em `/admin/configuracoes/taxonomia/*` (Estúdio IA v2, fase 3 — #109).
  *
  * Mantém no nível superior os dados que alimentam os badges das abas e que precisam
  * persistir ao alternar entre elas (posts, materiais, recursos, mídia, taxonomia), o draft do
@@ -49,7 +49,7 @@ export function AdminContentClient({
   const t = useTranslations();
   const { setFocusMode } = useAdminStudioFocus();
 
-  const [tab, setTab] = useState<"blog" | "free" | "media" | "taxonomy">("blog");
+  const [tab, setTab] = useState<"blog" | "free" | "media">("blog");
   const [posts, setPosts] = useState<readonly AdminBlogPostRecord[]>(initialPosts);
   const [resources, setResources] = useState<readonly AdminFreeResourceRecord[]>(initialResources);
   const [materials, setMaterials] = useState<readonly SupportMaterialRecord[]>(initialMaterials);
@@ -64,13 +64,6 @@ export function AdminContentClient({
     setFocusMode(tab === "blog" && draft !== null);
     return () => setFocusMode(false);
   }, [tab, draft, setFocusMode]);
-
-  async function refreshTaxonomy() {
-    const res = await fetch("/api/admin/taxonomy", { cache: "no-store" });
-    if (res.ok) {
-      setTaxonomy((await res.json()) as TaxonomySnapshot);
-    }
-  }
 
   function openMediaPicker(onSelect?: (asset: MediaAssetRecord) => void) {
     setMediaPicker(() => onSelect ?? null);
@@ -103,14 +96,6 @@ export function AdminContentClient({
                 label: t("adminStudio.tabMediaLibrary"),
                 badge: media.length,
               },
-              {
-                value: "taxonomy",
-                label: t("adminStudio.tabTaxonomy"),
-                badge:
-                  taxonomy.disciplines.length +
-                  taxonomy.categories.length +
-                  taxonomy.tags.length,
-              },
             ]}
           />
         </div>
@@ -141,11 +126,6 @@ export function AdminContentClient({
           media={media}
           openMediaPicker={openMediaPicker}
         />
-      ) : null}
-
-      {/* ABA: TAXONOMIA COMPARTILHADA */}
-      {tab === "taxonomy" ? (
-        <ContentTaxonomyTab taxonomy={taxonomy} onRefresh={refreshTaxonomy} />
       ) : null}
 
       {/* ABA: BIBLIOTECA DE MÍDIA */}

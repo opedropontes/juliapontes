@@ -4,6 +4,9 @@
  */
 import type { SupportedLocale } from "@/domain/identity/types";
 
+/** Mínimo de cursos para publicar uma Formação (`FormationsService.publish`). */
+export const MIN_FORMATION_COURSES = 2;
+
 /** Entidades de Ensino que podem participar de pré-requisitos (enum `teaching_entity_type`). */
 export type TeachingEntityType =
   | "SUPPORT_MATERIAL"
@@ -74,7 +77,6 @@ export interface ModuleRecord {
   readonly titlePt: string;
   readonly titleIt: string;
   readonly createdAt: Date;
-  readonly updatedAt: Date;
   readonly deletedAt: Date | null;
   readonly lessons: readonly ModuleLessonLink[];
   readonly courses: readonly ModuleCourseLink[];

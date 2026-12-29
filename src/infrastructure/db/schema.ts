@@ -2197,3 +2197,33 @@ export const leadNotes = pgTable(
   },
   (table) => [index("lead_notes_lead_id_idx").on(table.leadId, table.createdAt, table.id)],
 );
+
+/**
+ * Status de inscrição na newsletter do site (double opt-in — Estúdio IA v2, Fase 5, `#113`).
+ */
+export const newsletterStatusEnum = pgEnum("newsletter_status", [
+  "PENDING",
+  "CONFIRMED",
+  "UNSUBSCRIBED",
+]);
+
+/**
+ * Inscritos na newsletter pública (`newsletter_subscribers`): e-mail normalizado em lowercase
+ * na aplicação, com unicidade funcional em `lower(email)` (índice
+ * `newsletter_subscribers_email_unique_idx`). O consentimento (`consent_at`) é gravado a cada
+ * inscrição/reinscrição; `confirmed_at` e `unsubscribed_at` registram as transições do opt-in.
+ */
+export const newsletterSubscribers = pgTable(
+  "newsletter_subscribers",
+  {
+    id: uuid("id").primaryKey(),
+    email: text("email").notNull(),
+    locale: localeEnum("locale").notNull().default("pt"),
+    status: newsletterStatusEnum("status").notNull().default("PENDING"),
+    consentAt: timestamp("consent_at", { withTimezone: true }).notNull().defaultNow(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    source: text("source"),
+  },
+  (table) => [uniqueIndex("newsletter_subscribers_email_unique_idx").on(sql`lower(${table.email})`)],
+);

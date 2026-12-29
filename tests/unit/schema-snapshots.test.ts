@@ -192,6 +192,18 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
       expect(d23).toContain(`CREATE TABLE "${table}"`);
     }
     expect(d23).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
+
+    // Migração 0024 (issue #113 — Newsletter double opt-in): enum `newsletter_status`,
+    // tabela `newsletter_subscribers` e índice único funcional em `lower(email)`.
+    const d24 = (await diff(23, 24)).join("\n");
+    expect(d24).toContain(
+      'CREATE TYPE "public"."newsletter_status" AS ENUM(\'PENDING\', \'CONFIRMED\', \'UNSUBSCRIBED\')',
+    );
+    expect(d24).toContain('CREATE TABLE "newsletter_subscribers"');
+    expect(d24).toMatch(
+      /CREATE UNIQUE INDEX "newsletter_subscribers_email_unique_idx"[^;]*USING btree \(lower\("email"\)\)/su,
+    );
+    expect(d24).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
   });
 
   it("migração 0023 contém o backfill cursos→COURSE e o seed das 5 etapas padrão de leads", () => {

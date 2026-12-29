@@ -17,10 +17,10 @@ function collectFiles(dir: string): string[] {
 }
 
 describe("Clientes admin divididos em painéis (DT-07)", () => {
-  it("os 4 clientes monolíticos viraram orquestradores enxutos (≤ 550 linhas cada)", () => {
+  it("os clientes monolíticos restantes viraram orquestradores enxutos (≤ orçamento de linhas)", () => {
+    // AdminCommercialClient.tsx saiu na Fase 2 do Estúdio IA v2 (#107): as abas viraram rotas canônicas.
     const budgets: ReadonlyArray<readonly [string, number]> = [
       ["AdminContentClient.tsx", 450],
-      ["AdminCommercialClient.tsx", 420],
       ["AdminCoursesClient.tsx", 550],
       ["AdminExercisesClient.tsx", 350],
     ];
@@ -36,7 +36,6 @@ describe("Clientes admin divididos em painéis (DT-07)", () => {
       "commercial/CommercialRulesPanel.tsx",
       "commercial/CommercialCampaignsPanel.tsx",
       "commercial/CommercialCouponsPanel.tsx",
-      "commercial/CommercialStudentsPanel.tsx",
       "commercial/CommercialOrdersPanel.tsx",
       "commercial/CommercialContactsPanel.tsx",
       "commercial/CommercialReportsPanel.tsx",

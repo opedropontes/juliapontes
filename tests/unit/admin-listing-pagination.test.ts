@@ -282,17 +282,18 @@ describe("Paginação administrativa — URL da API usada pela UI", () => {
 
   it("componentes administrativos consomem a paginação da API (sem fatiar lista local)", () => {
     const adminDir = resolve(import.meta.dirname, "../../src/components/admin");
-    const commercial = [
-      readFileSync(join(adminDir, "AdminCommercialClient.tsx"), "utf8"),
-      readFileSync(join(adminDir, "commercial/useCommercialPagedLists.ts"), "utf8"),
-    ].join("\n");
+    const contacts = readFileSync(join(adminDir, "commercial/CommercialContactsClient.tsx"), "utf8");
+    const orders = readFileSync(join(adminDir, "commercial/CommercialOrdersClient.tsx"), "utf8");
+    const clients = readFileSync(join(adminDir, "clients/ClientsStudioClient.tsx"), "utf8");
+    const commercial = [contacts, orders].join("\n");
     const settings = readFileSync(join(adminDir, "AdminSettingsClient.tsx"), "utf8");
 
-    expect(commercial).toContain("useAdminPagedList");
-    expect(commercial).toContain("/api/admin/students");
-    expect(commercial).toContain("/api/admin/orders");
-    expect(commercial).toContain("/api/admin/contacts");
-    expect(commercial).not.toMatch(/const\s+pagedStudents\s*=\s*useMemo/gu);
+    expect(contacts).toContain("useAdminPagedList");
+    expect(contacts).toContain("/api/admin/contacts");
+    expect(orders).toContain("useAdminPagedList");
+    expect(orders).toContain("/api/admin/orders");
+    expect(clients).toContain("useAdminPagedList");
+    expect(clients).toContain("/api/admin/clients");
     expect(commercial).not.toMatch(/const\s+pagedOrders\s*=\s*useMemo/gu);
 
     expect(settings).toContain("useAdminPagedList");

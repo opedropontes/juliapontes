@@ -11,7 +11,7 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
-/** `/admin/mensagens` — inbox de mensagens de contato (aba "contacts" do Comercial). */
+/** `/admin/mensagens` — inbox de mensagens de contato (grupo Visão geral do Estúdio). */
 export default async function AdminMessagesPage({
   params,
 }: {

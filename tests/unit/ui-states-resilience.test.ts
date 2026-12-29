@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => ({
     getDashboard: vi.fn(),
     getCommercialOverview: vi.fn(),
     listSubscriptions: vi.fn(),
+    listContactMessages: vi.fn(),
   },
   taxonomyService: { getSnapshot: vi.fn(), listSupportMaterials: vi.fn() },
   assessmentsService: {
@@ -188,9 +189,6 @@ vi.mock("@/components/admin/AdminSettingsClient", () => ({
 }));
 vi.mock("@/components/admin/IntegrationsClient", () => ({
   IntegrationsClient: vi.fn(() => null),
-}));
-vi.mock("@/components/admin/AdminCommercialClient", () => ({
-  AdminCommercialClient: vi.fn(() => null),
 }));
 vi.mock("@/components/admin/AdminScheduleClient", () => ({
   AdminScheduleClient: vi.fn(() => null),
@@ -415,6 +413,7 @@ function applyDefaultMocks(): void {
     },
   });
   mocks.adminService.listSubscriptions.mockResolvedValue({ ok: true, data: EMPTY_PAGE });
+  mocks.adminService.listContactMessages.mockResolvedValue({ ok: true, data: EMPTY_PAGE });
   mocks.aiTutorService.getAdminIntegrationsOverview.mockResolvedValue({
     ok: true,
     data: { settings: { enabled: false }, providers: [] },
@@ -904,6 +903,49 @@ describe("Estúdio Administrativo — falha de fetch mostra erro + retry, não E
 
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(1);
     expect(findElements(tree, CommercialRulesClient)).toHaveLength(0);
+  });
+
+  it("admin/mensagens: falha em listContactMessages mostra callout com retry", async () => {
+    mocks.adminService.listContactMessages.mockResolvedValue(FAILURE);
+    const { default: AdminMessagesPage } = await import("@/app/[locale]/admin/mensagens/page");
+    const { CommercialContactsClient } = await import(
+      "@/components/admin/commercial/CommercialContactsClient"
+    );
+    const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
+
+    const tree = await AdminMessagesPage(localeParams);
+
+    expect(findElements(tree, ErrorRetryCallout)).toHaveLength(1);
+    expect(findElements(tree, CommercialContactsClient)).toHaveLength(0);
+  });
+
+  it("admin/mensagens: com a listagem ok renderiza CommercialContactsClient com a primeira página", async () => {
+    const { default: AdminMessagesPage } = await import("@/app/[locale]/admin/mensagens/page");
+    const { CommercialContactsClient } = await import(
+      "@/components/admin/commercial/CommercialContactsClient"
+    );
+    const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
+
+    const tree = await AdminMessagesPage(localeParams);
+
+    expect(findElements(tree, ErrorRetryCallout)).toHaveLength(0);
+    const clients = findElements(tree, CommercialContactsClient);
+    expect(clients).toHaveLength(1);
+    expect(clients[0]?.props.locale).toBe("pt");
+    expect(clients[0]?.props.initialContactsPage).toEqual(EMPTY_PAGE);
+  });
+
+  it("admin/relatorios: renderiza CommercialReportsPanel (ADMIN com reports:view_commercial)", async () => {
+    const { default: AdminReportsPage } = await import("@/app/[locale]/admin/relatorios/page");
+    const { CommercialReportsPanel } = await import(
+      "@/components/admin/commercial/CommercialReportsPanel"
+    );
+
+    const tree = await AdminReportsPage(localeParams);
+
+    const panels = findElements(tree, CommercialReportsPanel);
+    expect(panels).toHaveLength(1);
+    expect(panels[0]?.props.locale).toBe("pt");
   });
 
   it("admin/ensino/aulas-101: falha no overview mostra callout com retry", async () => {

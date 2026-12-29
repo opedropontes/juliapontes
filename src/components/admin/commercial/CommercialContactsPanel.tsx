@@ -29,8 +29,9 @@ export interface CommercialContactsPanelProps {
 }
 
 /**
- * Aba "Mensagens" de `/admin/comercial`: inbox paginado das mensagens de contato com busca.
- * Os dados e controles de paginação vivem no orquestrador (`useAdminPagedList`).
+ * Inbox de `/admin/mensagens`: mensagens de contato paginadas no servidor com busca e
+ * marcar-como-lida. Os dados e controles de paginação vivem no cliente da rota
+ * (`CommercialContactsClient`, via `useAdminPagedList`).
  *
  * @param props Lista paginada + controles de busca/página + locale (formatação de data).
  * @returns Seção com toolbar, lista de mensagens e paginação.

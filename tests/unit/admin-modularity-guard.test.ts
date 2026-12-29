@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -39,10 +39,10 @@ describe("Admin modularizado (DT-07): monólitos quebrados em painéis", () => {
     expect(oversized).toEqual([]);
   });
 
-  it("os 4 clientes-monólito da auditoria viraram orquestradores enxutos (≤ 260 linhas)", () => {
+  it("os clientes-monólito restantes da auditoria continuam orquestradores enxutos (≤ 260 linhas)", () => {
+    // AdminCommercialClient.tsx saiu na Fase 2 do Estúdio IA v2 (#107): virou rotas canônicas.
     const orchestrators = [
       "AdminContentClient.tsx",
-      "AdminCommercialClient.tsx",
       "AdminCoursesClient.tsx",
       "AdminExercisesClient.tsx",
     ];
@@ -58,16 +58,6 @@ describe("Admin modularizado (DT-07): monólitos quebrados em painéis", () => {
         "/content/ContentMaterialsPanel",
         "/content/ContentMediaPanel",
         "/content/ContentTaxonomyTab",
-      ],
-      "AdminCommercialClient.tsx": [
-        "/commercial/CommercialCampaignsPanel",
-        "/commercial/CommercialContactsPanel",
-        "/commercial/CommercialCouponsPanel",
-        "/commercial/CommercialOrdersPanel",
-        "/commercial/CommercialRulesPanel",
-        "/commercial/CommercialStudentsPanel",
-        "/commercial/CommercialReportsPanel",
-        "/commercial/CommercialSubscriptionsPanel",
       ],
       "AdminCoursesClient.tsx": [
         "/courses/CoursesCatalogPanel",
@@ -101,6 +91,41 @@ describe("Admin modularizado (DT-07): monólitos quebrados em painéis", () => {
       for (const mod of modules) {
         expect(source, `${rel} deve importar ${mod}`).toContain(mod);
       }
+    }
+  });
+
+  it("os painéis comerciais são importados pelos clientes/rotas canônicos (sem orquestrador único)", () => {
+    const hosts: ReadonlyArray<readonly [string, string]> = [
+      ["commercial/CommercialRulesClient.tsx", "./CommercialRulesPanel"],
+      ["commercial/CommercialCampaignsClient.tsx", "./CommercialCampaignsPanel"],
+      ["commercial/CommercialCouponsClient.tsx", "./CommercialCouponsPanel"],
+      ["commercial/CommercialOrdersClient.tsx", "./CommercialOrdersPanel"],
+      ["commercial/CommercialContactsClient.tsx", "./CommercialContactsPanel"],
+    ];
+    for (const [rel, mod] of hosts) {
+      expect(byRel(rel).source, `${rel} deve importar ${mod}`).toContain(mod);
+    }
+
+    const appDir = resolve(ADMIN_ROOT, "../../app/[locale]/admin");
+    const reportsPage = readFileSync(join(appDir, "relatorios/page.tsx"), "utf8");
+    const subscriptionsPage = readFileSync(join(appDir, "comercial/assinaturas/page.tsx"), "utf8");
+    expect(reportsPage, "/admin/relatorios deve renderizar o CommercialReportsPanel").toContain(
+      "@/components/admin/commercial/CommercialReportsPanel",
+    );
+    expect(
+      subscriptionsPage,
+      "/admin/comercial/assinaturas deve renderizar o CommercialSubscriptionsPanel",
+    ).toContain("@/components/admin/commercial/CommercialSubscriptionsPanel");
+
+    // O orquestrador antigo e o que só ele consumia não voltam (Fase 2 do Estúdio IA v2, #107).
+    for (const dead of [
+      "AdminCommercialClient.tsx",
+      "commercial/CommercialStudentsPanel.tsx",
+      "commercial/useCommercialPagedLists.ts",
+    ]) {
+      expect(existsSync(join(ADMIN_ROOT, dead)), `${dead} é código morto e não deve existir`).toBe(
+        false,
+      );
     }
   });
 

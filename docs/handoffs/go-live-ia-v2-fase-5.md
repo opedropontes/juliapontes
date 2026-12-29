@@ -56,6 +56,7 @@
 - **Guarda `tests/unit/a11y-residual-guard.test.ts`:** contagens fixas de tabelas/`<th>` — 15→16 tabelas e 73→79 `<th scope="col">` (tabela do `NewsletterPanel`).
 - **Teste de rota do export:** `?page=1` era ignorado (parser lê só `search`/`status` da query, mesmo padrão do export de relatórios) — o teste passou a validar `?status=ACTIVE` → `400`.
 - **E2E `admin-studio` falhou no cadastro com `#register-cpf` duplicado (strict mode):** flake de streaming do RSC (chunk oculto `div[hidden][id^="S:"]` presente antes da hidratação). Adicionado `waitForStreamedPage(page)` após `goto("/pt/cadastro")` — mesmo helper já usado em `admin-clients.spec.ts`; aplicado também a `admin-pages`, `admin-site-config` e `admin-appearance`, que falhavam na mesma corrida pré-existente.
+- **E2E `content-and-privacy` (CI):** `getByLabel("Seu e-mail")` em `/pt/contato` passou a casar com 2 campos (contato + newsletter do rodapé) — o spec passou a usar `#contact-email` (campo do formulário de contato).
 - **Playwright local:** `PLAYWRIGHT_BROWSERS_PATH` do ambiente apontava para diretório sem o `chromium_headless_shell-1260`; execução local com `PLAYWRIGHT_BROWSERS_PATH="$LOCALAPPDATA/ms-playwright"` (sem alteração no repo).
 - **Integração (unique funcional):** o Drizzle embrulha o erro do pg em `error.cause`; a asserção verifica `cause.code === "23505"` e `cause.constraint === "newsletter_subscribers_email_unique_idx"`.
 

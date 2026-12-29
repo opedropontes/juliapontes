@@ -1,10 +1,11 @@
 "use client";
 
 import { ImagePlus, Plus, Trash2, Video } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { MediaLibraryModal } from "@/components/admin/MediaLibraryModal";
-import { TaxonomyInlinePicker } from "@/components/admin/TaxonomyInlinePicker";
+import { TaxonomyMultiPicker } from "@/components/admin/TaxonomyMultiPicker";
+import { PrerequisitesEditor } from "@/components/admin/teaching/PrerequisitesEditor";
 import { AdminActionButton, AdminInlineFormPanel, useAdminToast } from "@/components/admin/ui";
 import { Button } from "@/components/ui/Button";
 import type { MediaAssetRecord } from "@/domain/admin/types";
@@ -14,6 +15,7 @@ import type {
   QuestionMediaKind,
   QuestionOptionItem,
 } from "@/domain/assessments/types";
+import type { SupportedLocale } from "@/domain/identity/types";
 import { parseYouTubeVideoInput } from "@/domain/media/media-embed";
 import type { CefrLevel, QuestionDifficulty, TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { CEFR_LEVELS, DIFFICULTIES, QUESTION_TYPES } from "./options";
@@ -53,8 +55,9 @@ export interface ExercisesQuestionFormProps {
  *
  * O estado inicial vem de `editingQuestion` (edição) ou dos defaults (nova pergunta); como o pai
  * desmonta o componente ao fechar, reabrir sempre recria o formulário limpo — mesmo efeito do
- * antigo `resetQuestionForm()`. Inclui abas PT/IT, CEFR, dificuldade, opções, taxonomia inline
- * e mídia (áudio/imagem/vídeo, biblioteca ou YouTube).
+ * antigo `resetQuestionForm()`. Inclui abas PT/IT, CEFR, dificuldade, opções, taxonomia N-N
+ * (categorias em árvore, disciplinas e palavras-chave), bloco de Pré-requisitos e mídia
+ * (áudio/imagem/vídeo, biblioteca ou YouTube).
  *
  * @param props Pergunta alvo, taxonomia compartilhada e callbacks de fechar/salvar.
  * @returns `AdminInlineFormPanel` com os campos da pergunta + `MediaLibraryModal`.
@@ -66,12 +69,13 @@ export interface ExercisesQuestionFormProps {
 export function ExercisesQuestionForm({
   editingQuestion,
   taxonomy,
-  setTaxonomy,
   onClose,
   onSaved,
 }: ExercisesQuestionFormProps) {
   const t = useTranslations("adminStudio");
   const tEx = useTranslations("adminStudio.exercises");
+  const rawLocale = useLocale();
+  const taxonomyLocale: SupportedLocale = rawLocale === "it" ? "it" : "pt";
   const { pushToast } = useAdminToast();
 
   const typeLabel = (qt: BankQuestionType) => tEx(`questionTypes.${qt}`);
@@ -80,9 +84,14 @@ export function ExercisesQuestionForm({
   const [qLocale, setQLocale] = useState<"pt" | "it">(() =>
     editingQuestion ? (editingQuestion.promptPt ? "pt" : "it") : "pt",
   );
-  const [qDiscId, setQDiscId] = useState<string | null>(() =>
-    editingQuestion ? editingQuestion.disciplineId : (taxonomy.disciplines[0]?.id ?? null),
-  );
+  const [qDiscIds, setQDiscIds] = useState<readonly string[]>(() => {
+    if (editingQuestion) {
+      if (editingQuestion.disciplineIds.length > 0) return [...editingQuestion.disciplineIds];
+      return editingQuestion.disciplineId ? [editingQuestion.disciplineId] : [];
+    }
+    const first = taxonomy.disciplines[0]?.id;
+    return first ? [first] : [];
+  });
   const [qType, setQType] = useState<BankQuestionType>(
     () => editingQuestion?.questionType ?? "MULTIPLE_CHOICE",
   );
@@ -160,7 +169,8 @@ export function ExercisesQuestionForm({
           : [];
       const payload = {
         ...(editingQuestion ? { id: editingQuestion.id } : {}),
-        disciplineId: qDiscId,
+        disciplineId: qDiscIds[0] ?? null,
+        disciplineIds: qDiscIds,
         questionType: qType,
         cefrLevel: qCefr,
         difficulty: qDiff,
@@ -510,25 +520,29 @@ export function ExercisesQuestionForm({
               </div>
 
               <div className="space-y-4">
-                <TaxonomyInlinePicker
-                  disciplines={taxonomy.disciplines}
-                  categories={taxonomy.categories}
-                  tags={taxonomy.tags}
-                  selectedDisciplineId={qDiscId}
-                  selectedCategoryIds={qCatIds}
-                  selectedTagIds={qTagIds}
-                  onDisciplineChange={setQDiscId}
-                  onCategoryIdsChange={setQCatIds}
-                  onTagIdsChange={setQTagIds}
-                  onTagCreated={(tag) =>
-                    setTaxonomy((prev) => ({
-                      ...prev,
-                      tags: prev.tags.some((tg) => tg.id === tag.id) ? prev.tags : [...prev.tags, tag],
-                    }))
-                  }
-                  onCategoryCreated={(cat) =>
-                    setTaxonomy((prev) => ({ ...prev, categories: [...prev.categories, cat] }))
-                  }
+                <fieldset className="space-y-2">
+                  <legend className="text-meta font-semibold text-[var(--admin-text)]">
+                    {t("taxonomy.classificationLegend")}
+                  </legend>
+                  <TaxonomyMultiPicker
+                    idPrefix="question-taxonomy"
+                    locale={taxonomyLocale}
+                    taxonomy={taxonomy}
+                    selectedCategoryIds={qCatIds}
+                    selectedDisciplineIds={qDiscIds}
+                    selectedTagIds={qTagIds}
+                    onCategoryIdsChange={setQCatIds}
+                    onDisciplineIdsChange={setQDiscIds}
+                    onTagIdsChange={setQTagIds}
+                    disabled={savingQ}
+                  />
+                </fieldset>
+
+                <PrerequisitesEditor
+                  entityType="QUESTION"
+                  entityId={editingQuestion?.id ?? null}
+                  locale={taxonomyLocale}
+                  disabled={savingQ}
                 />
               </div>
               </div>

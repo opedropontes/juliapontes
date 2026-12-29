@@ -1115,7 +1115,42 @@
       "parentCategoryLabel": "Categoria mãe",
       "noParentCategory": "Sem categoria mãe (raiz)",
       "categoryCycleError": "Não é possível mover a categoria para dentro de si mesma ou de uma subcategoria.",
-      "parentCategoryNotFoundError": "A categoria mãe selecionada não existe mais."
+      "parentCategoryNotFoundError": "A categoria mãe selecionada não existe mais.",
+      "classificationLegend": "Classificação (categorias, disciplinas e palavras-chave)"
+    },
+    "prerequisites": {
+      "legend": "Pré-requisitos",
+      "configuredLabel": "Pré-requisitos configurados",
+      "saveFirstHint": "Salve o item para configurar pré-requisitos.",
+      "loading": "Carregando pré-requisitos...",
+      "unavailable": "Você não tem permissão para gerenciar pré-requisitos.",
+      "loadError": "Não foi possível carregar os pré-requisitos.",
+      "emptyConfigured": "Nenhum pré-requisito configurado.",
+      "addTitle": "Adicionar pré-requisito",
+      "typeLabel": "Tipo de entidade",
+      "searchPlaceholder": "Buscar entidade para pré-requisito...",
+      "clearSearchLabel": "Limpar busca",
+      "addLabel": "Adicionar",
+      "alreadyLinkedLabel": "Já configurado",
+      "emptyLabel": "Nenhuma entidade encontrada.",
+      "resultsCount": "{count, plural, =1 {1 entidade} other {# entidades}}",
+      "loadMoreLabel": "Ver mais",
+      "blocksAccessLabel": "Bloquear acesso até concluir este pré-requisito",
+      "blockingBadge": "Bloqueia acesso",
+      "advisoryBadge": "Informativo",
+      "removeCta": "Remover",
+      "removeLabel": "Remover pré-requisito",
+      "addedToast": "Pré-requisito adicionado.",
+      "removedToast": "Pré-requisito removido.",
+      "types": {
+        "LESSON": "Aula",
+        "MODULE": "Módulo",
+        "COURSE": "Curso",
+        "FORMATION": "Formação",
+        "SUPPORT_MATERIAL": "Material",
+        "ASSESSMENT": "Lista ou Quiz",
+        "QUESTION": "Pergunta"
+      }
     },
     "exercises": {
       "navLabel": "Exercícios",
@@ -1189,6 +1224,7 @@
       },
       "mediaCount": "{count} mídia(s)",
       "rulesQuantityUnit": "qtd",
+      "rulesQuantityLabel": "Quantidade de questões da regra",
       "questionsCount": "{count} questões",
       "randomQuestionsPerAttempt": "{count} questões sorteadas por tentativa",
       "randomQuestionsPerAttemptShort": "{count} questões/tentativa"

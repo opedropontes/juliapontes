@@ -9,6 +9,7 @@ import type { SupportedLocale } from "@/domain/identity/types";
 import {
   availableCoursesForFormation,
   courseOptionLabel,
+  formationTitle,
   needsMoreCoursesToPublish,
   type FormationPanelRecord,
 } from "./formations-helpers";
@@ -77,7 +78,7 @@ export function FormationCoursesEditor({
 
   return (
     <section
-      aria-label={t("adminStudio.formations.coursesTitle")}
+      aria-label={`${t("adminStudio.formations.coursesTitle")}: ${formationTitle(formation, locale)}`}
       className="border-t border-[var(--admin-border)] px-4 py-4 sm:px-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

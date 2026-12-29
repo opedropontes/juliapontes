@@ -1,9 +1,10 @@
 "use client";
 
 import { Plus, Shuffle, Sparkles, Trash2 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
-import { TaxonomyInlinePicker } from "@/components/admin/TaxonomyInlinePicker";
+import { TaxonomyMultiPicker } from "@/components/admin/TaxonomyMultiPicker";
+import { PrerequisitesEditor } from "@/components/admin/teaching/PrerequisitesEditor";
 import {
   AdminInlineFormPanel,
   handleIntegerKeyDown,
@@ -20,6 +21,7 @@ import type {
   QuestionBankItemRecord,
 } from "@/domain/assessments/types";
 import type { AccessGate, ContentStatus } from "@/domain/content/types";
+import type { SupportedLocale } from "@/domain/identity/types";
 import { slugifyEditorialText } from "@/domain/media/media-security";
 import type { CefrLevel, QuestionDifficulty, TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { AssessmentBankPicker } from "./AssessmentBankPicker";
@@ -50,31 +52,35 @@ export interface ExercisesAssessmentFormProps {
 }
 
 /**
- * Formulário inline de criação/edição de Lista ou Quiz (`/admin/exercicios`).
+ * Formulário inline de criação/edição de Lista ou Quiz (`/admin/ensino/{listas,quizzes}`).
  *
  * Cobre os 3 modos de seleção (manual, sorteio fixo revisável e dinâmico por tentativa), as
  * regras de sorteio, o buscador do banco de perguntas e a ordenação da lista selecionada.
  * O estado inicial deriva de `editingAssessment`; fechar desmonta o componente e limpa o formulário
- * (mesmo efeito do antigo `resetAssessmentForm()`).
+ * (mesmo efeito do antigo `resetAssessmentForm()`). Quando `defaultKind` é informado (páginas
+ * fixas de Listas/Quizzes), o tipo fica travado; não há exigência de Aula (Quiz novo =
+ * `assessments.kind = 'QUIZ'`, Lista = `EXERCISE_LIST`). Inclui taxonomia N-N (categorias em
+ * árvore, disciplinas e palavras-chave) e o bloco de Pré-requisitos.
  *
  * @param props Lista/quiz alvo, banco de perguntas (leitura), taxonomia compartilhada e callbacks.
  * @returns `AdminInlineFormPanel` com todos os campos + ações de sorteio/salvar.
  * @throws Nunca lança — erro de API vira toast (`saveAssessmentError`).
  * @example
  * <ExercisesAssessmentForm editingAssessment={editingA} questions={questions} taxonomy={taxonomy}
- *   setTaxonomy={setTaxonomy} onClose={closeAssessmentForm} onSaved={handleAssessmentSaved} />
+ *   setTaxonomy={setTaxonomy} defaultKind="QUIZ" onClose={closeAssessmentForm} onSaved={handleAssessmentSaved} />
  */
 export function ExercisesAssessmentForm({
   editingAssessment,
   questions,
   taxonomy,
-  setTaxonomy,
   onClose,
   onSaved,
   defaultKind,
 }: ExercisesAssessmentFormProps) {
   const t = useTranslations("adminStudio");
   const tEx = useTranslations("adminStudio.exercises");
+  const rawLocale = useLocale();
+  const taxonomyLocale: SupportedLocale = rawLocale === "it" ? "it" : "pt";
   const { pushToast } = useAdminToast();
 
   const typeLabel = (qt: BankQuestionType) => tEx(`questionTypes.${qt}`);
@@ -89,11 +95,14 @@ export function ExercisesAssessmentForm({
   const [aMode, setAMode] = useState<AssessmentSelectionMode>(
     () => editingAssessment?.selectionMode ?? "MANUAL",
   );
-  const [aDiscId, setADiscId] = useState<string | null>(() =>
-    editingAssessment
-      ? editingAssessment.disciplineId
-      : (taxonomy.disciplines[0]?.id ?? null),
-  );
+  const [aDiscIds, setADiscIds] = useState<readonly string[]>(() => {
+    if (editingAssessment) {
+      if (editingAssessment.disciplineIds.length > 0) return [...editingAssessment.disciplineIds];
+      return editingAssessment.disciplineId ? [editingAssessment.disciplineId] : [];
+    }
+    const first = taxonomy.disciplines[0]?.id;
+    return first ? [first] : [];
+  });
   const [aCefr, setACefr] = useState<CefrLevel | "">(() =>
     editingAssessment ? (editingAssessment.cefrLevel ?? "") : "A1",
   );
@@ -195,9 +204,10 @@ export function ExercisesAssessmentForm({
       const baseTitle = aTitlePt.trim() || aTitleIt.trim();
       const payload = {
         ...(editingAssessment ? { id: editingAssessment.id } : {}),
-        kind: aKind,
+        kind: defaultKind ?? aKind,
         selectionMode: aMode,
-        disciplineId: aDiscId,
+        disciplineId: aDiscIds[0] ?? null,
+        disciplineIds: aDiscIds,
         cefrLevel: aCefr || null,
         slug: aSlug.trim() || slugifyEditorialText(baseTitle) || undefined,
         titlePt: aTitlePt.trim() || null,
@@ -287,7 +297,8 @@ export function ExercisesAssessmentForm({
                     </label>
                     <select
                       id="a-kind"
-                      value={aKind}
+                      value={defaultKind ?? aKind}
+                      disabled={defaultKind !== undefined}
                       onChange={(e) => setAKind(e.target.value as AssessmentKind)}
                       className="jp-input text-meta"
                     >
@@ -353,6 +364,7 @@ export function ExercisesAssessmentForm({
                   <span>/gratis/exercicios/</span>
                   <input
                     type="text"
+                    aria-label={t("slugLabel")}
                     value={aSlug}
                     onChange={(e) => setASlug(e.target.value)}
                     className="min-w-[160px] flex-1 rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-1 text-meta text-[var(--admin-text)]"
@@ -395,7 +407,7 @@ export function ExercisesAssessmentForm({
                           setARules((prev) => [
                             ...prev,
                             {
-                              disciplineId: aDiscId,
+                              disciplineId: aDiscIds[0] ?? null,
                               cefrLevels: ["A2"],
                               difficulties: ["MEDIUM"],
                               questionTypes: [],
@@ -496,6 +508,7 @@ export function ExercisesAssessmentForm({
                           type="text"
                           inputMode="numeric"
                           pattern="[0-9]*"
+                          aria-label={tEx("rulesQuantityLabel")}
                           value={String(rule.questionCount)}
                           onKeyDown={handleIntegerKeyDown}
                           onChange={(e) => {
@@ -600,25 +613,29 @@ export function ExercisesAssessmentForm({
                   ) : null}
                 </div>
 
-                <TaxonomyInlinePicker
-                  disciplines={taxonomy.disciplines}
-                  categories={taxonomy.categories}
-                  tags={taxonomy.tags}
-                  selectedDisciplineId={aDiscId}
-                  selectedCategoryIds={aCatIds}
-                  selectedTagIds={aTagIds}
-                  onDisciplineChange={setADiscId}
-                  onCategoryIdsChange={setACatIds}
-                  onTagIdsChange={setATagIds}
-                  onTagCreated={(tag) =>
-                    setTaxonomy((prev) => ({
-                      ...prev,
-                      tags: prev.tags.some((tg) => tg.id === tag.id) ? prev.tags : [...prev.tags, tag],
-                    }))
-                  }
-                  onCategoryCreated={(cat) =>
-                    setTaxonomy((prev) => ({ ...prev, categories: [...prev.categories, cat] }))
-                  }
+                <fieldset className="space-y-2">
+                  <legend className="text-meta font-semibold text-[var(--admin-text)]">
+                    {t("taxonomy.classificationLegend")}
+                  </legend>
+                  <TaxonomyMultiPicker
+                    idPrefix="assessment-taxonomy"
+                    locale={taxonomyLocale}
+                    taxonomy={taxonomy}
+                    selectedCategoryIds={aCatIds}
+                    selectedDisciplineIds={aDiscIds}
+                    selectedTagIds={aTagIds}
+                    onCategoryIdsChange={setACatIds}
+                    onDisciplineIdsChange={setADiscIds}
+                    onTagIdsChange={setATagIds}
+                    disabled={savingA}
+                  />
+                </fieldset>
+
+                <PrerequisitesEditor
+                  entityType="ASSESSMENT"
+                  entityId={editingAssessment?.id ?? null}
+                  locale={taxonomyLocale}
+                  disabled={savingA}
                 />
               </div>
               </div>

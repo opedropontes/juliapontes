@@ -9,6 +9,7 @@ import type { SupportedLocale } from "@/domain/identity/types";
 import {
   availableLessonsForModule,
   moduleLinkLabel,
+  moduleTitle,
   type ModulePanelRecord,
 } from "./modules-helpers";
 
@@ -66,7 +67,7 @@ export function ModuleLessonsEditor({
 
   return (
     <section
-      aria-label={t("adminStudio.modules.lessonsTitle")}
+      aria-label={`${t("adminStudio.modules.lessonsTitle")}: ${moduleTitle(module, locale)}`}
       className="border-t border-[var(--admin-border)] px-4 py-4 sm:px-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">

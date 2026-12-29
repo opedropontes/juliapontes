@@ -1115,7 +1115,42 @@
       "parentCategoryLabel": "Categoria madre",
       "noParentCategory": "Nessuna categoria madre (radice)",
       "categoryCycleError": "Non è possibile spostare la categoria dentro di sé o di una sottocategoria.",
-      "parentCategoryNotFoundError": "La categoria madre selezionata non esiste più."
+      "parentCategoryNotFoundError": "La categoria madre selezionata non esiste più.",
+      "classificationLegend": "Classificazione (categorie, discipline e parole chiave)"
+    },
+    "prerequisites": {
+      "legend": "Prerequisiti",
+      "configuredLabel": "Prerequisiti configurati",
+      "saveFirstHint": "Salva l'elemento per configurare i prerequisiti.",
+      "loading": "Caricamento prerequisiti...",
+      "unavailable": "Non hai il permesso di gestire i prerequisiti.",
+      "loadError": "Impossibile caricare i prerequisiti.",
+      "emptyConfigured": "Nessun prerequisito configurato.",
+      "addTitle": "Aggiungi prerequisito",
+      "typeLabel": "Tipo di entità",
+      "searchPlaceholder": "Cerca entità per il prerequisito...",
+      "clearSearchLabel": "Cancella ricerca",
+      "addLabel": "Aggiungi",
+      "alreadyLinkedLabel": "Già configurato",
+      "emptyLabel": "Nessuna entità trovata.",
+      "resultsCount": "{count, plural, =1 {1 entità} other {# entità}}",
+      "loadMoreLabel": "Vedi altro",
+      "blocksAccessLabel": "Blocca l'accesso finché questo prerequisito non è completato",
+      "blockingBadge": "Blocca l'accesso",
+      "advisoryBadge": "Informativo",
+      "removeCta": "Rimuovi",
+      "removeLabel": "Rimuovi prerequisito",
+      "addedToast": "Prerequisito aggiunto.",
+      "removedToast": "Prerequisito rimosso.",
+      "types": {
+        "LESSON": "Lezione",
+        "MODULE": "Modulo",
+        "COURSE": "Corso",
+        "FORMATION": "Formazione",
+        "SUPPORT_MATERIAL": "Materiale",
+        "ASSESSMENT": "Lista o Quiz",
+        "QUESTION": "Domanda"
+      }
     },
     "exercises": {
       "navLabel": "Esercizi",
@@ -1189,6 +1224,7 @@
       },
       "mediaCount": "{count} media",
       "rulesQuantityUnit": "qtà",
+      "rulesQuantityLabel": "Numero di domande della regola",
       "questionsCount": "{count} domande",
       "randomQuestionsPerAttempt": "{count} domande estratte per tentativo",
       "randomQuestionsPerAttemptShort": "{count} domande/tentativo"

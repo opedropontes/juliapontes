@@ -20,6 +20,7 @@ import type {
   AdminProductCourseSummary,
 } from "@/domain/admin/types";
 import type { SupportedLocale } from "@/domain/identity/types";
+import type { TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { useTranslateKey } from "@/i18n/translate-key";
 import { CoursesLessonAttachForm } from "./CoursesLessonAttachForm";
 import { CoursesLessonForm } from "./CoursesLessonForm";
@@ -27,27 +28,31 @@ import { CoursesLessonForm } from "./CoursesLessonForm";
 export interface CoursesLessonsPanelProps {
   readonly initialData: AdminPagedResult<AdminLibraryLessonRecord>;
   readonly products: readonly AdminProductCourseSummary[];
+  /** Snapshot de taxonomia para os seletores N-N do formulário de aula. */
+  readonly taxonomy: TaxonomySnapshot;
   readonly locale: SupportedLocale;
   /** Notifica o orquestrador quando o total da biblioteca muda (badge da aba). */
   readonly onTotalChange?: (total: number) => void;
 }
 
 /**
- * Aba "Aulas" de `/admin/cursos`: biblioteca única de aulas reutilizáveis entre cursos
+ * Aba "Aulas" de `/admin/ensino/aulas`: biblioteca única de aulas reutilizáveis entre cursos
  * (item 9 do PO / ADR-0013). Lista paginada com busca por título/resumo, contagem de uso
- * (`module_items`) e cursos onde cada aula aparece; criação/edição inline; exclusão confirmada
- * (bloqueada pelo servidor com `409 LESSON_IN_USE` quando há progresso); e "Anexar a módulo"
+ * (`module_items`) e cursos onde cada aula aparece; criação/edição inline (com taxonomia N-N e
+ * pré-requisitos no formulário); exclusão confirmada (bloqueada pelo servidor com
+ * `409 LESSON_IN_USE` quando há progresso); e "Anexar a módulo"
  * (curso → módulo → `POST /api/admin/courses/[courseId]/items`).
  *
- * @param props Página inicial (Server Component), catálogo de cursos/módulos e locale.
+ * @param props Página inicial (Server Component), catálogo de cursos/módulos, taxonomia e locale.
  * @returns Toolbar de busca + formulários inline + lista de aulas da biblioteca + paginação.
  * @throws Nunca lança — erros de API viram toasts ou alerta inline.
  * @example
- * <CoursesLessonsPanel initialData={{ items: [], total: 0, page: 1, pageSize: 10 }} products={products} locale="pt" />
+ * <CoursesLessonsPanel initialData={{ items: [], total: 0, page: 1, pageSize: 10 }} products={products} taxonomy={taxonomy} locale="pt" />
  */
 export function CoursesLessonsPanel({
   initialData,
   products,
+  taxonomy,
   locale,
   onTotalChange,
 }: CoursesLessonsPanelProps) {
@@ -139,6 +144,8 @@ export function CoursesLessonsPanel({
           <CoursesLessonForm
             key={formLesson === "new" ? "new" : formLesson.id}
             lesson={formLesson === "new" ? null : formLesson}
+            taxonomy={taxonomy}
+            locale={locale}
             onCancel={closeForms}
             onSaved={() => {
               closeForms();

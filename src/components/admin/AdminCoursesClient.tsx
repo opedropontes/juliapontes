@@ -153,6 +153,7 @@ export function AdminCoursesClient({
         <CoursesLessonsPanel
           initialData={initialLessons}
           products={products}
+          taxonomy={initialTaxonomy}
           locale={locale}
           onTotalChange={setLessonsTotal}
         />

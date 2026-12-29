@@ -8,7 +8,7 @@
 - **Idiomas:** enum `locale` (`'pt' | 'it'`); conteúdo traduzível armazenado em tabelas `*_translations` com chave única `(parent_id, locale)`.
 - **Exclusão Lógica & LGPD:** `deleted_at` (`timestamptz`) nas 15 tabelas de negócio, conteúdo, ensino, comercial e agenda definidas na ADR-0010 (`products`, `blog_posts`, `support_materials`, `free_resources`, `media_assets`, `question_bank_items`, `assessments`, `disciplines`, `categories`, `tags`, `commercial_rules`, `offer_campaigns`, `coupons`, `availability_rules`, `availability_blocks`) e em `institutional_pages` (ADR-0011) — toda leitura pública filtra `deleted_at IS NULL`. A rotina dedicada de **anonimização PII** em `users` (`anonymized_at`) preserva obrigações fiscais de pedidos por 5 anos.
 - **Migrações Seguras:** todas as alterações seguem o padrão **Expand-and-Contract** via Drizzle migrations (reversíveis, sem `DROP` destrutivo acoplado a deploy de código).
-- **Inventário:** 76 tabelas (migrações `0000`–`0023`; inclui `entity_disciplines` da 0022 e `lead_stages`/`leads`/`lead_notes` da 0023); todas representadas no diagrama da §2 e detalhadas na §3.
+- **Inventário:** 77 tabelas (migrações `0000`–`0024`; inclui `entity_disciplines` da 0022, `lead_stages`/`leads`/`lead_notes` da 0023 e `newsletter_subscribers` da 0024); todas representadas no diagrama da §2 e detalhadas na §3.
 
 ---
 
@@ -113,6 +113,7 @@ erDiagram
     CONTACT_MESSAGES
     SITE_TEXTS
     NAVIGATION_ITEMS
+    NEWSLETTER_SUBSCRIBERS
     USERS |o--o{ SITE_TEXTS : "atualiza_texto"
 
     %% RAG, tutor IA e integracoes
@@ -221,3 +222,11 @@ erDiagram
 - **`lead_stages`**: etapas configuráveis do funil (colunas do kanban) — `id` (UUIDv7), `name`, `position` (default `0`), `is_won` (etapa de cliente convertido), `is_lost` (etapa de lead perdido), `color` (hex opcional), `created_at`; índice `lead_stages_position_idx(position, id)`. Seed da migração: `Novo`, `Contatado`, `Proposta`, `Cliente` (`is_won = true`), `Perdido` (`is_lost = true`).
 - **`leads`**: `id`, `stage_id` (FK `lead_stages` `ON DELETE RESTRICT`), `position` (ordem manual dentro da etapa, renumerada em transação ao mover/reordenar), `name`, `email` (nullable), `phone` (nullable), `locale` (`'pt' | 'it'`, default `'pt'`), `source` ("como conheceu", nullable), `status_note` (nullable), `converted_user_id` (nullable, FK `users` `ON DELETE SET NULL` — cliente criado pelo fluxo de Clientes), `converted_at` (nullable), `created_at`, `updated_at`, `deleted_at` (soft delete). Índices `leads_stage_pos_idx(stage_id, position, id)` e `leads_deleted_at_idx(deleted_at)`.
 - **`lead_notes`**: histórico de conversas do lead — `id`, `lead_id` (FK `leads` `ON DELETE CASCADE`), `author_user_id` (nullable, FK `users` `ON DELETE SET NULL`), `body`, `created_at`; índice `lead_notes_lead_id_idx(lead_id, created_at, id)`.
+
+### 3.9 Newsletter do Site (`newsletter_subscribers`, migração `0024`, `juliapontes#113`)
+
+- **Enum `newsletter_status`**: `'PENDING' | 'CONFIRMED' | 'UNSUBSCRIBED'`.
+- **`newsletter_subscribers`**: inscritos na newsletter pública (double opt-in) — `id` (UUIDv7), `email` (normalizado em lowercase pela aplicação; **unique funcional** pelo índice único `newsletter_subscribers_email_unique_idx` em `lower(email)`, usado por todas as buscas/upserts), `locale` (`'pt' | 'it'`, padrão `'pt'`), `status` (`newsletter_status`, padrão `'PENDING'`), `consent_at` (timestamptz, padrão `now()` — renovado a cada inscrição/reinscrição), `confirmed_at` (nullable — preenchido em `PENDING → CONFIRMED`), `unsubscribed_at` (nullable — preenchido em `→ UNSUBSCRIBED`), `source` (nullable — origem do formulário: `footer`, `page`).
+- **Máquina de estados**: `PENDING → CONFIRMED → UNSUBSCRIBED`; nova inscrição de `UNSUBSCRIBED` volta para `PENDING` (novo `consent_at`, limpa `confirmed_at`/`unsubscribed_at`); `CONFIRMED` **não** é rebaixado por POST anônimo; `UNSUBSCRIBED` não é reativado por link de confirmação antigo. Transições são CAS no banco (`UPDATE … WHERE status = …`) dentro do serviço; o upsert roda em transação (`INSERT … ON CONFLICT DO NOTHING` → `SELECT … FOR UPDATE` → `UPDATE`).
+- **Sem tabela de tokens**: os links de confirmação/descadastro usam token assinado (HMAC-SHA256, `src/domain/newsletter/token.ts`) com finalidade + e-mail + expiração (24 h confirmar / 365 dias descadastrar).
+- **Exclusão física**: não há `deleted_at` (o próprio `UNSUBSCRIBED` é o estado de saída e preserva a prova de consentimento/revogação — LGPD).

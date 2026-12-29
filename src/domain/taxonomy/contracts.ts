@@ -20,6 +20,10 @@ export const taxonomyEntityTypeSchema = z.enum([
   "PRODUCT",
   "QUESTION",
   "ASSESSMENT",
+  "LESSON",
+  "MODULE",
+  "COURSE",
+  "FORMATION",
 ]);
 
 export const upsertDisciplineSchema = z
@@ -38,6 +42,7 @@ export const upsertDisciplineSchema = z
 export const upsertCategorySchema = z
   .object({
     id: z.string().uuid().optional(),
+    parentId: z.string().uuid().optional().nullable(),
     disciplineId: z.string().uuid().optional().nullable(),
     slug: taxonomySlugSchema.optional(),
     namePt: z.string().trim().min(2).max(100),
@@ -45,6 +50,22 @@ export const upsertCategorySchema = z
     descriptionPt: z.string().trim().max(300).optional().nullable(),
     descriptionIt: z.string().trim().max(300).optional().nullable(),
     position: z.coerce.number().int().min(0).max(999).default(0),
+  })
+  .strict();
+
+/** Payload de `PATCH /api/admin/taxonomy/categories/[categoryId]`: move a categoria na árvore. */
+export const setCategoryParentSchema = z
+  .object({
+    parentId: z.string().uuid().nullable(),
+  })
+  .strict();
+
+/** Payload N-N de disciplinas de uma entidade (substitui o conjunto inteiro). */
+export const setEntityDisciplinesSchema = z
+  .object({
+    entityType: taxonomyEntityTypeSchema,
+    entityId: z.string().uuid(),
+    disciplineIds: z.array(z.string().uuid()).max(30),
   })
   .strict();
 
@@ -132,3 +153,5 @@ export type UpsertDisciplineInput = z.infer<typeof upsertDisciplineSchema>;
 export type UpsertCategoryInput = z.infer<typeof upsertCategorySchema>;
 export type CreateTagInput = z.infer<typeof createTagSchema>;
 export type UpsertSupportMaterialInput = z.infer<typeof upsertSupportMaterialSchema>;
+export type SetCategoryParentInput = z.infer<typeof setCategoryParentSchema>;
+export type SetEntityDisciplinesInput = z.infer<typeof setEntityDisciplinesSchema>;

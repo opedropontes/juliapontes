@@ -85,6 +85,10 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
     for (const [, checkName] of PHYSICAL_CHECKS) {
       expect(schemaSource, `check ${checkName} deve ser declarado em schema.ts`).toContain(`"${checkName}"`);
     }
+    // Migração 0022 (issue #109): CHECK que impede categoria mãe de si mesma.
+    expect(schemaSource, "check categories_parent_not_self deve ser declarado em schema.ts").toContain(
+      '"categories_parent_not_self"',
+    );
   });
 
   it("documenta explicitamente por que o EXCLUDE USING gist não é declarável no schema.ts", () => {
@@ -109,6 +113,10 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
     for (const [table, checkName] of PHYSICAL_CHECKS) {
       expect(latest.tables[`public.${table}`]?.checkConstraints[checkName], `${table}.${checkName}`).toBeDefined();
     }
+    expect(
+      latest.tables["public.categories"]?.checkConstraints.categories_parent_not_self,
+      "categories.categories_parent_not_self",
+    ).toBeDefined();
   });
 
   it("os saltos de snapshot 0007→0012 são aditivos e coerentes com as migrações SQL manuais", async () => {
@@ -154,6 +162,18 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
     const d21 = (await diff(20, 21)).join("\n");
     expect(d21).toContain('CREATE INDEX "orders_paid_at_paid_idx" ON "orders" USING btree ("paid_at")');
     expect(d21).toContain(`WHERE "orders"."status" = 'PAID'`);
+
+    // Migração 0022 (issue #109 — taxonomia em árvore + disciplinas N-N):
+    // enum estendido, `categories.parent_id` com CHECK, índices e `entity_disciplines`.
+    const d22 = (await diff(21, 22)).join("\n");
+    for (const value of ["LESSON", "MODULE", "COURSE", "FORMATION"]) {
+      expect(d22).toContain(`ALTER TYPE "public"."taxonomy_entity_type" ADD VALUE '${value}'`);
+    }
+    expect(d22).toContain('CREATE TABLE "entity_disciplines"');
+    expect(d22).toContain('ALTER TABLE "categories" ADD COLUMN "parent_id" uuid');
+    expect(d22).toContain('CREATE INDEX "categories_parent_pos_idx"');
+    expect(d22).toContain('CREATE INDEX "entity_disciplines_discipline_idx"');
+    expect(d22).toContain("categories_parent_not_self");
   });
 
   it("é no-op: drizzle-kit generate não propõe mudanças entre o último snapshot e o schema.ts", async () => {

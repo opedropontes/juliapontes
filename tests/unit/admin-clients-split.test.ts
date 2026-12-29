@@ -49,7 +49,6 @@ describe("Clientes admin divididos em painéis (DT-07)", () => {
       "content/ContentBlogPanel.tsx",
       "content/ContentMaterialsPanel.tsx",
       "content/ContentMediaPanel.tsx",
-      "content/ContentTaxonomyTab.tsx",
     ];
     const missing = panels.filter((panel) => !existsSync(join(ADMIN_DIR, panel)));
     expect(missing).toEqual([]);

@@ -22,7 +22,7 @@ export default async function AdminTaxonomyCategoriesPage({
   setRequestLocale(resolvedLocale);
 
   const { actor } = await getServerSessionActor();
-  const auth = assertPermission(actor, "content:manage_blog");
+  const auth = assertPermission(actor, "content:manage_taxonomy");
 
   if (!auth.ok) {
     if (auth.error.code === "UNAUTHORIZED") redirect(`/${resolvedLocale}/entrar?next=%2Fadmin%2Fconfiguracoes%2Ftaxonomia%2Fcategorias`);
@@ -59,7 +59,7 @@ export default async function AdminTaxonomyCategoriesPage({
       subtitle={tStudio("taxonomy.categoriesSubtitle")}
     >
       {snapshotRes && snapshotRes.ok ? (
-        <TaxonomyClient initialTaxonomy={snapshotRes.data} />
+        <TaxonomyClient initialTaxonomy={snapshotRes.data} section="categories" />
       ) : (
         <ErrorRetryCallout />
       )}

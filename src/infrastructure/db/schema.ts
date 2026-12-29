@@ -1680,6 +1680,10 @@ export const taxonomyEntityTypeEnum = pgEnum("taxonomy_entity_type", [
   "PRODUCT",
   "QUESTION",
   "ASSESSMENT",
+  "LESSON",
+  "MODULE",
+  "COURSE",
+  "FORMATION",
 ]);
 
 export const cefrLevelEnum = pgEnum("cefr_level", ["A1", "A2", "B1", "B2", "C1", "C2"]);
@@ -1740,6 +1744,7 @@ export const categories = pgTable(
   "categories",
   {
     id: uuid("id").primaryKey(),
+    parentId: uuid("parent_id").references((): AnyPgColumn => categories.id, { onDelete: "set null" }),
     disciplineId: uuid("discipline_id").references(() => disciplines.id, { onDelete: "set null" }),
     slug: text("slug").notNull(),
     namePt: text("name_pt").notNull(),
@@ -1754,6 +1759,8 @@ export const categories = pgTable(
   (table) => [
     uniqueIndex("categories_slug_unique_idx").on(table.slug),
     index("categories_discipline_pos_idx").on(table.disciplineId, table.position),
+    index("categories_parent_pos_idx").on(table.parentId, table.position),
+    check("categories_parent_not_self", sql`${table.parentId} IS NULL OR ${table.parentId} <> ${table.id}`),
   ],
 );
 
@@ -1797,6 +1804,22 @@ export const entityTags = pgTable(
   (table) => [
     primaryKey({ columns: [table.entityType, table.entityId, table.tagId] }),
     index("entity_tags_tag_idx").on(table.tagId, table.entityType),
+  ],
+);
+
+/** Vínculo N-N entidade ↔ disciplinas (migra a coluna única `discipline_id`; issue #109). */
+export const entityDisciplines = pgTable(
+  "entity_disciplines",
+  {
+    entityType: taxonomyEntityTypeEnum("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    disciplineId: uuid("discipline_id")
+      .notNull()
+      .references(() => disciplines.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.entityType, table.entityId, table.disciplineId] }),
+    index("entity_disciplines_discipline_idx").on(table.disciplineId, table.entityType),
   ],
 );
 

@@ -49,7 +49,7 @@ export function resolveInitialCommercialRuleId(
  * Campo de seleção de condição comercial compartilhado entre produto e pacote de aulas.
  * Nunca oferece a opção "Herdar padrão": com regras ativas lista todas (a padrão recebe o
  * selo traduzido); sem regras, desabilita o `<select>` e exibe aviso com link para
- * `/admin/comercial` (aba Condições Comerciais).
+ * `/admin/comercial/condicoes` (Condições Comerciais).
  *
  * @param props.selectId - `id` do `<select>`, conectado ao `<label htmlFor>`.
  * @param props.label - Rótulo do campo já traduzido.
@@ -59,7 +59,7 @@ export function resolveInitialCommercialRuleId(
  * @param props.defaultBadgeLabel - Selo exibido junto à condição padrão.
  * @param props.emptyHint - Aviso exibido quando não há condição cadastrada.
  * @param props.manageRulesLabel - Texto do link para gerenciar as condições.
- * @param props.manageRulesHref - Destino do link (padrão `/admin/comercial`).
+ * @param props.manageRulesHref - Destino do link (padrão `/admin/comercial/condicoes`).
  * @returns O campo com rótulo, opções e estado vazio orientado.
  * @example
  * <CommercialRuleSelectField
@@ -82,7 +82,7 @@ export function CommercialRuleSelectField({
   defaultBadgeLabel,
   emptyHint,
   manageRulesLabel,
-  manageRulesHref = "/admin/comercial",
+  manageRulesHref = "/admin/comercial/condicoes",
 }: CommercialRuleSelectFieldProps) {
   const hasRules = rules.length > 0;
   const hintId = `${selectId}-empty-hint`;

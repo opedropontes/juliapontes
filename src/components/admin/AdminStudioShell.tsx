@@ -3,27 +3,54 @@ import { getTranslations } from "next-intl/server";
 import {
   AdminStudioFrame,
   type AdminBreadcrumbItem,
-  type AdminNavGroup,
-  type AdminNavItem,
 } from "@/components/admin/ui";
+import { buildAdminNavGroups, type AdminNavLabels } from "@/components/admin/admin-nav";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
+
+/** Seções canônicas do Estúdio (chaves de itens e subitens da árvore de navegação v2). */
+export type AdminStudioSection =
+  | "overview"
+  | "messages"
+  | "reports"
+  | "formations"
+  | "courses"
+  | "modules"
+  | "lessons"
+  | "materials"
+  | "exerciseLists"
+  | "quizzes"
+  | "questions"
+  | "live101"
+  | "liveClasses"
+  | "corrections"
+  | "comments"
+  | "articles"
+  | "pages"
+  | "newsletter"
+  | "appearance"
+  | "menus"
+  | "uiTexts"
+  | "media"
+  | "freeArea"
+  | "clients"
+  | "products"
+  | "commercialRules"
+  | "campaigns"
+  | "coupons"
+  | "orders"
+  | "leads"
+  | "subscriptions"
+  | "taxonomy"
+  | "disciplines"
+  | "categories"
+  | "keywords"
+  | "adminUsers"
+  | "integrations"
+  | "settingsGeneral";
 
 export interface AdminStudioShellProps {
   readonly locale: SupportedLocale;
-  readonly currentSection:
-    | "overview"
-    | "content"
-    | "courses"
-    | "exercises"
-    | "commercial"
-    | "schedule"
-    | "integrations"
-    | "settings"
-    | "pages"
-    | "texts"
-    | "appearance"
-    | "clients"
-    | "adminUsers";
+  readonly currentSection: AdminStudioSection;
   readonly actorRole: UserRole;
   readonly actorName?: string;
   readonly actorEmail?: string;
@@ -44,7 +71,14 @@ function getInitials(name?: string, fallback = "JP"): string {
 
 /**
  * Moldura servidora do Estúdio Administrativo (*Caderno Modular*):
- * monta grupos de navegação com ícones seriais, badge de pendências e metadados de sessão.
+ * monta a árvore de navegação v2 (Visão geral, Ensino, Site, Comercial, Configurações)
+ * com ícones seriais, badge de pendências e metadados de sessão.
+ *
+ * @param props Seção atual, ator da sessão, dados de título/subtítulo e conteúdo da página.
+ * @returns Frame do Estúdio com sidebar hierárquica, breadcrumb e main.
+ * @throws Nunca lança (propaga falhas de renderização dos children).
+ * @example
+ * <AdminStudioShell locale="pt" currentSection="articles" actorRole="ADMIN" title="Artigos">…</AdminStudioShell>
  */
 export async function AdminStudioShell({
   locale,
@@ -60,205 +94,146 @@ export async function AdminStudioShell({
   const tNav = await getTranslations("nav");
   const tTheme = await getTranslations("theme");
   const tInt = await getTranslations("integrations");
-  const tBook = await getTranslations("booking");
   const tStudio = await getTranslations("adminStudio");
   const otherLocale = locale === "pt" ? "it" : "pt";
 
-  const pathMap: Readonly<Record<AdminStudioShellProps["currentSection"], string>> = {
+  const pathMap: Readonly<Record<AdminStudioSection, string>> = {
     overview: "/admin",
-    content: "/admin/conteudo",
-    courses: "/admin/cursos",
-    exercises: "/admin/exercicios",
-    commercial: "/admin/comercial",
-    schedule: "/admin/agenda",
-    integrations: "/admin/integracoes",
-    settings: "/admin/configuracoes",
-    pages: "/admin/paginas",
-    texts: "/admin/textos",
-    appearance: "/admin/aparencia",
-    clients: "/admin/clientes",
+    messages: "/admin/mensagens",
+    reports: "/admin/relatorios",
+    formations: "/admin/ensino/formacoes",
+    courses: "/admin/ensino/cursos",
+    modules: "/admin/ensino/modulos",
+    lessons: "/admin/ensino/aulas",
+    materials: "/admin/ensino/materiais",
+    exerciseLists: "/admin/ensino/listas",
+    quizzes: "/admin/ensino/quizzes",
+    questions: "/admin/ensino/perguntas",
+    live101: "/admin/ensino/aulas-101",
+    liveClasses: "/admin/ensino/aulas-ao-vivo",
+    corrections: "/admin/ensino/correcoes",
+    comments: "/admin/ensino/comentarios",
+    articles: "/admin/site/artigos",
+    pages: "/admin/site/paginas",
+    newsletter: "/admin/site/newsletter",
+    appearance: "/admin/site/aparencia",
+    menus: "/admin/site/aparencia/menus",
+    uiTexts: "/admin/site/aparencia/textos",
+    media: "/admin/site/midia",
+    freeArea: "/admin/site/area-gratuita",
+    clients: "/admin/comercial/clientes",
+    products: "/admin/comercial/produtos",
+    commercialRules: "/admin/comercial/condicoes",
+    campaigns: "/admin/comercial/campanhas",
+    coupons: "/admin/comercial/cupons",
+    orders: "/admin/comercial/pedidos",
+    leads: "/admin/comercial/leads",
+    subscriptions: "/admin/comercial/assinaturas",
+    taxonomy: "/admin/configuracoes/taxonomia",
+    disciplines: "/admin/configuracoes/taxonomia/disciplinas",
+    categories: "/admin/configuracoes/taxonomia/categorias",
+    keywords: "/admin/configuracoes/taxonomia/palavras-chave",
     adminUsers: "/admin/usuarios",
+    integrations: "/admin/integracoes",
+    settingsGeneral: "/admin/configuracoes",
   };
   const currentPath = pathMap[currentSection];
 
-  const sectionLabelMap: Readonly<Record<AdminStudioShellProps["currentSection"], string>> = {
-    overview: tStudio("shell.navDashboard"),
-    content: tStudio("navContent"),
-    courses: actorRole === "ADMIN" ? tStudio("navCourses") : tStudio("navModeration"),
-    exercises: tStudio("exercises.navLabel"),
-    commercial: tStudio("navCommercial"),
-    schedule: tBook("navSchedule"),
-    integrations: tInt("navIntegrations"),
-    settings: tStudio("navSettings"),
+  const navLabels: AdminNavLabels = {
+    headings: {
+      overview: tStudio("shell.groupOverview"),
+      teaching: tStudio("shell.groupTeaching"),
+      site: tStudio("shell.groupSite"),
+      commercial: tStudio("shell.groupCommercial"),
+      settings: tStudio("shell.groupSettings"),
+    },
+    dashboard: tStudio("shell.navDashboard"),
+    messages: tStudio("navMessages"),
+    reports: tStudio("navReports"),
+    formations: tStudio("navFormations"),
+    courses: tStudio("navCourses"),
+    modules: tStudio("navModules"),
+    lessons: tStudio("navLessons"),
+    materials: tStudio("navMaterials"),
+    exerciseLists: tStudio("navExerciseLists"),
+    quizzes: tStudio("navQuizzes"),
+    questions: tStudio("navQuestions"),
+    live101: tStudio("navLive101"),
+    liveClasses: tStudio("navLiveClasses"),
+    articles: tStudio("navArticles"),
     pages: tStudio("navPages"),
-    texts: tStudio("navTexts"),
+    newsletter: tStudio("navNewsletter"),
     appearance: tStudio("navAppearance"),
+    menus: tStudio("navMenus"),
+    uiTexts: tStudio("navUiTexts"),
+    media: tStudio("navMedia"),
+    freeArea: tStudio("navFreeArea"),
     clients: tStudio("navClients"),
+    products: tStudio("navProducts"),
+    commercialRules: tStudio("navCommercialRules"),
+    campaigns: tStudio("navCampaigns"),
+    coupons: tStudio("navCoupons"),
+    orders: tStudio("navOrders"),
+    leads: tStudio("navLeads"),
+    subscriptions: tStudio("navSubscriptions"),
+    taxonomy: tStudio("navTaxonomy"),
+    disciplines: tStudio("navDisciplines"),
+    categories: tStudio("navCategories"),
+    keywords: tStudio("navKeywords"),
     adminUsers: tStudio("navAdminUsers"),
+    integrations: tInt("navIntegrations"),
+    settingsGeneral: tStudio("shell.navSettingsGeneral"),
+    moderation: tStudio("navModeration"),
+    corrections: tStudio("navCorrections"),
+    comments: tStudio("navComments"),
   };
 
-  const navGroups: readonly AdminNavGroup[] =
-    actorRole === "ADMIN"
-      ? [
-          {
-            id: "studio",
-            heading: tStudio("shell.groupStudio"),
-            items: [
-              {
-                key: "overview",
-                href: "/admin",
-                label: tStudio("shell.navDashboard"),
-                iconKey: "overview",
-              },
-            ],
-          },
-          {
-            id: "teaching",
-            heading: tStudio("shell.groupTeaching"),
-            items: [
-              {
-                key: "content",
-                href: "/admin/conteudo",
-                label: tStudio("navContent"),
-                iconKey: "content",
-              },
-              {
-                key: "courses",
-                href: "/admin/cursos",
-                label: tStudio("navCourses"),
-                iconKey: "courses",
-                badge: pendingCoursesCount > 0 ? pendingCoursesCount : undefined,
-              },
-              {
-                key: "exercises",
-                href: "/admin/exercicios",
-                label: tStudio("exercises.navLabel"),
-                iconKey: "exercises",
-              },
-              {
-                key: "schedule",
-                href: "/admin/agenda",
-                label: tBook("navSchedule"),
-                iconKey: "schedule",
-              },
-            ],
-          },
-          {
-            id: "site",
-            heading: tStudio("shell.groupSite"),
-            items: [
-              {
-                key: "pages",
-                href: "/admin/paginas",
-                label: tStudio("navPages"),
-                iconKey: "pages",
-              },
-              {
-                key: "texts",
-                href: "/admin/textos",
-                label: tStudio("navTexts"),
-                iconKey: "texts",
-              },
-              {
-                key: "appearance",
-                href: "/admin/aparencia",
-                label: tStudio("navAppearance"),
-                iconKey: "appearance",
-              },
-            ],
-          },
-          {
-            id: "people",
-            heading: tStudio("shell.groupPeople"),
-            items: [
-              {
-                key: "clients",
-                href: "/admin/clientes",
-                label: tStudio("navClients"),
-                iconKey: "clients",
-              },
-              {
-                key: "adminUsers",
-                href: "/admin/usuarios",
-                label: tStudio("navAdminUsers"),
-                iconKey: "adminUsers",
-              },
-            ],
-          },
-          {
-            id: "system",
-            heading: tStudio("shell.groupSystem"),
-            items: [
-              {
-                key: "commercial",
-                href: "/admin/comercial",
-                label: tStudio("navCommercial"),
-                iconKey: "commercial",
-              },
-              {
-                key: "integrations",
-                href: "/admin/integracoes",
-                label: tInt("navIntegrations"),
-                iconKey: "integrations",
-              },
-            ],
-          },
-        ]
-      : [
-          {
-            id: "studio",
-            heading: tStudio("shell.groupStudio"),
-            items: [
-              {
-                key: "overview",
-                href: "/admin",
-                label: tStudio("shell.navDashboard"),
-                iconKey: "overview",
-              },
-            ],
-          },
-          {
-            id: "teaching",
-            heading: tStudio("shell.groupTeaching"),
-            items: [
-              {
-                key: "content",
-                href: "/admin/conteudo",
-                label: tStudio("navContent"),
-                iconKey: "content",
-              },
-              {
-                key: "courses",
-                href: "/admin/cursos",
-                label: tStudio("navModeration"),
-                iconKey: "courses",
-                badge: pendingCoursesCount > 0 ? pendingCoursesCount : undefined,
-              },
-              {
-                key: "exercises",
-                href: "/admin/exercicios",
-                label: tStudio("exercises.navLabel"),
-                iconKey: "exercises",
-              },
-              {
-                key: "pages",
-                href: "/admin/paginas",
-                label: tStudio("navPages"),
-                iconKey: "pages",
-              },
-            ],
-          },
-        ];
+  const sectionLabelMap: Readonly<Record<AdminStudioSection, string>> = {
+    overview: navLabels.dashboard,
+    messages: navLabels.messages,
+    reports: navLabels.reports,
+    formations: navLabels.formations,
+    courses: navLabels.courses,
+    modules: navLabels.modules,
+    lessons: navLabels.lessons,
+    materials: navLabels.materials,
+    exerciseLists: navLabels.exerciseLists,
+    quizzes: navLabels.quizzes,
+    questions: navLabels.questions,
+    live101: navLabels.live101,
+    liveClasses: navLabels.liveClasses,
+    corrections: navLabels.corrections,
+    comments: navLabels.comments,
+    articles: navLabels.articles,
+    pages: navLabels.pages,
+    newsletter: navLabels.newsletter,
+    appearance: navLabels.appearance,
+    menus: navLabels.menus,
+    uiTexts: navLabels.uiTexts,
+    media: navLabels.media,
+    freeArea: navLabels.freeArea,
+    clients: navLabels.clients,
+    products: navLabels.products,
+    commercialRules: navLabels.commercialRules,
+    campaigns: navLabels.campaigns,
+    coupons: navLabels.coupons,
+    orders: navLabels.orders,
+    leads: navLabels.leads,
+    subscriptions: navLabels.subscriptions,
+    taxonomy: navLabels.taxonomy,
+    disciplines: navLabels.disciplines,
+    categories: navLabels.categories,
+    keywords: navLabels.keywords,
+    adminUsers: navLabels.adminUsers,
+    integrations: navLabels.integrations,
+    settingsGeneral: navLabels.settingsGeneral,
+  };
 
-  const footerItem: AdminNavItem | undefined =
-    actorRole === "ADMIN"
-      ? {
-          key: "settings",
-          href: "/admin/configuracoes",
-          label: tStudio("navSettings"),
-          iconKey: "settings",
-        }
-      : undefined;
+  const navGroups = buildAdminNavGroups({
+    role: actorRole,
+    labels: navLabels,
+    pendingCoursesCount,
+  });
 
   const breadcrumbItems: readonly AdminBreadcrumbItem[] =
     currentSection === "overview"
@@ -290,7 +265,6 @@ export async function AdminStudioShell({
       logoutLabel={tStudio("shell.logout")}
       navAriaLabel={tInt("navAriaLabel")}
       navGroups={navGroups}
-      footerItem={footerItem}
       breadcrumbAriaLabel={tStudio("shell.breadcrumbLabel")}
       breadcrumbItems={breadcrumbItems}
       title={title}

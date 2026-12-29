@@ -347,10 +347,10 @@ describe("Relatórios comerciais — guardas de estrutura e contrato", () => {
     expect(source).toContain("./commercial/CommercialSubscriptionsPanel");
   });
 
-  it("a página /admin/comercial pré-carrega a primeira página de assinaturas", () => {
-    const source = readSrc("src/app/[locale]/admin/comercial/page.tsx");
+  it("a página /admin/comercial/assinaturas pré-carrega a primeira página de assinaturas", () => {
+    const source = readSrc("src/app/[locale]/admin/comercial/assinaturas/page.tsx");
     expect(source).toContain("listSubscriptions");
-    expect(source).toContain("initialSubscriptionsPage");
+    expect(source).toContain("initialPage=");
   });
 
   it("CommercialReportsPanel consome todos os endpoints da parte 1 e o export CSV", () => {

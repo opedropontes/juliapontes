@@ -1,17 +1,28 @@
 "use client";
 
 import {
+  BarChart3,
+  BookOpen,
   Calendar,
+  ClipboardCheck,
   ClipboardList,
   ExternalLink,
   FileText,
   GraduationCap,
+  HelpCircle,
+  Kanban,
+  Layers,
   LayoutDashboard,
+  ListChecks,
+  Mail,
   Menu,
+  MessageSquareText,
   Palette,
   PanelLeftClose,
   PanelLeftOpen,
+  PlayCircle,
   Puzzle,
+  Send,
   Settings,
   Type,
   UserCog,
@@ -40,7 +51,34 @@ export type AdminNavIconKey =
   | "texts"
   | "appearance"
   | "clients"
-  | "adminUsers";
+  | "adminUsers"
+  | "messages"
+  | "reports"
+  | "materials"
+  | "lessons"
+  | "questions"
+  | "lists"
+  | "quiz"
+  | "modules"
+  | "formations"
+  | "newsletter"
+  | "leads"
+  | "media"
+  | "freeArea"
+  | "products"
+  | "orders"
+  | "taxonomy"
+  | "comments"
+  | "corrections"
+  | "day101"
+  | "liveClasses";
+
+/** Subitem hierárquico da navegação (ex.: Menus/Textos dentro de Aparência). */
+export interface AdminNavSubItem {
+  readonly key: string;
+  readonly href: string;
+  readonly label: string;
+}
 
 export interface AdminNavItem {
   readonly key: string;
@@ -48,6 +86,7 @@ export interface AdminNavItem {
   readonly label: string;
   readonly iconKey: AdminNavIconKey;
   readonly badge?: number;
+  readonly children?: readonly AdminNavSubItem[];
 }
 
 export interface AdminNavGroup {
@@ -69,7 +108,6 @@ export interface AdminStudioFrameProps {
   readonly logoutLabel: string;
   readonly navAriaLabel: string;
   readonly navGroups: readonly AdminNavGroup[];
-  readonly footerItem?: AdminNavItem;
   readonly breadcrumbAriaLabel: string;
   readonly breadcrumbItems: readonly AdminBreadcrumbItem[];
   readonly title: string;
@@ -153,20 +191,58 @@ function NavIcon({
       return <Users className={className} strokeWidth={1.75} aria-hidden="true" />;
     case "adminUsers":
       return <UserCog className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "messages":
+      return <Mail className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "reports":
+      return <BarChart3 className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "materials":
+      return <BookOpen className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "lessons":
+      return <PlayCircle className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "questions":
+      return <HelpCircle className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "lists":
+      return <ListChecks className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "quiz":
+      return <ClipboardCheck className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "modules":
+      return <Layers className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "formations":
+      return <GraduationCap className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "newsletter":
+      return <Send className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "leads":
+      return <Kanban className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "media":
+      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "freeArea":
+      return <BookOpen className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "products":
+      return <ClipboardList className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "orders":
+      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "taxonomy":
+      return <Layers className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "comments":
+      return <MessageSquareText className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "corrections":
+      return <ClipboardList className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "day101":
+      return <Calendar className={className} strokeWidth={1.75} aria-hidden="true" />;
+    case "liveClasses":
+      return <PlayCircle className={className} strokeWidth={1.75} aria-hidden="true" />;
   }
 }
 
 function NavList({
   navAriaLabel,
   navGroups,
-  footerItem,
   currentSection,
   collapsed,
   onNavigate,
 }: {
   readonly navAriaLabel: string;
   readonly navGroups: readonly AdminNavGroup[];
-  readonly footerItem?: AdminNavItem;
   readonly currentSection: string;
   readonly collapsed: boolean;
   readonly onNavigate?: () => void;
@@ -230,18 +306,35 @@ function NavList({
             ) : null}
             <ul className="space-y-1">
               {group.items.map((item) => (
-                <li key={item.key}>{renderLink(item)}</li>
+                <li key={item.key}>
+                  {renderLink(item)}
+                  {!collapsed && item.children?.length ? (
+                    <ul className="mb-1 mt-0.5 space-y-0.5 border-l border-[var(--admin-border)]/70 pl-4">
+                      {item.children.map((child) => (
+                        <li key={child.key}>
+                          <Link
+                            href={child.href}
+                            prefetch={false}
+                            aria-current={currentSection === child.key ? "page" : undefined}
+                            onClick={onNavigate}
+                            className={`flex min-h-[36px] items-center rounded-control px-3 text-meta transition-colors ${
+                              currentSection === child.key
+                                ? "bg-[var(--admin-surface-muted)] font-semibold text-[var(--admin-text)]"
+                                : "text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                            }`}
+                          >
+                            {child.label}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </li>
               ))}
             </ul>
           </div>
         ))}
       </nav>
-
-      {footerItem ? (
-        <div className="border-t border-[var(--admin-border)]/70 pt-3">
-          {renderLink(footerItem)}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -264,7 +357,6 @@ function AdminStudioFrameInner({
   logoutLabel,
   navAriaLabel,
   navGroups,
-  footerItem,
   breadcrumbAriaLabel,
   breadcrumbItems,
   title,
@@ -364,7 +456,6 @@ function AdminStudioFrameInner({
               <NavList
                 navAriaLabel={navAriaLabel}
                 navGroups={navGroups}
-                footerItem={footerItem}
                 currentSection={currentSection}
                 collapsed={collapsed}
               />
@@ -512,7 +603,6 @@ function AdminStudioFrameInner({
               <NavList
                 navAriaLabel={navAriaLabel}
                 navGroups={navGroups}
-                footerItem={footerItem}
                 currentSection={currentSection}
                 collapsed={false}
                 onNavigate={() => drawerRef.current?.close()}

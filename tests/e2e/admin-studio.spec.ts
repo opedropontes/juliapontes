@@ -1,8 +1,21 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { expectAxeCleanInThemes, blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
+
+/**
+ * Aguarda a fronteira de Suspense do layout (`loading.tsx` + streaming RSC) assentar:
+ * sem chunk oculto `div[hidden][id^="S:"]`, um único `<main>` e `h1` presente.
+ */
+async function waitForStreamedPage(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('div[hidden][id^="S:"]').length === 0 &&
+      document.querySelectorAll("main").length === 1 &&
+      document.querySelector("h1") !== null,
+  );
+}
 
 test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #26)", () => {
   test.use({
@@ -99,11 +112,10 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       // Issue #43: contraste AA do Caderno Modular em Escuro e Sépia (sidebar, badge de alerta e cards)
       await expectAxeCleanInThemes(page);
 
-      // 3. Conteúdo — Listagem primeiro + Editor Editorial em 2 colunas + Tabela de conjugação
-      await page.goto("/pt/admin/conteudo");
-      await expect(
-        page.getByRole("heading", { name: "Conteúdo Editorial, Área Gratuita e Mídia" }),
-      ).toBeVisible();
+      // 3. Artigos (/admin/site/artigos) — Listagem primeiro + Editor Editorial em 2 colunas + Tabela de conjugação
+      await page.goto("/pt/admin/site/artigos");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Artigos", level: 1 })).toBeVisible();
       // Valida barra padronizada: lupa não sobrepõe placeholder e selects ficam compactos na mesma linha do CTA
       const blogSearchInput = page.locator('input[type="search"]').first();
       const blogSearchPaddingLeft = await blogSearchInput.evaluate((el) =>
@@ -121,9 +133,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
 
       await page.getByRole("button", { name: /Novo artigo/ }).click();
       // Modo Estúdio Expandido oculta cabeçalho/h1 e sobe o editor até o topo
-      await expect(
-        page.getByRole("heading", { name: "Conteúdo Editorial, Área Gratuita e Mídia" }),
-      ).toBeHidden();
+      await expect(page.getByRole("heading", { name: "Artigos", level: 1 })).toBeHidden();
       await expect(page.getByRole("button", { name: "Gerar automático" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Português (BR)" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Italiano (IT)" })).toBeVisible();
@@ -171,12 +181,12 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         "true",
       );
 
-      // Volta e valida abas Materiais de Apoio, Biblioteca de Mídia e Taxonomia
+      // Volta e valida as páginas canônicas: Materiais de Apoio, Biblioteca de Mídia e Taxonomia
       await page.getByRole("button", { name: /Voltar aos artigos/ }).click();
-      await expect(
-        page.getByRole("heading", { name: "Conteúdo Editorial, Área Gratuita e Mídia" }),
-      ).toBeVisible();
-      await page.getByRole("radio", { name: /Materiais de Apoio/ }).click();
+      await expect(page.getByRole("heading", { name: "Artigos", level: 1 })).toBeVisible();
+      await page.goto("/pt/admin/ensino/materiais");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Materiais de Apoio", level: 1 })).toBeVisible();
       await page.waitForTimeout(300);
       const freeText = await page.locator("main").innerText();
       expect(freeText).not.toMatch(/\b(VIDEO_LESSON|PDF_GUIDE|EXERCISE_SHEET|EXTERNAL_LINK)\b/);
@@ -232,7 +242,9 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         blockingAxeViolations(freeAudit.violations),
       ).toEqual([]);
 
-      await page.getByRole("radio", { name: /Biblioteca de Mídia/ }).click();
+      await page.goto("/pt/admin/site/midia");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Mídia", level: 1 })).toBeVisible();
       await page.waitForTimeout(300);
       // Abre modal de mídia e valida que a aba Bancos gratuitos não exibe provedores não configurados
       await page.getByRole("button", { name: "Adicionar mídia" }).first().click();
@@ -244,36 +256,39 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         blockingAxeViolations(mediaAudit.violations),
       ).toEqual([]);
 
-      await page.getByRole("radio", { name: /Taxonomia/ }).click();
+      await page.goto("/pt/admin/configuracoes/taxonomia");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Taxonomia", level: 1 })).toBeVisible();
       await page.waitForTimeout(300);
       const taxAudit = await new AxeBuilder({ page }).analyze();
       expect(
         blockingAxeViolations(taxAudit.violations),
       ).toEqual([]);
 
-      // 3b. Banco de Perguntas e Listas (/admin/exercicios)
-      await page.goto("/pt/admin/exercicios");
-      await expect(
-        page.getByRole("heading", { name: "Banco de Perguntas e Listas" }),
-      ).toBeVisible();
-      await expect(page.getByRole("radio", { name: /Banco de Perguntas/ })).toBeVisible();
+      // 3b. Banco de Perguntas (/admin/ensino/perguntas) e Listas (/admin/ensino/listas)
+      await page.goto("/pt/admin/ensino/perguntas");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Perguntas", level: 1 })).toBeVisible();
       const exercisesBankAudit = await new AxeBuilder({ page }).analyze();
       expect(
         blockingAxeViolations(exercisesBankAudit.violations),
       ).toEqual([]);
 
-      await page.getByRole("radio", { name: /Listas & Quizzes/ }).click();
+      await page.goto("/pt/admin/ensino/listas");
+      await waitForStreamedPage(page);
+      await expect(
+        page.getByRole("heading", { name: "Listas de Exercício", level: 1 }),
+      ).toBeVisible();
       await page.waitForTimeout(300);
       const exercisesListsAudit = await new AxeBuilder({ page }).analyze();
       expect(
         blockingAxeViolations(exercisesListsAudit.violations),
       ).toEqual([]);
 
-      // 4. Cursos, Construtor de Cursos, Correções (incl. dissertativas) e Moderação
-      await page.goto("/pt/admin/cursos");
-      await expect(
-        page.getByRole("heading", { name: "Cursos, Correções e Moderação" }),
-      ).toBeVisible();
+      // 4. Cursos (/admin/ensino/cursos): Construtor de Cursos e ciclo completo
+      await page.goto("/pt/admin/ensino/cursos");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Cursos", level: 1 })).toBeVisible();
       // Abre formulário de Novo curso, valida entrada em Reais (R$), níveis CEFR multiselect,
       // seletor de Condição Comercial (sem parcelamento no curso) e ciclo completo com Lixeira + Restaurar
       await page.getByRole("button", { name: /Novo curso ou produto/ }).click();
@@ -372,7 +387,9 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         await page.getByRole("button", { name: /Fechar painel|Voltar/ }).first().click();
       }
 
-      await page.getByRole("radio", { name: /Fila de Correções/ }).click();
+      await page.goto("/pt/admin/ensino/correcoes");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Correções", level: 1 })).toBeVisible();
       await page.waitForTimeout(300);
       await expect(
         page
@@ -384,13 +401,14 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         blockingAxeViolations(submissionsAudit.violations),
       ).toEqual([]);
 
-      // 5. Comercial (Condições Comerciais, Campanhas, Cupons, Alunos, Pedidos, Mensagens)
-      await page.goto("/pt/admin/comercial");
+      // 5. Comercial: Condições Comerciais, Campanhas e Cupons (páginas canônicas)
+      await page.goto("/pt/admin/comercial/condicoes");
+      await waitForStreamedPage(page);
       // O streaming do Next mantém o fallback + conteúdo em `<div hidden>` por instantes;
       // aguarda o DOM estabilizar (1 <main>) antes de consultar textos (evita duplicata transitória).
       await expect(page.locator("main")).toHaveCount(1);
       await expect(
-        page.getByRole("heading", { name: "Comercial, Alunos e Matrículas" }),
+        page.getByRole("heading", { name: "Condições Comerciais", level: 1 }),
       ).toBeVisible();
       // Aba Condições Comerciais (padrão da escola presente + criar -> excluir -> Lixeira -> restaurar -> excluir)
       await expect(page.getByText("Padrão da escola", { exact: true })).toBeVisible();
@@ -428,8 +446,10 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await ruleCard.getByRole("button", { name: "Confirmar" }).click();
       await expect(ruleCard).toBeHidden();
 
-      // Aba Campanhas
-      await page.getByRole("radio", { name: /Campanhas/ }).click();
+      // Campanhas (/admin/comercial/campanhas)
+      await page.goto("/pt/admin/comercial/campanhas");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Campanhas", level: 1 })).toBeVisible();
       const uniqueCampName = `Campanha E2E ${Date.now()}`;
       await page.getByRole("button", { name: /Nova campanha/ }).click();
       await page.locator("#camp-name").fill(uniqueCampName);
@@ -441,8 +461,10 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await campCard.getByRole("button", { name: "Confirmar" }).click();
       await expect(campCard).toBeHidden();
 
-      // Aba Cupons (Reais R$ + flag acumulável)
-      await page.getByRole("radio", { name: /Cupons/ }).click();
+      // Cupons (/admin/comercial/cupons — Reais R$ + flag acumulável)
+      await page.goto("/pt/admin/comercial/cupons");
+      await waitForStreamedPage(page);
+      await expect(page.getByRole("heading", { name: "Cupons", level: 1 })).toBeVisible();
       await page.getByRole("button", { name: /Novo cupom/ }).click();
       await expect(page.locator("#coupon-stackable")).toBeVisible();
       await page.getByLabel("Tipo de desconto").selectOption("FIXED_CENTS");
@@ -456,8 +478,9 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         blockingAxeViolations(commercialAudit.violations),
       ).toEqual([]);
 
-      // 6. Agenda 1-a-1
-      await page.goto("/pt/admin/agenda");
+      // 6. Aulas 101 (/admin/ensino/aulas-101)
+      await page.goto("/pt/admin/ensino/aulas-101");
+      await waitForStreamedPage(page);
       await expect(page.locator("main h1, h1").first()).toBeVisible();
       const scheduleAudit = await new AxeBuilder({ page }).analyze();
       expect(

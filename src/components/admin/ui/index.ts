@@ -46,6 +46,7 @@ export {
   type AdminNavGroup,
   type AdminNavIconKey,
   type AdminNavItem,
+  type AdminNavSubItem,
   type AdminStudioFrameProps,
 } from "./AdminStudioFrame";
 export {

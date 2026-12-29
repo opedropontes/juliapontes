@@ -281,7 +281,7 @@ export function CourseBuilderContextPanel({ model }: CourseBuilderContextPanelPr
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
-                      href="/admin/exercicios"
+                      href="/admin/ensino/perguntas"
                       className="inline-flex min-h-[36px] items-center rounded-control border border-[var(--admin-border)] px-3 text-meta font-medium hover:bg-[var(--admin-surface-muted)]"
                     >
                       {tCb("manageExercisesLink")} ↗
@@ -367,7 +367,7 @@ export function CourseBuilderContextPanel({ model }: CourseBuilderContextPanelPr
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
-                      href="/admin/conteudo"
+                      href="/admin/site/artigos"
                       className="inline-flex min-h-[36px] items-center rounded-control border border-[var(--admin-border)] px-3 text-meta font-medium hover:bg-[var(--admin-surface-muted)]"
                     >
                       {tCb("manageMaterialsLink")} ↗

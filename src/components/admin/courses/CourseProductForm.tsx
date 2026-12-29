@@ -317,7 +317,7 @@ export function CourseProductForm({ form, locale }: CourseProductFormProps) {
                       ) : null}
                     </div>
                     <Link
-                      href="/admin/comercial"
+                      href="/admin/comercial/condicoes"
                       className="text-meta font-semibold text-[var(--admin-accent)] underline underline-offset-4 hover:opacity-80"
                     >
                       {t("adminStudio.commercialRules.manageRulesLink")} →

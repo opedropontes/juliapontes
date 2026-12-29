@@ -389,10 +389,10 @@ describe("Homologação item 2 — Condição comercial sem 'Herdar padrão' e p
     expect(markup).not.toContain("/admin/comercial");
   });
 
-  it("desabilita o campo e exibe aviso com link para /admin/comercial quando não há regra", () => {
+  it("desabilita o campo e exibe aviso com link para /admin/comercial/condicoes quando não há regra", () => {
     const markup = renderRuleField([], "");
     expect(markup).toMatch(/<select[^>]*\sdisabled=""/u);
-    expect(markup).toContain('href="/admin/comercial"');
+    expect(markup).toContain('href="/admin/comercial/condicoes"');
     expect(markup).toContain("Nenhuma condição comercial cadastrada.");
     expect(markup).toContain("Gerenciar condições");
     expect(markup).not.toContain("<option");

@@ -12,11 +12,12 @@ import {
 const MENU_HREF_PREFIX = "/sobre?e2e-menu";
 
 /**
- * Item 3 do PO (issue #84): textos da UI e menus configuráveis em `/admin/textos`.
+ * Item 3 do PO (issue #84): textos da UI e menus configuráveis no Estúdio
+ * (`/admin/site/aparencia/textos` e `/admin/site/aparencia/menus`).
  * Edita `nav.catalog` PT → `/pt` exibe o novo rótulo no header → restaura o padrão.
  * Depois adiciona um item ao menu do cabeçalho → aparece em `/pt` → exclui → volta ao fallback.
  */
-test.describe("Textos e menus configuráveis — /admin/textos (item 3 do PO)", () => {
+test.describe("Textos e menus configuráveis — /admin/site/aparencia (item 3 do PO)", () => {
   test.use({
     extraHTTPHeaders: {
       "x-forwarded-for": `198.51.106.${((Date.now() + 91) % 200) + 10}`,
@@ -69,14 +70,10 @@ test.describe("Textos e menus configuráveis — /admin/textos (item 3 do PO)", 
         }
       }
 
-      // 2. /admin/textos: aba "Textos da UI" com o namespace nav por padrão
-      await page.goto("/pt/admin/textos");
+      // 2. /admin/site/aparencia/textos: textos da UI com o namespace nav por padrão
+      await page.goto("/pt/admin/site/aparencia/textos");
       await expect(page.locator("main")).toHaveCount(1);
-      await expect(page.getByRole("heading", { name: "Textos e menus", exact: true })).toBeVisible();
-      await expect(page.getByRole("tab", { name: "Textos da UI" })).toHaveAttribute(
-        "aria-selected",
-        "true",
-      );
+      await expect(page.getByRole("heading", { name: "Textos da UI", exact: true })).toBeVisible();
       const pageAudit = await new AxeBuilder({ page }).analyze();
       expect(blockingAxeViolations(pageAudit.violations)).toEqual([]);
 
@@ -99,7 +96,7 @@ test.describe("Textos e menus configuráveis — /admin/textos (item 3 do PO)", 
       await expect(headerIt.getByRole("link", { name: "Corsi & Materiali" })).toBeVisible();
 
       // 5. Restaura o padrão (value null) → /pt volta ao texto original
-      await page.goto("/pt/admin/textos");
+      await page.goto("/pt/admin/site/aparencia/textos");
       await page
         .getByRole("button", { name: "Restaurar o padrão de nav.catalog em Português" })
         .click();
@@ -110,20 +107,23 @@ test.describe("Textos e menus configuráveis — /admin/textos (item 3 do PO)", 
       await page.goto("/pt");
       await expect(headerPt.getByRole("link", { name: "Cursos & Materiais" })).toBeVisible();
 
-      // 6. Menu do cabeçalho: adiciona um item pelo formulário da aba
-      await page.goto("/pt/admin/textos");
-      await page.getByRole("tab", { name: "Menu do cabeçalho" }).click();
-      await expect(page.getByRole("heading", { name: "Menu do cabeçalho" })).toBeVisible();
-      await page.getByRole("button", { name: "Adicionar item" }).click();
-      await page.getByLabel("Rótulo em português").fill("Menu E2E");
-      await page.getByLabel("Rótulo em italiano").fill("Menu E2E IT");
-      await page
+      // 6. Menu do cabeçalho: adiciona um item pelo formulário do painel de menus
+      await page.goto("/pt/admin/site/aparencia/menus");
+      await expect(page.locator("main")).toHaveCount(1);
+      const headerPanel = page
+        .locator("main section")
+        .filter({ has: page.getByRole("heading", { name: "Menu do cabeçalho" }) });
+      await expect(headerPanel.getByRole("heading", { name: "Menu do cabeçalho" })).toBeVisible();
+      await headerPanel.getByRole("button", { name: "Adicionar item" }).click();
+      await headerPanel.getByLabel("Rótulo em português").fill("Menu E2E");
+      await headerPanel.getByLabel("Rótulo em italiano").fill("Menu E2E IT");
+      await headerPanel
         .getByLabel("Destino (ex.: /cursos ou https://…)")
         .fill(`${MENU_HREF_PREFIX}-cabecalho`);
-      await page.getByLabel("Posição").fill("5");
+      await headerPanel.getByLabel("Posição").fill("5");
       const navAudit = await new AxeBuilder({ page }).analyze();
       expect(blockingAxeViolations(navAudit.violations)).toEqual([]);
-      await page.getByRole("button", { name: "Salvar item" }).click();
+      await headerPanel.getByRole("button", { name: "Salvar item" }).click();
       await expect(page.getByText("Item de menu salvo.")).toBeVisible();
 
       // 7. O item aparece no header do site público (/pt e /it)
@@ -133,14 +133,19 @@ test.describe("Textos e menus configuráveis — /admin/textos (item 3 do PO)", 
       await expect(headerIt.getByRole("link", { name: "Menu E2E IT" })).toBeVisible();
 
       // 8. Exclui o item no Estúdio → header volta ao fallback padrão
-      await page.goto("/pt/admin/textos");
-      await page.getByRole("tab", { name: "Menu do cabeçalho" }).click();
-      const navItemCard = page.locator("main li", { hasText: `${MENU_HREF_PREFIX}-cabecalho` });
+      await page.goto("/pt/admin/site/aparencia/menus");
+      await expect(page.locator("main")).toHaveCount(1);
+      const headerPanelAfter = page
+        .locator("main section")
+        .filter({ has: page.getByRole("heading", { name: "Menu do cabeçalho" }) });
+      const navItemCard = headerPanelAfter.locator("li", {
+        hasText: `${MENU_HREF_PREFIX}-cabecalho`,
+      });
       await expect(navItemCard).toBeVisible();
       await navItemCard.getByRole("button", { name: "Excluir" }).click();
       await page.getByRole("button", { name: "Excluir item", exact: true }).click();
       await expect(page.getByText("Item de menu excluído.")).toBeVisible();
-      await expect(page.getByText("Nenhum item configurado")).toBeVisible();
+      await expect(headerPanelAfter.getByText("Nenhum item configurado")).toBeVisible();
 
       await page.goto("/pt");
       await expect(headerPt.getByRole("link", { name: "Menu E2E" })).toHaveCount(0);

@@ -99,6 +99,9 @@ describe.skipIf(!databaseUrl)(
       contentNotesPt: "Notas didáticas compartilhadas entre cursos.",
       contentNotesIt: "Note didattiche condivise.",
       indexInTutor: true,
+      categoryIds: [],
+      tagIds: [],
+      disciplineIds: [],
     };
 
     async function createActor(suffix: string, role: UserRole, twoFactor: boolean): Promise<AuthenticatedActor> {

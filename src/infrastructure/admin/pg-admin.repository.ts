@@ -92,8 +92,10 @@ import {
   contactMessages,
   coupons,
   courses,
+  disciplines,
   entitlements,
   entityCategories,
+  entityDisciplines,
   entityTags,
   freeResources,
   freeResourceTranslations,
@@ -2261,6 +2263,10 @@ export class PgAdminRepository implements AdminRepositoryPort {
     readonly contentNotesPt: string;
     readonly contentNotesIt: string;
     readonly indexInTutor: boolean;
+    /** Taxonomia N-N da aula (`entity_categories`/`entity_tags`/`entity_disciplines` — M2, #115). */
+    readonly categoryIds: readonly string[];
+    readonly tagIds: readonly string[];
+    readonly disciplineIds: readonly string[];
     readonly now: Date;
   }): Promise<Result<void, AppError>> {
     const modMeta = input.moduleId
@@ -2282,7 +2288,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
       return err(createAppError("NOT_FOUND", 404, "lms.errors.lessonNotFound"));
     }
 
-    await this.db().transaction(async (tx) => {
+    const failure = await this.db().transaction(async (tx): Promise<AppError | null> => {
       const exLesson = await tx
         .select({ id: lessons.id })
         .from(lessons)
@@ -2445,7 +2451,78 @@ export class PgAdminRepository implements AdminRepositoryPort {
           .set({ isEnabled: false, updatedAt: input.now })
           .where(eq(ragDocuments.id, exRag[0]!.id));
       }
+
+      // Taxonomia N-N da aula (M2, #115): categorias, palavras-chave e disciplinas.
+      await tx
+        .delete(entityCategories)
+        .where(
+          and(eq(entityCategories.entityType, "LESSON"), eq(entityCategories.entityId, input.id)),
+        );
+      const uniqueCats = [...new Set(input.categoryIds)];
+      if (uniqueCats.length > 0) {
+        await tx
+          .insert(entityCategories)
+          .values(
+            uniqueCats.map((categoryId) => ({
+              entityType: "LESSON" as const,
+              entityId: input.id,
+              categoryId,
+            })),
+          )
+          .onConflictDoNothing();
+      }
+
+      await tx
+        .delete(entityTags)
+        .where(and(eq(entityTags.entityType, "LESSON"), eq(entityTags.entityId, input.id)));
+      const uniqueTags = [...new Set(input.tagIds)];
+      if (uniqueTags.length > 0) {
+        await tx
+          .insert(entityTags)
+          .values(
+            uniqueTags.map((tagId) => ({
+              entityType: "LESSON" as const,
+              entityId: input.id,
+              tagId,
+            })),
+          )
+          .onConflictDoNothing();
+      }
+
+      const uniqueDisc = [...new Set(input.disciplineIds)];
+      if (uniqueDisc.length > 0) {
+        const foundDisc = await tx
+          .select({ id: disciplines.id })
+          .from(disciplines)
+          .where(and(inArray(disciplines.id, uniqueDisc), isNull(disciplines.deletedAt)));
+        if (foundDisc.length !== uniqueDisc.length) {
+          return createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.disciplineNotFound");
+        }
+      }
+      await tx
+        .delete(entityDisciplines)
+        .where(
+          and(
+            eq(entityDisciplines.entityType, "LESSON"),
+            eq(entityDisciplines.entityId, input.id),
+          ),
+        );
+      if (uniqueDisc.length > 0) {
+        await tx
+          .insert(entityDisciplines)
+          .values(
+            uniqueDisc.map((disciplineId) => ({
+              entityType: "LESSON" as const,
+              entityId: input.id,
+              disciplineId,
+            })),
+          )
+          .onConflictDoNothing();
+      }
+
+      return null;
     });
+    if (failure) return err(failure);
 
     return ok(undefined);
   }
@@ -2487,7 +2564,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
     }
 
     const lessonIds = rows.map((l) => l.id);
-    const [trRows, linkRows, ragRows] = await Promise.all([
+    const [trRows, linkRows, ragRows, catRows, tagRows, discRows] = await Promise.all([
       this.db()
         .select()
         .from(lessonTranslations)
@@ -2515,7 +2592,45 @@ export class PgAdminRepository implements AdminRepositoryPort {
             eq(ragDocuments.isEnabled, true),
           ),
         ),
+      this.db()
+        .select()
+        .from(entityCategories)
+        .where(
+          and(eq(entityCategories.entityType, "LESSON"), inArray(entityCategories.entityId, lessonIds)),
+        ),
+      this.db()
+        .select()
+        .from(entityTags)
+        .where(and(eq(entityTags.entityType, "LESSON"), inArray(entityTags.entityId, lessonIds))),
+      this.db()
+        .select()
+        .from(entityDisciplines)
+        .where(
+          and(
+            eq(entityDisciplines.entityType, "LESSON"),
+            inArray(entityDisciplines.entityId, lessonIds),
+          ),
+        ),
     ]);
+
+    const catsByLesson = new Map<string, string[]>();
+    for (const c of catRows) {
+      const list = catsByLesson.get(c.entityId) ?? [];
+      list.push(c.categoryId);
+      catsByLesson.set(c.entityId, list);
+    }
+    const tagsByLesson = new Map<string, string[]>();
+    for (const t of tagRows) {
+      const list = tagsByLesson.get(t.entityId) ?? [];
+      list.push(t.tagId);
+      tagsByLesson.set(t.entityId, list);
+    }
+    const discsByLesson = new Map<string, string[]>();
+    for (const d of discRows) {
+      const list = discsByLesson.get(d.entityId) ?? [];
+      list.push(d.disciplineId);
+      discsByLesson.set(d.entityId, list);
+    }
 
     const productIds = [...new Set(linkRows.map((l) => l.productId))];
     const prodTrs =
@@ -2591,6 +2706,9 @@ export class PgAdminRepository implements AdminRepositoryPort {
         indexInTutor: ragEnabled.has(row.id),
         usageCount: usageByLesson.get(row.id) ?? 0,
         courses: Object.freeze(coursesByLesson.get(row.id) ?? []),
+        categoryIds: Object.freeze(catsByLesson.get(row.id) ?? []),
+        tagIds: Object.freeze(tagsByLesson.get(row.id) ?? []),
+        disciplineIds: Object.freeze(discsByLesson.get(row.id) ?? []),
       });
     });
 

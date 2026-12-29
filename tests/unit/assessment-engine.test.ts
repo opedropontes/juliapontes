@@ -24,6 +24,7 @@ function makeQuestion(partial: Partial<QuestionBankItemRecord> & { id: string })
     media: [],
     categoryIds: [],
     tagIds: [],
+    disciplineIds: [],
     createdAt: "2026-12-26T00:00:00Z",
     updatedAt: "2026-12-26T00:00:00Z",
     ...partial,

@@ -82,6 +82,7 @@ export const upsertQuestionSchema = z
     media: z.array(questionMediaInputSchema).max(6).default([]),
     categoryIds: z.array(z.string().uuid()).max(20).default([]),
     tagIds: z.array(z.string().uuid()).max(30).default([]),
+    disciplineIds: z.array(z.string().uuid()).max(30).default([]),
   })
   .strict()
   .superRefine((q, ctx) => {
@@ -165,6 +166,7 @@ export const upsertAssessmentSchema = z
     status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("PUBLISHED"),
     categoryIds: z.array(z.string().uuid()).max(20).default([]),
     tagIds: z.array(z.string().uuid()).max(30).default([]),
+    disciplineIds: z.array(z.string().uuid()).max(30).default([]),
     items: z
       .array(
         z

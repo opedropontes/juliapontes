@@ -204,6 +204,51 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
       /CREATE UNIQUE INDEX "newsletter_subscribers_email_unique_idx"[^;]*USING btree \(lower\("email"\)\)/su,
     );
     expect(d24).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
+
+    // Migração 0025 (issue #115 — Ensino: relações reutilizáveis M2): enums de pré-requisito e
+    // content_links, 7 tabelas novas, `modules` (slug/status/deleted_at, course_id nullable),
+    // `quizzes.lesson_id` nullable e o CHECK `prerequisites_not_self`.
+    const d25 = (await diff(24, 25)).join("\n");
+    expect(d25).toContain(
+      'CREATE TYPE "public"."teaching_entity_type" AS ENUM(\'SUPPORT_MATERIAL\', \'LESSON\', \'QUESTION\', \'ASSESSMENT\', \'MODULE\', \'COURSE\', \'FORMATION\')',
+    );
+    expect(d25).toContain(
+      'CREATE TYPE "public"."content_link_parent" AS ENUM(\'LESSON\', \'MODULE\', \'COURSE\', \'FORMATION\')',
+    );
+    expect(d25).toContain(
+      'CREATE TYPE "public"."content_link_child" AS ENUM(\'SUPPORT_MATERIAL\', \'ASSESSMENT\')',
+    );
+    for (const table of [
+      "course_modules",
+      "module_lessons",
+      "content_links",
+      "formations",
+      "formation_translations",
+      "formation_courses",
+      "prerequisites",
+    ]) {
+      expect(d25).toContain(`CREATE TABLE "${table}"`);
+    }
+    expect(d25).toContain('ALTER TABLE "modules" ALTER COLUMN "course_id" DROP NOT NULL');
+    expect(d25).toContain('ALTER TABLE "quizzes" ALTER COLUMN "lesson_id" DROP NOT NULL');
+    expect(d25).toContain('ALTER TABLE "modules" ADD COLUMN "slug" text');
+    expect(d25).toContain('ALTER TABLE "modules" ADD COLUMN "status" "content_status" DEFAULT \'DRAFT\' NOT NULL');
+    expect(d25).toContain('ALTER TABLE "modules" ADD COLUMN "deleted_at" timestamp with time zone');
+    expect(d25).toContain('CREATE UNIQUE INDEX "modules_slug_unique_idx" ON "modules" USING btree ("slug")');
+    expect(d25).toContain('CREATE UNIQUE INDEX "content_links_unique_idx"');
+    expect(d25).toContain('CREATE UNIQUE INDEX "formations_slug_unique_idx"');
+    expect(d25).toContain("prerequisites_not_self");
+    expect(d25).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
+  });
+
+  it("migração 0025 contém os backfills course_modules e module_lessons (M2 — #115)", () => {
+    const sqlText = readFileSync(join(drizzleDir, "0025_ensino_relacoes_reutilizaveis.sql"), "utf8");
+    expect(sqlText).toMatch(
+      /INSERT INTO "course_modules" \("course_id", "module_id", "position"\)\s+SELECT "course_id", "id", "position" FROM "modules" WHERE "course_id" IS NOT NULL\s+ON CONFLICT DO NOTHING;/u,
+    );
+    expect(sqlText).toMatch(
+      /INSERT INTO "module_lessons" \("module_id", "lesson_id", "position"\)\s+SELECT "module_id", "lesson_id", "position" FROM "module_items" WHERE "item_type" = 'LESSON' AND "lesson_id" IS NOT NULL\s+ON CONFLICT DO NOTHING;/u,
+    );
   });
 
   it("migração 0023 contém o backfill cursos→COURSE e o seed das 5 etapas padrão de leads", () => {

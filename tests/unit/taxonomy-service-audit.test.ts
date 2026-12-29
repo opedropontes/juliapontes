@@ -74,6 +74,7 @@ const MATERIAL_INPUT: UpsertSupportMaterialInput = {
   status: "PUBLISHED",
   categoryIds: [CATEGORY_ID],
   tagIds: [TAG_ID],
+  disciplineIds: [],
   pt: { title: "Material de auditoria", summary: "Resumo do material de auditoria." },
 };
 

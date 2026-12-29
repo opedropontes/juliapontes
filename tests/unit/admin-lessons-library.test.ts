@@ -70,6 +70,9 @@ function lessonRecord(overrides: Partial<AdminLibraryLessonRecord> = {}): AdminL
         titleIt: "Corso B",
       },
     ],
+    categoryIds: [],
+    tagIds: [],
+    disciplineIds: [],
     ...overrides,
   };
 }
@@ -86,6 +89,9 @@ const lessonInput = {
   contentNotesPt: "Notas da aula",
   contentNotesIt: "Note della lezione",
   indexInTutor: true,
+  categoryIds: [],
+  tagIds: [],
+  disciplineIds: [],
 };
 
 const cipherStub = {

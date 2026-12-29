@@ -25,6 +25,7 @@ export type PermissionAction =
   | "lms:moderate_comments"
   | "lms:manage_lessons"
   | "lms:manage_courses"
+  | "lms:manage_curriculum"
   | "lms:grade_assignments"
   | "billing:manage_coupons"
   | "billing:grant_manual_enrollment"
@@ -55,6 +56,7 @@ const ADMIN_2FA_ENFORCED_ACTIONS: ReadonlySet<PermissionAction> = new Set<Permis
   "lms:moderate_comments",
   "lms:manage_lessons",
   "lms:manage_courses",
+  "lms:manage_curriculum",
   "lms:grade_assignments",
   "billing:manage_coupons",
   "billing:grant_manual_enrollment",
@@ -112,6 +114,7 @@ const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<PermissionAction>>
     "lms:moderate_comments",
     "lms:manage_lessons",
     "lms:manage_courses",
+    "lms:manage_curriculum",
     "lms:grade_assignments",
     "billing:manage_coupons",
     "billing:grant_manual_enrollment",

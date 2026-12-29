@@ -383,6 +383,10 @@ const lessonContentShape = {
   contentNotesPt: z.string().trim().min(2).max(8000),
   contentNotesIt: z.string().trim().min(2).max(8000),
   indexInTutor: z.boolean().default(false),
+  /** Taxonomia N-N da aula (`entity_categories`/`entity_tags`/`entity_disciplines` — M2, #115). */
+  categoryIds: z.array(z.string().uuid()).max(20).default([]),
+  tagIds: z.array(z.string().uuid()).max(30).default([]),
+  disciplineIds: z.array(z.string().uuid()).max(30).default([]),
 };
 
 /**

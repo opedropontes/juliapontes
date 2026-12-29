@@ -1620,6 +1620,9 @@ export class AdminService {
       contentNotesPt: input.contentNotesPt,
       contentNotesIt: input.contentNotesIt,
       indexInTutor: input.indexInTutor,
+      categoryIds: input.categoryIds ?? [],
+      tagIds: input.tagIds ?? [],
+      disciplineIds: input.disciplineIds ?? [],
       now,
     });
     if (!res.ok) return res;

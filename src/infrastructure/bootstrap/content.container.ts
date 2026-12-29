@@ -10,6 +10,7 @@ import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 import { CloudflareTurnstileAdapter } from "@/infrastructure/security/cloudflare-turnstile.adapter";
 import { CloudflareR2StorageAdapter } from "@/infrastructure/storage/r2-storage.adapter";
+import { PgTeachingRepository } from "@/infrastructure/teaching/pg-teaching.repository";
 
 export interface ContentRuntimeContainer {
   readonly env: AppEnv;
@@ -64,6 +65,7 @@ export function createContentContainer(
     rateLimiter,
     cipher,
     clock: new SystemClockAdapter(),
+    prerequisiteGate: new PgTeachingRepository(env.DATABASE_URL),
   });
 
   return ok(

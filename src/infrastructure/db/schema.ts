@@ -1020,21 +1020,31 @@ export const courses = pgTable(
 );
 
 /**
- * Módulos ordenados dentro de um curso EAD.
+ * Módulos reutilizáveis entre cursos (Estúdio IA v2 — M2, `juliapontes#115`). O vínculo
+ * canônico módulo↔curso é `course_modules`; `course_id` fica legado nullable (backfill da
+ * migração 0025). `deleted_at` = soft delete; `slug` único quando informado.
  */
 export const modules = pgTable(
   "modules",
   {
     id: uuid("id").primaryKey(),
-    courseId: uuid("course_id")
-      .notNull()
-      .references(() => courses.id, { onDelete: "cascade" }),
+    /**
+     * @deprecated vínculo canônico é `course_modules` (M2, #115) — coluna legada nullable,
+     * mantida até a limpeza das fases finais.
+     */
+    courseId: uuid("course_id").references(() => courses.id, { onDelete: "cascade" }),
     position: integer("position").notNull().default(1),
     titlePt: text("title_pt").notNull(),
     titleIt: text("title_it").notNull(),
+    slug: text("slug"),
+    status: contentStatusEnum("status").notNull().default("DRAFT"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
-  (table) => [index("modules_course_pos_idx").on(table.courseId, table.position)],
+  (table) => [
+    index("modules_course_pos_idx").on(table.courseId, table.position),
+    uniqueIndex("modules_slug_unique_idx").on(table.slug),
+  ],
 );
 
 /**
@@ -1182,15 +1192,15 @@ export const lessonComments = pgTable(
 );
 
 /**
- * Quizzes interativos vinculados a uma aula.
+ * Quizzes interativos legados. `lesson_id` é nullable desde a migração 0025 (M2, #115):
+ * o Quiz novo é independente de aula (`assessments.kind = 'QUIZ'`, vinculável por
+ * `content_links`). A tabela fica legada até a migração de dados das fases finais.
  */
 export const quizzes = pgTable(
   "quizzes",
   {
     id: uuid("id").primaryKey(),
-    lessonId: uuid("lesson_id")
-      .notNull()
-      .references(() => lessons.id, { onDelete: "cascade" }),
+    lessonId: uuid("lesson_id").references(() => lessons.id, { onDelete: "cascade" }),
     titlePt: text("title_pt").notNull(),
     titleIt: text("title_it").notNull(),
     passingScorePct: integer("passing_score_pct").notNull().default(70),
@@ -2226,4 +2236,191 @@ export const newsletterSubscribers = pgTable(
     source: text("source"),
   },
   (table) => [uniqueIndex("newsletter_subscribers_email_unique_idx").on(sql`lower(${table.email})`)],
+);
+
+// ============================================================================
+// Ensino — Relações reutilizáveis (Estúdio IA v2, M2 — juliapontes#115)
+// ============================================================================
+
+/**
+ * Entidades de Ensino que podem participar de pré-requisitos (enum `teaching_entity_type`).
+ * Sem FK polimórfica: integridade garantida pelo service + testes de integração.
+ */
+export const teachingEntityTypeEnum = pgEnum("teaching_entity_type", [
+  "SUPPORT_MATERIAL",
+  "LESSON",
+  "QUESTION",
+  "ASSESSMENT",
+  "MODULE",
+  "COURSE",
+  "FORMATION",
+]);
+
+/** Entidades-pai que recebem materiais/avaliações via `content_links`. */
+export const contentLinkParentEnum = pgEnum("content_link_parent", [
+  "LESSON",
+  "MODULE",
+  "COURSE",
+  "FORMATION",
+]);
+
+/** Entidades-filho anexáveis a uma entidade-pai via `content_links` (`ASSESSMENT` = Quiz ou Lista). */
+export const contentLinkChildEnum = pgEnum("content_link_child", [
+  "SUPPORT_MATERIAL",
+  "ASSESSMENT",
+]);
+
+/**
+ * Vínculo N-N Curso ↔ Módulo reutilizável (M2, #115). Substitui `modules.course_id` como
+ * vínculo canônico; `position` ordena os módulos dentro do curso.
+ */
+export const courseModules = pgTable(
+  "course_modules",
+  {
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    moduleId: uuid("module_id")
+      .notNull()
+      .references(() => modules.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+  },
+  (table) => [
+    primaryKey({ columns: [table.courseId, table.moduleId] }),
+    index("course_modules_course_pos_idx").on(table.courseId, table.position),
+  ],
+);
+
+/**
+ * Vínculo N-N Módulo ↔ Aula reutilizável (M2, #115). O service espelha o vínculo em
+ * `module_items` (`item_type = 'LESSON'`) durante a transição (ADR-0013).
+ */
+export const moduleLessons = pgTable(
+  "module_lessons",
+  {
+    moduleId: uuid("module_id")
+      .notNull()
+      .references(() => modules.id, { onDelete: "cascade" }),
+    lessonId: uuid("lesson_id")
+      .notNull()
+      .references(() => lessons.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+  },
+  (table) => [
+    primaryKey({ columns: [table.moduleId, table.lessonId] }),
+    index("module_lessons_module_pos_idx").on(table.moduleId, table.position),
+  ],
+);
+
+/**
+ * Vínculo polimórfico pai → filho de conteúdo (M2, #115): Material de Apoio (`SUPPORT_MATERIAL`)
+ * e Avaliação (`ASSESSMENT` — Quiz ou Lista) podem pertencer a Aula, Módulo, Curso ou Formação.
+ * Sem FK polimórfica: existência do pai e do filho validada no `ContentLinksService`.
+ */
+export const contentLinks = pgTable(
+  "content_links",
+  {
+    id: uuid("id").primaryKey(),
+    parentType: contentLinkParentEnum("parent_type").notNull(),
+    parentId: uuid("parent_id").notNull(),
+    childType: contentLinkChildEnum("child_type").notNull(),
+    childId: uuid("child_id").notNull(),
+    position: integer("position").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("content_links_unique_idx").on(
+      table.parentType,
+      table.parentId,
+      table.childType,
+      table.childId,
+    ),
+    index("content_links_parent_pos_idx").on(table.parentType, table.parentId, table.position),
+    index("content_links_child_idx").on(table.childType, table.childId),
+  ],
+);
+
+/**
+ * Formação: agrupamento pedagógico de cursos (M2, #115). Publicação exige ≥ 2 cursos
+ * (`FormationsService.publish` → `422 FORMATION_MIN_COURSES`).
+ */
+export const formations = pgTable(
+  "formations",
+  {
+    id: uuid("id").primaryKey(),
+    slug: text("slug").notNull(),
+    status: contentStatusEnum("status").notNull().default("DRAFT"),
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("formations_slug_unique_idx").on(table.slug)],
+);
+
+/** Tradução PT/IT de uma Formação (`formation_translations`). */
+export const formationTranslations = pgTable(
+  "formation_translations",
+  {
+    id: uuid("id").primaryKey(),
+    formationId: uuid("formation_id")
+      .notNull()
+      .references(() => formations.id, { onDelete: "cascade" }),
+    locale: localeEnum("locale").notNull(),
+    title: text("title").notNull(),
+    summary: text("summary").notNull(),
+    description: text("description").notNull().default(""),
+  },
+  (table) => [
+    uniqueIndex("formation_tr_formation_locale_unique_idx").on(table.formationId, table.locale),
+  ],
+);
+
+/** Vínculo N-N Formação ↔ Curso com ordem (`formation_courses`). */
+export const formationCourses = pgTable(
+  "formation_courses",
+  {
+    formationId: uuid("formation_id")
+      .notNull()
+      .references(() => formations.id, { onDelete: "cascade" }),
+    courseId: uuid("course_id")
+      .notNull()
+      .references(() => courses.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(1),
+  },
+  (table) => [
+    primaryKey({ columns: [table.formationId, table.courseId] }),
+    index("formation_courses_formation_pos_idx").on(table.formationId, table.position),
+  ],
+);
+
+/**
+ * Pré-requisito configurável entre entidades de Ensino (M2, #115): `blocks_access = true`
+ * bloqueia o acesso do aluno (403 `PREREQUISITE_NOT_MET`) até concluir o pré-requisito;
+ * `false` é apenas recomendação. Ciclo e auto-referência barrados pelo service + CHECK.
+ */
+export const prerequisites = pgTable(
+  "prerequisites",
+  {
+    id: uuid("id").primaryKey(),
+    entityType: teachingEntityTypeEnum("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    prerequisiteType: teachingEntityTypeEnum("prerequisite_type").notNull(),
+    prerequisiteId: uuid("prerequisite_id").notNull(),
+    blocksAccess: boolean("blocks_access").notNull().default(false),
+  },
+  (table) => [
+    uniqueIndex("prerequisites_unique_idx").on(
+      table.entityType,
+      table.entityId,
+      table.prerequisiteType,
+      table.prerequisiteId,
+    ),
+    index("prerequisites_entity_idx").on(table.entityType, table.entityId),
+    index("prerequisites_prereq_idx").on(table.prerequisiteType, table.prerequisiteId),
+    check(
+      "prerequisites_not_self",
+      sql`NOT (${table.entityType} = ${table.prerequisiteType} AND ${table.entityId} = ${table.prerequisiteId})`,
+    ),
+  ],
 );

@@ -7,6 +7,7 @@ import { PgAssessmentsRepository } from "@/infrastructure/assessments/pg-assessm
 import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
+import { PgTeachingRepository } from "@/infrastructure/teaching/pg-teaching.repository";
 
 export interface AssessmentsContainer {
   readonly assessmentsService: AssessmentsService;
@@ -26,6 +27,10 @@ export function createAssessmentsContainer(): Result<AssessmentsContainer, AppEr
   const cipher = new AesSecretCipherAdapter(secretsRes.data);
   const rateLimiter = new PgRateLimiterAdapter(envRes.data.DATABASE_URL, cipher);
   const assessmentsRepo = new PgAssessmentsRepository(envRes.data.DATABASE_URL);
-  const assessmentsService = new AssessmentsService(assessmentsRepo, new SystemClockAdapter());
+  const assessmentsService = new AssessmentsService(
+    assessmentsRepo,
+    new SystemClockAdapter(),
+    new PgTeachingRepository(envRes.data.DATABASE_URL),
+  );
   return ok({ assessmentsService, assessmentsRepo, rateLimiter });
 }

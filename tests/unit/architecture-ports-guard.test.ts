@@ -14,6 +14,7 @@ const CONTAINER_MODULES = [
   "identity",
   "lms",
   "taxonomy",
+  "teaching",
 ] as const;
 
 function collectTs(dir: string): string[] {

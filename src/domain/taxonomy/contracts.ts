@@ -122,6 +122,7 @@ export const upsertSupportMaterialSchema = z
     durationLabel: z.string().trim().max(40).optional().nullable(),
     categoryIds: z.array(z.string().uuid()).max(20).default([]),
     tagIds: z.array(z.string().uuid()).max(30).default([]),
+    disciplineIds: z.array(z.string().uuid()).max(30).default([]),
     pt: supportMaterialTranslationSchema.optional(),
     it: supportMaterialTranslationSchema.optional(),
   })

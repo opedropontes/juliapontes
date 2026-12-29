@@ -34,8 +34,10 @@ import {
   assessmentRandomRules,
   assessments,
   courses,
+  disciplines,
   entitlements,
   entityCategories,
+  entityDisciplines,
   entityTags,
   moduleItems,
   modules,
@@ -53,6 +55,10 @@ function isUniqueViolation(error: unknown): boolean {
     (error as { cause?: { code?: string } }).cause?.code;
   return code === "23505";
 }
+
+type AssessmentsTx = Parameters<
+  Parameters<ReturnType<typeof getDb>["db"]["transaction"]>[0]
+>[0];
 
 /**
  * Adaptador Drizzle/PostgreSQL da porta `AssessmentsRepositoryPort`.
@@ -92,7 +98,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
 
-    const [mediaRows, catRows, tagRows, linkedAssessmentRows] = await Promise.all([
+    const [mediaRows, catRows, tagRows, linkedAssessmentRows, discRows] = await Promise.all([
       this.db
         .select()
         .from(questionBankMedia)
@@ -119,6 +125,15 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
         .from(assessmentItems)
         .innerJoin(assessments, eq(assessmentItems.assessmentId, assessments.id))
         .where(and(inArray(assessmentItems.questionId, ids), isNull(assessments.deletedAt))),
+      this.db
+        .select()
+        .from(entityDisciplines)
+        .where(
+          and(
+            eq(entityDisciplines.entityType, "QUESTION"),
+            inArray(entityDisciplines.entityId, ids),
+          ),
+        ),
     ]);
 
     const mediaByQ = new Map<string, QuestionMediaItem[]>();
@@ -150,6 +165,13 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
       const list = tagsByQ.get(tg.entityId) ?? [];
       list.push(tg.tagId);
       tagsByQ.set(tg.entityId, list);
+    }
+
+    const discsByQ = new Map<string, string[]>();
+    for (const d of discRows) {
+      const list = discsByQ.get(d.entityId) ?? [];
+      list.push(d.disciplineId);
+      discsByQ.set(d.entityId, list);
     }
 
     const refsByQ = new Map<string, Map<string, QuestionLinkedReference>>();
@@ -184,6 +206,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
       media: mediaByQ.get(r.id) ?? [],
       categoryIds: catsByQ.get(r.id) ?? [],
       tagIds: tagsByQ.get(r.id) ?? [],
+      disciplineIds: discsByQ.get(r.id) ?? [],
       linkedReferences: [...(refsByQ.get(r.id)?.values() ?? [])],
       createdAt: r.createdAt.toISOString(),
       updatedAt: r.updatedAt.toISOString(),
@@ -198,6 +221,44 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
     return ids.map((id) => byId.get(id)).filter((q): q is QuestionBankItemRecord => Boolean(q));
   }
 
+  /**
+   * Substitui as disciplinas N-N (`entity_disciplines`) de uma questão/avaliação dentro da
+   * transação da mutação principal. Valida que todas as disciplinas existem e não estão
+   * excluídas (`422 adminStudio.errors.disciplineNotFound`).
+   */
+  private async replaceDisciplinesInTx(
+    tx: AssessmentsTx,
+    entityType: "QUESTION" | "ASSESSMENT",
+    entityId: string,
+    disciplineIds: readonly string[],
+  ): Promise<Result<void, AppError>> {
+    const unique = [...new Set(disciplineIds)];
+    if (unique.length > 0) {
+      const found = await tx
+        .select({ id: disciplines.id })
+        .from(disciplines)
+        .where(and(inArray(disciplines.id, unique), isNull(disciplines.deletedAt)));
+      if (found.length !== unique.length) {
+        return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.disciplineNotFound"));
+      }
+    }
+    await tx
+      .delete(entityDisciplines)
+      .where(
+        and(
+          eq(entityDisciplines.entityType, entityType),
+          eq(entityDisciplines.entityId, entityId),
+        ),
+      );
+    if (unique.length > 0) {
+      await tx
+        .insert(entityDisciplines)
+        .values(unique.map((disciplineId) => ({ entityType, entityId, disciplineId })))
+        .onConflictDoNothing();
+    }
+    return ok(undefined);
+  }
+
   async upsertQuestion(
     input: UpsertQuestionInput,
     actorUserId: string,
@@ -205,7 +266,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
   ): Promise<Result<QuestionBankItemRecord, AppError>> {
     const id = input.id ?? generateUuidV7(now.getTime());
 
-    await this.db.transaction(async (tx) => {
+    const failure = await this.db.transaction(async (tx): Promise<AppError | null> => {
       const [existing] = await tx
         .select({ id: questionBankItems.id })
         .from(questionBankItems)
@@ -291,6 +352,14 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
           .onConflictDoNothing();
       }
 
+      const disciplinesRes = await this.replaceDisciplinesInTx(
+        tx,
+        "QUESTION",
+        id,
+        input.disciplineIds,
+      );
+      if (!disciplinesRes.ok) return disciplinesRes.error;
+
       await writeAuditLog(tx, {
         actorUserId,
         action: isUpdate ? "QUESTION_BANK_ITEM_UPDATED" : "QUESTION_BANK_ITEM_CREATED",
@@ -299,7 +368,9 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
         metadataSafe: { questionType: input.questionType, isActive: input.isActive },
         now,
       });
+      return null;
     });
+    if (failure) return err(failure);
 
     const found = await this.findQuestionsByIds([id]);
     if (!found[0]) return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));
@@ -358,7 +429,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
 
-    const [itemRows, ruleRows, catRows, tagRows, linkedCourseRows] = await Promise.all([
+    const [itemRows, ruleRows, catRows, tagRows, linkedCourseRows, discRows] = await Promise.all([
       this.db
         .select()
         .from(assessmentItems)
@@ -398,6 +469,15 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
         .leftJoin(productTranslations, eq(productTranslations.productId, courses.productId))
         .where(
           and(inArray(moduleItems.assessmentId, ids), isNull(products.deletedAt)),
+        ),
+      this.db
+        .select()
+        .from(entityDisciplines)
+        .where(
+          and(
+            eq(entityDisciplines.entityType, "ASSESSMENT"),
+            inArray(entityDisciplines.entityId, ids),
+          ),
         ),
     ]);
 
@@ -449,6 +529,13 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
       tagsByA.set(tg.entityId, list);
     }
 
+    const discsByA = new Map<string, string[]>();
+    for (const d of discRows) {
+      const list = discsByA.get(d.entityId) ?? [];
+      list.push(d.disciplineId);
+      discsByA.set(d.entityId, list);
+    }
+
     const refsByA = new Map<string, Map<string, AssessmentLinkedReference>>();
     for (const row of linkedCourseRows) {
       if (!row.assessmentId) continue;
@@ -490,6 +577,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
       randomRules: rulesByA.get(row.id) ?? [],
       categoryIds: catsByA.get(row.id) ?? [],
       tagIds: tagsByA.get(row.id) ?? [],
+      disciplineIds: discsByA.get(row.id) ?? [],
       linkedReferences: [...(refsByA.get(row.id)?.values() ?? [])],
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -546,7 +634,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
     const slug = input.slug || slugifyEditorialText(baseTitle) || `lista-${id.slice(-6)}`;
 
     try {
-      await this.db.transaction(async (tx) => {
+      const failure = await this.db.transaction(async (tx): Promise<AppError | null> => {
         const [existing] = await tx
           .select({ id: assessments.id })
           .from(assessments)
@@ -672,6 +760,14 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
             .onConflictDoNothing();
         }
 
+        const disciplinesRes = await this.replaceDisciplinesInTx(
+          tx,
+          "ASSESSMENT",
+          id,
+          input.disciplineIds,
+        );
+        if (!disciplinesRes.ok) return disciplinesRes.error;
+
         await writeAuditLog(tx, {
           actorUserId,
           action: isUpdate ? "ASSESSMENT_UPDATED" : "ASSESSMENT_CREATED",
@@ -680,7 +776,9 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
           metadataSafe: { kind: input.kind, status: input.status },
           now,
         });
+        return null;
       });
+      if (failure) return err(failure);
 
       const saved = await this.findAssessmentById(id);
       if (!saved) return err(createAppError("INTERNAL_ERROR", 500, "errors.generic"));

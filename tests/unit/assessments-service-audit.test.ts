@@ -50,6 +50,7 @@ const QUESTION_INPUT: UpsertQuestionInput = {
   media: [],
   categoryIds: [],
   tagIds: [],
+  disciplineIds: [],
 };
 
 const ASSESSMENT_INPUT: UpsertAssessmentInput = {
@@ -68,6 +69,7 @@ const ASSESSMENT_INPUT: UpsertAssessmentInput = {
   status: "DRAFT",
   categoryIds: [],
   tagIds: [],
+  disciplineIds: [],
   items: [],
   randomRules: [],
 };

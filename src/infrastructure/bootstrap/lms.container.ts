@@ -8,6 +8,7 @@ import { PgLmsRepository } from "@/infrastructure/lms/pg-lms.repository";
 import { PdfLibAdapter } from "@/infrastructure/pdf/pdf-lib.adapter";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 import { CloudflareR2StorageAdapter } from "@/infrastructure/storage/r2-storage.adapter";
+import { PgTeachingRepository } from "@/infrastructure/teaching/pg-teaching.repository";
 
 export interface LmsRuntimeContainer {
   readonly env: AppEnv;
@@ -55,6 +56,7 @@ export function createLmsContainer(
     pdfProcessor,
     clock: new SystemClockAdapter(),
     appUrl: effectiveAppUrl,
+    prerequisiteGate: new PgTeachingRepository(env.DATABASE_URL),
   });
 
   return ok(

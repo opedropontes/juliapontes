@@ -364,6 +364,10 @@ export interface AdminRepositoryPort {
     readonly contentNotesPt: string;
     readonly contentNotesIt: string;
     readonly indexInTutor: boolean;
+    /** Taxonomia N-N da aula (`entity_categories`/`entity_tags`/`entity_disciplines` — M2, #115). */
+    readonly categoryIds: readonly string[];
+    readonly tagIds: readonly string[];
+    readonly disciplineIds: readonly string[];
     readonly now: Date;
   }): Promise<Result<void, AppError>>;
   /** Lista a biblioteca de aulas (título PT/IT, duração, contagem de uso e cursos). */

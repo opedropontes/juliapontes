@@ -239,6 +239,39 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
     expect(d25).toContain('CREATE UNIQUE INDEX "formations_slug_unique_idx"');
     expect(d25).toContain("prerequisites_not_self");
     expect(d25).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
+
+    // Migração 0027 (issue #119 — Aulas Ao Vivo M5): enum `live_class_link_type`,
+    // tabelas `live_classes`/`live_class_links`, FK de produto (SET NULL), CHECK de capacidade
+    // e índices de data/produto/alvo. Aditiva: nada de DROP.
+    const d27 = (await diff(26, 27)).join("\n");
+    expect(d27).toContain(
+      'CREATE TYPE "public"."live_class_link_type" AS ENUM(\'COURSE\', \'FORMATION\')',
+    );
+    expect(d27).toContain('CREATE TABLE "live_classes"');
+    expect(d27).toContain('CREATE TABLE "live_class_links"');
+    expect(d27).toContain('CONSTRAINT "live_class_links_live_class_id_link_type_link_id_pk" PRIMARY KEY');
+    expect(d27).toContain(
+      'CONSTRAINT "live_classes_enrolled_lte_max_seats" CHECK ("live_classes"."enrolled_count" >= 0 AND "live_classes"."max_seats" >= 0 AND ("live_classes"."max_seats" = 0 OR "live_classes"."enrolled_count" <= "live_classes"."max_seats"))',
+    );
+    expect(d27).toContain(
+      'ADD CONSTRAINT "live_classes_product_id_products_id_fk" FOREIGN KEY ("product_id") REFERENCES "public"."products"("id") ON DELETE set null',
+    );
+    expect(d27).toContain('CREATE INDEX "live_classes_starts_at_idx" ON "live_classes" USING btree ("starts_at")');
+    expect(d27).toContain(
+      'CREATE INDEX "live_classes_product_id_idx" ON "live_classes" USING btree ("product_id")',
+    );
+    expect(d27).toContain(
+      'CREATE INDEX "live_class_links_target_idx" ON "live_class_links" USING btree ("link_type","link_id")',
+    );
+    expect(d27).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
+  });
+
+  it("migração 0027 contém o backfill cohorts → live_classes (M5 — #119)", () => {
+    const sqlText = readFileSync(join(drizzleDir, "0027_live_classes.sql"), "utf8");
+    expect(sqlText).toMatch(
+      /INSERT INTO "live_classes" \("id", "title_pt", "title_it", "description_pt", "description_it", "starts_at", "ends_at", "meeting_provider", "meeting_url", "max_seats", "enrolled_count", "product_id", "status", "created_at", "updated_at", "deleted_at"\)\s+SELECT "id", "name", "name", "schedule_description_pt", "schedule_description_it", "starts_at", "ends_at", "meeting_provider", "meeting_url", "max_seats", "enrolled_count", "product_id", 'PUBLISHED', "created_at", "updated_at", NULL\s+FROM "cohorts"\s+ON CONFLICT \("id"\) DO NOTHING;/u,
+    );
+    expect(sqlText).not.toMatch(/DELETE\s+FROM|DROP\s+(?:TABLE|TYPE|INDEX|CONSTRAINT)|TRUNCATE/iu);
   });
 
   it("migração 0025 contém os backfills course_modules e module_lessons (M2 — #115)", () => {

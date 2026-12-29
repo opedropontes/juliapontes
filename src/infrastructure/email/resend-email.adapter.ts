@@ -9,6 +9,7 @@ import type { PaymentMethod } from "@/domain/catalog/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type { BookingNotificationEmailPort } from "@/domain/ports/booking.ports";
 import type { BillingNotificationEmailPort } from "@/domain/ports/billing.ports";
+import type { NewsletterEmailPort } from "@/domain/ports/newsletter.ports";
 import type { EmailProviderPort } from "@/domain/ports/security.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { logger } from "@/infrastructure/logging/logger";
@@ -55,7 +56,11 @@ function buildEditorialEmailHtml(params: {
  * para inspeção do fluxo de verificação/redefinição sem depender de SMTP externo.
  */
 export class ResendEmailAdapter
-  implements EmailProviderPort, BookingNotificationEmailPort, BillingNotificationEmailPort
+  implements
+    EmailProviderPort,
+    BookingNotificationEmailPort,
+    BillingNotificationEmailPort,
+    NewsletterEmailPort
 {
   constructor(
     private readonly config: {
@@ -71,7 +76,7 @@ export class ResendEmailAdapter
     readonly html: string;
     readonly text: string;
     readonly devActionUrl: string;
-    readonly kind: "verification" | "password-reset" | "booking" | "billing";
+    readonly kind: "verification" | "password-reset" | "booking" | "billing" | "newsletter";
   }): Promise<Result<void, AppError>> {
     if (!this.config.apiKey) {
       if (this.config.isProductionHttps) {
@@ -364,6 +369,56 @@ export class ResendEmailAdapter
       text: `${greeting}\n\n${body}\n\n${ctaLabel}: ${input.accessUrl}\n\n${footerNote}`,
       devActionUrl: input.accessUrl,
       kind: "billing",
+    });
+  }
+
+  /**
+   * Envia o e-mail transacional de confirmação da newsletter (double opt-in, bilíngue PT/IT)
+   * com o botão para o link assinado de confirmação (validade de 24h).
+   *
+   * @param input Destinatário, idioma e URL de confirmação (`/<locale>/newsletter/confirmar?token=…`).
+   * @returns `ok(undefined)` quando aceito pelo provedor (ou logado em dev sem chave); `502 EXTERNAL_PROVIDER_ERROR` em falha.
+   * @throws Nunca lança — falhas de rede viram `err`.
+   * @example
+   * await emailAdapter.sendNewsletterConfirmationEmail({
+   *   toEmail: "leitora@exemplo.com",
+   *   locale: "pt",
+   *   confirmUrl: "https://app.juliapontes.com.br/pt/newsletter/confirmar?token=…",
+   * });
+   */
+  async sendNewsletterConfirmationEmail(input: {
+    readonly toEmail: string;
+    readonly locale: SupportedLocale;
+    readonly confirmUrl: string;
+  }): Promise<Result<void, AppError>> {
+    const isIt = input.locale === "it";
+    const subject = isIt
+      ? "Conferma la tua iscrizione alla newsletter — Júlia Pontes"
+      : "Confirme sua inscrição na newsletter — Júlia Pontes";
+    const heading = isIt ? "Conferma la tua iscrizione" : "Confirme sua inscrição";
+    const greeting = isIt ? "Ciao," : "Olá,";
+    const body = isIt
+      ? "Ricevi questa e-mail perché hai chiesto di iscriverti alla newsletter di Júlia Pontes. Conferma il tuo indirizzo usando il pulsante qui sotto: il link scade tra 24 ore."
+      : "Você recebeu este e-mail porque pediu para se inscrever na newsletter de Júlia Pontes. Confirme seu endereço usando o botão abaixo: o link expira em 24 horas.";
+    const ctaLabel = isIt ? "Conferma iscrizione" : "Confirmar inscrição";
+    const footerNote = isIt
+      ? "Se non hai richiesto l'iscrizione, puoi ignorare questo messaggio: non riceverai altre e-mail senza conferma."
+      : "Se você não pediu a inscrição, ignore esta mensagem: você não receberá outros e-mails sem confirmar.";
+
+    return this.dispatch({
+      toEmail: input.toEmail,
+      subject,
+      html: buildEditorialEmailHtml({
+        heading,
+        greeting,
+        body,
+        ctaLabel,
+        ctaUrl: input.confirmUrl,
+        footerNote,
+      }),
+      text: `${greeting}\n\n${body}\n\n${ctaLabel}: ${input.confirmUrl}\n\n${footerNote}`,
+      devActionUrl: input.confirmUrl,
+      kind: "newsletter",
     });
   }
 }

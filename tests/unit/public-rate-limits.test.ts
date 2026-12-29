@@ -89,6 +89,9 @@ describe("Rate limit compartilhado dos endpoints públicos (juliapontes#40)", ()
       "certificateVerify",
       "checkoutPreview",
       "freeResourceDownload",
+      "newsletterConfirm",
+      "newsletterSubscribe",
+      "newsletterUnsubscribe",
       "privacyConsent",
       "publicMedia",
     ]);
@@ -99,6 +102,9 @@ describe("Rate limit compartilhado dos endpoints públicos (juliapontes#40)", ()
       assessmentSubmit: { namespace: "assessment-submit-daily" },
       certificateVerify: { namespace: "certificate-verify" },
       freeResourceDownload: { namespace: "free-resource-download" },
+      newsletterConfirm: { namespace: "newsletter-confirm" },
+      newsletterSubscribe: { namespace: "newsletter-subscribe" },
+      newsletterUnsubscribe: { namespace: "newsletter-unsubscribe" },
       publicMedia: { namespace: "public-media" },
       privacyConsent: { namespace: "privacy-consent" },
     });

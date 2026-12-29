@@ -19,6 +19,9 @@ const EXPECTED_ROUTES: Readonly<Record<string, keyof typeof PUBLIC_RATE_LIMITS>>
   "src/app/api/free-resources/[id]/download/route.ts": "freeResourceDownload",
   "src/app/api/media/[assetId]/route.ts": "publicMedia",
   "src/app/api/privacy/consent/route.ts": "privacyConsent",
+  "src/app/api/newsletter/subscribe/route.ts": "newsletterSubscribe",
+  "src/app/api/newsletter/confirm/route.ts": "newsletterConfirm",
+  "src/app/api/newsletter/unsubscribe/route.ts": "newsletterUnsubscribe",
 };
 
 function parse(file: string): ts.SourceFile {

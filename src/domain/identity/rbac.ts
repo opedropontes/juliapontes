@@ -17,6 +17,7 @@ export type PermissionAction =
   | "content:manage_pages"
   | "content:manage_site_ui"
   | "content:manage_taxonomy"
+  | "content:manage_newsletter"
   | "clients:manage"
   | "commercial:manage_leads"
   | "users:manage_team"
@@ -46,6 +47,7 @@ const ADMIN_2FA_ENFORCED_ACTIONS: ReadonlySet<PermissionAction> = new Set<Permis
   "content:manage_pages",
   "content:manage_site_ui",
   "content:manage_taxonomy",
+  "content:manage_newsletter",
   "clients:manage",
   "commercial:manage_leads",
   "users:manage_team",
@@ -102,6 +104,7 @@ const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<PermissionAction>>
     "content:manage_pages",
     "content:manage_site_ui",
     "content:manage_taxonomy",
+    "content:manage_newsletter",
     "clients:manage",
     "commercial:manage_leads",
     "users:manage_team",

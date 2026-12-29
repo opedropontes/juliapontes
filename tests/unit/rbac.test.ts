@@ -55,6 +55,7 @@ describe("Matriz RBAC e exigência de 2FA para ADMIN (STRIDE §1.1)", () => {
     "clients:manage",
     "users:manage_team",
     "reports:view_commercial",
+    "content:manage_taxonomy",
   ];
 
   const editorActions: readonly PermissionAction[] = [
@@ -132,6 +133,7 @@ describe("Matriz RBAC e exigência de 2FA para ADMIN (STRIDE §1.1)", () => {
 
   it("libera todas as ações para ADMIN com 2FA verificado na sessão", () => {
     const adminWith2fa = makeActor("ADMIN", { twoFactorVerified: true });
+    expect(listPermissionsForRole("ADMIN")).toContain("content:manage_taxonomy");
     for (const action of listPermissionsForRole("ADMIN")) {
       expect(hasPermission("ADMIN", action)).toBe(true);
       expect(assertPermission(adminWith2fa, action).ok).toBe(true);

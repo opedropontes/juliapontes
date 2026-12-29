@@ -14,7 +14,11 @@ export type TaxonomyEntityType =
   | "SUPPORT_MATERIAL"
   | "PRODUCT"
   | "QUESTION"
-  | "ASSESSMENT";
+  | "ASSESSMENT"
+  | "LESSON"
+  | "MODULE"
+  | "COURSE"
+  | "FORMATION";
 
 export interface DisciplineRecord {
   readonly id: string;
@@ -31,6 +35,8 @@ export interface DisciplineRecord {
 
 export interface CategoryRecord {
   readonly id: string;
+  /** Categoria mãe na árvore (`null` = raiz). */
+  readonly parentId: string | null;
   readonly disciplineId: string | null;
   readonly slug: string;
   readonly namePt: string;

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
+import { createTaxonomyContainer } from "@/infrastructure/bootstrap/taxonomy.container";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { CoursesLessonsPanel } from "@/components/admin/courses/CoursesLessonsPanel";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
@@ -43,21 +44,25 @@ export default async function AdminTeachingLessonsPage({
 
   const tStudio = await getTranslations("adminStudio");
   const container = createAdminContainer();
+  const taxContainer = createTaxonomyContainer();
   const isAdmin = auth.data.user.role === "ADMIN";
 
-  const [lessonsRes, productsRes] = await Promise.all([
+  const [lessonsRes, productsRes, taxRes] = await Promise.all([
     container.ok
       ? container.data.adminService.listLibraryLessons(auth.data, { page: 1, pageSize: 10 })
       : Promise.resolve({ ok: false as const }),
     container.ok && isAdmin
       ? container.data.adminService.listProductsAndCourses(auth.data)
       : Promise.resolve({ ok: true as const, data: [] }),
+    taxContainer.ok
+      ? taxContainer.data.taxonomyService.getSnapshot(auth.data)
+      : Promise.resolve({ ok: false as const }),
   ]);
 
   // Falha de qualquer listagem ≠ lista vazia: callout único com retry (issue #42).
   const lessonsData =
-    lessonsRes.ok && productsRes.ok
-      ? { lessons: lessonsRes.data, products: productsRes.data }
+    lessonsRes.ok && productsRes.ok && taxRes.ok
+      ? { lessons: lessonsRes.data, products: productsRes.data, taxonomy: taxRes.data }
       : null;
 
   return (
@@ -74,6 +79,7 @@ export default async function AdminTeachingLessonsPage({
         <CoursesLessonsPanel
           initialData={lessonsData.lessons}
           products={lessonsData.products}
+          taxonomy={lessonsData.taxonomy}
           locale={resolvedLocale}
         />
       ) : (

@@ -183,6 +183,13 @@
       "when": 1798556557472,
       "tag": "0025_ensino_relacoes_reutilizaveis",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798564344299,
+      "tag": "0026_migrar_module_items_para_content_links",
+      "breakpoints": true
     }
   ]
 }

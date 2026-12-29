@@ -24,7 +24,10 @@ import type {
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { generateUuidV7 } from "@/domain/shared/uuid";
 import { getDb } from "@/infrastructure/db/client";
-import { listLessonIdsByModule } from "@/infrastructure/lms/lesson-links";
+import {
+  listLessonIdsByModule,
+  listModulesByCourse as listModulesByCourseRows,
+} from "@/infrastructure/lms/lesson-links";
 import {
   assignments,
   assignmentSubmissions,
@@ -77,49 +80,13 @@ export class PgLmsRepository implements LmsRepositoryPort {
   }
 
   /**
-   * Módulos de cada curso (M2, `juliapontes#115`): vínculo canônico `course_modules`
-   * (ordenado por `course_modules.position`) em união com o legado `modules.course_id`
-   * (módulos ainda sem linha em `course_modules`), sem duplicar e ignorando soft-deleted.
+   * Módulos de cada curso (M2, `juliapontes#115`): delega ao helper compartilhado
+   * `listModulesByCourse` (canônico `course_modules` ∪ legado `modules.course_id`).
    */
-  private async listModulesByCourse(
+  private listModulesByCourse(
     courseIds: readonly string[],
   ): Promise<Map<string, (typeof modules.$inferSelect)[]>> {
-    const byCourse = new Map<string, (typeof modules.$inferSelect)[]>();
-    if (courseIds.length === 0) return byCourse;
-
-    const [linkedRows, legacyRows] = await Promise.all([
-      this.db()
-        .select({ courseId: courseModules.courseId, module: modules })
-        .from(courseModules)
-        .innerJoin(modules, eq(courseModules.moduleId, modules.id))
-        .where(
-          and(inArray(courseModules.courseId, [...courseIds]), isNull(modules.deletedAt)),
-        )
-        .orderBy(asc(courseModules.position), asc(modules.position), asc(modules.id)),
-      this.db()
-        .select()
-        .from(modules)
-        .where(and(inArray(modules.courseId, [...courseIds]), isNull(modules.deletedAt)))
-        .orderBy(asc(modules.position), asc(modules.id)),
-    ]);
-
-    const seen = new Set<string>();
-    for (const row of linkedRows) {
-      seen.add(`${row.courseId}:${row.module.id}`);
-      const list = byCourse.get(row.courseId) ?? [];
-      list.push(row.module);
-      byCourse.set(row.courseId, list);
-    }
-    for (const m of legacyRows) {
-      if (!m.courseId) continue;
-      const key = `${m.courseId}:${m.id}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const list = byCourse.get(m.courseId) ?? [];
-      list.push(m);
-      byCourse.set(m.courseId, list);
-    }
-    return byCourse;
+    return listModulesByCourseRows(this.db(), courseIds);
   }
 
   async hasActiveProductEntitlement(

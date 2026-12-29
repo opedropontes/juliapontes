@@ -779,8 +779,8 @@ describe("Estúdio Administrativo — falha de fetch mostra erro + retry, não E
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(0);
   });
 
-  it("admin/ensino/cursos (ADMIN): falha em listAssessments troca o client pelo callout", async () => {
-    mocks.assessmentsService.listAssessments.mockResolvedValue(FAILURE);
+  it("admin/ensino/cursos (ADMIN): falha em getSnapshot (taxonomia) troca o client pelo callout", async () => {
+    mocks.taxonomyService.getSnapshot.mockResolvedValue(FAILURE);
     const { default: AdminTeachingCoursesPage } = await import("@/app/[locale]/admin/ensino/cursos/page");
     const { CoursesCatalogClient } = await import("@/components/admin/courses/CoursesCatalogClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");

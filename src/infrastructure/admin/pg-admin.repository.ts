@@ -80,7 +80,8 @@ import {
 } from "@/domain/shared/soft-delete";
 import { generateUuidV7 } from "@/domain/shared/uuid";
 import { getDb } from "@/infrastructure/db/client";
-import { listLessonIdsByModule } from "@/infrastructure/lms/lesson-links";
+import { listLessonIdsByModule, listModulesByCourse } from "@/infrastructure/lms/lesson-links";
+import { replaceEntityTaxonomyLinks } from "@/infrastructure/taxonomy/entity-taxonomy-links";
 import {
   assignments,
   assignmentSubmissions,
@@ -1674,14 +1675,8 @@ export class PgAdminRepository implements AdminRepositoryPort {
     ]);
 
     const courseIds = courseRows.map((c) => c.id);
-    const modRows =
-      courseIds.length > 0
-        ? await this.db()
-            .select()
-            .from(modules)
-            .where(inArray(modules.courseId, courseIds))
-            .orderBy(asc(modules.position))
-        : [];
+    const modulesByCourse = await listModulesByCourse(this.db(), courseIds);
+    const modRows = [...modulesByCourse.values()].flat();
     const moduleIds = modRows.map((m) => m.id);
     const lessonIdsByModule = await listLessonIdsByModule(this.db(), moduleIds);
     const allLessonIds = [...new Set([...lessonIdsByModule.values()].flat())];
@@ -1691,6 +1686,53 @@ export class PgAdminRepository implements AdminRepositoryPort {
         : [];
     const lessonById = new Map(lessonRows.map((l) => [l.id, l]));
     const lessonIds = allLessonIds;
+    // Taxonomia N-N (fase 6b, `juliapontes#117`): lê os vínculos do COURSE (canônico) e, em
+    // união, os legados gravados em PRODUCT (formulário comercial antigo) — sem duplicar.
+    const taxonomyEntityIds = [...new Set([...productIds, ...courseIds])];
+    const taxonomyRows =
+      taxonomyEntityIds.length > 0
+        ? await Promise.all([
+            this.db()
+              .select()
+              .from(entityCategories)
+              .where(inArray(entityCategories.entityId, taxonomyEntityIds)),
+            this.db()
+              .select()
+              .from(entityTags)
+              .where(inArray(entityTags.entityId, taxonomyEntityIds)),
+            this.db()
+              .select()
+              .from(entityDisciplines)
+              .where(inArray(entityDisciplines.entityId, taxonomyEntityIds)),
+          ])
+        : [[], [], []];
+    const [catLinkRows, tagLinkRows, discLinkRows] = taxonomyRows;
+    const catLinksByKey = new Map<string, string[]>();
+    for (const row of catLinkRows) {
+      const key = `${row.entityType}:${row.entityId}`;
+      const list = catLinksByKey.get(key) ?? [];
+      list.push(row.categoryId);
+      catLinksByKey.set(key, list);
+    }
+    const tagLinksByKey = new Map<string, string[]>();
+    for (const row of tagLinkRows) {
+      const key = `${row.entityType}:${row.entityId}`;
+      const list = tagLinksByKey.get(key) ?? [];
+      list.push(row.tagId);
+      tagLinksByKey.set(key, list);
+    }
+    const discLinksByKey = new Map<string, string[]>();
+    for (const row of discLinkRows) {
+      const key = `${row.entityType}:${row.entityId}`;
+      const list = discLinksByKey.get(key) ?? [];
+      list.push(row.disciplineId);
+      discLinksByKey.set(key, list);
+    }
+    const taxonomyLinkKeys = (productId: string, courseId: string | null): readonly string[] =>
+      courseId ? [`COURSE:${courseId}`, `PRODUCT:${productId}`] : [`PRODUCT:${productId}`];
+    const linksFor = (byKey: Map<string, string[]>, keys: readonly string[]): readonly string[] => [
+      ...new Set(keys.flatMap((key) => byKey.get(key) ?? [])),
+    ];
     const [lessonTrRows, lessonRagRows] =
       lessonIds.length > 0
         ? await Promise.all([
@@ -1720,14 +1762,13 @@ export class PgAdminRepository implements AdminRepositoryPort {
       const pt = trs.find((t) => t.locale === "pt");
       const it = trs.find((t) => t.locale === "it");
       const course = courseRows.find((c) => c.productId === p.id) ?? null;
+      const courseTaxonomyKeys = taxonomyLinkKeys(p.id, course?.id ?? null);
 
       const courseModules = course
-        ? modRows
-            .filter((m) => m.courseId === course.id)
-            .map((m) => ({
+        ? (modulesByCourse.get(course.id) ?? []).map((m, moduleIndex) => ({
               id: m.id,
               courseId: m.courseId,
-              position: m.position,
+              position: moduleIndex + 1,
               titlePt: m.titlePt,
               titleIt: m.titleIt,
               lessons: (lessonIdsByModule.get(m.id) ?? []).flatMap((lessonId, idx) => {
@@ -1810,6 +1851,9 @@ export class PgAdminRepository implements AdminRepositoryPort {
         certificateEnabled: course?.certificateEnabled ?? false,
         modules: courseModules,
         cohorts: prodCohorts,
+        categoryIds: linksFor(catLinksByKey, courseTaxonomyKeys),
+        disciplineIds: linksFor(discLinksByKey, courseTaxonomyKeys),
+        tagIds: linksFor(tagLinksByKey, courseTaxonomyKeys),
         deletedAt: p.deletedAt ? p.deletedAt.toISOString() : null,
       });
     });
@@ -1817,7 +1861,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
 
   async upsertProductAndCourse(input: UpsertProductRepoInput): Promise<Result<string, AppError>> {
     try {
-      await this.db().transaction(async (tx) => {
+      const failure = await this.db().transaction(async (tx): Promise<AppError | null> => {
         const existing = await tx
           .select({ id: products.id })
           .from(products)
@@ -1954,7 +1998,33 @@ export class PgAdminRepository implements AdminRepositoryPort {
               .where(eq(courses.id, exCourse[0]!.id));
           }
         }
+
+        // Taxonomia N-N do curso (fase 6b, `juliapontes#117`): dono canônico é o COURSE quando o
+        // produto tem linha em `courses`; produtos sem curso (ex.: pacote 1-a-1) usam PRODUCT.
+        if (
+          input.categoryIds !== undefined ||
+          input.disciplineIds !== undefined ||
+          input.tagIds !== undefined
+        ) {
+          const courseRow = await tx
+            .select({ id: courses.id })
+            .from(courses)
+            .where(eq(courses.productId, input.id))
+            .limit(1);
+          const courseId = courseRow[0]?.id ?? null;
+          const taxonomyFailure = await replaceEntityTaxonomyLinks(tx, {
+            entityType: courseId ? "COURSE" : "PRODUCT",
+            entityId: courseId ?? input.id,
+            ...(input.categoryIds !== undefined ? { categoryIds: input.categoryIds } : {}),
+            ...(input.disciplineIds !== undefined ? { disciplineIds: input.disciplineIds } : {}),
+            ...(input.tagIds !== undefined ? { tagIds: input.tagIds } : {}),
+          });
+          if (taxonomyFailure) return taxonomyFailure;
+        }
+
+        return null;
       });
+      if (failure) return err(failure);
 
       return ok(input.id);
     } catch (error) {

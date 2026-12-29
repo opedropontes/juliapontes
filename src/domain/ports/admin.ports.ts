@@ -214,6 +214,15 @@ export interface UpsertProductRepoInput {
   readonly subtitleIt: string;
   readonly workloadHours: number;
   readonly certificateEnabled: boolean;
+  /**
+   * Taxonomia N-N do curso (Estúdio IA v2, fase 6b — `juliapontes#117`): ausente mantém os
+   * vínculos atuais; array (mesmo vazio) substitui o conjunto em `entity_categories`/`entity_tags`
+   * (ENTITY `COURSE`; fallback `PRODUCT` quando o produto não tem linha em `courses`) e
+   * `entity_disciplines` (`COURSE`/`PRODUCT`).
+   */
+  readonly categoryIds?: readonly string[];
+  readonly disciplineIds?: readonly string[];
+  readonly tagIds?: readonly string[];
   readonly now: Date;
 }
 

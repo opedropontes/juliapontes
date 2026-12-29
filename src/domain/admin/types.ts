@@ -299,6 +299,13 @@ export interface AdminProductCourseSummary {
   readonly certificateEnabled: boolean;
   readonly modules: readonly AdminModuleSummary[];
   readonly cohorts: readonly AdminCohortSummary[];
+  /**
+   * Taxonomia N-N do curso (Estúdio IA v2, fase 6b — `juliapontes#117`), lida de
+   * `entity_categories`/`entity_tags`/`entity_disciplines` (`COURSE` canônico ∪ legado `PRODUCT`).
+   */
+  readonly categoryIds: readonly string[];
+  readonly disciplineIds: readonly string[];
+  readonly tagIds: readonly string[];
   readonly deletedAt?: string | null;
 }
 

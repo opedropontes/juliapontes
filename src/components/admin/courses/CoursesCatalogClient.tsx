@@ -1,48 +1,42 @@
 "use client";
 
-import { CourseBuilderPanel } from "@/components/admin/CourseBuilderPanel";
 import { CoursesCatalogPanel } from "./CoursesCatalogPanel";
 import type {
   AdminCommercialRuleRecord,
   AdminProductCourseSummary,
 } from "@/domain/admin/types";
-import type { AssessmentRecord } from "@/domain/assessments/types";
 import type { SupportedLocale } from "@/domain/identity/types";
-import type { SupportMaterialRecord, TaxonomySnapshot } from "@/domain/taxonomy/types";
+import type { TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { useState } from "react";
 
 export interface CoursesCatalogClientProps {
   readonly locale: SupportedLocale;
   readonly initialProducts: readonly AdminProductCourseSummary[];
   readonly initialCommercialRules: readonly AdminCommercialRuleRecord[];
+  /** Snapshot de taxonomia usado pelos seletores N-N do formulário de curso. */
   readonly initialTaxonomy: TaxonomySnapshot;
-  readonly initialMaterials: readonly SupportMaterialRecord[];
-  readonly initialAssessments: readonly AssessmentRecord[];
 }
 
 /**
- * Cliente de `/admin/ensino/cursos`: mantém o catálogo de produtos/cursos e alterna entre
- * a listagem (`CoursesCatalogPanel`) e o construtor de currículo (`CourseBuilderPanel`).
+ * Cliente de `/admin/ensino/cursos`: mantém o catálogo de produtos/cursos (com recarga após
+ * mutações) e entrega ao `CoursesCatalogPanel`. A gestão de módulos e vínculos N-N mora em
+ * `/admin/ensino/modulos` (Estúdio IA v2, fase 6b — `juliapontes#117`); o construtor de currículo
+ * embutido (`CourseBuilderPanel`) deixou de ser aberto a partir deste catálogo.
  *
- * @param props Catálogo, regras comerciais, taxonomia, materiais e avaliações pré-carregados.
- * @returns Painel de catálogo ou o construtor quando há um curso em gestão.
- * @throws Nunca lança — erros de API viram toasts nos painéis filhos.
+ * @param props Catálogo de produtos, regras comerciais e taxonomia pré-carregados.
+ * @returns Painel de catálogo de cursos.
+ * @throws Nunca lança — erros de API viram toasts no painel.
  * @example
- * <CoursesCatalogClient locale="pt" initialProducts={p} initialCommercialRules={r}
- *   initialTaxonomy={tax} initialMaterials={m} initialAssessments={a} />
+ * <CoursesCatalogClient locale="pt" initialProducts={p} initialCommercialRules={r} initialTaxonomy={tax} />
  */
 export function CoursesCatalogClient({
   locale,
   initialProducts,
   initialCommercialRules,
   initialTaxonomy,
-  initialMaterials,
-  initialAssessments,
 }: CoursesCatalogClientProps) {
   const [products, setProducts] = useState<readonly AdminProductCourseSummary[]>(initialProducts);
   const [showTrashCourses, setShowTrashCourses] = useState(false);
-  const [taxonomy, setTaxonomy] = useState<TaxonomySnapshot>(initialTaxonomy);
-  const [managingProductId, setManagingProductId] = useState<string | null>(null);
 
   async function refreshCoursesList(includeDeleted = showTrashCourses) {
     const url = includeDeleted ? "/api/admin/courses?includeDeleted=1" : "/api/admin/courses";
@@ -55,24 +49,6 @@ export function CoursesCatalogClient({
     }
   }
 
-  const activeBuilderProduct = managingProductId
-    ? (products.find((p) => p.id === managingProductId && Boolean(p.courseId)) ?? null)
-    : null;
-
-  if (activeBuilderProduct) {
-    return (
-      <CourseBuilderPanel
-        product={activeBuilderProduct}
-        taxonomy={taxonomy}
-        assessments={initialAssessments}
-        materials={initialMaterials}
-        onTaxonomyChange={setTaxonomy}
-        onRefreshCourses={refreshCoursesList}
-        onClose={() => setManagingProductId(null)}
-      />
-    );
-  }
-
   return (
     <CoursesCatalogPanel
       locale={locale}
@@ -82,8 +58,7 @@ export function CoursesCatalogClient({
       setShowTrashCourses={setShowTrashCourses}
       refreshCoursesList={refreshCoursesList}
       initialCommercialRules={initialCommercialRules}
-      managingProductId={managingProductId}
-      setManagingProductId={setManagingProductId}
+      taxonomy={initialTaxonomy}
     />
   );
 }

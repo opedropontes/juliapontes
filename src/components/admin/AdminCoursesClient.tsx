@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { CourseBuilderPanel } from "@/components/admin/CourseBuilderPanel";
 import { SegmentedControl } from "@/components/admin/ui";
 import type {
   AdminCommentModerationItem,
@@ -12,9 +11,9 @@ import type {
   AdminProductCourseSummary,
   AdminSubmissionQueueItem,
 } from "@/domain/admin/types";
-import type { AdminEssayQueueItem, AssessmentRecord } from "@/domain/assessments/types";
+import type { AdminEssayQueueItem } from "@/domain/assessments/types";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
-import type { SupportMaterialRecord, TaxonomySnapshot } from "@/domain/taxonomy/types";
+import type { TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { CoursesCatalogPanel } from "./courses/CoursesCatalogPanel";
 import { CoursesCommentsPanel } from "./courses/CoursesCommentsPanel";
 import { CoursesLessonsPanel } from "./courses/CoursesLessonsPanel";
@@ -36,21 +35,20 @@ export interface AdminCoursesClientProps {
   readonly initialComments: readonly AdminCommentModerationItem[];
   readonly initialLessons?: AdminPagedResult<AdminLibraryLessonRecord>;
   readonly initialTaxonomy?: TaxonomySnapshot;
-  readonly initialMaterials?: readonly SupportMaterialRecord[];
-  readonly initialAssessments?: readonly AssessmentRecord[];
   readonly initialEssays?: readonly AdminEssayQueueItem[];
 }
 
 /**
- * Painel de Cursos (`/admin/cursos`): orquestrador das abas "Cursos e Turmas", "Aulas"
- * (biblioteca reutilizável entre cursos), "Fila de Correções" e "Moderação de Dúvidas" (DT-07).
+ * Painel de Cursos legado (`/admin/cursos`, que redireciona para `/admin/ensino/cursos`):
+ * orquestrador das abas "Cursos e Turmas", "Aulas" (biblioteca reutilizável entre cursos),
+ * "Fila de Correções" e "Moderação de Dúvidas" (DT-07).
  *
- * Mantém no nível superior os dados que alimentam os badges das abas, a listagem de produtos
- * compartilhada com o `CourseBuilderPanel` (currículo completo) e o estado de taxonomia por ele
- * editado; cada aba é renderizada pelo seu painel em `src/components/admin/courses/`.
+ * Mantém no nível superior os dados que alimentam os badges das abas e a listagem de produtos
+ * compartilhada com os painéis; a gestão de módulos/vínculos N-N vive em `/admin/ensino/modulos`
+ * (Estúdio IA v2, fase 6b — `juliapontes#117`).
  *
  * @param props Dados iniciais carregados pelo Server Component.
- * @returns `CourseBuilderPanel` quando há currículo aberto; caso contrário, seletor de abas + painel ativo.
+ * @returns Seletor de abas + painel ativo.
  * @throws Nunca lança.
  * @example
  * <AdminCoursesClient locale={locale} actorRole={role} initialProducts={p} initialSubmissions={s} initialComments={c} />
@@ -64,8 +62,6 @@ export function AdminCoursesClient({
   initialComments,
   initialLessons = EMPTY_LESSONS_PAGE,
   initialTaxonomy = { disciplines: [], categories: [], tags: [] },
-  initialMaterials = [],
-  initialAssessments = [],
   initialEssays = [],
 }: AdminCoursesClientProps) {
   const t = useTranslations();
@@ -80,9 +76,7 @@ export function AdminCoursesClient({
   const [submissions, setSubmissions] =
     useState<readonly AdminSubmissionQueueItem[]>(initialSubmissions);
   const [essays, setEssays] = useState<readonly AdminEssayQueueItem[]>(initialEssays);
-  const [taxonomy, setTaxonomy] = useState<TaxonomySnapshot>(initialTaxonomy);
   const [comments, setComments] = useState<readonly AdminCommentModerationItem[]>(initialComments);
-  const [managingProductId, setManagingProductId] = useState<string | null>(null);
 
   async function refreshCoursesList(includeDeleted = showTrashCourses) {
     const url = includeDeleted ? "/api/admin/courses?includeDeleted=1" : "/api/admin/courses";
@@ -97,25 +91,6 @@ export function AdminCoursesClient({
 
   const pendingSubmissionsCount = submissions.filter((s) => s.status === "SUBMITTED").length;
   const flaggedCommentsCount = comments.filter((c) => c.status === "FLAGGED").length;
-
-  const activeBuilderProduct =
-    tab === "courses" && isAdmin && managingProductId
-      ? products.find((p) => p.id === managingProductId && Boolean(p.courseId)) ?? null
-      : null;
-
-  if (activeBuilderProduct) {
-    return (
-      <CourseBuilderPanel
-        product={activeBuilderProduct}
-        taxonomy={taxonomy}
-        assessments={initialAssessments}
-        materials={initialMaterials}
-        onTaxonomyChange={setTaxonomy}
-        onRefreshCourses={refreshCoursesList}
-        onClose={() => setManagingProductId(null)}
-      />
-    );
-  }
 
   const pendingEssaysCount = essays.filter((e) => e.status === "PENDING_REVIEW").length;
 
@@ -170,8 +145,7 @@ export function AdminCoursesClient({
           setShowTrashCourses={setShowTrashCourses}
           refreshCoursesList={refreshCoursesList}
           initialCommercialRules={initialCommercialRules}
-          managingProductId={managingProductId}
-          setManagingProductId={setManagingProductId}
+          taxonomy={initialTaxonomy}
         />
       ) : null}
 
@@ -179,6 +153,7 @@ export function AdminCoursesClient({
         <CoursesLessonsPanel
           initialData={initialLessons}
           products={products}
+          taxonomy={initialTaxonomy}
           locale={locale}
           onTotalChange={setLessonsTotal}
         />

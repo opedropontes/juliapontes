@@ -322,6 +322,13 @@ export const upsertProductContractSchema = z
     subtitleIt: z.string().trim().min(3).max(320),
     workloadHours: z.coerce.number().int().min(0).max(500).default(10),
     certificateEnabled: z.boolean().default(true),
+    /**
+     * Taxonomia N-N do curso (Estúdio IA v2, fase 6b — `juliapontes#117`): `undefined` mantém os
+     * vínculos atuais (o formulário comercial de produtos não envia taxonomia); `[]` limpa.
+     */
+    categoryIds: z.array(z.string().uuid()).max(20).optional(),
+    disciplineIds: z.array(z.string().uuid()).max(30).optional(),
+    tagIds: z.array(z.string().uuid()).max(30).optional(),
   })
   .strict()
   .superRefine((data, ctx) => {

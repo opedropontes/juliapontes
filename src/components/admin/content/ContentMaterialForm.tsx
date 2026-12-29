@@ -1,6 +1,7 @@
 "use client";
 
-import { TaxonomyInlinePicker } from "@/components/admin/TaxonomyInlinePicker";
+import { TaxonomyMultiPicker } from "@/components/admin/TaxonomyMultiPicker";
+import { PrerequisitesEditor } from "@/components/admin/teaching/PrerequisitesEditor";
 import {
   AdminActionButton,
   AdminInlineFormPanel,
@@ -9,10 +10,11 @@ import {
   SegmentedControl,
 } from "@/components/admin/ui";
 import { FileText, FolderOpen, Headphones, Image as ImageIcon, Link2, Sparkles, Trash2, Video } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { audioEmbedProviderLabel } from "@/domain/media/media-embed";
 import { slugifyEditorialText } from "@/domain/media/media-security";
 import type { AccessGate, ContentStatus } from "@/domain/content/types";
+import type { SupportedLocale } from "@/domain/identity/types";
 import type { ContentMaterialFormController } from "./useContentMaterialForm";
 
 export interface ContentMaterialFormProps {
@@ -22,7 +24,8 @@ export interface ContentMaterialFormProps {
 
 /**
  * Formulário inline de criação/edição de material de apoio / recurso da área gratuita
- * (`/admin/conteudo`): tipo de mídia, campos PT/IT, CEFR, taxonomia inline, capa e mídia.
+ * (`/admin/ensino/materiais` e `/admin/site/area-gratuita`): tipo de mídia, campos PT/IT, CEFR,
+ * classificação N-N (categorias em árvore, disciplinas e palavras-chave), pré-requisitos, capa e mídia.
  *
  * @param props Controlador do formulário (`useContentMaterialForm`).
  * @returns `AdminInlineFormPanel` com os campos do material.
@@ -32,13 +35,15 @@ export interface ContentMaterialFormProps {
  */
 export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
   const t = useTranslations();
+  const rawLocale = useLocale();
+  const taxonomyLocale: SupportedLocale = rawLocale === "it" ? "it" : "pt";
   const {
     editingMaterialId,
     resLocale,
     setResLocale,
     setResDiscipline,
-    resDisciplineId,
-    setResDisciplineId,
+    resDisciplineIds,
+    setResDisciplineIds,
     resCefrLevels,
     setResCefrLevels,
     resType,
@@ -85,7 +90,6 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
     requestCloseMaterialForm,
     handleSaveResource,
     taxonomy,
-    setTaxonomy,
     media,
     openMediaPicker,
   } = form;
@@ -604,31 +608,28 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                       allLabel={t("adminStudio.exercises.allLevels")}
                     />
 
-                    <TaxonomyInlinePicker
-                      disciplines={taxonomy.disciplines}
-                      categories={taxonomy.categories}
-                      tags={taxonomy.tags}
-                      selectedDisciplineId={resDisciplineId}
-                      selectedCategoryIds={resCategoryIds}
-                      selectedTagIds={resTagIds}
-                      onDisciplineChange={(id) => {
-                        setResDisciplineId(id);
-                        const disc = taxonomy.disciplines.find((d) => d.id === id);
-                        if (disc?.legacyCode === "PORTUGUESE") setResDiscipline("PORTUGUESE");
-                        else if (disc?.legacyCode === "ITALIAN") setResDiscipline("ITALIAN");
-                      }}
-                      onCategoryIdsChange={setResCategoryIds}
-                      onTagIdsChange={setResTagIds}
-                      onTagCreated={(tag) =>
-                        setTaxonomy((prev) => ({
-                          ...prev,
-                          tags: prev.tags.some((tg) => tg.id === tag.id) ? prev.tags : [...prev.tags, tag],
-                        }))
-                      }
-                      onCategoryCreated={(cat) =>
-                        setTaxonomy((prev) => ({ ...prev, categories: [...prev.categories, cat] }))
-                      }
-                    />
+                    <fieldset className="space-y-2">
+                      <legend className="text-meta font-semibold text-[var(--admin-text)]">
+                        {t("adminStudio.taxonomy.classificationLegend")}
+                      </legend>
+                      <TaxonomyMultiPicker
+                        idPrefix="material-taxonomy"
+                        locale={taxonomyLocale}
+                        taxonomy={taxonomy}
+                        selectedCategoryIds={resCategoryIds}
+                        selectedDisciplineIds={resDisciplineIds}
+                        selectedTagIds={resTagIds}
+                        onDisciplineIdsChange={(ids) => {
+                          setResDisciplineIds(ids);
+                          const firstDisc = taxonomy.disciplines.find((d) => ids.includes(d.id));
+                          if (firstDisc?.legacyCode === "PORTUGUESE") setResDiscipline("PORTUGUESE");
+                          else if (firstDisc?.legacyCode === "ITALIAN") setResDiscipline("ITALIAN");
+                        }}
+                        onCategoryIdsChange={setResCategoryIds}
+                        onTagIdsChange={setResTagIds}
+                        disabled={savingResource}
+                      />
+                    </fieldset>
                   </div>
 
                   <div className="space-y-4">
@@ -685,6 +686,13 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                   </div>
                 </div>
               </fieldset>
+
+              <PrerequisitesEditor
+                entityType="SUPPORT_MATERIAL"
+                entityId={editingMaterialId}
+                locale={taxonomyLocale}
+                disabled={savingResource}
+              />
             </AdminInlineFormPanel>
   );
 }

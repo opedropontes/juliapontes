@@ -3,6 +3,8 @@
 import { Save } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
+import { TaxonomyMultiPicker } from "@/components/admin/TaxonomyMultiPicker";
+import { PrerequisitesEditor } from "@/components/admin/teaching/PrerequisitesEditor";
 import {
   AdminInlineFormPanel,
   handleIntegerKeyDown,
@@ -11,11 +13,17 @@ import {
 } from "@/components/admin/ui";
 import type { AdminLibraryLessonRecord } from "@/domain/admin/types";
 import type { VideoProvider } from "@/domain/content/types";
+import type { SupportedLocale } from "@/domain/identity/types";
+import type { TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { useTranslateKey } from "@/i18n/translate-key";
 
 export interface CoursesLessonFormProps {
   /** Aula em edição; `null` cria uma nova aula na biblioteca. */
   readonly lesson: AdminLibraryLessonRecord | null;
+  /** Snapshot de taxonomia para os seletores N-N (categorias em árvore, disciplinas, palavras-chave). */
+  readonly taxonomy: TaxonomySnapshot;
+  /** Idioma da interface (`pt` | `it`). */
+  readonly locale: SupportedLocale;
   readonly onCancel: () => void;
   readonly onSaved: () => void;
 }
@@ -23,19 +31,28 @@ export interface CoursesLessonFormProps {
 const VIDEO_PROVIDERS: readonly VideoProvider[] = ["YOUTUBE", "BUNNY_STREAM", "CLOUDFLARE_STREAM"];
 
 /**
- * Formulário inline de criação/edição de aula da biblioteca (`/admin/cursos` → aba Aulas):
- * títulos/resumos/notas PT+IT, provedor e ID do vídeo, duração em segundos, prévia gratuita e
- * inclusão na base do Tutor de Idiomas. `POST /api/admin/lessons` (nova) ou
- * `PATCH /api/admin/lessons/:id` (edição) — nunca altera vínculos com cursos.
+ * Formulário inline de criação/edição de aula da biblioteca (`/admin/ensino/aulas`):
+ * títulos/resumos/notas PT+IT, provedor e ID do vídeo, duração em segundos, prévia gratuita,
+ * inclusão na base do Tutor de Idiomas, classificação N-N (categoria em árvore, disciplinas e
+ * palavras-chave via `TaxonomyMultiPicker`) e bloco de Pré-requisitos (`PrerequisitesEditor`).
+ * `POST /api/admin/lessons` (nova) ou `PATCH /api/admin/lessons/:id` (edição) — nunca altera
+ * vínculos com cursos.
  *
- * @param props Aula em edição (ou `null`) + callbacks de cancelar/salvo.
+ * @param props Aula em edição (ou `null`), taxonomia, locale + callbacks de cancelar/salvo.
  * @returns Painel `AdminInlineFormPanel` com os campos da aula.
  * @throws Nunca lança — falhas de API viram toast com a `messageKey` retornada.
  * @example
- * <CoursesLessonForm lesson={editing} onCancel={close} onSaved={() => { close(); list.reload(); }} />
+ * <CoursesLessonForm lesson={editing} taxonomy={taxonomy} locale="pt" onCancel={close} onSaved={() => { close(); list.reload(); }} />
  */
-export function CoursesLessonForm({ lesson, onCancel, onSaved }: CoursesLessonFormProps) {
+export function CoursesLessonForm({
+  lesson,
+  taxonomy,
+  locale,
+  onCancel,
+  onSaved,
+}: CoursesLessonFormProps) {
   const t = useTranslations("adminStudio.lessons");
+  const tTax = useTranslations("adminStudio.taxonomy");
   const translateKey = useTranslateKey();
   const { pushToast } = useAdminToast();
 
@@ -52,6 +69,11 @@ export function CoursesLessonForm({ lesson, onCancel, onSaved }: CoursesLessonFo
   const [durationSeconds, setDurationSeconds] = useState(String(lesson?.durationSeconds ?? 600));
   const [isFreePreview, setIsFreePreview] = useState(lesson?.isFreePreview ?? false);
   const [indexInTutor, setIndexInTutor] = useState(lesson?.indexInTutor ?? false);
+  const [categoryIds, setCategoryIds] = useState<readonly string[]>(lesson?.categoryIds ?? []);
+  const [disciplineIds, setDisciplineIds] = useState<readonly string[]>(
+    lesson?.disciplineIds ?? [],
+  );
+  const [tagIds, setTagIds] = useState<readonly string[]>(lesson?.tagIds ?? []);
   const [saving, setSaving] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -76,6 +98,9 @@ export function CoursesLessonForm({ lesson, onCancel, onSaved }: CoursesLessonFo
         durationSeconds: parsedDuration,
         isFreePreview,
         indexInTutor,
+        categoryIds,
+        disciplineIds,
+        tagIds,
       };
       const res = lesson
         ? await fetch(`/api/admin/lessons/${lesson.id}`, {
@@ -282,6 +307,31 @@ export function CoursesLessonForm({ lesson, onCancel, onSaved }: CoursesLessonFo
           </label>
         </div>
       </div>
+
+      <fieldset className="space-y-3 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4">
+        <legend className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-accent)]">
+          {tTax("classificationLegend")}
+        </legend>
+        <TaxonomyMultiPicker
+          idPrefix="lesson-taxonomy"
+          locale={locale}
+          taxonomy={taxonomy}
+          selectedCategoryIds={categoryIds}
+          selectedDisciplineIds={disciplineIds}
+          selectedTagIds={tagIds}
+          onCategoryIdsChange={setCategoryIds}
+          onDisciplineIdsChange={setDisciplineIds}
+          onTagIdsChange={setTagIds}
+          disabled={saving}
+        />
+      </fieldset>
+
+      <PrerequisitesEditor
+        entityType="LESSON"
+        entityId={lesson?.id ?? null}
+        locale={locale}
+        disabled={saving}
+      />
     </AdminInlineFormPanel>
   );
 }

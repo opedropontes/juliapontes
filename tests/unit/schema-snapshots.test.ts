@@ -271,6 +271,23 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
     }
   });
 
+  it("migração 0026 contém o backfill module_items → module_lessons/content_links (fase 6b — #117)", () => {
+    const sqlText = readFileSync(
+      join(drizzleDir, "0026_migrar_module_items_para_content_links.sql"),
+      "utf8",
+    );
+    expect(sqlText).toMatch(
+      /INSERT INTO "module_lessons" \("module_id", "lesson_id", "position"\)\s+SELECT "module_id", "lesson_id", "position"\s+FROM "module_items"\s+WHERE "item_type" = 'LESSON' AND "lesson_id" IS NOT NULL\s+ON CONFLICT DO NOTHING;/u,
+    );
+    expect(sqlText).toMatch(
+      /INSERT INTO "content_links" \("id", "parent_type", "parent_id", "child_type", "child_id", "position", "created_at"\)\s+SELECT "id", 'MODULE', "module_id", 'SUPPORT_MATERIAL', "material_id", "position", "created_at"\s+FROM "module_items"\s+WHERE "item_type" = 'MATERIAL' AND "material_id" IS NOT NULL\s+ON CONFLICT DO NOTHING;/u,
+    );
+    expect(sqlText).toMatch(
+      /INSERT INTO "content_links" \("id", "parent_type", "parent_id", "child_type", "child_id", "position", "created_at"\)\s+SELECT "id", 'MODULE', "module_id", 'ASSESSMENT', "assessment_id", "position", "created_at"\s+FROM "module_items"\s+WHERE "item_type" IN \('QUIZ', 'EXERCISE_LIST'\) AND "assessment_id" IS NOT NULL\s+ON CONFLICT DO NOTHING;/u,
+    );
+    expect(sqlText).not.toMatch(/DELETE|DROP|TRUNCATE/iu);
+  });
+
   it("é no-op: drizzle-kit generate não propõe mudanças entre o último snapshot e o schema.ts", async () => {
     const lastIdx = latestIdx();
     const latest = readSnapshot(lastIdx);

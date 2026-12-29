@@ -30,9 +30,29 @@ export interface UseContentMaterialFormOptions {
 }
 
 /**
+ * Resolve a seleção múltipla de disciplinas (N-N) de um material, preservando o legado de
+ * disciplina única (`disciplineId`) quando o registro ainda não tem vínculos `disciplineIds`.
+ *
+ * @param material Campos `disciplineId`/`disciplineIds` do registro de material.
+ * @returns Lista de disciplinas selecionadas (nunca `null`).
+ * @throws Nunca lança.
+ * @example
+ * resolveMaterialDisciplineIds({ disciplineId: discB, disciplineIds: [] }); // => [discB]
+ * resolveMaterialDisciplineIds({ disciplineId: discB, disciplineIds: [discA] }); // => [discA]
+ */
+export function resolveMaterialDisciplineIds(material: {
+  readonly disciplineId: string | null;
+  readonly disciplineIds: readonly string[];
+}): readonly string[] {
+  if (material.disciplineIds.length > 0) return [...material.disciplineIds];
+  return material.disciplineId ? [material.disciplineId] : [];
+}
+
+/**
  * Estado e ações do formulário inline de material de apoio/área gratuita de `/admin/conteudo`:
- * campos PT/IT, CEFR, taxonomia inline, mídia (biblioteca/embed/YouTube), baseline de alterações
- * não salvas (`isMaterialDirty` + `pendingMaterialAction`) e chamadas de API de salvar.
+ * campos PT/IT, CEFR, classificação N-N (disciplinas múltiplas + categorias/palavras-chave),
+ * mídia (biblioteca/embed/YouTube), baseline de alterações não salvas (`isMaterialDirty` +
+ * `pendingMaterialAction`) e chamadas de API de salvar.
  *
  * @param options Taxonomia compartilhada + setter, mídia (leitura), setter de materiais e picker de mídia.
  * @returns Controlador com estado/setters/handlers do formulário de material.
@@ -57,9 +77,10 @@ export function useContentMaterialForm({
   const [editingMaterialId, setEditingMaterialId] = useState<string | null>(null);
   const [resLocale, setResLocale] = useState<"pt" | "it">("pt");
   const [resDiscipline, setResDiscipline] = useState<ContentDiscipline>("ITALIAN");
-  const [resDisciplineId, setResDisciplineId] = useState<string | null>(
-    taxonomy.disciplines[0]?.id ?? null,
-  );
+  const [resDisciplineIds, setResDisciplineIds] = useState<readonly string[]>(() => {
+    const first = taxonomy.disciplines[0]?.id;
+    return first ? [first] : [];
+  });
   const [resCefrLevels, setResCefrLevels] = useState<CefrLevel[]>(["A1", "A2"]);
   const [resType, setResType] = useState<MaterialUiType>("PDF_GUIDE");
   const [resAudioSource, setResAudioSource] = useState<"LIBRARY" | "EMBED">("LIBRARY");
@@ -89,7 +110,7 @@ export function useContentMaterialForm({
     () =>
       JSON.stringify({
         resDiscipline,
-        resDisciplineId,
+        resDisciplineIds,
         resCefrLevels,
         resType,
         resAudioSource,
@@ -112,7 +133,7 @@ export function useContentMaterialForm({
       }),
     [
       resDiscipline,
-      resDisciplineId,
+      resDisciplineIds,
       resCefrLevels,
       resType,
       resAudioSource,
@@ -168,7 +189,7 @@ export function useContentMaterialForm({
     setResLocale("pt");
     setResErrors({});
     setResDiscipline("ITALIAN");
-    setResDisciplineId(defaultDiscId);
+    setResDisciplineIds(defaultDiscId ? [defaultDiscId] : []);
     setResCefrLevels(["A1", "A2"]);
     setResType("PDF_GUIDE");
     setResAudioSource("LIBRARY");
@@ -191,7 +212,7 @@ export function useContentMaterialForm({
     setMaterialBaseline(
       JSON.stringify({
         resDiscipline: "ITALIAN",
-        resDisciplineId: defaultDiscId,
+        resDisciplineIds: defaultDiscId ? [defaultDiscId] : [],
         resCefrLevels: ["A1", "A2"],
         resType: "PDF_GUIDE",
         resAudioSource: "LIBRARY",
@@ -236,7 +257,7 @@ export function useContentMaterialForm({
     setResLocale(m.translations.pt ? "pt" : "it");
     setResErrors({});
     setResDiscipline(m.legacyDiscipline);
-    setResDisciplineId(m.disciplineId);
+    setResDisciplineIds(resolveMaterialDisciplineIds(m));
     setResCefrLevels(cefrLevels);
     setResType(uiType);
     setResAudioSource(audioSource);
@@ -259,7 +280,7 @@ export function useContentMaterialForm({
     setMaterialBaseline(
       JSON.stringify({
         resDiscipline: m.legacyDiscipline,
-        resDisciplineId: m.disciplineId,
+        resDisciplineIds: resolveMaterialDisciplineIds(m),
         resCefrLevels: cefrLevels,
         resType: uiType,
         resAudioSource: audioSource,
@@ -438,7 +459,8 @@ export function useContentMaterialForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(editingMaterialId ? { id: editingMaterialId } : {}),
-          disciplineId: resDisciplineId,
+          disciplineId: resDisciplineIds[0] ?? null,
+          disciplineIds: resDisciplineIds,
           legacyDiscipline: resDiscipline,
           cefrLevel: primaryCefr,
           levelLabel: formattedLevel,
@@ -554,8 +576,8 @@ export function useContentMaterialForm({
     setResLocale,
     resDiscipline,
     setResDiscipline,
-    resDisciplineId,
-    setResDisciplineId,
+    resDisciplineIds,
+    setResDisciplineIds,
     resCefrLevels,
     setResCefrLevels,
     resType,

@@ -1,7 +1,7 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type * as schema from "@/infrastructure/db/schema";
-import { moduleItems, moduleLessons } from "@/infrastructure/db/schema";
+import { courseModules, moduleItems, moduleLessons, modules } from "@/infrastructure/db/schema";
 
 /** Conexão Drizzle do schema da aplicação (aceita tanto o `db` raiz quanto uma transação). */
 export type LmsDb = NodePgDatabase<typeof schema>;
@@ -74,4 +74,57 @@ export async function listLessonIdsByModule(
     );
   }
   return byModule;
+}
+
+/**
+ * Módulos de cada curso (M2, `juliapontes#115`): vínculo canônico `course_modules` (ordenado por
+ * `course_modules.position`) em união com o legado `modules.course_id` (módulos ainda sem linha em
+ * `course_modules`), sem duplicar e ignorando soft-deleted (`modules.deleted_at`).
+ *
+ * @param db Conexão Drizzle (raiz ou transação em andamento).
+ * @param courseIds Ids dos cursos a consultar (lista vazia → `Map` vazio, sem query).
+ * @returns `Map<courseId, modules[]>` na ordem canônica (`course_modules.position`, depois `modules.position`).
+ * @throws Propaga erro do PostgreSQL.
+ * @example
+ * const byCourse = await listModulesByCourse(db, [courseA]);
+ * byCourse.get(courseA)?.map((m) => m.titlePt); // => ["Módulo 1", "Módulo 2"]
+ */
+export async function listModulesByCourse(
+  db: LmsDb,
+  courseIds: readonly string[],
+): Promise<Map<string, (typeof modules.$inferSelect)[]>> {
+  const byCourse = new Map<string, (typeof modules.$inferSelect)[]>();
+  if (courseIds.length === 0) return byCourse;
+
+  const [linkedRows, legacyRows] = await Promise.all([
+    db
+      .select({ courseId: courseModules.courseId, module: modules })
+      .from(courseModules)
+      .innerJoin(modules, eq(courseModules.moduleId, modules.id))
+      .where(and(inArray(courseModules.courseId, [...courseIds]), isNull(modules.deletedAt)))
+      .orderBy(asc(courseModules.position), asc(modules.position), asc(modules.id)),
+    db
+      .select()
+      .from(modules)
+      .where(and(inArray(modules.courseId, [...courseIds]), isNull(modules.deletedAt)))
+      .orderBy(asc(modules.position), asc(modules.id)),
+  ]);
+
+  const seen = new Set<string>();
+  for (const row of linkedRows) {
+    seen.add(`${row.courseId}:${row.module.id}`);
+    const list = byCourse.get(row.courseId) ?? [];
+    list.push(row.module);
+    byCourse.set(row.courseId, list);
+  }
+  for (const m of legacyRows) {
+    if (!m.courseId) continue;
+    const key = `${m.courseId}:${m.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const list = byCourse.get(m.courseId) ?? [];
+    list.push(m);
+    byCourse.set(m.courseId, list);
+  }
+  return byCourse;
 }

@@ -199,6 +199,9 @@ describe("ProductForm — casca comercial do produto (issue #111)", () => {
     certificateEnabled: true,
     modules: [],
     cohorts: [],
+    categoryIds: [],
+    disciplineIds: [],
+    tagIds: [],
     deletedAt: null,
   };
 

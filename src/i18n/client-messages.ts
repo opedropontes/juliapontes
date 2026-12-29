@@ -31,6 +31,7 @@ export const PUBLIC_CLIENT_NAMESPACES = [
   "errors",
   "forms",
   "lms",
+  "newsletter",
   "readingComfort",
   "theme",
   "videoPlayer",

@@ -61,6 +61,16 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.getByRole("heading", { name: "Fila de Atenção" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Resumo do Mês" })).toBeVisible();
 
+      // Estúdio em largura total (100vw): em viewport largo, o container do Estúdio ocupa toda a largura (sem max-w centralizado)
+      await page.setViewportSize({ width: 1600, height: 900 });
+      const studioBox = await page.evaluate(() => {
+        const el = document.querySelector(".jp-admin-studio .flex.w-full.gap-4") as HTMLElement | null;
+        const box = el?.getBoundingClientRect();
+        return { width: box?.width ?? 0, viewport: window.innerWidth };
+      });
+      expect(studioBox.width).toBeGreaterThanOrEqual(studioBox.viewport - 1);
+      await page.setViewportSize({ width: 1280, height: 720 });
+
       const hasOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
       );

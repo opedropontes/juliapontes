@@ -45,6 +45,7 @@ const PARTIAL_INDEXES: ReadonlyArray<readonly [table: string, index: string, pre
     ],
     ["offer_campaigns", "offer_campaigns_window_idx", /"deleted_at" IS NULL/u, false],
     ["orders", "orders_paid_at_paid_idx", /"orders"\."status" = 'PAID'/u, false],
+    ["products", "products_sellable_unique_idx", /"products"\."deleted_at" IS NULL/u, true],
   ];
 
 const PHYSICAL_CHECKS: ReadonlyArray<readonly [table: string, check: string]> = [
@@ -174,6 +175,43 @@ describe("Governança de schema — schema.ts × snapshots Drizzle", () => {
     expect(d22).toContain('CREATE INDEX "categories_parent_pos_idx"');
     expect(d22).toContain('CREATE INDEX "entity_disciplines_discipline_idx"');
     expect(d22).toContain("categories_parent_not_self");
+
+    // Migração 0023 (issue #111 — Comercial: casca de produto vendável + kanban de leads):
+    // enum `product_sellable_enum`, colunas/índices em `products` e as 3 tabelas de leads.
+    const d23 = (await diff(22, 23)).join("\n");
+    expect(d23).toContain(
+      'CREATE TYPE "public"."product_sellable_enum" AS ENUM(\'MATERIAL\', \'LESSON\', \'COURSE\', \'FORMATION\', \'LIVE_CLASS\', \'SUBSCRIPTION_PLAN\', \'LESSON_PACK_101\')',
+    );
+    expect(d23).toContain('ALTER TABLE "products" ADD COLUMN "sellable_type" "product_sellable_enum"');
+    expect(d23).toContain('ALTER TABLE "products" ADD COLUMN "sellable_id" uuid');
+    expect(d23).toContain('CREATE INDEX "products_sellable_idx" ON "products" USING btree ("sellable_type","sellable_id")');
+    expect(d23).toMatch(
+      /CREATE UNIQUE INDEX "products_sellable_unique_idx"[^;]*WHERE "products"\."deleted_at" IS NULL/su,
+    );
+    for (const table of ["lead_stages", "leads", "lead_notes"]) {
+      expect(d23).toContain(`CREATE TABLE "${table}"`);
+    }
+    expect(d23).not.toMatch(/DROP\s+(?:TABLE|INDEX|CONSTRAINT|COLUMN)/iu);
+  });
+
+  it("migração 0023 contém o backfill cursos→COURSE e o seed das 5 etapas padrão de leads", () => {
+    const sqlText = readFileSync(join(drizzleDir, "0023_comercial_products_leads.sql"), "utf8");
+    expect(sqlText).toMatch(
+      /UPDATE "products" p\s+SET "sellable_type" = 'COURSE', "sellable_id" = c\."id"\s+FROM "courses" c\s+WHERE c\."product_id" = p\."id";/u,
+    );
+    for (const [name, won, lost] of [
+      ["Novo", false, false],
+      ["Contatado", false, false],
+      ["Proposta", false, false],
+      ["Cliente", true, false],
+      ["Perdido", false, true],
+    ] as const) {
+      const rowPattern = new RegExp(
+        `'${name}', \\d+, ${won ? "true" : "false"}, ${lost ? "true" : "false"}, NULL, now\\(\\)`,
+        "u",
+      );
+      expect(sqlText, `seed da etapa ${name} ausente na migração 0023`).toMatch(rowPattern);
+    }
   });
 
   it("é no-op: drizzle-kit generate não propõe mudanças entre o último snapshot e o schema.ts", async () => {

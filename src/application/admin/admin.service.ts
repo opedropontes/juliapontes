@@ -1469,6 +1469,14 @@ export class AdminService {
       subtitleIt: input.subtitleIt,
       workloadHours: input.workloadHours,
       certificateEnabled: input.certificateEnabled,
+      // Taxonomia N-N do curso (fase 6b, `juliapontes#117`): chave ausente = não altera.
+      ...(input.categoryIds !== undefined
+        ? { categoryIds: [...new Set(input.categoryIds)] }
+        : {}),
+      ...(input.disciplineIds !== undefined
+        ? { disciplineIds: [...new Set(input.disciplineIds)] }
+        : {}),
+      ...(input.tagIds !== undefined ? { tagIds: [...new Set(input.tagIds)] } : {}),
       now,
     });
     if (!saved.ok) return saved;

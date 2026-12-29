@@ -39,16 +39,17 @@ export const PUBLIC_CLIENT_NAMESPACES = [
 
 /**
  * Namespaces adicionais lidos por componentes `"use client"` exclusivos do Estúdio
- * Administrativo (`src/components/admin/**`): `adminStudio` (~37 KB) e `integrations`.
+ * Administrativo (`src/components/admin/**`): `adminStudio` (~37 KB), `integrations` e
+ * `teaching` (mensagens de erro do Ensino devolvidas pela API, ex.: `teaching.errors.formationMinCourses`).
  *
  * Ficam fora de `PUBLIC_CLIENT_NAMESPACES` para não voltarem ao payload das páginas
  * públicas; chegam ao cliente pelo layout de `src/app/[locale]/admin/layout.tsx`.
  *
  * @example
  * import { ADMIN_ONLY_CLIENT_NAMESPACES } from "@/i18n/client-messages";
- * // => ["adminStudio", "integrations"]
+ * // => ["adminStudio", "integrations", "teaching"]
  */
-export const ADMIN_ONLY_CLIENT_NAMESPACES = ["adminStudio", "integrations"] as const;
+export const ADMIN_ONLY_CLIENT_NAMESPACES = ["adminStudio", "integrations", "teaching"] as const;
 
 /**
  * Conjunto completo aceito pelos componentes `"use client"` (público + Estúdio).

@@ -129,7 +129,7 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
   };
 
   const formatDate = (iso: string | null): string =>
-    iso === null ? t("adminStudio.newsletter.sourceOther") : formatAdminShortDate(iso, locale);
+    iso === null ? t("adminStudio.newsletter.emptyValue") : formatAdminShortDate(iso, locale);
 
   const counters: ReadonlyArray<{ readonly key: string; readonly label: string; readonly value: number }> = [
     { key: "total", label: t("adminStudio.newsletter.countTotal"), value: data.counts.total },

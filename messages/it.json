@@ -1897,6 +1897,7 @@
       "sourceFooter": "Piè di pagina",
       "sourcePage": "Pagina Newsletter",
       "sourceOther": "—",
+      "emptyValue": "—",
       "emptyTitle": "Nessun iscritto",
       "emptyDescription": "Quando qualcuno si iscriverà dal sito, comparirà in questa lista.",
       "emptyFilteredTitle": "Nessun iscritto con questi filtri",

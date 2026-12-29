@@ -1897,6 +1897,7 @@
       "sourceFooter": "Rodapé",
       "sourcePage": "Página Newsletter",
       "sourceOther": "—",
+      "emptyValue": "—",
       "emptyTitle": "Nenhum inscrito ainda",
       "emptyDescription": "Quando alguém se inscrever pelo site, aparecerá nesta lista.",
       "emptyFilteredTitle": "Nenhum inscrito encontrado com esses filtros",

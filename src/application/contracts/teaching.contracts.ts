@@ -154,6 +154,106 @@ export const prerequisitesQuerySchema = z
   })
   .strict();
 
+// ---------------------------------------------------------------------------
+// Aulas Ao Vivo (M5 — fase 7, `juliapontes#119`)
+// ---------------------------------------------------------------------------
+
+/** Enum `live_class_link_type`: entidades que podem ser vinculadas a uma Aula Ao Vivo. */
+export const liveClassLinkTypeSchema = z.enum(["COURSE", "FORMATION"]);
+
+/** Enum `meeting_provider` aplicado à Aula Ao Vivo (reutiliza o enum das turmas/agenda). */
+export const liveClassMeetingProviderSchema = z.enum(["ZOOM", "GOOGLE_MEET"]);
+
+const liveClassMeetingUrlSchema = z
+  .string()
+  .trim()
+  .url()
+  .max(2000)
+  .refine((url) => url.startsWith("https://"), {
+    message: "A URL da reunião deve usar https://.",
+  });
+
+const liveClassWindowRefine = {
+  check: (data: { readonly startsAt?: string; readonly endsAt?: string }): boolean =>
+    !data.startsAt || !data.endsAt || new Date(data.endsAt) > new Date(data.startsAt),
+  message: "A aula ao vivo precisa terminar depois de começar.",
+  path: ["endsAt"] as const,
+};
+
+/**
+ * Criação de Aula Ao Vivo (`POST /api/admin/live-classes`). Defaults: descrições vazias,
+ * `meetingProvider: "ZOOM"`, `maxSeats: 0` (vagas ilimitadas) e `status: "DRAFT"`.
+ *
+ * @example
+ * createLiveClassSchema.parse({ titlePt: "Aula aberta", titleIt: "Lezione aperta", startsAt: "2027-02-10T22:30:00.000Z", endsAt: "2027-02-10T23:59:00.000Z" });
+ */
+export const createLiveClassSchema = z
+  .object({
+    titlePt: z.string().trim().min(2).max(180),
+    titleIt: z.string().trim().min(2).max(180),
+    descriptionPt: z.string().trim().max(8000).default(""),
+    descriptionIt: z.string().trim().max(8000).default(""),
+    startsAt: z.string().datetime(),
+    endsAt: z.string().datetime(),
+    meetingProvider: liveClassMeetingProviderSchema.default("ZOOM"),
+    meetingUrl: liveClassMeetingUrlSchema.optional().nullable(),
+    maxSeats: z.coerce.number().int().min(0).max(100_000).default(0),
+    status: teachingContentStatusSchema.default("DRAFT"),
+    productId: z.string().uuid().optional().nullable(),
+  })
+  .strict()
+  .refine(liveClassWindowRefine.check, {
+    message: liveClassWindowRefine.message,
+    path: ["endsAt"],
+  });
+
+/**
+ * Ações de `PATCH /api/admin/live-classes/[id]`: `update` (campos parciais — `productId` não
+ * entra aqui para forçar a validação de `set_product`) e `set_product` (produto avulso,
+ * `null` desvincula).
+ *
+ * @example
+ * liveClassActionSchema.parse({ action: "set_product", productId: "0195…" });
+ */
+export const liveClassActionSchema = z.discriminatedUnion("action", [
+  z
+    .object({
+      action: z.literal("update"),
+      titlePt: z.string().trim().min(2).max(180).optional(),
+      titleIt: z.string().trim().min(2).max(180).optional(),
+      descriptionPt: z.string().trim().max(8000).optional(),
+      descriptionIt: z.string().trim().max(8000).optional(),
+      startsAt: z.string().datetime().optional(),
+      endsAt: z.string().datetime().optional(),
+      meetingProvider: liveClassMeetingProviderSchema.optional(),
+      meetingUrl: liveClassMeetingUrlSchema.optional().nullable(),
+      maxSeats: z.coerce.number().int().min(0).max(100_000).optional(),
+      status: teachingContentStatusSchema.optional(),
+    })
+    .strict()
+    .refine((value) => Object.keys(value).length > 1, {
+      message: "Informe ao menos um campo para atualizar.",
+    })
+    .refine(liveClassWindowRefine.check, {
+      message: liveClassWindowRefine.message,
+      path: ["endsAt"],
+    }),
+  z
+    .object({
+      action: z.literal("set_product"),
+      productId: z.string().uuid().nullable(),
+    })
+    .strict(),
+]);
+
+/** Corpo do `POST` e query do `DELETE` de `/api/admin/live-classes/[id]/links`. */
+export const liveClassLinkSchema = z
+  .object({
+    linkType: liveClassLinkTypeSchema,
+    linkId: z.string().uuid(),
+  })
+  .strict();
+
 export type UpsertFormationInput = z.infer<typeof upsertFormationSchema>;
 export type FormationActionInput = z.infer<typeof formationActionSchema>;
 export type UpsertModuleInput = z.infer<typeof upsertModuleSchema>;
@@ -163,3 +263,10 @@ export type LinkContentInput = z.infer<typeof linkContentSchema>;
 export type ContentLinksQueryInput = z.infer<typeof contentLinksQuerySchema>;
 export type AddPrerequisiteInput = z.infer<typeof addPrerequisiteSchema>;
 export type PrerequisitesQueryInput = z.infer<typeof prerequisitesQuerySchema>;
+export type CreateLiveClassInput = z.infer<typeof createLiveClassSchema>;
+export type LiveClassActionInput = z.infer<typeof liveClassActionSchema>;
+export type LiveClassUpdateInput = Omit<
+  Extract<LiveClassActionInput, { readonly action: "update" }>,
+  "action"
+>;
+export type LiveClassLinkInput = z.infer<typeof liveClassLinkSchema>;

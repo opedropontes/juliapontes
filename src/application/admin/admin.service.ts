@@ -1384,9 +1384,10 @@ export class AdminService {
   }
 
   /**
-   * Valida a casca comercial de um produto (M3): tipo pendente de fase (`FORMATION`/`LIVE_CLASS`)
-   * falha fechado; tipo com entidade exige que a entidade exista e que nenhum outro produto
-   * ativo a encapsule (`409 PRODUCT_ALREADY_EXISTS`).
+   * Valida a casca comercial de um produto (M3): tipo pendente (`FORMATION`) falha fechado;
+   * `LIVE_CLASS` (liberado na Fase 7 — `juliapontes#119`) e os demais tipos com entidade exigem
+   * que a entidade exista e que nenhum outro produto ativo a encapsule
+   * (`409 PRODUCT_ALREADY_EXISTS`).
    *
    * @param input Contrato de upsert já validado (inclui `sellableType`/`sellableId`).
    * @param productId Id do próprio produto (excluído da checagem de duplicidade).

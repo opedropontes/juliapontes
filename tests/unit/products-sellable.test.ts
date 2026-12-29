@@ -146,22 +146,33 @@ describe("AdminService.upsertProductAndCourse — casca comercial sellable (issu
     );
   });
 
-  it("falha fechado em FORMATION/LIVE_CLASS (tabelas ainda não existem) e libera os tipos configurados no produto", async () => {
+  it("falha fechado em FORMATION (pendente) e valida LIVE_CLASS pelo repositório (liberado na fase 7)", async () => {
     const repo = makeRepo();
     const service = makeService(repo);
-    for (const sellableType of ["FORMATION", "LIVE_CLASS"] as const) {
-      const res = await service.upsertProductAndCourse(admin, {
-        ...baseInput,
-        sellableType,
-        sellableId: COURSE_ID,
-      });
-      expect(res.ok).toBe(false);
-      if (!res.ok) {
-        expect(res.error.httpStatus).toBe(422);
-        expect(res.error.messageKey).toBe("adminStudio.errors.sellableTypeUnavailable");
-      }
+    const pending = await service.upsertProductAndCourse(admin, {
+      ...baseInput,
+      sellableType: "FORMATION",
+      sellableId: COURSE_ID,
+    });
+    expect(pending.ok).toBe(false);
+    if (!pending.ok) {
+      expect(pending.error.httpStatus).toBe(422);
+      expect(pending.error.messageKey).toBe("adminStudio.errors.sellableTypeUnavailable");
     }
     expect(repo.sellableTargetExists).not.toHaveBeenCalled();
+
+    const liveClass = await service.upsertProductAndCourse(admin, {
+      ...baseInput,
+      sellableType: "LIVE_CLASS",
+      sellableId: COURSE_ID,
+    });
+    expect(liveClass.ok).toBe(true);
+    expect(repo.sellableTargetExists).toHaveBeenCalledWith("LIVE_CLASS", COURSE_ID);
+    expect(repo.findProductIdBySellable).toHaveBeenCalledWith(
+      "LIVE_CLASS",
+      COURSE_ID,
+      expect.any(String),
+    );
 
     const config = await service.upsertProductAndCourse(admin, {
       ...baseInput,

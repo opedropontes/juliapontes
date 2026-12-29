@@ -2685,7 +2685,10 @@
       "prerequisiteCycle": "Este pré-requisito criaria um ciclo no grafo de pré-requisitos.",
       "prerequisiteSelf": "Uma entidade não pode ser pré-requisito de si mesma.",
       "prerequisiteExists": "Este pré-requisito já está configurado para esta entidade.",
-      "contentLinkExists": "Este conteúdo já está vinculado a esta entidade."
+      "contentLinkExists": "Este conteúdo já está vinculado a esta entidade.",
+      "liveClassInvalidWindow": "A aula ao vivo precisa terminar depois de começar.",
+      "liveClassCapacityExceeded": "As vagas informadas são menores que o número de alunos já inscritos (use 0 para vagas ilimitadas).",
+      "liveClassProductInvalid": "O produto informado não é um produto de Aula Ao Vivo válido para esta aula."
     }
   }
 }

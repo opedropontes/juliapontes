@@ -28,6 +28,7 @@ import { moderateStudentText } from "@/domain/moderation/content-moderator";
 import type { ObjectStoragePort } from "@/domain/ports/content.ports";
 import type { ClockPort } from "@/domain/ports/health-check.port";
 import type { LmsRepositoryPort, PdfProcessorPort } from "@/domain/ports/lms.ports";
+import type { PrerequisiteGatePort } from "@/domain/ports/teaching.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { generateUuidV7 } from "@/domain/shared/uuid";
 
@@ -50,6 +51,13 @@ export interface LmsServiceDeps {
   readonly pdfProcessor: PdfProcessorPort;
   readonly clock: ClockPort;
   readonly appUrl: string;
+  /**
+   * Gate de pré-requisitos do Ensino (M2, `juliapontes#115`): quando presente, o acesso do
+   * ALUNO à aula ativa do workspace é bloqueado (`403 PREREQUISITE_NOT_MET`) se houver
+   * pré-requisito `blocks_access = true` não concluído. Opcional para não quebrar testes
+   * existentes que constroem o serviço sem o gate.
+   */
+  readonly prerequisiteGate?: PrerequisiteGatePort;
 }
 
 /**
@@ -127,6 +135,30 @@ export class LmsService {
     });
     if (!workspace) {
       return err(createAppError("NOT_FOUND", 404, "lms.errors.courseNotFound"));
+    }
+
+    // Gate de pré-requisitos (M2, #115): aluno só acessa a aula ativa após concluir os
+    // pré-requisitos com `blocks_access = true`. ADMIN/EDITOR (preview) não são bloqueados.
+    if (
+      this.deps.prerequisiteGate &&
+      auth.data.user.role === "STUDENT" &&
+      workspace.activeLesson
+    ) {
+      const unmet = await this.deps.prerequisiteGate.findUnmetBlockingPrerequisites({
+        userId: auth.data.user.id,
+        entityType: "LESSON",
+        entityId: workspace.activeLesson.id,
+      });
+      if (unmet.length > 0) {
+        return err(
+          createAppError("PREREQUISITE_NOT_MET", 403, "teaching.errors.prerequisiteNotMet", {
+            prerequisites: unmet.map((p) => ({
+              type: p.prerequisiteType,
+              id: p.prerequisiteId,
+            })),
+          }),
+        );
+      }
     }
 
     return ok(workspace);

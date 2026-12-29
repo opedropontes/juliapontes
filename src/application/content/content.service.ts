@@ -30,6 +30,7 @@ import type {
   RateLimiterPort,
   SecretCipherPort,
 } from "@/domain/ports/security.ports";
+import type { PrerequisiteGatePort } from "@/domain/ports/teaching.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { generateUuidV7, isValidUuid } from "@/domain/shared/uuid";
 
@@ -44,6 +45,11 @@ export interface ContentServiceDeps {
   readonly rateLimiter: RateLimiterPort;
   readonly cipher: SecretCipherPort;
   readonly clock: ClockPort;
+  /**
+   * Gate de pré-requisitos do Ensino (M2, `juliapontes#115`): quando presente, o ALUNO só
+   * baixa um Material de Apoio após concluir pré-requisitos `blocks_access = true`.
+   */
+  readonly prerequisiteGate?: PrerequisiteGatePort;
 }
 
 /**
@@ -140,6 +146,26 @@ export class ContentService {
 
     if (resource.accessGate === "FREE_ACCOUNT" && (!actor || actor.user.anonymizedAt !== null)) {
       return err(createAppError("UNAUTHORIZED", 401, "content.errors.freeAccountRequired"));
+    }
+
+    // Gate de pré-requisitos (M2, #115): aluno só baixa o material após concluir os
+    // pré-requisitos obrigatórios configurados em `prerequisites` para o SUPPORT_MATERIAL.
+    if (this.deps.prerequisiteGate && actor && actor.user.role === "STUDENT") {
+      const unmet = await this.deps.prerequisiteGate.findUnmetBlockingPrerequisites({
+        userId: actor.user.id,
+        entityType: "SUPPORT_MATERIAL",
+        entityId: resource.id,
+      });
+      if (unmet.length > 0) {
+        return err(
+          createAppError("PREREQUISITE_NOT_MET", 403, "teaching.errors.prerequisiteNotMet", {
+            prerequisites: unmet.map((p) => ({
+              type: p.prerequisiteType,
+              id: p.prerequisiteId,
+            })),
+          }),
+        );
+      }
     }
 
     const resolved = await this.deps.storage.resolveFileDownload({

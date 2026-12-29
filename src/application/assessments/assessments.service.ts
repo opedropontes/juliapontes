@@ -18,6 +18,7 @@ import { assertPermission } from "@/domain/identity/rbac";
 import type { AuthenticatedActor } from "@/domain/identity/types";
 import type { AssessmentsRepositoryPort } from "@/domain/ports/assessments.ports";
 import type { ClockPort } from "@/domain/ports/health-check.port";
+import type { PrerequisiteGatePort } from "@/domain/ports/teaching.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { generateUuidV7 } from "@/domain/shared/uuid";
 import type { CefrLevel, QuestionDifficulty } from "@/domain/taxonomy/types";
@@ -39,6 +40,11 @@ export class AssessmentsService {
   constructor(
     private readonly repo: AssessmentsRepositoryPort,
     private readonly clock: ClockPort,
+    /**
+     * Gate de pré-requisitos do Ensino (M2, `juliapontes#115`): quando presente, o ALUNO só
+     * inicia a avaliação após concluir pré-requisitos com `blocks_access = true`.
+     */
+    private readonly prerequisiteGate?: PrerequisiteGatePort,
   ) {}
 
   async listQuestions(
@@ -269,6 +275,26 @@ export class AssessmentsService {
     } else {
       const freeAccess = this.ensureFreeAreaAccess(assessment, actor);
       if (!freeAccess.ok) return freeAccess;
+    }
+
+    // Gate de pré-requisitos (M2, #115): bloqueia o aluno até concluir os pré-requisitos
+    // obrigatórios da avaliação (ADMIN/EDITOR em preview e anônimo não são avaliados).
+    if (this.prerequisiteGate && actor && actor.user.role === "STUDENT") {
+      const unmet = await this.prerequisiteGate.findUnmetBlockingPrerequisites({
+        userId: actor.user.id,
+        entityType: "ASSESSMENT",
+        entityId: assessment.id,
+      });
+      if (unmet.length > 0) {
+        return err(
+          createAppError("PREREQUISITE_NOT_MET", 403, "teaching.errors.prerequisiteNotMet", {
+            prerequisites: unmet.map((p) => ({
+              type: p.prerequisiteType,
+              id: p.prerequisiteId,
+            })),
+          }),
+        );
+      }
     }
 
     let selectedQuestions: readonly QuestionBankItemRecord[] = [];

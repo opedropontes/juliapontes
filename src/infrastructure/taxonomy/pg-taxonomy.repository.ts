@@ -751,6 +751,39 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
     return map;
   }
 
+  /**
+   * Substitui as disciplinas N-N de uma entidade usando a transação recebida (valida
+   * existência de disciplinas não excluídas; composição com a mutação principal na mesma
+   * transação). Devolve `err` quando alguma disciplina não existe.
+   */
+  private async replaceDisciplinesInTx(
+    tx: TaxonomyTx,
+    entityType: TaxonomyEntityType,
+    entityId: string,
+    disciplineIds: readonly string[],
+  ): Promise<Result<void, AppError>> {
+    const unique = [...new Set(disciplineIds)];
+    if (unique.length > 0) {
+      const found = await tx
+        .select({ id: disciplines.id })
+        .from(disciplines)
+        .where(and(inArray(disciplines.id, unique), isNull(disciplines.deletedAt)));
+      if (found.length !== unique.length) {
+        return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.disciplineNotFound"));
+      }
+    }
+    await tx
+      .delete(entityDisciplines)
+      .where(and(eq(entityDisciplines.entityType, entityType), eq(entityDisciplines.entityId, entityId)));
+    if (unique.length > 0) {
+      await tx
+        .insert(entityDisciplines)
+        .values(unique.map((disciplineId) => ({ entityType, entityId, disciplineId })))
+        .onConflictDoNothing();
+    }
+    return ok(undefined);
+  }
+
   async setEntityDisciplines(
     entityType: TaxonomyEntityType,
     entityId: string,
@@ -759,24 +792,8 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
   ): Promise<Result<void, AppError>> {
     const unique = [...new Set(disciplineIds)];
     return this.db.transaction(async (tx) => {
-      if (unique.length > 0) {
-        const found = await tx
-          .select({ id: disciplines.id })
-          .from(disciplines)
-          .where(and(inArray(disciplines.id, unique), isNull(disciplines.deletedAt)));
-        if (found.length !== unique.length) {
-          return err(createAppError("VALIDATION_ERROR", 422, "adminStudio.errors.disciplineNotFound"));
-        }
-      }
-      await tx
-        .delete(entityDisciplines)
-        .where(and(eq(entityDisciplines.entityType, entityType), eq(entityDisciplines.entityId, entityId)));
-      if (unique.length > 0) {
-        await tx
-          .insert(entityDisciplines)
-          .values(unique.map((disciplineId) => ({ entityType, entityId, disciplineId })))
-          .onConflictDoNothing();
-      }
+      const replaced = await this.replaceDisciplinesInTx(tx, entityType, entityId, unique);
+      if (!replaced.ok) return replaced;
       await writeAuditLog(tx, {
         actorUserId,
         action: "TAXONOMY_ENTITY_DISCIPLINES_UPDATED",
@@ -814,7 +831,7 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
     if (rows.length === 0) return [];
 
     const ids = rows.map((r) => r.id);
-    const [trRows, taxMap, linkedRows] = await Promise.all([
+    const [trRows, taxMap, linkedRows, discRows] = await Promise.all([
       this.db
         .select()
         .from(supportMaterialTranslations)
@@ -838,7 +855,23 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
             inArray(moduleItems.materialId, ids),
           ),
         ),
+      this.db
+        .select()
+        .from(entityDisciplines)
+        .where(
+          and(
+            eq(entityDisciplines.entityType, "SUPPORT_MATERIAL"),
+            inArray(entityDisciplines.entityId, ids),
+          ),
+        ),
     ]);
+
+    const discByMat = new Map<string, string[]>();
+    for (const d of discRows) {
+      const list = discByMat.get(d.entityId) ?? [];
+      list.push(d.disciplineId);
+      discByMat.set(d.entityId, list);
+    }
 
     const refsByMat = new Map<string, Map<string, SupportMaterialReference>>();
     for (const row of linkedRows) {
@@ -906,6 +939,7 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
         deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,
         categoryIds: links.categoryIds,
         tagIds: links.tagIds,
+        disciplineIds: discByMat.get(row.id) ?? [],
         linkedReferences: [...(refsByMat.get(row.id)?.values() ?? [])],
         translations: trByMat.get(row.id) ?? {},
       };
@@ -921,7 +955,7 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
     const publishedAt = input.status === "PUBLISHED" ? now : null;
 
     try {
-      await this.db.transaction(async (tx) => {
+      const failure = await this.db.transaction(async (tx): Promise<AppError | null> => {
         const [existing] = await tx
           .select({ id: supportMaterials.id, publishedAt: supportMaterials.publishedAt })
           .from(supportMaterials)
@@ -1018,6 +1052,13 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
         }
 
         await this.replaceEntityTaxonomy(tx, "SUPPORT_MATERIAL", id, input.categoryIds, input.tagIds);
+        const disciplines = await this.replaceDisciplinesInTx(
+          tx,
+          "SUPPORT_MATERIAL",
+          id,
+          input.disciplineIds,
+        );
+        if (!disciplines.ok) return disciplines.error;
         await writeAuditLog(tx, {
           actorUserId,
           action: isUpdate ? "SUPPORT_MATERIAL_UPDATED" : "SUPPORT_MATERIAL_CREATED",
@@ -1030,7 +1071,9 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
           },
           now,
         });
+        return null;
       });
+      if (failure) return err(failure);
 
       const all = await this.listSupportMaterials();
       const saved = all.find((m) => m.id === id);

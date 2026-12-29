@@ -379,6 +379,7 @@ describe.skipIf(!databaseUrl)(
         disciplineId: discRes.data.id,
         categoryIds: [catRes.data.id],
         tagIds: [tagRes.data.id],
+        disciplineIds: [discRes.data.id],
         pt: {
           slug: `mat-audit-pt-${tag}`,
           title: `Material Auditoria ${tag}`,
@@ -468,6 +469,7 @@ describe.skipIf(!databaseUrl)(
         media: [],
         categoryIds: [],
         tagIds: [],
+        disciplineIds: [],
       };
       const qRes = await service.upsertQuestion(admin, questionInput);
       expect(qRes.ok).toBe(true);
@@ -531,6 +533,7 @@ describe.skipIf(!databaseUrl)(
         status: "DRAFT" as const,
         categoryIds: [],
         tagIds: [],
+        disciplineIds: [],
         items: [{ questionId, position: 1, points: 1 }],
         randomRules: [],
       };

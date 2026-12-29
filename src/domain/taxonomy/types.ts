@@ -104,6 +104,8 @@ export interface SupportMaterialRecord {
   readonly deletedAt?: string | null;
   readonly categoryIds: readonly string[];
   readonly tagIds: readonly string[];
+  /** Disciplinas N-N (`entity_disciplines` — Estúdio IA v2, M2, `juliapontes#115`). */
+  readonly disciplineIds: readonly string[];
   readonly linkedReferences?: readonly SupportMaterialReference[];
   readonly translations: {
     readonly pt?: SupportMaterialTranslationRecord;

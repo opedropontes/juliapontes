@@ -502,6 +502,9 @@ describe("Contrato da biblioteca de aulas — item 9 do PO", () => {
       durationSeconds: 600,
       isFreePreview: false,
       indexInTutor: false,
+      categoryIds: [],
+      tagIds: [],
+      disciplineIds: [],
     });
     expect(
       upsertLibraryLessonContractSchema.safeParse({

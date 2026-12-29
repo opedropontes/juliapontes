@@ -54,6 +54,8 @@ export interface QuestionBankItemRecord {
   readonly media: readonly QuestionMediaItem[];
   readonly categoryIds: readonly string[];
   readonly tagIds: readonly string[];
+  /** Disciplinas N-N (`entity_disciplines` — Estúdio IA v2, M2, `juliapontes#115`). */
+  readonly disciplineIds: readonly string[];
   readonly linkedReferences?: readonly QuestionLinkedReference[];
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -101,6 +103,8 @@ export interface AssessmentRecord {
   readonly randomRules: readonly AssessmentRandomRuleRecord[];
   readonly categoryIds: readonly string[];
   readonly tagIds: readonly string[];
+  /** Disciplinas N-N (`entity_disciplines` — Estúdio IA v2, M2, `juliapontes#115`). */
+  readonly disciplineIds: readonly string[];
   readonly linkedReferences?: readonly AssessmentLinkedReference[];
   readonly createdAt: string;
   readonly updatedAt: string;

@@ -212,6 +212,12 @@ export interface AdminLibraryLessonRecord {
   readonly usageCount: number;
   /** Cursos que contêm a aula (via módulos vinculados; vazio = aula ainda não usada). */
   readonly courses: readonly AdminLibraryLessonCourseRef[];
+  /** Categorias N-N (`entity_categories` — M2, `juliapontes#115`). */
+  readonly categoryIds: readonly string[];
+  /** Palavras-chave N-N (`entity_tags` — M2, `juliapontes#115`). */
+  readonly tagIds: readonly string[];
+  /** Disciplinas N-N (`entity_disciplines` — M2, `juliapontes#115`). */
+  readonly disciplineIds: readonly string[];
 }
 
 export interface AdminLibraryLessonsQuery extends AdminPaginationQuery {

@@ -210,6 +210,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
 
     const modulesByCourse = new Map<string, (typeof modRows)[number][]>();
     for (const m of modRows) {
+      if (!m.courseId) continue;
       const list = modulesByCourse.get(m.courseId) ?? [];
       list.push(m);
       modulesByCourse.set(m.courseId, list);
@@ -767,7 +768,7 @@ export class PgLmsRepository implements LmsRepositoryPort {
       .orderBy(asc(courses.createdAt), asc(courses.id), asc(moduleItems.position));
 
     const row = rows[0];
-    if (!row) return null;
+    if (!row || !row.quiz.lessonId) return null;
 
     const qRows = await this.db()
       .select()

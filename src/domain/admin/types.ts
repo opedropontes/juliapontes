@@ -174,7 +174,8 @@ export interface AdminLessonSummary {
 
 export interface AdminModuleSummary {
   readonly id: string;
-  readonly courseId: string;
+  /** Legado (M2, #115): `null` em módulo standalone; o vínculo canônico é `course_modules`. */
+  readonly courseId: string | null;
   readonly position: number;
   readonly titlePt: string;
   readonly titleIt: string;

@@ -9,6 +9,19 @@ export type ProductType =
   | "PRIVATE_LESSON_PACK";
 
 export type ProductDiscipline = "ITALIAN" | "PORTUGUESE" | "BOTH";
+
+/**
+ * Entidade vendável encapsulada por um produto (Estúdio IA v2, M3 — `juliapontes#111`).
+ * `SUBSCRIPTION_PLAN` e `LESSON_PACK_101` são configurados no próprio produto (sem entidade alvo).
+ */
+export type ProductSellableType =
+  | "MATERIAL"
+  | "LESSON"
+  | "COURSE"
+  | "FORMATION"
+  | "LIVE_CLASS"
+  | "SUBSCRIPTION_PLAN"
+  | "LESSON_PACK_101";
 export type LanguageLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "ALL";
 export type BillingInterval = "ONE_TIME" | "MONTHLY" | "ANNUAL";
 export type CouponDiscountType = "PERCENTAGE" | "FIXED_CENTS";

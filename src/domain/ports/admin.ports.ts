@@ -23,6 +23,7 @@ import type {
   AdminOrdersQuery,
   AdminPagedResult,
   AdminProductCourseSummary,
+  AdminSellableOptions,
   AdminSiteTextChange,
   AdminSiteTextOverrideRecord,
   AdminSiteTextsSaveResult,
@@ -47,6 +48,7 @@ import type {
   LanguageLevel,
   PaymentMethod,
   ProductDiscipline,
+  ProductSellableType,
   ProductType,
 } from "@/domain/catalog/types";
 import type { CefrLevel } from "@/domain/taxonomy/types";
@@ -187,6 +189,12 @@ export interface UpsertFreeResourceRepoInput {
 export interface UpsertProductRepoInput {
   readonly id: string;
   readonly productType: ProductType;
+  /**
+   * Casca comercial (M3 — `juliapontes#111`): `undefined` mantém as colunas atuais no update
+   * (comportamento legado do formulário de cursos); `null` limpa; `ProductSellableType` define.
+   */
+  readonly sellableType?: ProductSellableType | null;
+  readonly sellableId?: string | null;
   readonly discipline: ProductDiscipline;
   readonly level: LanguageLevel;
   readonly cefrLevels: readonly CefrLevel[];
@@ -319,6 +327,16 @@ export interface AdminRepositoryPort {
   // Catálogo / Cursos / Aulas / Turmas
   listProductsAndCourses(includeDeleted?: boolean): Promise<readonly AdminProductCourseSummary[]>;
   upsertProductAndCourse(input: UpsertProductRepoInput): Promise<Result<string, AppError>>;
+  /** Existe a entidade vendável `(sellableType, sellableId)` no banco (não excluída)? */
+  sellableTargetExists(sellableType: ProductSellableType, sellableId: string): Promise<boolean>;
+  /** Id do produto ativo (≠ `excludeProductId`) que já encapsula a entidade vendável, ou `null`. */
+  findProductIdBySellable(
+    sellableType: ProductSellableType,
+    sellableId: string,
+    excludeProductId: string,
+  ): Promise<string | null>;
+  /** Entidades vendáveis disponíveis para o seletor do formulário de produtos. */
+  listSellableOptions(): Promise<AdminSellableOptions>;
   updateProductStatus(productId: string, status: ContentStatus, now: Date): Promise<boolean>;
   deleteProductAndCourse(productId: string, now?: Date): Promise<Result<boolean, AppError>>;
   restoreProductAndCourse(productId: string, now: Date): Promise<boolean>;

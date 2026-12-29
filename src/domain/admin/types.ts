@@ -5,6 +5,7 @@ import type {
   OrderStatus,
   PaymentMethod,
   ProductDiscipline,
+  ProductSellableType,
   ProductType,
   SubscriptionStatus,
 } from "@/domain/catalog/types";
@@ -266,6 +267,9 @@ export interface AdminOfferCampaignRecord {
 export interface AdminProductCourseSummary {
   readonly id: string;
   readonly productType: ProductType;
+  /** Entidade vendável encapsulada (Estúdio IA v2, M3 — `juliapontes#111`); `null` nas linhas legadas. */
+  readonly sellableType: ProductSellableType | null;
+  readonly sellableId: string | null;
   readonly discipline: ProductDiscipline;
   readonly level: LanguageLevel;
   readonly cefrLevels: readonly CefrLevel[];
@@ -289,6 +293,27 @@ export interface AdminProductCourseSummary {
   readonly modules: readonly AdminModuleSummary[];
   readonly cohorts: readonly AdminCohortSummary[];
   readonly deletedAt?: string | null;
+}
+
+/**
+ * Opção de entidade vendável exibida no seletor do formulário de produtos
+ * (`/admin/comercial/produtos`, Estúdio IA v2, M3 — `juliapontes#111`).
+ */
+export interface AdminSellableOption {
+  readonly id: string;
+  readonly labelPt: string;
+  readonly labelIt: string;
+}
+
+/**
+ * Entidades vendáveis disponíveis para vincular a um produto, agrupadas pelo tipo
+ * (`FORMATION`/`LIVE_CLASS` só existem a partir das Fases 6/7 e `SUBSCRIPTION_PLAN`/`LESSON_PACK_101`
+ * são configurados no próprio produto — nenhum dos dois aparece aqui).
+ */
+export interface AdminSellableOptions {
+  readonly courses: readonly AdminSellableOption[];
+  readonly materials: readonly AdminSellableOption[];
+  readonly lessons: readonly AdminSellableOption[];
 }
 
 export interface AdminSubmissionQueueItem {

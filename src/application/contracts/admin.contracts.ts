@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isValidCpfOrCnpj } from "@/domain/billing/cpf-cnpj";
+import { isConfigOnlySellableType } from "@/domain/catalog/sellable";
 import { isSafeNavigationHref } from "@/domain/content/navigation";
 import { richTextDocSchema } from "@/domain/content/rich-doc";
 
@@ -272,6 +273,23 @@ export const toggleOfferCampaignContractSchema = z
   })
   .strict();
 
+/**
+ * Tipo de entidade vendável encapsulada por um produto (enum `product_sellable_enum`, M3 —
+ * `juliapontes#111`). `SUBSCRIPTION_PLAN`/`LESSON_PACK_101` são configurados no produto.
+ *
+ * @example
+ * productSellableTypeSchema.parse("COURSE"); // => "COURSE"
+ */
+export const productSellableTypeSchema = z.enum([
+  "MATERIAL",
+  "LESSON",
+  "COURSE",
+  "FORMATION",
+  "LIVE_CLASS",
+  "SUBSCRIPTION_PLAN",
+  "LESSON_PACK_101",
+]);
+
 export const upsertProductContractSchema = z
   .object({
     id: z.string().uuid().optional(),
@@ -282,6 +300,9 @@ export const upsertProductContractSchema = z
       "SUBSCRIPTION_PLAN",
       "PRIVATE_LESSON_PACK",
     ]),
+    /** Casca comercial: entidade vendável encapsulada (ausente = mantém/legado; `null` = limpa). */
+    sellableType: productSellableTypeSchema.optional().nullable(),
+    sellableId: z.string().uuid().optional().nullable(),
     discipline: z.enum(["ITALIAN", "PORTUGUESE", "BOTH"]),
     level: z.enum(["A1", "A2", "B1", "B2", "C1", "ALL"]).default("ALL"),
     cefrLevels: z.array(cefrLevelSchema).max(6).default([]),
@@ -302,7 +323,38 @@ export const upsertProductContractSchema = z
     workloadHours: z.coerce.number().int().min(0).max(500).default(10),
     certificateEnabled: z.boolean().default(true),
   })
-  .strict();
+  .strict()
+  .superRefine((data, ctx) => {
+    const type = data.sellableType ?? null;
+    const id = data.sellableId ?? null;
+    if (type === null) {
+      if (id !== null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sellableId"],
+          message: "sellableId exige sellableType.",
+        });
+      }
+      return;
+    }
+    if (isConfigOnlySellableType(type)) {
+      if (id !== null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["sellableId"],
+          message: `${type} é configurado no próprio produto e não aceita sellableId.`,
+        });
+      }
+      return;
+    }
+    if (id === null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["sellableId"],
+        message: `${type} exige sellableId.`,
+      });
+    }
+  });
 
 export const updateProductStatusContractSchema = z
   .object({

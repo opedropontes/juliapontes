@@ -247,11 +247,12 @@ describe("A11y residual (issue #52)", () => {
     // 43 células/11 tabelas até o item 4 + `ClientsListPanel` (item 6): 1 tabela e 6 <th scope="col">.
     // + item 11 (relatórios/assinaturas): 4 tabelas (`ReportsSalesTable` 8, `ReportsAbcTable` 9,
     //   `ReportsSubscriptionsSummary` coortes 4, `CommercialSubscriptionsPanel` 7) = 28 <th scope="col">.
-    it("todo <th> declara scope=\"col\" (77 células em 16 tabelas)", () => {
+    // − `CommercialStudentsPanel` (1 tabela, 4 <th>), removido na Fase 2 do Estúdio IA v2 (#107).
+    it("todo <th> declara scope=\"col\" (73 células em 15 tabelas)", () => {
       const ths = parsedFiles.flatMap((file) =>
         file.elements.filter((el) => el.tag === "th").map((el) => ({ file: file.relative, el })),
       );
-      expect(ths.length).toBe(77);
+      expect(ths.length).toBe(73);
       for (const { file, el } of ths) {
         expect(el.attrs.get("scope"), `${file}: <th> sem scope="col"`).toBe("col");
       }
@@ -263,7 +264,7 @@ describe("A11y residual (issue #52)", () => {
           .filter((el) => el.tag === "table")
           .map((el) => ({ file: file.relative, sf: file.sf, el })),
       );
-      expect(tables.length).toBe(16);
+      expect(tables.length).toBe(15);
       for (const { file, sf, el } of tables) {
         expect(el.element, `${file}: <table> deve ser um elemento JSX`).not.toBeNull();
         const hasCaption = el.element?.children.some(

@@ -33,15 +33,16 @@ export interface CommercialRulesPanelProps {
 }
 
 /**
- * Aba "Condições Comerciais" de `/admin/comercial`: CRUD de regras de pagamento
+ * Condições comerciais de `/admin/comercial/condicoes`: CRUD de regras de pagamento
  * (métodos aceitos, parcelamento, desconto PIX, regra padrão), com busca, lixeira e restauração.
- * A lista `rules` vive no orquestrador `AdminCommercialClient` (badge + dependência das campanhas).
+ * A lista `rules` vive no cliente da rota (`CommercialRulesClient`); campanhas e cursos
+ * consomem as regras pela API.
  *
- * @param props Lista de regras + setter vindos do orquestrador.
+ * @param props Lista de regras + setter vindos do cliente da rota.
  * @returns Seção com toolbar, formulário inline e listagem de regras.
  * @throws Nunca lança — erros de API viram toasts.
  * @example
- * <CommercialRulesPanel rules={rules} setRules={setRules} />
+ * <CommercialRulesPanel rules={rules} setRules={setRules} locale="pt" />
  */
 export function CommercialRulesPanel({ rules, setRules, locale }: CommercialRulesPanelProps) {
   const t = useTranslations();

@@ -339,12 +339,12 @@ describe("Relatórios comerciais — componentes de UI", () => {
 });
 
 describe("Relatórios comerciais — guardas de estrutura e contrato", () => {
-  it("o orquestrador Comercial expõe as abas Relatórios e Assinaturas com seus painéis", () => {
-    const source = readSrc("src/components/admin/AdminCommercialClient.tsx");
-    expect(source).toContain('"reports"');
-    expect(source).toContain('"subscriptions"');
-    expect(source).toContain("./commercial/CommercialReportsPanel");
-    expect(source).toContain("./commercial/CommercialSubscriptionsPanel");
+  it("a rota canônica /admin/relatorios renderiza o CommercialReportsPanel (e o orquestrador antigo saiu)", () => {
+    const source = readSrc("src/app/[locale]/admin/relatorios/page.tsx");
+    expect(source).toContain('currentSection="reports"');
+    expect(source).toContain("@/components/admin/commercial/CommercialReportsPanel");
+    expect(source).toContain("reports:view_commercial");
+    expect(existsSync(join(REPO_ROOT, "src/components/admin/AdminCommercialClient.tsx"))).toBe(false);
   });
 
   it("a página /admin/comercial/assinaturas pré-carrega a primeira página de assinaturas", () => {

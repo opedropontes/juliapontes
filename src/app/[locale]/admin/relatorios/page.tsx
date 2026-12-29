@@ -9,7 +9,7 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
-/** `/admin/relatorios` — relatórios comerciais (aba "reports" do Comercial), com período e comparação. */
+/** `/admin/relatorios` — relatórios comerciais com período e comparação (grupo Visão geral do Estúdio). */
 export default async function AdminReportsPage({
   params,
 }: {

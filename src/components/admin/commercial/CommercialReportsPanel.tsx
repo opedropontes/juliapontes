@@ -82,7 +82,7 @@ function overviewCards(
 }
 
 /**
- * Aba "Relatórios" do Estúdio Comercial (`/admin/comercial`): barra de período com presets e
+ * Painel de `/admin/relatorios` (Estúdio, grupo Visão geral): barra de período com presets e
  * comparação automática (Δ%), cards KPI de vendas (R1/R4), série temporal (R6), receita por
  * produto (R2), Curva ABC clientes/produtos (R10/R11), resumo de assinaturas (R7/R8) e
  * export CSV de cada conjunto.

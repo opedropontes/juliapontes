@@ -47,7 +47,7 @@ export default async function AdminContentPage({
     return (
       <AdminStudioShell
         locale={resolvedLocale}
-        currentSection="content"
+        currentSection="articles"
         actorRole={auth.data.user.role}
         eyebrow={tStudio("overviewEyebrow")}
         title={tStudio("contentTitle")}
@@ -85,7 +85,7 @@ export default async function AdminContentPage({
   return (
     <AdminStudioShell
       locale={resolvedLocale}
-      currentSection="content"
+      currentSection="articles"
       actorRole={auth.data.user.role}
       actorName={auth.data.user.name}
       actorEmail={auth.data.user.email}

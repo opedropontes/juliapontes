@@ -46,7 +46,7 @@ export default async function AdminSettingsPage({
     return (
       <AdminStudioShell
         locale={resolvedLocale}
-        currentSection="settings"
+        currentSection="settingsGeneral"
         actorRole={auth.data.user.role}
         eyebrow={tStudio("overviewEyebrow")}
         title={tStudio("settingsTitle")}
@@ -75,7 +75,7 @@ export default async function AdminSettingsPage({
   return (
     <AdminStudioShell
       locale={resolvedLocale}
-      currentSection="settings"
+      currentSection="settingsGeneral"
       actorRole={auth.data.user.role}
       actorName={auth.data.user.name}
       actorEmail={auth.data.user.email}

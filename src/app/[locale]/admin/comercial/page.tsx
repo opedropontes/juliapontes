@@ -56,7 +56,7 @@ export default async function AdminCommercialPage({
   return (
     <AdminStudioShell
       locale={resolvedLocale}
-      currentSection="commercial"
+      currentSection="commercialRules"
       actorRole={auth.data.user.role}
       actorName={auth.data.user.name}
       actorEmail={auth.data.user.email}

@@ -59,7 +59,7 @@ export default async function AdminTextsPage({
     return (
       <AdminStudioShell
         locale={resolvedLocale}
-        currentSection="texts"
+        currentSection="uiTexts"
         actorRole={auth.data.user.role}
         eyebrow={tStudio("overviewEyebrow")}
         title={tStudio("texts.title")}
@@ -78,7 +78,7 @@ export default async function AdminTextsPage({
   return (
     <AdminStudioShell
       locale={resolvedLocale}
-      currentSection="texts"
+      currentSection="uiTexts"
       actorRole={auth.data.user.role}
       eyebrow={tStudio("overviewEyebrow")}
       title={tStudio("texts.title")}

@@ -63,7 +63,7 @@ export default async function AdminSchedulePage({
     return (
       <AdminStudioShell
         locale={resolvedLocale}
-        currentSection="schedule"
+        currentSection="live101"
         actorRole={auth.data.user.role}
         eyebrow={tBook("eyebrow")}
         title={tBook("adminTitle")}
@@ -79,7 +79,7 @@ export default async function AdminSchedulePage({
     return (
       <AdminStudioShell
         locale={resolvedLocale}
-        currentSection="schedule"
+        currentSection="live101"
         actorRole={auth.data.user.role}
         eyebrow={tBook("eyebrow")}
         title={tBook("adminTitle")}
@@ -93,7 +93,7 @@ export default async function AdminSchedulePage({
   return (
     <AdminStudioShell
       locale={resolvedLocale}
-      currentSection="schedule"
+      currentSection="live101"
       actorRole={auth.data.user.role}
       actorName={auth.data.user.name}
       actorEmail={auth.data.user.email}

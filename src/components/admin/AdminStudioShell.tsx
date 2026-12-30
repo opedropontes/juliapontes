@@ -6,6 +6,8 @@ import {
 } from "@/components/admin/ui";
 import { buildAdminNavGroups, type AdminNavLabels } from "@/components/admin/admin-nav";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
+import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 /**
  * Seções canônicas do Estúdio (chaves de itens e subitens da árvore de navegação v3).
@@ -244,10 +246,25 @@ export async function AdminStudioShell({
     generalSettings: navLabels.settingsGeneral,
   };
 
+  // Chip de não lidas em Mensagens: só ADMIN vê o item; qualquer falha (sessão/2FA/container)
+  // degrada para 0 sem derrubar a página.
+  let unreadMessagesCount = 0;
+  if (actorRole === "ADMIN") {
+    const { actor } = await getServerSessionActor();
+    if (actor) {
+      const container = createAdminContainer();
+      if (container.ok) {
+        const unread = await container.data.adminService.countUnreadContactMessages(actor);
+        if (unread.ok) unreadMessagesCount = unread.data;
+      }
+    }
+  }
+
   const navGroups = buildAdminNavGroups({
     role: actorRole,
     labels: navLabels,
     pendingCoursesCount,
+    unreadMessagesCount,
   });
 
   const breadcrumbItems: readonly AdminBreadcrumbItem[] =

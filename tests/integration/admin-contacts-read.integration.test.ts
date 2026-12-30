@@ -145,6 +145,43 @@ describe.skipIf(!databaseUrl)(
       if (!missing.ok) expect(missing.error.httpStatus).toBe(404);
     });
 
+    it("countUnreadContactMessages acompanha a mensagem inserida até ser marcada como lida", async () => {
+      const { db } = getDb(databaseUrl!);
+      const admin = await createActor("admin-count", "ADMIN", true);
+      const service = createService();
+      const msgId = generateUuidV7();
+
+      const before = await service.countUnreadContactMessages(admin);
+      if (!before.ok) throw new Error("contagem indisponível no teste");
+
+      await db.insert(contactMessages).values({
+        id: msgId,
+        name: "Contagem Teste",
+        email: "contagem@juliapontes.test",
+        locale: "pt",
+        subject: "Contagem de não lidas",
+        message: "Mensagem para o teste de contagem de não lidas.",
+        ipHash: "hash-de-teste",
+      });
+      createdMessageIds.push(msgId);
+
+      const afterInsert = await service.countUnreadContactMessages(admin);
+      if (!afterInsert.ok) throw new Error("contagem indisponível no teste");
+      expect(afterInsert.data).toBe(before.data + 1);
+
+      const mark = await service.markContactMessageRead(admin, msgId, true);
+      expect(mark.ok).toBe(true);
+
+      const afterRead = await service.countUnreadContactMessages(admin);
+      if (!afterRead.ok) throw new Error("contagem indisponível no teste");
+      expect(afterRead.data).toBe(before.data);
+
+      const student = await createActor("student-count", "STUDENT");
+      const forbidden = await service.countUnreadContactMessages(student);
+      expect(forbidden.ok).toBe(false);
+      if (!forbidden.ok) expect(forbidden.error.code).toBe("FORBIDDEN");
+    });
+
     it("exige ADMIN com 2FA ativo (EDITOR e ADMIN sem 2FA recebem 403)", async () => {
       const service = createService();
       const editor = await createActor("editor", "EDITOR");

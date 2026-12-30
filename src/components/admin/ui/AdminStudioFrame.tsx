@@ -4,6 +4,7 @@ import {
   BarChart3,
   BookOpen,
   Calendar,
+  ChevronDown,
   ClipboardCheck,
   ClipboardList,
   ExternalLink,
@@ -29,12 +30,19 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
 import { AdminLogoutButton } from "./AdminLogoutButton";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
 import { AdminBreadcrumb, type AdminBreadcrumbItem } from "./AdminBreadcrumb";
+import {
+  NAV_GROUPS_STORAGE_KEY,
+  activeNavGroupId,
+  parseCollapsedGroups,
+  setNavGroupCollapsed,
+  type CollapsedNavGroups,
+} from "./admin-nav-accordion";
 import { AdminStudioFocusProvider, useAdminStudioFocus } from "./AdminStudioFocusContext";
 import { AdminToastProvider } from "./AdminToast";
 
@@ -157,6 +165,52 @@ function getSidebarServerSnapshot(): boolean {
   return false;
 }
 
+/** Estado vazio (todos os grupos abertos) usado no SSR e na hidratação. */
+const EMPTY_COLLAPSED_GROUPS: CollapsedNavGroups = {};
+let navGroupsSnapshot: CollapsedNavGroups | null = null;
+const navGroupsListeners = new Set<() => void>();
+
+function readStoredCollapsedGroups(): CollapsedNavGroups {
+  try {
+    return parseCollapsedGroups(window.localStorage.getItem(NAV_GROUPS_STORAGE_KEY));
+  } catch {
+    return EMPTY_COLLAPSED_GROUPS;
+  }
+}
+
+function subscribeNavGroups(onStoreChange: () => void) {
+  navGroupsListeners.add(onStoreChange);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== NAV_GROUPS_STORAGE_KEY) return;
+    navGroupsSnapshot = null;
+    onStoreChange();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    navGroupsListeners.delete(onStoreChange);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function getNavGroupsSnapshot(): CollapsedNavGroups {
+  if (navGroupsSnapshot === null) navGroupsSnapshot = readStoredCollapsedGroups();
+  return navGroupsSnapshot;
+}
+
+function getNavGroupsServerSnapshot(): CollapsedNavGroups {
+  return EMPTY_COLLAPSED_GROUPS;
+}
+
+function persistCollapsedGroups(next: CollapsedNavGroups): void {
+  navGroupsSnapshot = next;
+  try {
+    window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignorar indisponibilidade de storage
+  }
+  navGroupsListeners.forEach((listener) => listener());
+}
+
 function NavIcon({
   iconKey,
   className = "h-[18px] w-[18px] shrink-0",
@@ -239,12 +293,18 @@ function NavList({
   navGroups,
   currentSection,
   collapsed,
+  isGroupCollapsed,
+  onToggleGroup,
+  idPrefix = "nav-group",
   onNavigate,
 }: {
   readonly navAriaLabel: string;
   readonly navGroups: readonly AdminNavGroup[];
   readonly currentSection: string;
   readonly collapsed: boolean;
+  readonly isGroupCollapsed: (groupId: string) => boolean;
+  readonly onToggleGroup: (groupId: string) => void;
+  readonly idPrefix?: string;
   readonly onNavigate?: () => void;
 }) {
   const renderLink = (item: AdminNavItem) => {
@@ -294,46 +354,64 @@ function NavList({
   return (
     <div className="flex h-full flex-col justify-between gap-4">
       <nav aria-label={navAriaLabel} className="flex flex-col gap-3">
-        {navGroups.map((group, groupIdx) => (
-          <div
-            key={group.id}
-            className={groupIdx > 0 ? "border-t border-[var(--admin-border)]/70 pt-3" : ""}
-          >
-            {!collapsed ? (
-              <p className="mb-1.5 px-3 text-meta font-semibold uppercase tracking-[0.07em] text-[var(--admin-text-muted)]/85">
-                {group.heading}
-              </p>
-            ) : null}
-            <ul className="space-y-1">
-              {group.items.map((item) => (
-                <li key={item.key}>
-                  {renderLink(item)}
-                  {!collapsed && item.children?.length ? (
-                    <ul className="mb-1 mt-0.5 space-y-0.5 border-l border-[var(--admin-border)]/70 pl-4">
-                      {item.children.map((child) => (
-                        <li key={child.key}>
-                          <Link
-                            href={child.href}
-                            prefetch={false}
-                            aria-current={currentSection === child.key ? "page" : undefined}
-                            onClick={onNavigate}
-                            className={`flex min-h-[36px] items-center rounded-control px-3 text-meta transition-colors ${
-                              currentSection === child.key
-                                ? "bg-[var(--admin-surface-muted)] font-semibold text-[var(--admin-text)]"
-                                : "text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
-                            }`}
-                          >
-                            {child.label}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {navGroups.map((group, groupIdx) => {
+          // Em modo ícone (rail 76px) não há accordion: todos os grupos ficam visíveis.
+          const groupCollapsed = !collapsed && isGroupCollapsed(group.id);
+          const listId = `${idPrefix}-${group.id}`;
+          return (
+            <div
+              key={group.id}
+              className={groupIdx > 0 ? "border-t border-[var(--admin-border)]/70 pt-3" : ""}
+            >
+              {!collapsed ? (
+                <button
+                  type="button"
+                  aria-expanded={!groupCollapsed}
+                  aria-controls={listId}
+                  onClick={() => onToggleGroup(group.id)}
+                  className="mb-1.5 flex min-h-[32px] w-full cursor-pointer items-center justify-between gap-2 rounded-control px-3 text-left text-meta font-semibold uppercase tracking-[0.07em] text-[var(--admin-text-muted)]/85 transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                >
+                  <span className="min-w-0 truncate">{group.heading}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${
+                      groupCollapsed ? "-rotate-90" : ""
+                    }`}
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </button>
+              ) : null}
+              <ul id={listId} className="space-y-1" hidden={groupCollapsed}>
+                {group.items.map((item) => (
+                  <li key={item.key}>
+                    {renderLink(item)}
+                    {!collapsed && item.children?.length ? (
+                      <ul className="mb-1 mt-0.5 space-y-0.5 border-l border-[var(--admin-border)]/70 pl-4">
+                        {item.children.map((child) => (
+                          <li key={child.key}>
+                            <Link
+                              href={child.href}
+                              prefetch={false}
+                              aria-current={currentSection === child.key ? "page" : undefined}
+                              onClick={onNavigate}
+                              className={`flex min-h-[36px] items-center rounded-control px-3 text-meta transition-colors ${
+                                currentSection === child.key
+                                  ? "bg-[var(--admin-surface-muted)] font-semibold text-[var(--admin-text)]"
+                                  : "text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                              }`}
+                            >
+                              {child.label}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
       </nav>
     </div>
   );
@@ -381,6 +459,35 @@ function AdminStudioFrameInner({
   );
   // Em Modo Estúdio Expandido a barra lateral permanece visível apenas com ícones
   const collapsed = focusMode ? true : userCollapsed;
+
+  const storedCollapsedGroups = useSyncExternalStore(
+    subscribeNavGroups,
+    getNavGroupsSnapshot,
+    getNavGroupsServerSnapshot,
+  );
+  const activeGroupId = activeNavGroupId(navGroups, currentSection, currentPath);
+  // Grupo ativo nasce aberto; só colapsa se o usuário clicar no cabeçalho dele nesta rota.
+  const [collapsedActiveOverride, setCollapsedActiveOverride] = useState<{
+    readonly groupId: string;
+    readonly activeGroupId: string | null;
+  } | null>(null);
+
+  function isGroupCollapsed(groupId: string): boolean {
+    if (storedCollapsedGroups[groupId] !== true) return false;
+    if (groupId !== activeGroupId) return true;
+    return (
+      collapsedActiveOverride?.groupId === groupId &&
+      collapsedActiveOverride.activeGroupId === activeGroupId
+    );
+  }
+
+  function toggleGroup(groupId: string) {
+    const nextCollapsed = !isGroupCollapsed(groupId);
+    persistCollapsedGroups(setNavGroupCollapsed(storedCollapsedGroups, groupId, nextCollapsed));
+    if (groupId === activeGroupId) {
+      setCollapsedActiveOverride(nextCollapsed ? { groupId, activeGroupId } : null);
+    }
+  }
 
   function toggleCollapsed() {
     const next = !userCollapsed;
@@ -458,6 +565,8 @@ function AdminStudioFrameInner({
                 navGroups={navGroups}
                 currentSection={currentSection}
                 collapsed={collapsed}
+                isGroupCollapsed={isGroupCollapsed}
+                onToggleGroup={toggleGroup}
               />
             </div>
 
@@ -605,6 +714,9 @@ function AdminStudioFrameInner({
                 navGroups={navGroups}
                 currentSection={currentSection}
                 collapsed={false}
+                isGroupCollapsed={isGroupCollapsed}
+                onToggleGroup={toggleGroup}
+                idPrefix="nav-group-mobile"
                 onNavigate={() => drawerRef.current?.close()}
               />
             </div>

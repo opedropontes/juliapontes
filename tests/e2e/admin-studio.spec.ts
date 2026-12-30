@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { expectAxeCleanInThemes, blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
@@ -38,6 +39,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
     const uniqueEmail = `admin-e2e-${Date.now()}@juliapontes.test`;
+    const contactEmail = `admin-e2e-contact-${Date.now()}@juliapontes.test`;
     const dbUrl = process.env.DATABASE_URL;
     const pool = dbUrl ? new Pool({ connectionString: dbUrl }) : null;
 
@@ -66,6 +68,19 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
             [userId],
           );
         }
+        // Mensagem de contato não lida para validar o chip numérico do item Mensagens (B2).
+        await pool.query(
+          `INSERT INTO contact_messages (id, name, email, locale, subject, message, ip_hash)
+           VALUES ($1, $2, $3, 'pt', $4, $5, $6)`,
+          [
+            randomUUID(),
+            "Contato E2E Não Lida",
+            contactEmail,
+            "Mensagem E2E não lida",
+            "Mensagem criada pelo e2e do Estúdio para validar o chip de não lidas.",
+            `e2e-contact-${Date.now()}`,
+          ],
+        );
       }
 
       // 2. Painel do Dia (Bento Grid) + sidebar colapsável + tooltip (?)
@@ -112,6 +127,42 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
 
       // Issue #43: contraste AA do Caderno Modular em Escuro e Sépia (sidebar, badge de alerta e cards)
       await expectAxeCleanInThemes(page);
+
+      // Fase B2 (#122): chip de não lidas em Mensagens (admin com 2FA vê o contador)
+      const messagesLink = page.locator("aside").getByRole("link", { name: /Mensagens/ });
+      await expect(messagesLink).toHaveText(/^Mensagens\s*[1-9]\d*$/u);
+
+      // Fase B2 (#122): accordion dos grupos — cabeçalho é botão com aria-expanded/aria-controls
+      const ensinoToggle = page
+        .locator("aside")
+        .getByRole("button", { name: "Ensino", exact: true });
+      await expect(ensinoToggle).toHaveAttribute("aria-expanded", "true");
+      await expect(ensinoToggle).toHaveAttribute("aria-controls", "nav-group-teaching");
+      await ensinoToggle.click();
+      await expect(ensinoToggle).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator("aside #nav-group-teaching")).toBeHidden();
+
+      // Persistência em localStorage (`jp_admin_nav_groups_v1`): reload mantém colapsado
+      await page.reload();
+      await waitForStreamedPage(page);
+      const ensinoToggleReloaded = page
+        .locator("aside")
+        .getByRole("button", { name: "Ensino", exact: true });
+      await expect(ensinoToggleReloaded).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator("aside #nav-group-teaching")).toBeHidden();
+
+      // O grupo da rota ativa nasce aberto mesmo com estado colapsado salvo
+      await page.goto("/pt/admin/ensino/materiais");
+      await waitForStreamedPage(page);
+      const ensinoToggleActive = page
+        .locator("aside")
+        .getByRole("button", { name: "Ensino", exact: true });
+      await expect(ensinoToggleActive).toHaveAttribute("aria-expanded", "true");
+      // Recolhe o grupo ativo e reabre (estado padrão para as próximas páginas)
+      await ensinoToggleActive.click();
+      await expect(ensinoToggleActive).toHaveAttribute("aria-expanded", "false");
+      await ensinoToggleActive.click();
+      await expect(ensinoToggleActive).toHaveAttribute("aria-expanded", "true");
 
       // 3. Artigos (/admin/site/artigos) — Listagem primeiro + Editor Editorial em 2 colunas + Tabela de conjugação
       await page.goto("/pt/admin/site/artigos");
@@ -635,6 +686,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         await pool.query("DELETE FROM offer_campaigns WHERE name LIKE 'Campanha E2E %'");
         await pool.query("DELETE FROM leads WHERE name LIKE 'Lead E2E %'");
         await pool.query("DELETE FROM newsletter_subscribers WHERE email LIKE 'newsletter-e2e-%'");
+        await pool.query("DELETE FROM contact_messages WHERE email = $1", [contactEmail]);
         await pool.end();
       }
       await cleanupE2eTestUser(uniqueEmail);

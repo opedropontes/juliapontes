@@ -3,14 +3,17 @@ export type MeetingProvider = "ZOOM" | "GOOGLE_MEET";
 export const BOOKING_DISCIPLINES = ["ITALIAN", "PORTUGUESE"] as const;
 export type BookingDiscipline = (typeof BOOKING_DISCIPLINES)[number];
 
-export type BookingStatus =
-  | "HOLD"
-  | "CONFIRMED"
-  | "RESCHEDULED"
-  | "CANCELED_BY_STUDENT"
-  | "CANCELED_BY_TEACHER"
-  | "COMPLETED"
-  | "NO_SHOW";
+/** Membros do enum `booking_status` (espelha `bookingStatusEnum` do schema Drizzle). */
+export const BOOKING_STATUSES = [
+  "HOLD",
+  "CONFIRMED",
+  "RESCHEDULED",
+  "CANCELED_BY_STUDENT",
+  "CANCELED_BY_TEACHER",
+  "COMPLETED",
+  "NO_SHOW",
+] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 export type OutboxJobType =
   | "SEND_EMAIL"

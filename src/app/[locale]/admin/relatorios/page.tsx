@@ -49,6 +49,7 @@ export default async function AdminReportsPage({
       actorEmail={auth.data.user.email}
       eyebrow={tStudio("overviewEyebrow")}
       title={tStudio("navReports")}
+      subtitle={tStudio("reports.subtitle")}
     >
       <CommercialReportsPanel locale={resolvedLocale} />
     </AdminStudioShell>

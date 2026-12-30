@@ -163,7 +163,6 @@ export function CommercialReportsPanel({ locale }: CommercialReportsPanelProps) 
         <h2 className="text-reading font-semibold text-[var(--admin-text)]">
           {t("adminStudio.reports.title")}
         </h2>
-        <p className="text-meta text-[var(--admin-text-muted)]">{t("adminStudio.reports.subtitle")}</p>
       </header>
 
       <ReportsPeriodBar

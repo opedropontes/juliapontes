@@ -1821,10 +1821,14 @@
         "EDITOR": "Editor"
       },
       "bookingStatus": {
+        "HOLD": "Aguardando",
         "CONFIRMED": "Confirmada",
+        "RESCHEDULED": "Remarcada",
+        "CANCELED_BY_STUDENT": "Cancelada pelo aluno",
+        "CANCELED_BY_TEACHER": "Cancelada pela professora",
         "COMPLETED": "Concluída",
-        "CANCELLED": "Cancelada",
-        "NO_SHOW": "Ausência"
+        "NO_SHOW": "Ausência",
+        "UNKNOWN": "Status desconhecido"
       },
       "mediaSource": {
         "UPLOAD": "Envio próprio",

@@ -48,6 +48,8 @@ export interface FormationsPanelProps {
   readonly courses: readonly AdminSellableOption[];
   /** Locale da interface (`pt` | `it`). */
   readonly locale: SupportedLocale;
+  /** Id de formação a abrir já em edição (SSR/deep-link); ignorado se não existir. */
+  readonly initialEditingId?: string | null;
 }
 
 /**
@@ -73,26 +75,38 @@ export function resolveFormationActionErrorKey(result: {
 }
 
 /**
- * Painel real de `/admin/ensino/formacoes` (Estúdio IA v2, Fase 6b — `juliapontes#117`):
- * lista as formações, cria/edita (slug, ordem, traduções PT/IT), exclui (soft delete), publica
- * (exigindo ≥ 2 cursos — o 422 `FORMATION_MIN_COURSES` aparece como aviso na linha) e gerencia
- * os cursos vinculados (`formation_courses`: adicionar, remover e reordenar).
+ * Painel real de `/admin/ensino/formacoes` (Estúdio IA v2, Fase 6b — `juliapontes#117`; v3,
+ * Fase E — `juliapontes#125`): lista as formações, cria/edita (ao editar, o formulário usa
+ * `EntityDetailTabs` com `Dados`, `Pré-requisitos`, `Cursos`, `Materiais de Apoio`, `Listas de
+ * Exercícios` e `Quizzes`; ao criar, só `Dados`), exclui (soft delete), publica (exigindo ≥ 2
+ * cursos — o 422 `FORMATION_MIN_COURSES` aparece como aviso na linha) e gerencia os cursos
+ * vinculados (`formation_courses`: adicionar, remover e reordenar).
  *
- * @param props Formações iniciais, catálogo de cursos e locale.
- * @returns Lista de formações com formulário inline e editor de cursos por formação.
+ * @param props Formações iniciais, catálogo de cursos, locale e id opcional a abrir em edição.
+ * @returns Lista de formações com formulário em abas e editor de cursos por formação.
  * @throws Nunca lança — falhas de API viram toast + aviso na linha (`role="alert"`).
  * @example
  * <FormationsPanel initialFormations={formations} courses={courseOptions} locale="pt" />
  */
-export function FormationsPanel({ initialFormations, courses, locale }: FormationsPanelProps) {
+export function FormationsPanel({
+  initialFormations,
+  courses,
+  locale,
+  initialEditingId = null,
+}: FormationsPanelProps) {
   const t = useTranslations();
   const translateKey = useTranslateKey();
   const api = useAdminApi();
   const { pushToast } = useAdminToast();
 
+  const initialEditing =
+    initialEditingId === null
+      ? null
+      : (initialFormations.find((formation) => formation.id === initialEditingId) ?? null);
+
   const [formations, setFormations] = useState<readonly FormationPanelRecord[]>(initialFormations);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(initialEditing !== null);
+  const [editingId, setEditingId] = useState<string | null>(initialEditing?.id ?? null);
   const [formErrors, setFormErrors] = useState<FormationFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [busyFormationId, setBusyFormationId] = useState<string | null>(null);
@@ -274,9 +288,25 @@ export function FormationsPanel({ initialFormations, courses, locale }: Formatio
           <FormationForm
             key={editingId ?? "new"}
             editing={editingId !== null}
+            formation={editingFormation}
             initialValues={formationFormValuesFrom(editingFormation)}
             errors={formErrors}
             saving={saving}
+            locale={locale}
+            coursesTab={{
+              courses,
+              busy: editingFormation !== null && busyFormationId === editingFormation.id,
+              busyCourseId,
+              onAdd: (courseId) => {
+                if (editingFormation) void handleAddCourse(editingFormation.id, courseId);
+              },
+              onRemove: (courseId) => {
+                if (editingFormation) void handleRemoveCourse(editingFormation.id, courseId);
+              },
+              onMove: (courseId, direction) => {
+                if (editingFormation) void handleMoveCourse(editingFormation.id, courseId, direction);
+              },
+            }}
             onSubmit={(values) => {
               void handleSubmit(values);
             }}

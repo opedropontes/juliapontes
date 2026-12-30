@@ -1161,7 +1161,9 @@
       "lessons": "Lezioni",
       "materials": "Materiali di supporto",
       "lists": "Liste di esercizi",
-      "quizzes": "Quiz"
+      "quizzes": "Quiz",
+      "saveFirstHint": "Salva l'elemento per configurare…",
+      "closeCta": "Chiudi"
     },
     "contentLinks": {
       "kinds": {

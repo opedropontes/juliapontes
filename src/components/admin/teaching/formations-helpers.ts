@@ -5,6 +5,7 @@ import {
   type FormationRecord,
   type TeachingContentStatus,
 } from "@/domain/teaching/types";
+import type { EntityDetailTab } from "./EntityDetailTabs";
 
 /**
  * Formação serializável usada pelo painel `/admin/ensino/formacoes` (Estúdio IA v2, Fase 6b — `juliapontes#117`):
@@ -333,4 +334,64 @@ export function courseOptionLabel(option: AdminSellableOption, locale: Supported
   const fallback = locale === "it" ? option.labelPt : option.labelIt;
   const label = primary.trim() || fallback.trim();
   return label.length > 0 ? label : option.id.slice(0, 8);
+}
+
+/** Ids, na ordem exibida, das abas de detalhe da Formação (Estúdio IA v3, Fase E — `juliapontes#125`). */
+export const FORMATION_DETAIL_TAB_IDS = [
+  "data",
+  "prerequisites",
+  "courses",
+  "materials",
+  "lists",
+  "quizzes",
+] as const;
+
+/** Id estável de uma aba de detalhe da Formação. */
+export type FormationDetailTabId = (typeof FORMATION_DETAIL_TAB_IDS)[number];
+
+/**
+ * Guarda de tipo para ids de aba de detalhe da Formação (rejeita valores arbritários do onChange).
+ *
+ * @param value Id recebido (ex.: do `SegmentedControl`).
+ * @returns `true` quando `value` é um id conhecido de aba da Formação.
+ * @throws Nunca lança.
+ * @example
+ * isFormationDetailTabId("courses"); // => true
+ * isFormationDetailTabId("bogus"); // => false
+ */
+export function isFormationDetailTabId(value: string): value is FormationDetailTabId {
+  return (FORMATION_DETAIL_TAB_IDS as readonly string[]).includes(value);
+}
+
+/** Entrada de `formationDetailTabs`: modo edição/criação, rótulos traduzidos e dica de salvar. */
+export interface FormationDetailTabsInput {
+  /** `true` ao editar uma formação existente (habilita todas as abas de relação). */
+  readonly editing: boolean;
+  /** Resolve o rótulo traduzido de cada aba (namespace `adminStudio.entityTabs.*`). */
+  readonly labelFor: (id: FormationDetailTabId) => string;
+  /** Dica exibida nas abas de relação quando o item ainda não foi salvo. */
+  readonly saveFirstHint: string;
+}
+
+/**
+ * Monta as abas de detalhe do formulário de Formação: na edição as 6 abas ficam habilitadas
+ * (`Dados`, `Pré-requisitos`, `Cursos`, `Materiais de Apoio`, `Listas de Exercícios`, `Quizzes`);
+ * na criação só `Dados` fica ativa e as abas de relação ficam desabilitadas com a dica de salvar.
+ *
+ * @param input Modo edição/criação, resolvedor de rótulos e dica de salvar primeiro.
+ * @returns Lista de abas pronta para `EntityDetailTabs`.
+ * @throws Nunca lança.
+ * @example
+ * formationDetailTabs({ editing: false, labelFor: (id) => t(`adminStudio.entityTabs.${id}`), saveFirstHint: hint });
+ * // => [{ id: "data", label: "Dados" }, { id: "prerequisites", label: "Pré-requisitos", disabled: true, tooltip: hint }, …]
+ */
+export function formationDetailTabs(input: FormationDetailTabsInput): readonly EntityDetailTab[] {
+  return FORMATION_DETAIL_TAB_IDS.map((id) => {
+    const locked = !input.editing && id !== "data";
+    return {
+      id,
+      label: input.labelFor(id),
+      ...(locked ? { disabled: true, tooltip: input.saveFirstHint } : {}),
+    };
+  });
 }

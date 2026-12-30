@@ -1,130 +1,69 @@
 "use client";
 
-import { AdminActionButton, useAdminToast } from "@/components/admin/ui";
-import type { UiThemeConfig } from "@/domain/content/types";
-import { findContrastViolations, type ContrastViolation } from "@/domain/design/theme-contrast";
+import { AdminActionButton } from "@/components/admin/ui";
 import { useTranslateKey } from "@/i18n/translate-key";
 import { RotateCcw, Save } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import type { AppearanceThemeTabId } from "./appearance-tabs";
 import { AppearanceBrandPanel } from "./AppearanceBrandPanel";
 import { AppearanceFontPanel } from "./AppearanceFontPanel";
 import { AppearancePalettePanel } from "./AppearancePalettePanel";
 import { AppearancePreview } from "./AppearancePreview";
-import { contrastPairKey, type AppearancePaletteKey } from "./types";
+import { contrastPairKey } from "./types";
+import type { AppearanceThemeDraft } from "./useAppearanceThemeDraft";
 
 export interface AdminAppearanceClientProps {
-  /** Tema salvo no banco (ou `DEFAULT_UI_THEME`). */
-  readonly initialTheme: UiThemeConfig;
-  /** Tema padrão (espelho de `tokens.css`) para o botão "Restaurar padrões". */
-  readonly defaultTheme: UiThemeConfig;
+  /** Rascunho do tema compartilhado entre as abas de tema (preservado ao trocar de aba). */
+  readonly draft: AppearanceThemeDraft;
+  /** Aba do tema exibida: `preview` | `cores` | `fontes` | `marca`. */
+  readonly section: AppearanceThemeTabId;
 }
 
 /**
- * Orquestrador de `/admin/aparencia` (item 4 do PO — ADR-0011 §4): mantém o rascunho do
- * tema (paletas site/admin, fontes, marca), mostra o contraste ao vivo, salva via
- * `PUT /api/admin/theme` e lista as violações AA devolvidas pelo servidor (`details.violations`).
- * "Restaurar padrões" devolve o `DEFAULT_UI_THEME` ao formulário (aplicar exige salvar).
+ * Painel do tema na Aparência em abas (`/admin/site/aparencia?tab=`, Fase F — #126): renderiza
+ * a seção ativa (Pré-visualização, Cores, Fontes ou Marca) a partir do rascunho compartilhado,
+ * mostra o contraste ao vivo e as violações AA devolvidas pelo servidor (`details.violations`),
+ * e oferece "Salvar aparência" (`PUT /api/admin/theme`) + "Restaurar padrões" (volta ao
+ * `DEFAULT_UI_THEME`; aplicar exige salvar).
  *
- * @param props Tema inicial do servidor e tema padrão.
- * @returns Pré-visualização + painéis de cores/fontes/marca + ações de salvar/restaurar.
- * @throws Nunca lança — falhas de API viram toasts e lista de violações.
+ * @param props Rascunho do tema (`useAppearanceThemeDraft`) e seção a exibir.
+ * @returns Seção do tema + alerta de violações + ações de salvar/restaurar.
+ * @throws Nunca lança — falhas de API viram toasts e lista de violações no rascunho.
  * @example
- * <AdminAppearanceClient initialTheme={theme} defaultTheme={DEFAULT_UI_THEME} />
+ * <AdminAppearanceClient draft={draft} section="cores" />
  */
-export function AdminAppearanceClient({
-  initialTheme,
-  defaultTheme,
-}: AdminAppearanceClientProps) {
+export function AdminAppearanceClient({ draft, section }: AdminAppearanceClientProps) {
   const t = useTranslations("adminStudio.appearance");
-  const tErr = useTranslations("adminStudio.appearance.errors");
   const translateKey = useTranslateKey();
-  const { pushToast } = useAdminToast();
-
-  const [theme, setTheme] = useState<UiThemeConfig>(initialTheme);
-  const [activePalette, setActivePalette] = useState<AppearancePaletteKey>("light");
-  const [formVersion, setFormVersion] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [serverViolations, setServerViolations] = useState<readonly ContrastViolation[]>([]);
-
-  const liveViolations = useMemo(() => findContrastViolations(theme), [theme]);
-  const violations = serverViolations.length > 0 ? serverViolations : liveViolations;
-
-  function resetForm(nextTheme: UiThemeConfig) {
-    setTheme(nextTheme);
-    setFormVersion((prev) => prev + 1);
-  }
-
-  async function handleSave() {
-    setSaving(true);
-    try {
-      const res = await fetch("/api/admin/theme", {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(theme),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        readonly theme?: UiThemeConfig;
-        readonly error?: {
-          readonly messageKey?: string;
-          readonly details?: { readonly violations?: readonly ContrastViolation[] };
-        };
-      };
-      if (!res.ok || !data.theme) {
-        const returned = data.error?.details?.violations;
-        setServerViolations(Array.isArray(returned) ? returned : []);
-        pushToast({
-          tone: "error",
-          title: translateKey(data.error?.messageKey ?? "adminStudio.appearance.errors.saveFailed"),
-        });
-        return;
-      }
-      setServerViolations([]);
-      resetForm(data.theme);
-      pushToast({ tone: "success", title: t("savedSuccess") });
-    } catch {
-      pushToast({ tone: "error", title: tErr("saveFailed") });
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function handleRestoreDefaults() {
-    setServerViolations([]);
-    resetForm(defaultTheme);
-    pushToast({ tone: "info", title: t("restoredDefaultsToast") });
-  }
+  const { theme, activePalette, formVersion, saving, violations } = draft;
 
   return (
     <div className="flex flex-col gap-5">
-      <AppearancePreview theme={theme} />
+      {section === "preview" ? <AppearancePreview theme={theme} /> : null}
 
-      <AppearancePalettePanel
-        key={`appearance-palette-${formVersion}`}
-        theme={theme}
-        active={activePalette}
-        onActiveChange={setActivePalette}
-        onChangeTheme={(next) => {
-          setServerViolations([]);
-          setTheme(next);
-        }}
-      />
+      {section === "cores" ? (
+        <AppearancePalettePanel
+          key={`appearance-palette-${formVersion}`}
+          theme={theme}
+          active={activePalette}
+          onActiveChange={draft.setActivePalette}
+          onChangeTheme={draft.changeTheme}
+        />
+      ) : null}
 
-      <AppearanceFontPanel
-        fonts={theme.fonts}
-        onChange={(fonts) => {
-          setServerViolations([]);
-          setTheme((prev) => ({ ...prev, fonts }));
-        }}
-      />
+      {section === "fontes" ? (
+        <AppearanceFontPanel
+          fonts={theme.fonts}
+          onChange={(fonts) => draft.changeTheme((prev) => ({ ...prev, fonts }))}
+        />
+      ) : null}
 
-      <AppearanceBrandPanel
-        brand={theme.brand}
-        onChange={(brand) => {
-          setServerViolations([]);
-          setTheme((prev) => ({ ...prev, brand }));
-        }}
-      />
+      {section === "marca" ? (
+        <AppearanceBrandPanel
+          brand={theme.brand}
+          onChange={(brand) => draft.changeTheme((prev) => ({ ...prev, brand }))}
+        />
+      ) : null}
 
       {violations.length > 0 ? (
         <div
@@ -157,7 +96,7 @@ export function AdminAppearanceClient({
           variant="primary"
           disabled={saving}
           onClick={() => {
-            void handleSave();
+            void draft.save();
           }}
         />
         <AdminActionButton
@@ -166,7 +105,7 @@ export function AdminAppearanceClient({
           tooltip={t("restoreDefaultsHint")}
           variant="outline"
           disabled={saving}
-          onClick={handleRestoreDefaults}
+          onClick={draft.restoreDefaults}
         />
         <p className="text-meta text-[var(--admin-text-muted)]">{t("restoreDefaultsHint")}</p>
       </div>

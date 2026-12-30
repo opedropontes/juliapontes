@@ -23,7 +23,7 @@ const LEGACY_REDIRECTS: ReadonlyArray<
   ["/admin/exercicios", AdminExercisesPage, "/admin/ensino/perguntas"],
   ["/admin/comercial", AdminCommercialPage, "/admin/comercial/condicoes"],
   ["/admin/paginas", AdminPagesPage, "/admin/site/paginas"],
-  ["/admin/textos", AdminTextsPage, "/admin/site/aparencia/menus"],
+  ["/admin/textos", AdminTextsPage, "/admin/site/aparencia?tab=menu"],
   ["/admin/aparencia", AdminAppearancePage, "/admin/site/aparencia"],
   ["/admin/clientes", AdminClientsPage, "/admin/comercial/clientes"],
 ];

@@ -51,6 +51,7 @@ import {
   normalizeSearchTerm,
 } from "@/domain/admin/pagination";
 import type { CouponDiscountType, ProductSellableType } from "@/domain/catalog/types";
+import { GENERAL_SETTINGS_KEY, type GeneralSettings } from "@/domain/admin/general-settings";
 import { UI_THEME_SETTING_KEY } from "@/domain/content/theme";
 import type {
   ContentStatus,
@@ -3988,6 +3989,36 @@ export class PgAdminRepository implements AdminRepositoryPort {
       .onConflictDoUpdate({
         target: siteSettings.key,
         set: { valueJson: theme, updatedByUserId: adminUserId, updatedAt: now },
+      });
+  }
+
+  /** Lê o valor bruto do setting "Gerais" (`site_settings.general`) ou `undefined` se ausente. */
+  async getGeneralSettingsValue(): Promise<unknown> {
+    const rows = await this.db()
+      .select({ valueJson: siteSettings.valueJson })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, GENERAL_SETTINGS_KEY))
+      .limit(1);
+    return rows[0]?.valueJson;
+  }
+
+  /** Grava o setting "Gerais" (`site_settings.general`) com upsert por chave. */
+  async saveGeneralSettingsValue(
+    settings: GeneralSettings,
+    adminUserId: string,
+    now: Date,
+  ): Promise<void> {
+    await this.db()
+      .insert(siteSettings)
+      .values({
+        key: GENERAL_SETTINGS_KEY,
+        valueJson: settings,
+        updatedByUserId: adminUserId,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: siteSettings.key,
+        set: { valueJson: settings, updatedByUserId: adminUserId, updatedAt: now },
       });
   }
 

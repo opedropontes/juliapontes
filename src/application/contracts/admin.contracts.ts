@@ -522,6 +522,20 @@ export const updateSiteSettingsContractSchema = z
   })
   .strict();
 
+/**
+ * Setting "Gerais" do Estúdio (Fase D): prazo de correção em dias após a submissão.
+ * Inteiro entre 1 e 90; `.strict()` rejeita chaves desconhecidas.
+ *
+ * @example
+ * generalSettingsContractSchema.safeParse({ correctionDeadlineDays: 7 }).success; // true
+ * generalSettingsContractSchema.safeParse({ correctionDeadlineDays: 91 }).success; // false
+ */
+export const generalSettingsContractSchema = z
+  .object({
+    correctionDeadlineDays: z.number().int().min(1).max(90),
+  })
+  .strict();
+
 export const upsertMediaKeyContractSchema = z
   .object({
     apiKey: z.string().trim().min(8).max(400),
@@ -622,6 +636,7 @@ export type ModerateCommentInput = z.infer<typeof moderateCommentContractSchema>
 export type CreateCouponInput = z.infer<typeof createCouponContractSchema>;
 export type ManualEnrollmentInput = z.infer<typeof manualEnrollmentContractSchema>;
 export type UpdateSiteSettingsInput = z.infer<typeof updateSiteSettingsContractSchema>;
+export type UpdateGeneralSettingsInput = z.infer<typeof generalSettingsContractSchema>;
 
 /** Contrato Schema-First de convite de usuário interno do Estúdio (`POST /api/admin/admin-users`). */
 export const createAdminUserContractSchema = z

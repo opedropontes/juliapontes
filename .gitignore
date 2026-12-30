@@ -61,3 +61,6 @@ dast-reports/
 
 # Worktrees temporários de cards do Kanban
 .worktrees/
+
+# Auditoria UI/UX — screenshots temporários (docs/design/audit-shots)
+docs/design/audit-shots/

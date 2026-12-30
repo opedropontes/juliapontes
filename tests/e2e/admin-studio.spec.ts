@@ -613,6 +613,31 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.goto("/pt/admin/comercial/leads");
       await waitForStreamedPage(page);
       await expect(page.getByRole("heading", { name: "Leads", level: 1 })).toBeVisible();
+      // Issue #143 (UX-01): o kanban rola dentro do próprio quadro — a página não pode estourar
+      // horizontalmente em 1280 nem em 1600.
+      // Spec: docs/specs/ux-01-kanban-leads-overflow.md — FR-001 / FR-002
+      for (const width of [1280, 1600] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.waitForTimeout(250);
+        const overflowMetrics = await page.evaluate(() => {
+          const board = document.querySelector<HTMLElement>(
+            '[role="region"][aria-label="Kanban de leads por etapa"]',
+          );
+          const style = board ? getComputedStyle(board) : null;
+          return {
+            docScrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            boardOverflowX: style?.overflowX ?? "",
+            boardOverscrollX: style?.overscrollBehaviorX ?? "",
+            boardPosition: style?.position ?? "",
+          };
+        });
+        expect(overflowMetrics.docScrollWidth).toBeLessThanOrEqual(overflowMetrics.innerWidth);
+        expect(overflowMetrics.boardOverflowX).toBe("auto");
+        expect(overflowMetrics.boardOverscrollX).toBe("contain");
+        expect(overflowMetrics.boardPosition).toBe("relative");
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
       const uniqueLeadName = `Lead E2E ${Date.now()}`;
       await page.locator("main").getByRole("button", { name: "Novo lead" }).first().click();
       await page.getByLabel("Nome completo").fill(uniqueLeadName);

@@ -40,8 +40,8 @@ describe("Deduplicação Admin Settings ↔ Integrations (DT-07)", () => {
     ]);
   });
 
-  it("Integrações renderizam o compartilhado MediaProvidersManager (drawer + seção de bancos de imagens)", () => {
-    // Fase B3 (#122): a seção de bancos de imagens saiu de Configurações e virou uma seção do
+  it("Integrações renderizam o compartilhado MediaProvidersManager só no drawer do hub (sem bloco duplicado)", () => {
+    // Fase B3 (#122): a seção de bancos de imagens saiu de Configurações e virou um card do
     // hub de Integrações — AdminSettingsClient não mantém mais o painel nem estado de chave.
     const settings = sourceOf("src/components/admin/AdminSettingsClient.tsx");
     expect(
@@ -52,17 +52,17 @@ describe("Deduplicação Admin Settings ↔ Integrations (DT-07)", () => {
       /\bmediaApiKey\b|\bselectedMediaProvider\b|\bsavingMediaKey\b/u,
     );
 
-    // O hub de integrações delega o drawer de mídia ao subpainel `integrations/HubDrawers` e a
-    // seção inline ao `integrations/StockProvidersPanel` — ambos renderizam o componente
-    // compartilhado (DT-07: IntegrationsClient modularizado).
+    // Issue #139: o hub já tem o card "Bancos de Imagens" (drawer via `HubDrawers` →
+    // `MediaProvidersManager variant="hub"`). O antigo bloco inline `StockProvidersPanel`
+    // ("Chaves de bancos de imagens gratuitos (opcional)") era duplicação e não volta.
     const integrations = sourceOf("src/components/admin/IntegrationsClient.tsx");
     expect(integrations, "IntegrationsClient: precisa delegar ao subpainel HubDrawers").toContain(
       "/integrations/HubDrawers",
     );
     expect(
       integrations,
-      "IntegrationsClient: precisa delegar a seção de bancos de imagens ao StockProvidersPanel",
-    ).toContain("/integrations/StockProvidersPanel");
+      "IntegrationsClient: não pode renderizar o bloco duplicado StockProvidersPanel (#139)",
+    ).not.toContain("StockProvidersPanel");
     expect(
       integrations,
       "IntegrationsClient: não pode manter estado local de chave de mídia",
@@ -76,23 +76,14 @@ describe("Deduplicação Admin Settings ↔ Integrations (DT-07)", () => {
       "<MediaProvidersManager",
     );
 
-    const stockPanel = sourceOf("src/components/admin/integrations/StockProvidersPanel.tsx");
-    expect(stockPanel, "StockProvidersPanel: precisa importar MediaProvidersManager").toContain(
-      'from "@/components/admin/media/MediaProvidersManager"',
-    );
-    expect(stockPanel, "StockProvidersPanel: precisa renderizar <MediaProvidersManager").toContain(
-      "<MediaProvidersManager",
-    );
-
-    // Únicos pontos de renderização no admin: drawer de mídia + seção de bancos de imagens.
+    // Único ponto de renderização do MediaProvidersManager fora de `media/`: o drawer do hub.
     expect(
       filesContaining("<MediaProvidersManager").filter(
         (file) => !file.startsWith("src/components/admin/media/"),
       ),
-    ).toEqual([
-      "src/components/admin/integrations/HubDrawers.tsx",
-      "src/components/admin/integrations/StockProvidersPanel.tsx",
-    ]);
+    ).toEqual(["src/components/admin/integrations/HubDrawers.tsx"]);
+    // O painel duplicado (componente e referências) não existe mais em `src/`.
+    expect(filesContaining("StockProvidersPanel")).toEqual([]);
   });
 
   it("política de agenda (booking/policy) vive só no hook compartilhado useBookingPolicyForm", () => {

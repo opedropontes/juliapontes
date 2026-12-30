@@ -677,6 +677,13 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.getByRole("heading", { name: "Pagamentos Asaas" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Envio de E-mails" })).toBeVisible();
 
+      // Issue #139: o bloco duplicado "Chaves de bancos de imagens gratuitos (opcional)" não
+      // aparece na página — as chaves vivem só no drawer do card "Bancos de Imagens".
+      await expect(
+        page.getByText("Chaves de bancos de imagens gratuitos (opcional)"),
+      ).toHaveCount(0);
+      await expect(page.locator("#stock-provider-select")).toHaveCount(0);
+
       const integrationsAudit = await new AxeBuilder({ page }).analyze();
       expect(
         blockingAxeViolations(integrationsAudit.violations),
@@ -699,6 +706,19 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       );
       await expectAxeCleanInThemes(page);
       await drawer.getByRole("radio", { name: /Provedores e preferências/ }).click();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("dialog[open]")).toHaveCount(0);
+
+      // Issue #139: o card "Bancos de Imagens" abre o drawer com o formulário do hub (variant
+      // "hub"), único lugar onde as chaves são gerenciadas em /admin/integracoes.
+      await page.getByRole("heading", { name: "Bancos de Imagens", exact: true }).click();
+      const mediaDrawer = page.locator("dialog[open]");
+      await expect(mediaDrawer).toBeVisible();
+      await expect(mediaDrawer.locator("#hub-media-provider")).toBeVisible();
+      await expect(page.locator("#stock-provider-select")).toHaveCount(0);
+      await expect(
+        page.getByText("Chaves de bancos de imagens gratuitos (opcional)"),
+      ).toHaveCount(0);
       await page.keyboard.press("Escape");
       await expect(page.locator("dialog[open]")).toHaveCount(0);
 

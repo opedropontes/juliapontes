@@ -25,7 +25,6 @@ import { useFieldValidation } from "@/components/ui/use-field-validation";
 import { useBookingPolicyForm } from "@/components/admin/booking/useBookingPolicyForm";
 import { SchedulingDrawer } from "@/components/admin/integrations/SchedulingDrawer";
 import { HubDrawers } from "@/components/admin/integrations/HubDrawers";
-import { StockProvidersPanel } from "@/components/admin/integrations/StockProvidersPanel";
 import { TutorAiDrawer, type TutorAiDrawerModel } from "@/components/admin/integrations/TutorAiDrawer";
 import { useMediaProviderKeys } from "@/components/admin/media/useMediaProviderKeys";
 import type { MediaProviderKeyStatus } from "@/domain/admin/types";
@@ -733,9 +732,6 @@ export function IntegrationsClient({
           </article>
         ))}
       </div>
-
-      {/* Seção Bancos de imagens (Fase B3, #122): gestão das chaves antes em Configurações */}
-      <StockProvidersPanel mediaKeys={mediaKeys} />
 
       <TutorAiDrawer open={openModule === "tutor"} onClose={() => setOpenModule(null)} model={tutorModel} />
 

@@ -54,6 +54,7 @@ export const DEFAULT_UI_THEME: UiThemeConfig = Object.freeze({
     surface: "#ffffff",
     surfaceMuted: "#f7f6f2",
     border: "#e5e3dc",
+    borderStrong: "#87857d",
     text: "#1a1d21",
     textMuted: "#545b64",
     accent: "#213a57",

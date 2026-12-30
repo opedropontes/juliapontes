@@ -130,10 +130,10 @@ export function SegmentedControl<T extends string>({
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               option.disabled === true
-                ? "cursor-not-allowed border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)] opacity-60"
+                ? "cursor-not-allowed border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)] opacity-60"
                 : selected
                   ? `cursor-pointer ${activeClasses}`
-                  : "cursor-pointer border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                  : "cursor-pointer border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
             }`}
           >
             <span>{option.label}</span>

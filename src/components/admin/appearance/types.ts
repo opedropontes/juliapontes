@@ -31,6 +31,7 @@ export const ADMIN_TOKEN_KEYS: readonly (keyof UiAdminPalette)[] = [
   "surface",
   "surfaceMuted",
   "border",
+  "borderStrong",
   "text",
   "textMuted",
   "accent",

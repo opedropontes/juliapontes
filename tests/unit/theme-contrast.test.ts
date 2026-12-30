@@ -137,7 +137,7 @@ describe("theme-contrast — borda interativa e hover medidos em tokens.css (UX-
   });
 
   it("FR-002: paleta admin configurável tem borderStrong e aponta borderStrong×surface/bg abaixo de 3:1", () => {
-    const strong = (DEFAULT_UI_THEME.admin as { borderStrong?: string }).borderStrong;
+    const strong = DEFAULT_UI_THEME.admin.borderStrong;
     expect(strong).toMatch(/^#[0-9a-f]{6}$/u);
     expect(
       findContrastViolations(DEFAULT_UI_THEME).filter((v) => v.pair.startsWith("borderStrong")),
@@ -145,7 +145,7 @@ describe("theme-contrast — borda interativa e hover medidos em tokens.css (UX-
 
     const broken: UiThemeConfig = {
       ...DEFAULT_UI_THEME,
-      admin: { ...DEFAULT_UI_THEME.admin, border: "#e5e3dc", borderStrong: "#e5e3dc" } as UiThemeConfig["admin"],
+      admin: { ...DEFAULT_UI_THEME.admin, border: "#e5e3dc", borderStrong: "#e5e3dc" },
     };
     const pairs = findContrastViolations(broken).map((v) => `${v.theme}:${v.pair}:${v.min}`);
 

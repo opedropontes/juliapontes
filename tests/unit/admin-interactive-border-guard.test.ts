@@ -30,18 +30,39 @@ function readSource(relativePath: string): string {
   return readFileSync(join(ROOT, relativePath), "utf8");
 }
 
+interface HairlineLine {
+  readonly file: string;
+  readonly number: number;
+  readonly line: string;
+  readonly text: string;
+}
+
 /** Linhas com `border-[var(--admin-border)]` sólido (sem `/NN` de opacidade). */
-function hairlineBorderLines(): string[] {
+function hairlineBorderLines(): readonly HairlineLine[] {
   return adminSources.flatMap(({ file, source }) =>
     source
       .split("\n")
-      .map((line, index) => ({ line, number: index + 1 }))
+      .map((line, index) => ({ file, number: index + 1, line, text: line.trim().slice(0, 160) }))
       .filter(
         ({ line }) =>
           line.includes("border-[var(--admin-border)]") &&
           !/border-\[var\(--admin-border\)\]\/\d+/u.test(line),
-      )
-      .map(({ line, number }) => `${file}:${number}: ${line.trim().slice(0, 160)}`),
+      ),
+  );
+}
+
+/** Linha que declara a borda hairline de um limite de componente interativo. */
+function isInteractiveHairlineBorder({ line }: HairlineLine): boolean {
+  const fullHairlineBorder = /(?:^|\s)border border-\[var\(--admin-border\)\](?!\/)/u.test(line);
+  // Botão/toggle com borda 1px hairline + cursor-pointer (exclui separadores `border-t/b/l/r`).
+  if (fullHairlineBorder && /cursor-pointer/u.test(line)) return true;
+  // Borda hairline que só aparece no hover de um controle.
+  if (/hover:border-\[var\(--admin-border\)\]/u.test(line)) return true;
+  // Campo inline (input/select/textarea): borda 1px sobre a superfície com padding horizontal.
+  return (
+    fullHairlineBorder &&
+    /bg-\[var\(--admin-surface\)\] px-/u.test(line) &&
+    !/rounded-(?:card|pill)/u.test(line)
   );
 }
 
@@ -70,12 +91,9 @@ describe("UX-03 — borda interativa forte (--admin-border-strong) nos 3 temas",
   });
 
   it("FR-002: paleta admin configurável expõe borderStrong no schema, CSS dinâmico, editor e i18n pt/it", () => {
-    expect(DEFAULT_UI_THEME.admin).toHaveProperty("borderStrong");
-    expect((DEFAULT_UI_THEME.admin as { borderStrong?: string }).borderStrong).toMatch(
-      /^#[0-9a-f]{6}$/u,
-    );
+    expect(DEFAULT_UI_THEME.admin.borderStrong).toMatch(/^#[0-9a-f]{6}$/u);
     expect(buildThemeCss(DEFAULT_UI_THEME)).toContain(
-      `--admin-border-strong:${(DEFAULT_UI_THEME.admin as { borderStrong?: string }).borderStrong};`,
+      `--admin-border-strong:${DEFAULT_UI_THEME.admin.borderStrong};`,
     );
     expect(ADMIN_TOKEN_KEYS).toContain("borderStrong");
 
@@ -105,12 +123,9 @@ describe("UX-03 — borda interativa forte (--admin-border-strong) nos 3 temas",
   });
 
   it("FR-003: nenhum controle interativo do Estúdio fica com a borda hairline", () => {
-    const offenders = hairlineBorderLines().filter(
-      (entry) =>
-        /cursor-pointer/u.test(entry) ||
-        /hover:border-\[var\(--admin-border\)\]/u.test(entry) ||
-        /border border-\[var\(--admin-border\)\] bg-\[var\(--admin-surface\)\] px-/u.test(entry),
-    );
+    const offenders = hairlineBorderLines()
+      .filter(isInteractiveHairlineBorder)
+      .map(({ file, number, text }) => `${file}:${number}: ${text}`);
     expect(offenders).toEqual([]);
   });
 

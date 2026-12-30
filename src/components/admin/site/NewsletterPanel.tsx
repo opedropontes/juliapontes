@@ -31,7 +31,7 @@ const EXPORT_PATH = "/api/admin/newsletter/export";
 const DEFAULT_PAGE_SIZE = 20;
 
 const EXPORT_LINK_CLASSES =
-  "inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
+  "inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
 
 /**
  * Classes do badge de status conforme o estado da inscrição (cores tokenizadas do Estúdio).
@@ -178,7 +178,7 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
                   setStatusFilter(event.target.value as "" | NewsletterStatus);
                   setPage(1);
                 }}
-                className="rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-1.5 text-meta text-[var(--admin-text)]"
+                className="rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1.5 text-meta text-[var(--admin-text)]"
               >
                 <option value="">{t("adminStudio.newsletter.filterAll")}</option>
                 <option value="PENDING">{t("adminStudio.newsletter.statusPending")}</option>

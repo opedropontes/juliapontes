@@ -1,7 +1,7 @@
 ---
 feature: "UX-03/UX-22: Contraste de borda interativa e hover no Estúdio"
 issue: "#147"
-status: approved
+status: implemented
 risco: baixo
 ---
 

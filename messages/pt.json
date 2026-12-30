@@ -2326,6 +2326,7 @@
         "bg": "Fundo do admin",
         "surfaceMuted": "Faixa suave do admin",
         "border": "Linhas e bordas do admin",
+        "borderStrong": "Bordas de componentes interativos (inputs, botões)",
         "text": "Texto do admin",
         "textMuted": "Texto secundário do admin",
         "accent": "Cor de destaque do admin",
@@ -2357,7 +2358,9 @@
         "onAccent_accentHover": "Texto do botão sobre a cor de destaque do admin (hover)",
         "accent_bg": "Cor de destaque do admin sobre fundo do admin",
         "accent_surface": "Cor de destaque do admin sobre cartões do admin",
-        "accent_surfaceMuted": "Cor de destaque do admin sobre a faixa suave"
+        "accent_surfaceMuted": "Cor de destaque do admin sobre a faixa suave",
+        "borderStrong_surface": "Borda de componente do admin sobre cartões do admin",
+        "borderStrong_bg": "Borda de componente do admin sobre fundo do admin"
       },
       "fontsTitle": "Fontes",
       "fontSerifLabel": "Fonte dos títulos",

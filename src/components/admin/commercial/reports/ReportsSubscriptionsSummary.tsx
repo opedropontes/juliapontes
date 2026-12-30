@@ -14,7 +14,7 @@ export interface ReportsSubscriptionsSummaryProps {
 }
 
 const EXPORT_LINK_CLASSES =
-  "inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
+  "inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
 
 /**
  * Bloco de assinaturas recorrentes do relatório (R7/R8): KPIs de MRR/ARR/base/novas/canceladas/

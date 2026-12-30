@@ -559,7 +559,7 @@ dialog.jp-mobile-drawer::backdrop {
 @layer components {
   .jp-admin-studio .jp-input {
     border-radius: var(--radius-control);
-    border-color: var(--admin-border);
+    border-color: var(--admin-border-strong);
     background-color: var(--admin-surface);
     color: var(--admin-text);
   }

@@ -233,7 +233,7 @@ export function ExercisesQuestionForm({
                     className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-medium ${
                       qLocale === "pt"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                        : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
+                        : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
                     }`}
                   >
                     {t("versionPtTab")} {qPromptPt.trim() ? "✓" : ""}
@@ -244,7 +244,7 @@ export function ExercisesQuestionForm({
                     className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-medium ${
                       qLocale === "it"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                        : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
+                        : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
                     }`}
                   >
                     {t("versionItTab")} {qPromptIt.trim() ? "✓" : ""}

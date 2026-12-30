@@ -165,7 +165,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                         className={`flex cursor-pointer flex-col items-start gap-1 rounded-card border p-3.5 text-left transition-colors ${
                           active
                             ? "border-[var(--admin-accent)] bg-[var(--admin-accent-soft)] text-[var(--admin-accent)]"
-                            : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
+                            : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                         }`}
                       >
                         <span className="inline-flex items-center gap-2 text-meta font-semibold">
@@ -454,7 +454,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                       className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         resLocale === "pt"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                          : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                          : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                       }`}
                     >
                       <span>{t("adminStudio.versionPtTab")}</span>
@@ -472,7 +472,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                       className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         resLocale === "it"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                          : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                          : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                       }`}
                     >
                       <span>{t("adminStudio.versionItTab")}</span>
@@ -535,7 +535,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                             setResSlugIt(slugifyEditorialText(resTitleIt));
                           }
                         }}
-                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                       >
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
                         <span>{t("adminStudio.generateSlugAutoCta")}</span>

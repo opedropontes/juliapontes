@@ -104,7 +104,8 @@ O Estúdio Administrativo (`/admin/**`, escopado em `.jp-admin-studio`) tem iden
 | `--admin-bg` | `#F1F0EC` | `#ECE4D5` | `#13161A` | Fundo do Estúdio (canvas) |
 | `--admin-surface` | `#FFFFFF` | `#FAF6EC` | `#1B1F25` | Cartões, painéis e superfícies elevadas |
 | `--admin-surface-muted` | `#F7F6F2` | `#F2E9D8` | `#232830` | Faixas internas, cabeçalhos de tabela, hovers |
-| `--admin-border` | `#E5E3DC` | `#D9CCB6` | `#2E343F` | Fios e bordas estruturais |
+| `--admin-border` | `#E5E3DC` | `#D9CCB6` | `#2E343F` | Fios e bordas estruturais (separadores e cartões — decorativo) |
+| `--admin-border-strong` | `#87857D` | `#897B64` | `#6B7890` | Limites de componente interativo (inputs, selects, paginação, botões outline/fantasma) — ≥3:1 contra `--admin-surface`/`--admin-bg`/`--admin-surface-muted` nos 3 temas (WCAG 2.2 SC 1.4.11) |
 | `--admin-text` | `#1A1D21` | `#241D15` | `#ECEFF4` | Texto principal |
 | `--admin-text-muted` | `#545B64` | `#5E5142` | `#A8B0BC` | Metadados, legendas e rótulos |
 | `--admin-accent` (Azul Tinta) | `#213A57` | `#213A57` | `#8BB4E3` | Ação primária, foco e links do Estúdio |

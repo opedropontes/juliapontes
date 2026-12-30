@@ -69,6 +69,7 @@ describe("domain/content/theme — DEFAULT_UI_THEME espelha tokens.css", () => {
       surface: "--admin-surface",
       surfaceMuted: "--admin-surface-muted",
       border: "--admin-border",
+      borderStrong: "--admin-border-strong",
       text: "--admin-text",
       textMuted: "--admin-text-muted",
       accent: "--admin-accent",

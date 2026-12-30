@@ -1,7 +1,34 @@
+// Spec: docs/specs/ux-03-contraste-borda-hover.md
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_UI_THEME } from "@/domain/content/theme";
 import type { UiThemeConfig } from "@/domain/content/types";
+import { contrastRatio } from "@/domain/design/color";
 import { findContrastViolations } from "@/domain/design/theme-contrast";
+
+const tokensCss = readFileSync(resolve(import.meta.dirname, "../../docs/design/tokens.css"), "utf8");
+
+/** Blocos do Estúdio Administrativo em `docs/design/tokens.css` (3 temas + fallback do sistema). */
+const ADMIN_THEME_BLOCKS = [
+  { name: "claro", selector: ".jp-admin-studio {" },
+  { name: "sepia", selector: ':root[data-theme="sepia"] .jp-admin-studio {' },
+  { name: "escuro", selector: ':root[data-theme="escuro"] .jp-admin-studio {' },
+  { name: "sistema-escuro", selector: ":root:not([data-theme]) .jp-admin-studio {" },
+] as const;
+
+/** Lê os tokens `--admin-*` hex de um bloco de `tokens.css` (mesmo parser de site-theme-domain). */
+function readAdminTokens(selector: string): ReadonlyMap<string, string> {
+  const start = tokensCss.indexOf(selector);
+  expect(start, `bloco ausente em docs/design/tokens.css: ${selector}`).toBeGreaterThanOrEqual(0);
+  const open = tokensCss.indexOf("{", start);
+  const close = tokensCss.indexOf("}", open);
+  const vars = new Map<string, string>();
+  for (const match of tokensCss.slice(open + 1, close).matchAll(/(--[\w-]+)\s*:\s*([^;]+);/gu)) {
+    vars.set(match[1]!, match[2]!.trim().toLowerCase());
+  }
+  return vars;
+}
 
 /**
  * Validação de contraste AA do tema configurável (ADR-0011 §4): o tema padrão (tokens.css)
@@ -75,5 +102,54 @@ describe("theme-contrast — findContrastViolations", () => {
     };
     const themes = new Set(findContrastViolations(broken).map((v) => v.theme));
     expect([...themes].sort()).toEqual(["dark", "light", "sepia"]);
+  });
+});
+
+describe("theme-contrast — borda interativa e hover medidos em tokens.css (UX-03 / UX-22)", () => {
+  it("FR-001: --admin-border-strong mede ≥3:1 contra superfície, fundo e faixa suave nos 3 temas", () => {
+    for (const theme of ADMIN_THEME_BLOCKS) {
+      const vars = readAdminTokens(theme.selector);
+      const strong = vars.get("--admin-border-strong");
+      expect(strong, `${theme.name}: --admin-border-strong ausente`).toMatch(/^#[0-9a-f]{6}$/u);
+      for (const bgToken of ["--admin-surface", "--admin-bg", "--admin-surface-muted"]) {
+        const bg = vars.get(bgToken);
+        expect(bg, `${theme.name}: ${bgToken} ausente`).toMatch(/^#[0-9a-f]{6}$/u);
+        const ratio = contrastRatio(strong!, bg!);
+        expect(ratio, `${theme.name}: --admin-border-strong sobre ${bgToken}`).not.toBeNull();
+        expect(ratio!, `${theme.name}: --admin-border-strong sobre ${bgToken}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it("FR-004: --admin-text-muted cheio mede ≥4.5:1 sobre superfície e faixa suave nos 3 temas", () => {
+    for (const theme of ADMIN_THEME_BLOCKS) {
+      const vars = readAdminTokens(theme.selector);
+      const muted = vars.get("--admin-text-muted");
+      expect(muted, `${theme.name}: --admin-text-muted ausente`).toMatch(/^#[0-9a-f]{6}$/u);
+      for (const bgToken of ["--admin-surface", "--admin-surface-muted"]) {
+        const bg = vars.get(bgToken);
+        expect(bg, `${theme.name}: ${bgToken} ausente`).toMatch(/^#[0-9a-f]{6}$/u);
+        const ratio = contrastRatio(muted!, bg!);
+        expect(ratio, `${theme.name}: --admin-text-muted sobre ${bgToken}`).not.toBeNull();
+        expect(ratio!, `${theme.name}: --admin-text-muted sobre ${bgToken}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it("FR-002: paleta admin configurável tem borderStrong e aponta borderStrong×surface/bg abaixo de 3:1", () => {
+    const strong = (DEFAULT_UI_THEME.admin as { borderStrong?: string }).borderStrong;
+    expect(strong).toMatch(/^#[0-9a-f]{6}$/u);
+    expect(
+      findContrastViolations(DEFAULT_UI_THEME).filter((v) => v.pair.startsWith("borderStrong")),
+    ).toEqual([]);
+
+    const broken: UiThemeConfig = {
+      ...DEFAULT_UI_THEME,
+      admin: { ...DEFAULT_UI_THEME.admin, border: "#e5e3dc", borderStrong: "#e5e3dc" } as UiThemeConfig["admin"],
+    };
+    const pairs = findContrastViolations(broken).map((v) => `${v.theme}:${v.pair}:${v.min}`);
+
+    expect(pairs).toContain("admin:borderStrong×surface:3");
+    expect(pairs).toContain("admin:borderStrong×bg:3");
   });
 });

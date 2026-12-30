@@ -41,6 +41,26 @@ export function extractFrIds(content: string): string[] {
   return [...new Set(content.match(/FR-\d{3}\b/gu) ?? [])];
 }
 
+const CLARIFICATION_RE = /NEEDS CLARIFICATION/u;
+const RESOLVED_CLARIFICATION_RE = /^\s*[-*]\s*\[[xX]\]/u;
+
+/**
+ * Lista as linhas de `NEEDS CLARIFICATION` ainda pendentes: as que não têm o checkbox `[x]`
+ * do template (`- [x] NEEDS CLARIFICATION: … → resolvida: …` conta como resolvida no Gate 1).
+ *
+ * @param content Conteúdo completo do arquivo da spec.
+ * @returns Linhas pendentes (vazio quando todas foram resolvidas).
+ * @throws Nunca lança.
+ * @example
+ * pendingClarifications("- [x] NEEDS CLARIFICATION: prazo? → resolvida: 30 dias"); // => []
+ * pendingClarifications("- NEEDS CLARIFICATION: prazo?"); // => ["- NEEDS CLARIFICATION: prazo?"]
+ */
+export function pendingClarifications(content: string): readonly string[] {
+  return content
+    .split(/\r?\n/u)
+    .filter((line) => CLARIFICATION_RE.test(line) && !RESOLVED_CLARIFICATION_RE.test(line));
+}
+
 /**
  * Um FR está coberto quando algum arquivo de teste cita o id **e** o slug da spec
  * (cabeçalho `// Spec: docs/specs/<slug>.md`, ou o slug no caminho do arquivo).
@@ -68,7 +88,7 @@ export function auditSpec(spec: SpecDoc, testFiles: ReadonlyMap<string, string>)
   const frs = extractFrIds(spec.content);
   if (frs.length === 0) errors.push(`${spec.slug}: nenhum requisito FR-### encontrado`);
   const status = specStatus(spec.content);
-  if (status !== "draft" && /NEEDS CLARIFICATION/u.test(spec.content)) {
+  if (status !== "draft" && pendingClarifications(spec.content).length > 0) {
     errors.push(`${spec.slug}: NEEDS CLARIFICATION pendente em spec ${status}`);
   }
   if (status === "approved" || status === "implemented") {

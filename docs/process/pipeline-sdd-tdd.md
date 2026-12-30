@@ -1,8 +1,8 @@
 # Pipeline SDD + TDD — guia de trabalho para agentes
 
-> **Fonte única da regra:** repo `patterns` — [`processo/SDD-TDD.md`](../../../patterns/processo/SDD-TDD.md) (canônico) e
-> `processo/templates/` (spec, constituição, guarda). Este arquivo é a cópia local de referência para agentes que
-> abrem este workspace; em conflito, vale o `patterns`.
+> **Fonte única da regra:** repo `patterns` (privado; pasta local `C:\Users\pspon\Desktop\20-Areas\Dev\patterns`) —
+> `processo/SDD-TDD.md` (canônico) e `processo/templates/` (spec, constituição, guarda). Este arquivo é a cópia local
+> de referência para agentes que abrem este workspace; em conflito, vale o `patterns`.
 
 Guia **agnóstico de projeto e de ferramenta**: vale para qualquer repositório e qualquer agente de código
 (Hermes Agent, Google Antigravity, Cursor, Claude Code…). Tudo o que é específico do projeto aparece como

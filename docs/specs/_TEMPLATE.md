@@ -1,9 +1,11 @@
 ---
-feature: <nome curto>
-issue: #<N>
+feature: "<nome curto>"
+issue: "#<N>"
 status: draft        # draft | approved | implemented
 risco: medio         # baixo | medio | alto
 ---
+
+<!-- YAML: se o valor tiver `: ` (dois-pontos + espaço) ou `#`, ponha entre aspas — ex.: feature: "Fase F: …", issue: "#126". -->
 
 # <Feature> — Especificação
 

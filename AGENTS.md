@@ -1,3 +1,5 @@
+<!-- SDD+TDD: leia docs/process/constitution.md e a spec em docs/specs/<slug>.md antes de implementar. -->
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

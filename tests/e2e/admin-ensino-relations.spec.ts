@@ -301,7 +301,9 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
       await waitForStreamedPage(page);
       await expect(page.getByRole("heading", { name: "Aulas", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Nova aula" }).click();
-      await expect(page.getByText("Salve o item para configurar pré-requisitos.")).toBeVisible();
+      // Aulas em abas (Fase E5): item novo mostra só Dados + dica de salvar o item.
+      await expect(page.getByRole("radiogroup", { name: "Abas do item" })).toBeVisible();
+      await expect(page.getByText("Salve o item para configurar…")).toBeVisible();
       await page.locator("#lesson-form-title-pt").fill(lessonTitle);
       await page.locator("#lesson-form-title-it").fill(`Lezione E2E N-N ${suffix}`);
       await page.locator("#lesson-form-summary-pt").fill("Resumo da aula E2E N-N.");

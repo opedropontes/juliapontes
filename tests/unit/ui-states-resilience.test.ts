@@ -841,24 +841,55 @@ describe("Estúdio Administrativo — falha de fetch mostra erro + retry, não E
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(0);
   });
 
-  it("admin/configuracoes: falha na trilha de auditoria troca o client pelo callout", async () => {
+  it("admin/registro-atividades: falha na trilha de auditoria troca o client pelo callout", async () => {
     mocks.adminService.listAuditLogs.mockResolvedValue(FAILURE);
-    const { default: AdminSettingsPage } = await import("@/app/[locale]/admin/configuracoes/page");
+    const { default: AdminActivityLogPage } = await import(
+      "@/app/[locale]/admin/registro-atividades/page"
+    );
     const { AdminSettingsClient } = await import("@/components/admin/AdminSettingsClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminSettingsPage(localeParams);
+    const tree = await AdminActivityLogPage(localeParams);
 
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(1);
     expect(findElements(tree, AdminSettingsClient)).toHaveLength(0);
   });
 
-  it("admin/configuracoes: com as chamadas ok renderiza o client sem callout", async () => {
-    const { default: AdminSettingsPage } = await import("@/app/[locale]/admin/configuracoes/page");
+  it("admin/registro-atividades: com a chamada ok renderiza o client sem callout", async () => {
+    const { default: AdminActivityLogPage } = await import(
+      "@/app/[locale]/admin/registro-atividades/page"
+    );
     const { AdminSettingsClient } = await import("@/components/admin/AdminSettingsClient");
     const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
 
-    const tree = await AdminSettingsPage(localeParams);
+    const tree = await AdminActivityLogPage(localeParams);
+
+    expect(findElements(tree, AdminSettingsClient)).toHaveLength(1);
+    expect(findElements(tree, ErrorRetryCallout)).toHaveLength(0);
+  });
+
+  it("admin/whatsapp-contato: falha ao carregar as configurações troca o client pelo callout", async () => {
+    mocks.adminService.getSiteSettings.mockResolvedValue(FAILURE);
+    const { default: AdminWhatsappContactPage } = await import(
+      "@/app/[locale]/admin/whatsapp-contato/page"
+    );
+    const { AdminSettingsClient } = await import("@/components/admin/AdminSettingsClient");
+    const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
+
+    const tree = await AdminWhatsappContactPage(localeParams);
+
+    expect(findElements(tree, ErrorRetryCallout)).toHaveLength(1);
+    expect(findElements(tree, AdminSettingsClient)).toHaveLength(0);
+  });
+
+  it("admin/whatsapp-contato: com as chamadas ok renderiza o client sem callout", async () => {
+    const { default: AdminWhatsappContactPage } = await import(
+      "@/app/[locale]/admin/whatsapp-contato/page"
+    );
+    const { AdminSettingsClient } = await import("@/components/admin/AdminSettingsClient");
+    const { ErrorRetryCallout } = await import("@/components/ui/ErrorRetryCallout");
+
+    const tree = await AdminWhatsappContactPage(localeParams);
 
     expect(findElements(tree, AdminSettingsClient)).toHaveLength(1);
     expect(findElements(tree, ErrorRetryCallout)).toHaveLength(0);

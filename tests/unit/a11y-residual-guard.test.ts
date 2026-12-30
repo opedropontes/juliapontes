@@ -286,10 +286,9 @@ describe("A11y residual (issue #52)", () => {
       const panels = parsedFiles.flatMap((file) =>
         file.elements
           .filter((el) => el.attrs.get("role") === "tabpanel")
-          .map((el) => ({ file: file.relative, el })),
+          .map((el) => ({ file: file.relative, sf: file.sf, el })),
       );
       expect(tabs.length).toBeGreaterThan(0);
-      expect(panels.length).toBe(tabs.length);
       for (const { file, el } of tabs) {
         const controls = el.attrs.get("aria-controls");
         expect(controls, `${file}: role="tab" sem aria-controls`).toBeTruthy();
@@ -297,6 +296,24 @@ describe("A11y residual (issue #52)", () => {
           (candidate) => candidate.file === file && candidate.el.attrs.get("id") === controls,
         );
         expect(panel, `${file}: aria-controls="${controls}" sem role="tabpanel" correspondente`).toBeDefined();
+      }
+      // Abas em `SegmentedControl` (radiogroup — `EntityDetailTabs`, Estúdio IA v3 #125) não são
+      // controladas por `role="tab"`: cada painel órfão precisa de nome acessível e de um
+      // `SegmentedControl` no mesmo arquivo (nenhum tabpanel fica sem controle correspondente).
+      for (const { file, sf, el } of panels) {
+        const id = el.attrs.get("id");
+        const controlledByTab = tabs.some(
+          (tab) => tab.file === file && tab.el.attrs.get("aria-controls") === id,
+        );
+        if (controlledByTab) continue;
+        expect(
+          el.attrs.get("aria-label") ?? el.attrs.get("aria-labelledby"),
+          `${file}: role="tabpanel" sem role="tab" controlador exige aria-label`,
+        ).toBeTruthy();
+        expect(
+          sf.getFullText(),
+          `${file}: role="tabpanel" sem role="tab" controlador exige SegmentedControl (radiogroup)`,
+        ).toContain("SegmentedControl");
       }
     });
 

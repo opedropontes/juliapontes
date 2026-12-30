@@ -6,6 +6,7 @@ const SRC_ROOT = resolve(import.meta.dirname, "../../src");
 
 const CONTAINER_MODULES = [
   "admin",
+  "agenda",
   "ai-tutor",
   "assessments",
   "billing",

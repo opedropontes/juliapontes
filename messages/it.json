@@ -1909,7 +1909,15 @@
     "navGeneralSettings": "Generali",
     "whatsappContactSubtitle": "Configura il pulsante WhatsApp e l'e-mail di contatto mostrati sul sito pubblico.",
     "activityLogSubtitle": "Consulta la cronologia delle azioni amministrative dello Studio.",
-    "generalSettingsSubtitle": "Impostazioni generali dello Studio e del sito.",
+    "settingsGeneral": {
+      "title": "Generali",
+      "subtitle": "Impostazioni generali dello Studio e del sito.",
+      "correctionDeadlineLabel": "Termine di correzione (giorni dopo l'invio)",
+      "correctionDeadlineHint": "Tra 1 e 90 giorni. Il termine decorre dalla data di invio dell'attività.",
+      "save": "Salva",
+      "saved": "Impostazioni generali salvate.",
+      "saveError": "Non è stato possibile salvare le impostazioni generali."
+    },
     "navDisciplines": "Discipline",
     "navCategories": "Categorie",
     "navKeywords": "Parole chiave",

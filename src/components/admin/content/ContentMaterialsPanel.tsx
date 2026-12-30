@@ -12,7 +12,8 @@ import {
   EmptyStateCard,
   useAdminToast,
 } from "@/components/admin/ui";
-import { AlertCircle, ExternalLink, FolderOpen, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import { AlertCircle, ExternalLink, FileText, FolderOpen, Pencil, Plus, Save, Trash2, X } from "lucide-react";
+import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import type { AdminFreeResourceRecord, MediaAssetRecord } from "@/domain/admin/types";
@@ -108,6 +109,7 @@ export function ContentMaterialsPanel({
                   ? t("adminStudio.enums.cultureDiscipline")
                   : t("catalog.disciplineItalian")),
             resourceType: m.resourceType,
+            coverImagePath: m.coverImagePath,
             uiType: normalizeMaterialUiType(m.resourceType),
             levelLabel: m.levelLabel,
             downloadCount: m.downloadCount,
@@ -136,6 +138,7 @@ export function ContentMaterialsPanel({
                   ? t("adminStudio.enums.cultureDiscipline")
                   : t("catalog.disciplineItalian"),
             resourceType: r.resourceType,
+            coverImagePath: r.coverImagePath,
             uiType: normalizeMaterialUiType(r.resourceType),
             levelLabel: r.levelLabel,
             downloadCount: r.downloadCount,
@@ -370,58 +373,77 @@ export function ContentMaterialsPanel({
                         editingMaterialId === item.id ? "bg-[var(--admin-accent-soft)]/35" : ""
                       }`}
                     >
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <p className="flex flex-wrap items-center gap-1.5 text-meta font-semibold uppercase tracking-[0.06em] text-[var(--admin-text-muted)]">
-                          <span className="text-[var(--admin-positive)]">{item.disciplineName}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{resourceTypeLabel(item.resourceType)}</span>
-                          <span aria-hidden="true">·</span>
-                          <span>{item.levelLabel}</span>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">
-                            {t("adminStudio.downloadsCount", { count: item.downloadCount })}
-                          </span>
-                          <span className="rounded-sm border border-[var(--admin-border)] px-1.5 py-0.5 text-meta">
-                            {item.hasPt ? "PT" : "—"} / {item.hasIt ? "IT" : "—"}
-                          </span>
-                          {item.isFreeArea ? (
-                            <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-positive)]">
-                              {t("adminStudio.freeAreaToggleLabel")}
-                            </span>
-                          ) : null}
-                        </p>
-                        <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
-                          <AdminTitleEditButton
-                            label={item.title}
-                            editTooltipPrefix={t("adminStudio.editCta")}
-                            disabled={Boolean(item.deletedAt) || !item.materialRecord}
-                            onClick={() => {
-                              if (item.materialRecord) openEditMaterialForm(item.materialRecord);
-                            }}
-                          />
-                        </h2>
-                        <p className="text-meta text-[var(--admin-text-muted)]">
-                          {item.isFreeArea
-                            ? item.accessGate === "PUBLIC"
-                              ? t("adminStudio.accessGatePublic")
-                              : t("adminStudio.accessGateAccount")
-                            : t("adminStudio.statusPublished")}
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-meta text-[var(--admin-text-muted)]">
-                          <span className="font-medium">{t("adminStudio.materials.linkedInLabel")}</span>
-                          {item.linkedReferences.length === 0 ? (
-                            <span>{t("adminStudio.materials.linkedEmpty")}</span>
+                      <div className="flex min-w-0 flex-1 items-start gap-3">
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-sm border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]">
+                          {item.coverImagePath ? (
+                            <Image
+                              src={item.coverImagePath}
+                              alt=""
+                              width={40}
+                              height={40}
+                              loading="lazy"
+                              unoptimized
+                              className="h-10 w-10 rounded-sm object-cover"
+                            />
                           ) : (
-                            item.linkedReferences.map((ref) => (
-                              <span
-                                key={ref.id}
-                                className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2.5 py-0.5 font-medium text-[var(--admin-text)]"
-                              >
-                                {t("adminStudio.materials.linkedCoursePrefix")} {ref.title}
-                                {ref.moduleTitle ? ` · ${ref.moduleTitle}` : ""}
-                              </span>
-                            ))
+                            <span className="flex h-full w-full items-center justify-center text-[var(--admin-text-muted)]">
+                              <FileText className="h-4 w-4" aria-hidden="true" />
+                            </span>
                           )}
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <p className="flex flex-wrap items-center gap-1.5 text-meta font-semibold uppercase tracking-[0.06em] text-[var(--admin-text-muted)]">
+                            <span className="text-[var(--admin-positive)]">{item.disciplineName}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{resourceTypeLabel(item.resourceType)}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{item.levelLabel}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">
+                              {t("adminStudio.downloadsCount", { count: item.downloadCount })}
+                            </span>
+                            <span className="rounded-sm border border-[var(--admin-border)] px-1.5 py-0.5 text-meta">
+                              {item.hasPt ? "PT" : "—"} / {item.hasIt ? "IT" : "—"}
+                            </span>
+                            {item.isFreeArea ? (
+                              <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-positive)]">
+                                {t("adminStudio.freeAreaToggleLabel")}
+                              </span>
+                            ) : null}
+                          </p>
+                          <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
+                            <AdminTitleEditButton
+                              label={item.title}
+                              editTooltipPrefix={t("adminStudio.editCta")}
+                              disabled={Boolean(item.deletedAt) || !item.materialRecord}
+                              onClick={() => {
+                                if (item.materialRecord) openEditMaterialForm(item.materialRecord);
+                              }}
+                            />
+                          </h2>
+                          <p className="text-meta text-[var(--admin-text-muted)]">
+                            {item.isFreeArea
+                              ? item.accessGate === "PUBLIC"
+                                ? t("adminStudio.accessGatePublic")
+                                : t("adminStudio.accessGateAccount")
+                              : t("adminStudio.statusPublished")}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-meta text-[var(--admin-text-muted)]">
+                            <span className="font-medium">{t("adminStudio.materials.linkedInLabel")}</span>
+                            {item.linkedReferences.length === 0 ? (
+                              <span>{t("adminStudio.materials.linkedEmpty")}</span>
+                            ) : (
+                              item.linkedReferences.map((ref) => (
+                                <span
+                                  key={ref.id}
+                                  className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2.5 py-0.5 font-medium text-[var(--admin-text)]"
+                                >
+                                  {t("adminStudio.materials.linkedCoursePrefix")} {ref.title}
+                                  {ref.moduleTitle ? ` · ${ref.moduleTitle}` : ""}
+                                </span>
+                              ))
+                            )}
+                          </div>
                         </div>
                       </div>
 

@@ -111,6 +111,14 @@ const courseOptions: readonly AdminSellableOption[] = [
 
 const optionById = new Map(lessonOptions.map((option) => [option.id, option]));
 
+const lessonsTab = {
+  lessons: lessonOptions,
+  busy: false,
+  busyLessonId: null,
+  onAdd: () => undefined,
+  onRemove: () => undefined,
+};
+
 describe("Modules helpers — payload e validação (issue #117)", () => {
   it("monta payload com trim, posição numérica, status e slug opcional", () => {
     const res = buildModuleUpsertPayload({
@@ -386,9 +394,12 @@ describe("ModuleForm — criação/edição com título PT/IT, slug, status e or
     const html = renderToStaticMarkup(
       createElement(ModuleForm, {
         editing: true,
+        module: baseModule,
         initialValues: moduleFormValuesFrom(baseModule),
         errors: {},
         saving: false,
+        locale: "pt",
+        lessonsTab,
         onSubmit: () => undefined,
         onCancel: () => undefined,
       }),
@@ -409,6 +420,7 @@ describe("ModuleForm — criação/edição com título PT/IT, slug, status e or
     const html = renderToStaticMarkup(
       createElement(ModuleForm, {
         editing: false,
+        module: null,
         initialValues: EMPTY_MODULE_FORM,
         errors: {
           titlePt: "adminStudio.modules.validation.titlePt",
@@ -416,6 +428,8 @@ describe("ModuleForm — criação/edição com título PT/IT, slug, status e or
           position: "adminStudio.modules.validation.position",
         },
         saving: false,
+        locale: "pt",
+        lessonsTab,
         onSubmit: () => undefined,
         onCancel: () => undefined,
       }),
@@ -434,9 +448,12 @@ describe("ModuleForm — criação/edição com título PT/IT, slug, status e or
     const html = renderToStaticMarkup(
       createElement(ModuleForm, {
         editing: false,
+        module: null,
         initialValues: EMPTY_MODULE_FORM,
         errors: {},
         saving: false,
+        locale: "pt",
+        lessonsTab,
         onSubmit: () => undefined,
         onCancel: () => undefined,
       }),

@@ -108,6 +108,7 @@ import {
   lessonProgress,
   lessons,
   lessonTranslations,
+  liveClasses,
   mediaAssets,
   moduleItems,
   modules,
@@ -2042,8 +2043,8 @@ export class PgAdminRepository implements AdminRepositoryPort {
 
   /**
    * Verifica se a entidade vendável `(sellableType, sellableId)` existe no banco (ignorando
-   * registros soft-deleted quando a tabela tem `deleted_at`). `FORMATION`/`LIVE_CLASS` ainda não
-   * têm tabela (Fases 6/7) e falham fechado (`false`).
+   * registros soft-deleted quando a tabela tem `deleted_at`). `LIVE_CLASS` foi liberado na
+   * Fase 7 (M5 — `juliapontes#119`); `FORMATION` ainda falha fechado (`false`).
    *
    * @param sellableType Tipo da entidade vendável.
    * @param sellableId Id da entidade alvo.
@@ -2077,6 +2078,14 @@ export class PgAdminRepository implements AdminRepositoryPort {
         .select({ id: lessons.id })
         .from(lessons)
         .where(eq(lessons.id, sellableId))
+        .limit(1);
+      return rows.length > 0;
+    }
+    if (sellableType === "LIVE_CLASS") {
+      const rows = await this.db()
+        .select({ id: liveClasses.id })
+        .from(liveClasses)
+        .where(and(eq(liveClasses.id, sellableId), isNull(liveClasses.deletedAt)))
         .limit(1);
       return rows.length > 0;
     }

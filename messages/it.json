@@ -2685,7 +2685,10 @@
       "prerequisiteCycle": "Questo prerequisito creerebbe un ciclo nel grafo dei prerequisiti.",
       "prerequisiteSelf": "Un'entità non può essere prerequisito di se stessa.",
       "prerequisiteExists": "Questo prerequisito è già configurato per questa entità.",
-      "contentLinkExists": "Questo contenuto è già collegato a questa entità."
+      "contentLinkExists": "Questo contenuto è già collegato a questa entità.",
+      "liveClassInvalidWindow": "La lezione dal vivo deve terminare dopo l'inizio.",
+      "liveClassCapacityExceeded": "I posti indicati sono inferiori agli studenti già iscritti (usa 0 per posti illimitati).",
+      "liveClassProductInvalid": "Il prodotto indicato non è un prodotto di Lezione dal Vivo valido per questa lezione."
     }
   }
 }

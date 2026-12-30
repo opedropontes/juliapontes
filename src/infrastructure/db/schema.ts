@@ -2424,3 +2424,62 @@ export const prerequisites = pgTable(
     ),
   ],
 );
+
+// ============================================================================
+// M5 — Aulas Ao Vivo (fase 7, #119): live_classes + live_class_links
+// ============================================================================
+
+/** Entidades que podem ser vinculadas a uma Aula Ao Vivo (`live_class_links.link_type`). */
+export const liveClassLinkTypeEnum = pgEnum("live_class_link_type", ["COURSE", "FORMATION"]);
+
+/**
+ * Aula Ao Vivo (Estúdio IA v2, M5 — `juliapontes#119`): sessão síncrona com data/hora, provedor
+ * de reunião, vagas (`max_seats = 0` é ilimitado) e produto avulso opcional (`product_id`).
+ * `live_class_links` liga a aula a Cursos/Formações (N-N polimórfico validado no service).
+ * A trava física de overbooking é o CHECK `live_classes_enrolled_lte_max_seats`.
+ */
+export const liveClasses = pgTable(
+  "live_classes",
+  {
+    id: uuid("id").primaryKey(),
+    titlePt: text("title_pt").notNull(),
+    titleIt: text("title_it").notNull(),
+    descriptionPt: text("description_pt").notNull().default(""),
+    descriptionIt: text("description_it").notNull().default(""),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    meetingProvider: meetingProviderEnum("meeting_provider").notNull().default("ZOOM"),
+    meetingUrl: text("meeting_url"),
+    maxSeats: integer("max_seats").notNull().default(0),
+    enrolledCount: integer("enrolled_count").notNull().default(0),
+    productId: uuid("product_id").references(() => products.id, { onDelete: "set null" }),
+    status: contentStatusEnum("status").notNull().default("DRAFT"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "live_classes_enrolled_lte_max_seats",
+      sql`${table.enrolledCount} >= 0 AND ${table.maxSeats} >= 0 AND (${table.maxSeats} = 0 OR ${table.enrolledCount} <= ${table.maxSeats})`,
+    ),
+    index("live_classes_starts_at_idx").on(table.startsAt),
+    index("live_classes_product_id_idx").on(table.productId),
+  ],
+);
+
+/** Vínculo N-N de uma Aula Ao Vivo com Curso ou Formação (`link_id` polimórfico, sem FK). */
+export const liveClassLinks = pgTable(
+  "live_class_links",
+  {
+    liveClassId: uuid("live_class_id")
+      .notNull()
+      .references(() => liveClasses.id, { onDelete: "cascade" }),
+    linkType: liveClassLinkTypeEnum("link_type").notNull(),
+    linkId: uuid("link_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.liveClassId, table.linkType, table.linkId] }),
+    index("live_class_links_target_idx").on(table.linkType, table.linkId),
+  ],
+);

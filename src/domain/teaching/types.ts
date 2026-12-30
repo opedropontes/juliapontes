@@ -102,3 +102,37 @@ export interface PrerequisiteRecord {
   readonly prerequisiteId: string;
   readonly blocksAccess: boolean;
 }
+
+/** Entidades vinculáveis a uma Aula Ao Vivo (enum `live_class_link_type`). */
+export type LiveClassLinkType = "COURSE" | "FORMATION";
+
+/** Provedor de reunião da Aula Ao Vivo (enum `meeting_provider`). */
+export type LiveClassMeetingProvider = "ZOOM" | "GOOGLE_MEET";
+
+/** Vínculo de uma Aula Ao Vivo com Curso/Formação (`live_class_links`) com título resolvido. */
+export interface LiveClassLink {
+  readonly linkType: LiveClassLinkType;
+  readonly linkId: string;
+  readonly title: string | null;
+}
+
+/** Aula Ao Vivo (`live_classes`) com vínculos N-N (Curso/Formação) e produto avulso opcional. */
+export interface LiveClassRecord {
+  readonly id: string;
+  readonly titlePt: string;
+  readonly titleIt: string;
+  readonly descriptionPt: string;
+  readonly descriptionIt: string;
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+  readonly meetingProvider: LiveClassMeetingProvider;
+  readonly meetingUrl: string | null;
+  readonly maxSeats: number;
+  readonly enrolledCount: number;
+  readonly productId: string | null;
+  readonly status: TeachingContentStatus;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+  readonly deletedAt: Date | null;
+  readonly links: readonly LiveClassLink[];
+}

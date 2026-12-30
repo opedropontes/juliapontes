@@ -26,16 +26,18 @@ export function isConfigOnlySellableType(type: ProductSellableType): boolean {
 }
 
 /**
- * Indica se o tipo depende de entidade que ainda não existe no schema (Fases 6/7 do plano):
- * `FORMATION` (tabela `formations`, M2) e `LIVE_CLASS` (tabela `live_classes`, M5).
- * A validação falha fechado (`422`) até a fase dona criar a tabela.
+ * Indica se o tipo depende de entidade que ainda não foi liberada para venda pelo Estúdio:
+ * `FORMATION` segue pendente; `LIVE_CLASS` foi liberado na Fase 7 (M5 — `juliapontes#119`,
+ * tabela `live_classes`), então a validação de existência acontece no repositório.
+ * A validação falha fechado (`422`) enquanto o tipo estiver pendente.
  *
  * @param type Tipo de entidade vendável.
- * @returns `true` para `FORMATION` e `LIVE_CLASS`.
+ * @returns `true` apenas para `FORMATION`.
  * @throws Nunca lança.
  * @example
  * isPendingSellableType("FORMATION"); // => true
+ * isPendingSellableType("LIVE_CLASS"); // => false
  */
 export function isPendingSellableType(type: ProductSellableType): boolean {
-  return type === "FORMATION" || type === "LIVE_CLASS";
+  return type === "FORMATION";
 }

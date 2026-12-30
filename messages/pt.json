@@ -1882,6 +1882,22 @@
     "navMessages": "Mensagens",
     "navAgenda": "Agenda",
     "agenda": {
+      "title": "Agenda",
+      "subtitle": "Aulas 101, Aulas Ao Vivo, prazos de correção e eventos do Google Agenda em um só calendário.",
+      "viewLabel": "Visualização da agenda",
+      "week": "Semana",
+      "month": "Mês",
+      "today": "Hoje",
+      "prev": "Período anterior",
+      "next": "Próximo período",
+      "empty": "Nenhum evento neste período.",
+      "overdue": "Vencida",
+      "kinds": {
+        "lesson101": "Aula 101",
+        "liveClass": "Aula ao vivo",
+        "correctionDue": "Correção",
+        "googleCalendar": "Google Agenda"
+      },
       "errors": {
         "invalidRange": "Período da agenda inválido."
       }

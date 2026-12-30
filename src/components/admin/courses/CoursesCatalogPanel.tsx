@@ -112,6 +112,8 @@ export function CoursesCatalogPanel({
   } = productForm;
 
   const [loadingTrashCourses, setLoadingTrashCourses] = useState(false);
+  const editingProduct =
+    editingProductId === null ? null : (products.find((prod) => prod.id === editingProductId) ?? null);
 
   const [courseSearch, setCourseSearch] = useState("");
   const [courseDiscFilter, setCourseDiscFilter] = useState<"" | ProductDiscipline>("");
@@ -306,7 +308,15 @@ export function CoursesCatalogPanel({
             }
           />
 
-          {showProductForm ? <CourseProductForm form={productForm} locale={locale} taxonomy={taxonomy} /> : null}
+          {showProductForm ? (
+            <CourseProductForm
+              key={editingProductId ?? "new"}
+              form={productForm}
+              locale={locale}
+              taxonomy={taxonomy}
+              product={editingProduct}
+            />
+          ) : null}
           {filteredProducts.length === 0 ? (
             <EmptyStateCard
               icon={<BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}

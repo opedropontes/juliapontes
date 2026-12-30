@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import Image from "next/image";
+import { useState } from "react";
 import {
   AdminActionButton,
   AdminInlineFormPanel,
@@ -14,7 +15,12 @@ import {
   sanitizeIntegerInput,
 } from "@/components/admin/ui";
 import { TaxonomyMultiPicker } from "@/components/admin/TaxonomyMultiPicker";
-import { Image as ImageIcon, Sparkles, Trash2 } from "lucide-react";
+import { ContentLinksEditor } from "@/components/admin/teaching/ContentLinksEditor";
+import { CourseModulesEditor } from "@/components/admin/teaching/CourseModulesEditor";
+import { EntityDetailTabs, type EntityDetailTab } from "@/components/admin/teaching/EntityDetailTabs";
+import { PrerequisitesEditor } from "@/components/admin/teaching/PrerequisitesEditor";
+import { Image as ImageIcon, Sparkles, Trash2, X } from "lucide-react";
+import type { AdminProductCourseSummary } from "@/domain/admin/types";
 import { formatBrlCents, formatCentsForBrlInput } from "@/domain/billing/pricing";
 import type { ProductDiscipline, ProductType } from "@/domain/catalog/types";
 import type { ContentStatus } from "@/domain/content/types";
@@ -22,6 +28,12 @@ import type { SupportedLocale } from "@/domain/identity/types";
 import { slugifyEditorialText } from "@/domain/media/media-security";
 import type { TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { Link } from "@/i18n/navigation";
+import {
+  courseDetailTabs,
+  courseEntityIdForProduct,
+  isCourseDetailTabId,
+  type CourseDetailTabId,
+} from "./courses-helpers";
 import type { CourseProductFormController } from "./useCourseProductForm";
 
 export interface CourseProductFormProps {
@@ -31,21 +43,37 @@ export interface CourseProductFormProps {
   readonly locale: SupportedLocale;
   /** Snapshot de taxonomia para os seletores múltiplos (categorias em árvore, disciplinas, palavras-chave). */
   readonly taxonomy: TaxonomySnapshot;
+  /** Produto/curso em edição (`null` ao criar — só a aba `Dados` fica ativa). */
+  readonly product?: AdminProductCourseSummary | null;
+  /** Aba inicial (padrão `data`; útil em testes/deep-link). */
+  readonly initialTab?: CourseDetailTabId;
 }
 
 /**
- * Formulário inline de criação/edição de produto/curso (`/admin/ensino/cursos`), com as 4 seções
- * (formato/disciplina/níveis/comercial, título e descrição PT/IT, classificação N-N — categorias
- * em árvore, disciplinas e palavras-chave —, e capa e recursos inclusos).
+ * Formulário inline de criação/edição de produto/curso (`/admin/ensino/cursos`, Estúdio IA v3,
+ * Fase E3 — `juliapontes#125`): ao editar um curso salvo, usa `EntityDetailTabs` com as abas
+ * `Dados` (os 4 blocos do produto: formato/disciplina/níveis/comercial, título e descrição PT/IT,
+ * classificação N-N e capa/recursos), `Pré-requisitos` (`PrerequisitesEditor`), `Módulos`
+ * (`CourseModulesEditor`), `Materiais de Apoio`, `Listas de Exercícios` e `Quizzes`
+ * (`ContentLinksEditor`). Ao criar (ou em produto sem entidade `COURSE`), só `Dados` fica ativa e
+ * as abas de relação ficam desabilitadas com a dica de salvar o item; as abas de relação gravam na
+ * hora e a aba ativa é preservada.
  *
- * @param props Controlador do formulário (`useCourseProductForm`), locale e snapshot de taxonomia.
- * @returns `AdminInlineFormPanel` com os campos do produto.
+ * @param props Controlador do formulário (`useCourseProductForm`), locale, taxonomia, produto em edição e aba inicial.
+ * @returns Abas de detalhe + `AdminInlineFormPanel` com os campos do produto na aba Dados.
  * @throws Nunca lança.
  * @example
- * <CourseProductForm form={productForm} locale="pt" taxonomy={taxonomy} />
+ * <CourseProductForm form={productForm} locale="pt" taxonomy={taxonomy} product={editingProduct} />
  */
-export function CourseProductForm({ form, locale, taxonomy }: CourseProductFormProps) {
+export function CourseProductForm({
+  form,
+  locale,
+  taxonomy,
+  product = null,
+  initialTab = "data",
+}: CourseProductFormProps) {
   const t = useTranslations();
+  const [activeTab, setActiveTab] = useState<CourseDetailTabId>(initialTab);
   const {
     editingProductId,
     prodLocale,
@@ -103,7 +131,25 @@ export function CourseProductForm({ form, locale, taxonomy }: CourseProductFormP
     setCoverModalOpen,
   } = form;
 
+  const courseEntityId = courseEntityIdForProduct(product);
+  const editingExisting = courseEntityId !== null;
+  const saveFirstHint = t("adminStudio.entityTabs.saveFirstHint");
+  const tabs: readonly EntityDetailTab[] = courseDetailTabs({
+    editing: editingExisting,
+    labelFor: (id) => t(`adminStudio.entityTabs.${id}`),
+    saveFirstHint,
+  });
+
   return (
+    <EntityDetailTabs
+      tabs={tabs}
+      active={activeTab}
+      onChange={(id) => {
+        if (isCourseDetailTabId(id)) setActiveTab(id);
+      }}
+      hint={editingExisting ? undefined : saveFirstHint}
+    >
+      {courseEntityId === null || activeTab === "data" ? (
             <AdminInlineFormPanel
               formRef={courseFormRef}
               noValidate
@@ -584,5 +630,57 @@ export function CourseProductForm({ form, locale, taxonomy }: CourseProductFormP
                 </div>
               </fieldset>
             </AdminInlineFormPanel>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-border)] px-4 py-3 sm:px-6">
+            <p className="min-w-0 truncate text-meta text-[var(--admin-text-muted)]">
+              {t("adminStudio.coursesLifecycle.editTitle")}:{" "}
+              <span className="font-medium text-[var(--admin-text)]">
+                {product?.titlePt || product?.titleIt || product?.slugPt || ""}
+              </span>
+            </p>
+            <AdminActionButton
+              icon={<X className="h-3.5 w-3.5" aria-hidden="true" />}
+              label={t("adminStudio.entityTabs.closeCta")}
+              tooltip={t("adminStudio.entityTabs.closeCta")}
+              variant="outline"
+              disabled={savingProd}
+              onClick={requestCloseProductForm}
+              className="min-h-[32px] px-2.5 text-meta"
+            />
+          </div>
+          {activeTab === "prerequisites" ? (
+            <div className="p-4 sm:p-6">
+              <PrerequisitesEditor
+                entityType="COURSE"
+                entityId={courseEntityId}
+                locale={locale}
+                disabled={savingProd}
+              />
+            </div>
+          ) : activeTab === "modules" ? (
+            <div className="p-4 sm:p-6">
+              <CourseModulesEditor courseId={courseEntityId} locale={locale} disabled={savingProd} />
+            </div>
+          ) : (
+            <div className="p-4 sm:p-6">
+              <ContentLinksEditor
+                parentType="COURSE"
+                parentId={courseEntityId}
+                kind={
+                  activeTab === "materials"
+                    ? "MATERIAL"
+                    : activeTab === "lists"
+                      ? "EXERCISE_LIST"
+                      : "QUIZ"
+                }
+                locale={locale}
+                disabled={savingProd}
+              />
+            </div>
+          )}
+        </>
+      )}
+    </EntityDetailTabs>
   );
 }

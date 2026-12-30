@@ -1165,6 +1165,24 @@
       "saveFirstHint": "Salva l'elemento per configurare…",
       "closeCta": "Chiudi"
     },
+    "courseModules": {
+      "legend": "Moduli del corso",
+      "hint": "Un modulo può essere riutilizzato in più corsi.",
+      "linkedCount": "Moduli collegati: {count}",
+      "linkedListLabel": "Moduli collegati",
+      "empty": "Nessun modulo collegato per ora.",
+      "addLabel": "Collega modulo",
+      "addPlaceholder": "Seleziona un modulo",
+      "linkCta": "Collega",
+      "unlinkCta": "Scollega",
+      "noAvailable": "Tutti i moduli del catalogo sono già collegati a questo corso.",
+      "emptyCatalog": "Nessun modulo registrato nello Studio.",
+      "loading": "Caricamento moduli...",
+      "loadError": "Non è stato possibile caricare i moduli.",
+      "unavailable": "Non hai i permessi per gestire i moduli.",
+      "saved": "Collegamento salvato.",
+      "removed": "Collegamento rimosso."
+    },
     "contentLinks": {
       "kinds": {
         "MATERIAL": "Materiali di supporto",

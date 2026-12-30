@@ -1908,6 +1908,13 @@
       "markedRead": "Mensagem marcada como lida.",
       "markedUnread": "Mensagem marcada como não lida."
     },
+    "bulk": {
+      "region": "Ações em lote",
+      "selectedCount": "{count} selecionados",
+      "clear": "Limpar seleção",
+      "selectAll": "Selecionar todos da página",
+      "selectRow": "Selecionar item"
+    },
     "newsletter": {
       "subtitle": "Inscritos na newsletter do site — confirme a base, acompanhe os status e exporte em CSV.",
       "searchPlaceholder": "Buscar por e-mail",

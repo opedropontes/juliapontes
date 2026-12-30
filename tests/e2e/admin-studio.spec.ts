@@ -132,6 +132,38 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       const messagesLink = page.locator("aside").getByRole("link", { name: /Mensagens/ });
       await expect(messagesLink).toHaveText(/^Mensagens\s*[1-9]\d*$/u);
 
+      // Fase B4 (#122): navegação v3 — grupos na ordem do plano e rotas canônicas
+      const sidebar = page.locator("aside");
+      for (const groupName of [
+        "Visão geral",
+        "Ensino",
+        "Site",
+        "Comercial",
+        "Marketing",
+        "Configurações",
+      ]) {
+        await expect(
+          sidebar.getByRole("button", { name: groupName, exact: true }),
+        ).toBeVisible();
+      }
+      await expect(sidebar.getByRole("link", { name: "WhatsApp e Contato" })).toHaveAttribute(
+        "href",
+        /\/admin\/whatsapp-contato$/u,
+      );
+      await expect(sidebar.getByRole("link", { name: "Registro de Atividades" })).toHaveAttribute(
+        "href",
+        /\/admin\/registro-atividades$/u,
+      );
+      await expect(
+        sidebar.getByRole("link", { name: "Gerais", exact: true }),
+      ).toHaveAttribute("href", /\/admin\/gerais$/u);
+      await expect(
+        sidebar.getByRole("link", { name: "Quiz / Lista de Exercícios" }),
+      ).toHaveAttribute("href", /\/admin\/ensino\/quizzes$/u);
+      // Itens legados saíram do menu (Fase B1)
+      await expect(sidebar.getByRole("link", { name: "Área Gratuita" })).toHaveCount(0);
+      await expect(sidebar.getByRole("link", { name: "Listas de Exercício" })).toHaveCount(0);
+
       // Fase B2 (#122): accordion dos grupos — cabeçalho é botão com aria-expanded/aria-controls
       const ensinoToggle = page
         .locator("aside")
@@ -163,6 +195,40 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(ensinoToggleActive).toHaveAttribute("aria-expanded", "false");
       await ensinoToggleActive.click();
       await expect(ensinoToggleActive).toHaveAttribute("aria-expanded", "true");
+
+      // Fase B4 (#122): perfil em drawer — abre pelo nome do ator, edita contato e salva via PATCH
+      const profileContactEmail = `admin-profile-e2e-${Date.now()}@juliapontes.test`;
+      const profileTrigger = page
+        .locator("aside")
+        .getByRole("button", { name: /Júlia Admin Teste/ });
+      await expect(profileTrigger).toBeVisible();
+      await profileTrigger.click();
+      const profileDrawer = page.locator("dialog[open]");
+      await expect(
+        profileDrawer.getByRole("heading", { name: "Perfil", exact: true }),
+      ).toBeVisible();
+      await expect(profileDrawer.getByLabel("Nome", { exact: true })).toHaveValue(
+        "Júlia Admin Teste",
+      );
+      await expect(profileDrawer.getByLabel("E-mail de contato")).toHaveValue("");
+      await expect(profileDrawer.getByLabel("Telefone")).toHaveValue("");
+      const profileDrawerAudit = await new AxeBuilder({ page }).analyze();
+      expect(blockingAxeViolations(profileDrawerAudit.violations)).toEqual([]);
+      await profileDrawer.getByLabel("E-mail de contato").fill(profileContactEmail);
+      await profileDrawer.getByLabel("Telefone").fill("+55 11 98888-7777");
+      await profileDrawer.getByRole("button", { name: "Salvar perfil" }).click();
+      await expect(page.locator("dialog[open]")).toHaveCount(0);
+      await expect(
+        page.locator(".jp-admin-toast-region").getByText("Perfil atualizado."),
+      ).toBeVisible();
+      const profileResponse = await page.request.get("/api/account/profile");
+      expect(profileResponse.ok()).toBe(true);
+      const savedProfile = (await profileResponse.json()) as {
+        readonly contactEmail?: string | null;
+        readonly phone?: string | null;
+      };
+      expect(savedProfile.contactEmail).toBe(profileContactEmail);
+      expect(savedProfile.phone).toBe("+55 11 98888-7777");
 
       // 3. Artigos (/admin/site/artigos) — Listagem primeiro + Editor Editorial em 2 colunas + Tabela de conjugação
       await page.goto("/pt/admin/site/artigos");
@@ -326,11 +392,11 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
         blockingAxeViolations(exercisesBankAudit.violations),
       ).toEqual([]);
 
+      // Listas legadas → página única Quiz/Lista (Fase B3): redirect server-side para ?kind=EXERCISE_LIST
       await page.goto("/pt/admin/ensino/listas");
       await waitForStreamedPage(page);
-      await expect(
-        page.getByRole("heading", { name: "Listas de Exercício", level: 1 }),
-      ).toBeVisible();
+      await expect(page).toHaveURL(/\/pt\/admin\/ensino\/quizzes\?kind=EXERCISE_LIST$/u);
+      await expect(page.getByRole("heading", { name: "Quiz", level: 1 })).toBeVisible();
       await page.waitForTimeout(300);
       const exercisesListsAudit = await new AxeBuilder({ page }).analyze();
       expect(
@@ -601,7 +667,9 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(
         page.getByRole("heading", { name: "Tutor de Idiomas", exact: true }),
       ).toBeVisible();
-      await expect(page.getByRole("heading", { name: "Bancos de Imagens" })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Bancos de Imagens", exact: true }),
+      ).toBeVisible();
       await expect(page.getByRole("heading", { name: "Salas Zoom" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Google Agenda" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Pagamentos Asaas" })).toBeVisible();
@@ -632,11 +700,11 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.keyboard.press("Escape");
       await expect(page.locator("dialog[open]")).toHaveCount(0);
 
-      // 8. Configurações e Auditoria
+      // 8. Configurações › Gerais (redirect v3 de /admin/configuracoes → /admin/gerais)
       await page.goto("/pt/admin/configuracoes");
-      await expect(
-        page.getByRole("heading", { name: "Configurações do Site e Atividades" }).first(),
-      ).toBeVisible();
+      await waitForStreamedPage(page);
+      await expect(page).toHaveURL(/\/pt\/admin\/gerais$/u);
+      await expect(page.getByRole("heading", { name: "Gerais", level: 1 })).toBeVisible();
       const settingsAudit = await new AxeBuilder({ page }).analyze();
       expect(
         blockingAxeViolations(settingsAudit.violations),
@@ -667,10 +735,13 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.getByRole("row", { name: /Júlia Admin Teste/ })).toBeVisible();
       await expect(page.getByText("Júlia Admin Teste").first()).toBeVisible();
 
-      // 10. Logout do Estúdio (item 1 do PO): "Sair" encerra a sessão e volta ao login
+      // 10. Logout do Estúdio (item 1 do PO + Fase B4): "Sair" mora no drawer de perfil
       await page.goto("/pt/admin");
       await expect(page.getByRole("heading", { name: "Painel de Gestão" })).toBeVisible();
-      await page.getByRole("button", { name: "Sair" }).first().click();
+      await page.locator("aside").getByRole("button", { name: /Júlia Admin Teste/ }).click();
+      const logoutDrawer = page.locator("dialog[open]");
+      await expect(logoutDrawer).toBeVisible();
+      await logoutDrawer.getByRole("button", { name: "Sair" }).click();
       await expect(page).toHaveURL(/\/pt\/entrar/);
       await page.goto("/pt/admin");
       await expect(page).toHaveURL(/\/pt\/entrar/);

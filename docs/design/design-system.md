@@ -129,7 +129,7 @@ O Estúdio Administrativo (`/admin/**`, escopado em `.jp-admin-studio`) tem iden
 - **Grades intencionais por contexto:**
   - **Público / Editorial:** contêiner `1240px` em 12 colunas com **composições assimétricas** (ex.: coluna de índice/rubrica `3 col` + conteúdo principal `9 col`, ou texto principal `7 col` + notas marginais `4 col`), separados por fios finos `1px` horizontais e verticais discretos;
   - **Artigo de Blog:** coluna central de leitura `680px` + margem lateral direita `240px` para notas gramaticais/índice (em mobile, notas recolhíveis inline);
-  - **Workspace EAD & Admin:** largura fluida até `1480px`, margens enxutas (`16px–24px`), painéis redimensionáveis/recolhíveis para maximizar área de vídeo/leitura/edição.
+  - **Workspace EAD & Admin:** largura fluida até `1480px`, margens enxutas (`16px–24px`), painéis redimensionáveis/recolhíveis para maximizar área de vídeo/leitura/edição. No Estúdio, a coluna de conteúdo (`<header>` + `<main>`) é limitada a `max-w-[1480px]` e centralizada ao lado do rail; campos `.jp-input` de formulários inline (`.jp-inline-form`) têm largura máxima de leitura de `480px` (50–75ch; §8b do benchmark), nunca 100% em telas largas.
 - **Raios (`border-radius`) contidos e tokenizados —** nenhum valor literal fora dos tokens em `src/` (guarda em `tests/unit/design-tokens-guard.test.ts`):
 
 | Token (`docs/design/tokens.css`) | Utilitário | Valor | Uso |

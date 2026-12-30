@@ -1116,7 +1116,8 @@
       "noParentCategory": "Nessuna categoria madre (radice)",
       "categoryCycleError": "Non è possibile spostare la categoria dentro di sé o di una sottocategoria.",
       "parentCategoryNotFoundError": "La categoria madre selezionata non esiste più.",
-      "classificationLegend": "Classificazione (categorie, discipline e parole chiave)"
+      "classificationLegend": "Classificazione (categorie, discipline e parole chiave)",
+      "tabsAriaLabel": "Sezioni della tassonomia"
     },
     "prerequisites": {
       "legend": "Prerequisiti",

@@ -1116,7 +1116,8 @@
       "noParentCategory": "Sem categoria mãe (raiz)",
       "categoryCycleError": "Não é possível mover a categoria para dentro de si mesma ou de uma subcategoria.",
       "parentCategoryNotFoundError": "A categoria mãe selecionada não existe mais.",
-      "classificationLegend": "Classificação (categorias, disciplinas e palavras-chave)"
+      "classificationLegend": "Classificação (categorias, disciplinas e palavras-chave)",
+      "tabsAriaLabel": "Seções da taxonomia"
     },
     "prerequisites": {
       "legend": "Pré-requisitos",

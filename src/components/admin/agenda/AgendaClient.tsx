@@ -29,29 +29,24 @@ export interface AgendaClientProps {
 }
 
 interface KindStyle {
-  readonly labelKey: string;
   /** Classes do badge/chip do evento (borda + fundo suave + texto legível nos 3 temas). */
   readonly chipClass: string;
 }
 
 const KIND_STYLES: Readonly<Record<AgendaEventKind, KindStyle>> = {
   LESSON_101: {
-    labelKey: "agenda.kinds.lesson101",
     chipClass:
       "border-[var(--admin-accent)] bg-[var(--admin-accent)]/10 text-[var(--admin-text)]",
   },
   LIVE_CLASS: {
-    labelKey: "agenda.kinds.liveClass",
     chipClass:
       "border-[var(--admin-positive)] bg-[var(--admin-positive)]/10 text-[var(--admin-text)]",
   },
   CORRECTION_DUE: {
-    labelKey: "agenda.kinds.correctionDue",
     chipClass:
       "border-[var(--admin-alert)] bg-[var(--admin-alert-soft)] text-[var(--admin-text)]",
   },
   GOOGLE_CALENDAR: {
-    labelKey: "agenda.kinds.googleCalendar",
     chipClass:
       "border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text)]",
   },
@@ -168,6 +163,19 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
     router.push(`/admin/agenda?view=${nextView}&date=${nextAnchor}`);
   };
 
+  const kindLabel = (kind: AgendaEventKind): string => {
+    switch (kind) {
+      case "LESSON_101":
+        return t("agenda.kinds.lesson101");
+      case "LIVE_CLASS":
+        return t("agenda.kinds.liveClass");
+      case "CORRECTION_DUE":
+        return t("agenda.kinds.correctionDue");
+      case "GOOGLE_CALENDAR":
+        return t("agenda.kinds.googleCalendar");
+    }
+  };
+
   const renderEventLink = (
     event: AgendaEvent,
     className: string,
@@ -220,7 +228,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
           <span
             className={`rounded-pill border px-1.5 py-0.5 text-meta font-medium ${style.chipClass}`}
           >
-            {t(style.labelKey)}
+            {kindLabel(event.kind)}
           </span>
           {overdueBadge(event)}
         </span>

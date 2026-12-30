@@ -20,11 +20,35 @@ describe("buildPublicNavigation — menus do cabeçalho/rodapé (item 3 do PO)",
     expect(nav.footer).toEqual(nav.header);
   });
 
-  it("usa os itens do banco por área, preservando ordem e rótulo já resolvido no locale", () => {
+  it("usa os itens do banco pelas flags showInHeader/showInFooter, preservando ordem e rótulo resolvido no locale", () => {
     const nav = buildPublicNavigation([
-      { id: "a", area: "HEADER", href: "/cursos", label: "Corsi" },
-      { id: "b", area: "HEADER", href: "https://exemplo.test/guia", label: "Guida" },
-      { id: "c", area: "FOOTER", href: "/ajuda", label: "Aiuto" },
+      {
+        id: "a",
+        href: "/cursos",
+        label: "Corsi",
+        showInHeader: true,
+        showInFooter: false,
+        isVisible: true,
+        position: 1,
+      },
+      {
+        id: "b",
+        href: "https://exemplo.test/guia",
+        label: "Guida",
+        showInHeader: true,
+        showInFooter: false,
+        isVisible: true,
+        position: 2,
+      },
+      {
+        id: "c",
+        href: "/ajuda",
+        label: "Aiuto",
+        showInHeader: false,
+        showInFooter: true,
+        isVisible: true,
+        position: 3,
+      },
     ]);
 
     expect(nav.header).toEqual([
@@ -34,9 +58,17 @@ describe("buildPublicNavigation — menus do cabeçalho/rodapé (item 3 do PO)",
     expect(nav.footer).toEqual([{ source: "db", id: "c", href: "/ajuda", label: "Aiuto" }]);
   });
 
-  it("mantém o fallback individualmente na área sem itens do banco", () => {
+  it("mantém o fallback individualmente no menu sem itens do banco", () => {
     const nav = buildPublicNavigation([
-      { id: "a", area: "HEADER", href: "/cursos", label: "Cursos" },
+      {
+        id: "a",
+        href: "/cursos",
+        label: "Cursos",
+        showInHeader: true,
+        showInFooter: false,
+        isVisible: true,
+        position: 1,
+      },
     ]);
 
     expect(nav.header).toEqual([{ source: "db", id: "a", href: "/cursos", label: "Cursos" }]);
@@ -51,9 +83,33 @@ describe("buildPublicNavigation — menus do cabeçalho/rodapé (item 3 do PO)",
 
   it("descarta hrefs inseguros vindos do banco (defesa em profundidade) e cai no fallback se sobrar vazio", () => {
     const nav = buildPublicNavigation([
-      { id: "x", area: "HEADER", href: "javascript:alert(1)", label: "X" },
-      { id: "y", area: "FOOTER", href: "//evil.test", label: "Y" },
-      { id: "z", area: "FOOTER", href: "/ajuda", label: "Aiuto" },
+      {
+        id: "x",
+        href: "javascript:alert(1)",
+        label: "X",
+        showInHeader: true,
+        showInFooter: false,
+        isVisible: true,
+        position: 1,
+      },
+      {
+        id: "y",
+        href: "//evil.test",
+        label: "Y",
+        showInHeader: false,
+        showInFooter: true,
+        isVisible: true,
+        position: 2,
+      },
+      {
+        id: "z",
+        href: "/ajuda",
+        label: "Aiuto",
+        showInHeader: false,
+        showInFooter: true,
+        isVisible: true,
+        position: 3,
+      },
     ]);
 
     expect(nav.header.every((link) => link.source === "default")).toBe(true);

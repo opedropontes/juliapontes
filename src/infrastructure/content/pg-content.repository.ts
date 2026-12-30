@@ -417,22 +417,28 @@ export class PgContentRepository implements ContentRepositoryPort {
     const rows = await this.db()
       .select({
         id: navigationItems.id,
-        area: navigationItems.area,
         href: navigationItems.href,
         labelPt: navigationItems.labelPt,
         labelIt: navigationItems.labelIt,
+        showInHeader: navigationItems.showInHeader,
+        showInFooter: navigationItems.showInFooter,
+        isVisible: navigationItems.isVisible,
+        position: navigationItems.position,
       })
       .from(navigationItems)
       .where(eq(navigationItems.isVisible, true))
-      .orderBy(asc(navigationItems.area), asc(navigationItems.position), asc(navigationItems.createdAt));
+      .orderBy(asc(navigationItems.position), asc(navigationItems.createdAt));
 
     return Object.freeze(
       rows.map((row) =>
         Object.freeze({
           id: row.id,
-          area: row.area,
           href: row.href,
           label: locale === "it" ? row.labelIt : row.labelPt,
+          showInHeader: row.showInHeader,
+          showInFooter: row.showInFooter,
+          isVisible: row.isVisible,
+          position: row.position,
         }),
       ),
     );

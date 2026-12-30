@@ -740,22 +740,20 @@ export const updateSiteTextsContractSchema = z
 
 export type UpdateSiteTextsInput = z.infer<typeof updateSiteTextsContractSchema>;
 
-/** Área do menu público (`navigation_items.area` — ADR-0011 §3). */
-export const navigationAreaSchema = z.enum(["HEADER", "FOOTER"]);
-
 /**
- * Contrato de criação/edição de item de menu (`POST /api/admin/navigation`, item 3 do PO):
- * destino seguro (`/…` ou `https://…`), rótulos PT/IT e posição de ordenação.
+ * Contrato de criação/edição de item de menu (`POST /api/admin/navigation`): destino seguro
+ * (`/…` ou `https://…`), rótulos PT/IT, posição de ordenação e as flags de exibição
+ * (`showInHeader`/`showInFooter` — ao menos uma precisa estar ligada; Fase F, #126).
  *
  * @example
  * upsertNavigationItemContractSchema.parse({
- *   area: "HEADER", href: "/cursos", labelPt: "Cursos", labelIt: "Corsi", position: 2,
+ *   showInHeader: true, showInFooter: false, href: "/cursos", labelPt: "Cursos",
+ *   labelIt: "Corsi", position: 2,
  * });
  */
 export const upsertNavigationItemContractSchema = z
   .object({
     id: z.string().uuid().optional(),
-    area: navigationAreaSchema,
     href: z
       .string()
       .trim()
@@ -766,8 +764,14 @@ export const upsertNavigationItemContractSchema = z
     labelIt: z.string().trim().min(1).max(120),
     position: z.coerce.number().int().min(1).max(999).default(1),
     isVisible: z.boolean().default(true),
+    showInHeader: z.boolean(),
+    showInFooter: z.boolean(),
   })
-  .strict();
+  .strict()
+  .refine((data) => data.showInHeader || data.showInFooter, {
+    message: "Marque ao menos um menu: cabeçalho ou rodapé.",
+    path: ["showInHeader"],
+  });
 
 export type UpsertNavigationItemInput = z.infer<typeof upsertNavigationItemContractSchema>;
 
@@ -780,12 +784,3 @@ export const adminSiteTextsQuerySchema = z
   .strict();
 
 export type AdminSiteTextsQueryInput = z.infer<typeof adminSiteTextsQuerySchema>;
-
-/** Query string de `GET /api/admin/navigation`: filtro opcional por área. */
-export const adminNavigationQuerySchema = z
-  .object({
-    area: navigationAreaSchema.optional(),
-  })
-  .strict();
-
-export type AdminNavigationQueryInput = z.infer<typeof adminNavigationQuerySchema>;

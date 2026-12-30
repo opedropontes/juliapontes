@@ -58,7 +58,6 @@ import type {
   ContentStatus,
   EditorialBlock,
   FreeResourceType,
-  NavigationArea,
   PublicSiteSettings,
   UiThemeConfig,
   VideoProvider,
@@ -285,15 +284,16 @@ export interface AdminRepositoryPort {
     adminUserId: string,
     now: Date,
   ): Promise<AdminSiteTextsSaveResult>;
-  listNavigationItems(area?: NavigationArea): Promise<readonly AdminNavigationItemRecord[]>;
+  listNavigationItems(): Promise<readonly AdminNavigationItemRecord[]>;
   upsertNavigationItem(input: {
     readonly id: string;
-    readonly area: NavigationArea;
     readonly href: string;
     readonly labelPt: string;
     readonly labelIt: string;
     readonly position: number;
     readonly isVisible: boolean;
+    readonly showInHeader: boolean;
+    readonly showInFooter: boolean;
     readonly now: Date;
   }): Promise<AdminNavigationItemRecord>;
   deleteNavigationItem(itemId: string): Promise<boolean>;

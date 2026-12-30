@@ -45,7 +45,6 @@ import type {
   AdminLibraryLessonRecord,
   AdminLibraryLessonsQuery,
   AdminNavigationItemRecord,
-  AdminNavigationQuery,
   AdminOfferCampaignRecord,
   AdminOrderSummary,
   AdminOrdersQuery,
@@ -654,19 +653,17 @@ export class AdminService {
    * Lista os itens de menu do cabeçalho/rodapé (visíveis e ocultos) para o Estúdio.
    *
    * @param actor Ator autenticado; exige `content:manage_site_ui` (ADMIN com 2FA).
-   * @param query Filtro opcional por área (`HEADER` | `FOOTER`).
    * @returns Itens ordenados por posição.
    * @throws Nunca lança — erros de RBAC/2FA retornam `err`.
    * @example
-   * const res = await adminService.listNavigationItems(admin2fa, { area: "HEADER" });
+   * const res = await adminService.listNavigationItems(admin2fa);
    */
   async listNavigationItems(
     actor: AuthenticatedActor | null,
-    query: AdminNavigationQuery = {},
   ): Promise<Result<readonly AdminNavigationItemRecord[], AppError>> {
     const auth = assertPermission(actor, "content:manage_site_ui");
     if (!auth.ok) return auth;
-    return ok(await this.deps.repo.listNavigationItems(query.area));
+    return ok(await this.deps.repo.listNavigationItems());
   }
 
   /**
@@ -674,13 +671,14 @@ export class AdminService {
    * auditoria `NAVIGATION_ITEM_CREATED`/`NAVIGATION_ITEM_UPDATED`.
    *
    * @param actor Ator autenticado; exige `content:manage_site_ui` (ADMIN com 2FA).
-   * @param input Contrato `upsertNavigationItemContractSchema`.
+   * @param input Contrato `upsertNavigationItemContractSchema` (flags `showInHeader`/`showInFooter`).
    * @param reqCtx Contexto da requisição para auditoria (IP hash).
    * @returns Item persistido.
    * @throws Nunca lança — erros de RBAC retornam `err`.
    * @example
    * const res = await adminService.upsertNavigationItem(admin2fa, {
-   *   area: "HEADER", href: "/cursos", labelPt: "Cursos", labelIt: "Corsi", position: 2,
+   *   showInHeader: true, showInFooter: false, href: "/cursos", labelPt: "Cursos",
+   *   labelIt: "Corsi", position: 2,
    * }, ctx);
    */
   async upsertNavigationItem(
@@ -695,12 +693,13 @@ export class AdminService {
     const id = input.id ?? generateUuidV7(now.getTime());
     const saved = await this.deps.repo.upsertNavigationItem({
       id,
-      area: input.area,
       href: input.href.trim(),
       labelPt: input.labelPt.trim(),
       labelIt: input.labelIt.trim(),
       position: input.position,
       isVisible: input.isVisible,
+      showInHeader: input.showInHeader,
+      showInFooter: input.showInFooter,
       now,
     });
     await this.logAudit(
@@ -708,7 +707,13 @@ export class AdminService {
       input.id ? "NAVIGATION_ITEM_UPDATED" : "NAVIGATION_ITEM_CREATED",
       "navigation_item",
       saved.id,
-      { area: saved.area, href: saved.href, position: saved.position, isVisible: saved.isVisible },
+      {
+        showInHeader: saved.showInHeader,
+        showInFooter: saved.showInFooter,
+        href: saved.href,
+        position: saved.position,
+        isVisible: saved.isVisible,
+      },
       reqCtx,
     );
     return ok(saved);

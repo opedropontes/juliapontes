@@ -197,6 +197,13 @@
       "when": 1798568974073,
       "tag": "0027_live_classes",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1798650000000,
+      "tag": "0028_navigation_items_display_flags",
+      "breakpoints": true
     }
   ]
 }

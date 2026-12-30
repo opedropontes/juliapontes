@@ -245,7 +245,8 @@ describe.skipIf(!databaseUrl)(
       const itemA = await service.upsertNavigationItem(
         admin,
         {
-          area: "HEADER",
+          showInHeader: true,
+          showInFooter: false,
           href: "/guia-e2e-a",
           labelPt: "Guia A",
           labelIt: "Guida A",
@@ -261,7 +262,8 @@ describe.skipIf(!databaseUrl)(
       const itemB = await service.upsertNavigationItem(
         admin,
         {
-          area: "HEADER",
+          showInHeader: true,
+          showInFooter: false,
           href: "https://exemplo.test/guia-b",
           labelPt: "Guia B",
           labelIt: "Guida B",
@@ -296,7 +298,8 @@ describe.skipIf(!databaseUrl)(
         admin,
         {
           id: itemB.data.id,
-          area: "HEADER",
+          showInHeader: true,
+          showInFooter: false,
           href: "https://exemplo.test/guia-b",
           labelPt: "Guia B",
           labelIt: "Guida B",
@@ -308,6 +311,26 @@ describe.skipIf(!databaseUrl)(
       expect(hidden.ok).toBe(true);
       const afterHide = await contentService.getPublicNavigation("pt");
       expect(afterHide.header.some((item) => item.source === "db" && item.id === itemB.data.id)).toBe(false);
+
+      // Flag Rodapé: o mesmo item aparece no footer do site público
+      const footerVisible = await service.upsertNavigationItem(
+        admin,
+        {
+          id: itemB.data.id,
+          showInHeader: false,
+          showInFooter: true,
+          href: "https://exemplo.test/guia-b",
+          labelPt: "Guia B",
+          labelIt: "Guida B",
+          position: 10,
+          isVisible: true,
+        },
+        ctx,
+      );
+      expect(footerVisible.ok).toBe(true);
+      const afterFooter = await contentService.getPublicNavigation("pt");
+      expect(afterFooter.footer.some((item) => item.source === "db" && item.id === itemB.data.id)).toBe(true);
+      expect(afterFooter.header.some((item) => item.source === "db" && item.id === itemB.data.id)).toBe(false);
 
       // Exclui o item A
       const removed = await service.deleteNavigationItem(admin, itemA.data.id, ctx);

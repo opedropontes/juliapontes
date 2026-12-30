@@ -56,7 +56,6 @@ import { UI_THEME_SETTING_KEY } from "@/domain/content/theme";
 import type {
   ContentStatus,
   EditorialBlock,
-  NavigationArea,
   PublicSiteSettings,
   UiThemeConfig,
 } from "@/domain/content/types";
@@ -1133,28 +1132,27 @@ export class PgAdminRepository implements AdminRepositoryPort {
   }
 
   /**
-   * Lista os itens de menu (cabeçalho/rodapé) ordenados por área, posição e criação.
+   * Lista os itens de menu (cabeçalho/rodapé) ordenados por posição e criação.
    *
-   * @param area Filtro opcional por área (`HEADER` | `FOOTER`).
    * @returns Itens de `navigation_items` (visíveis e ocultos) prontos para o Estúdio.
    * @throws Propaga erro de banco.
    * @example
-   * const headerItems = await repo.listNavigationItems("HEADER");
+   * const items = await repo.listNavigationItems();
    */
-  async listNavigationItems(area?: NavigationArea): Promise<readonly AdminNavigationItemRecord[]> {
+  async listNavigationItems(): Promise<readonly AdminNavigationItemRecord[]> {
     const rows = await this.db()
       .select()
       .from(navigationItems)
-      .where(area ? eq(navigationItems.area, area) : undefined)
-      .orderBy(asc(navigationItems.area), asc(navigationItems.position), asc(navigationItems.createdAt));
+      .orderBy(asc(navigationItems.position), asc(navigationItems.createdAt));
     return rows.map((row) => ({
       id: row.id,
-      area: row.area,
       href: row.href,
       labelPt: row.labelPt,
       labelIt: row.labelIt,
       position: row.position,
       isVisible: row.isVisible,
+      showInHeader: row.showInHeader,
+      showInFooter: row.showInFooter,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     }));
@@ -1163,44 +1161,47 @@ export class PgAdminRepository implements AdminRepositoryPort {
   /**
    * Cria ou atualiza um item de menu (upsert por `id` — PK da tabela).
    *
-   * @param input Id, área, destino seguro, rótulos PT/IT, posição e visibilidade.
+   * @param input Id, destino seguro, rótulos PT/IT, posição, visibilidade e flags de exibição.
    * @returns Registro persistido com os timestamps do banco.
    * @throws Propaga erro de banco.
    * @example
-   * const item = await repo.upsertNavigationItem({ id, area: "HEADER", href: "/cursos", labelPt: "Cursos", labelIt: "Corsi", position: 1, isVisible: true, now: new Date() });
+   * const item = await repo.upsertNavigationItem({ id, href: "/cursos", labelPt: "Cursos", labelIt: "Corsi", position: 1, isVisible: true, showInHeader: true, showInFooter: false, now: new Date() });
    */
   async upsertNavigationItem(input: {
     readonly id: string;
-    readonly area: NavigationArea;
     readonly href: string;
     readonly labelPt: string;
     readonly labelIt: string;
     readonly position: number;
     readonly isVisible: boolean;
+    readonly showInHeader: boolean;
+    readonly showInFooter: boolean;
     readonly now: Date;
   }): Promise<AdminNavigationItemRecord> {
     const [row] = await this.db()
       .insert(navigationItems)
       .values({
         id: input.id,
-        area: input.area,
         href: input.href,
         labelPt: input.labelPt,
         labelIt: input.labelIt,
         position: input.position,
         isVisible: input.isVisible,
+        showInHeader: input.showInHeader,
+        showInFooter: input.showInFooter,
         createdAt: input.now,
         updatedAt: input.now,
       })
       .onConflictDoUpdate({
         target: navigationItems.id,
         set: {
-          area: input.area,
           href: input.href,
           labelPt: input.labelPt,
           labelIt: input.labelIt,
           position: input.position,
           isVisible: input.isVisible,
+          showInHeader: input.showInHeader,
+          showInFooter: input.showInFooter,
           updatedAt: input.now,
         },
       })
@@ -1208,12 +1209,13 @@ export class PgAdminRepository implements AdminRepositoryPort {
     if (!row) throw new Error("navigation_items.upsert sem linha retornada");
     return {
       id: row.id,
-      area: row.area,
       href: row.href,
       labelPt: row.labelPt,
       labelIt: row.labelIt,
       position: row.position,
       isVisible: row.isVisible,
+      showInHeader: row.showInHeader,
+      showInFooter: row.showInFooter,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

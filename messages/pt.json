@@ -2265,10 +2265,8 @@
         "unknownKey": "Chave de texto desconhecida no dicionário padrão."
       },
       "menu": {
-        "headerTitle": "Menu do cabeçalho",
-        "headerSubtitle": "Itens exibidos no topo do site (desktop e mobile), na ordem da posição.",
-        "footerTitle": "Menu do rodapé",
-        "footerSubtitle": "Itens exibidos na coluna Explorar do rodapé, na ordem da posição.",
+        "title": "Itens de menu",
+        "subtitle": "Cadastro único: cada item escolhe onde aparece (cabeçalho e/ou rodapé) e a ordem segue a posição.",
         "addCta": "Adicionar item",
         "newItemBadge": "Novo",
         "emptyTitle": "Nenhum item configurado",
@@ -2278,13 +2276,15 @@
         "href": "Destino (ex.: /cursos ou https://…)",
         "position": "Posição",
         "visible": "Visível no site",
+        "showInHeader": "Cabeçalho",
+        "showInFooter": "Rodapé",
         "saveCta": "Salvar item",
         "savingCta": "Salvando…",
         "savedSuccess": "Item de menu salvo.",
         "deletedSuccess": "Item de menu excluído.",
         "confirmDelete": "Excluir este item do menu? Ele deixa de aparecer no site.",
         "confirmDeleteLabel": "Excluir item",
-        "invalid": "Preencha os dois rótulos, um destino seguro (/caminho ou https://…) e a posição entre 1 e 999.",
+        "invalid": "Preencha os dois rótulos, um destino seguro (/caminho ou https://…), a posição entre 1 e 999 e marque Cabeçalho e/ou Rodapé.",
         "errors": {
           "loadFailed": "Não foi possível carregar os itens do menu.",
           "saveFailed": "Não foi possível salvar o item do menu.",
@@ -2295,6 +2295,15 @@
     "appearance": {
       "title": "Aparência do site e do admin",
       "subtitle": "Cores, fontes, logo e favicon — aplicados na hora no site público e no Estúdio.",
+      "tabsAriaLabel": "Seções da aparência",
+      "tabs": {
+        "preview": "Pré-visualização",
+        "cores": "Cores",
+        "fontes": "Fontes",
+        "marca": "Marca",
+        "menu": "Menu",
+        "textos": "Textos"
+      },
       "paletteTitle": "Cores",
       "paletteTabsLabel": "Paletas de cores",
       "tabLight": "Claro",

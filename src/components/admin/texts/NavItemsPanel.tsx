@@ -13,13 +13,11 @@ import { useState } from "react";
 import {
   isNavigationRowValid,
   rowDraftFromRecord,
-  type NavigationAreaValue,
   type NavigationItemPayload,
   type NavigationRowDraft,
 } from "./types";
 
 export interface NavItemsPanelProps {
-  readonly area: NavigationAreaValue;
   readonly items: readonly AdminNavigationItemRecord[];
   readonly busyId: string | null;
   readonly onSave: (payload: NavigationItemPayload) => Promise<boolean>;
@@ -36,17 +34,18 @@ function nextPosition(rows: readonly NavigationRowDraft[]): number {
 }
 
 /**
- * Painel de configuração do menu (cabeçalho ou rodapé) em `/admin/textos`: lista os itens
- * da área com rótulos PT/IT, destino, posição e visibilidade; permite adicionar, salvar
- * (`POST /api/admin/navigation`) e excluir (`DELETE /api/admin/navigation/:itemId`).
+ * Painel único de configuração do menu (aba Menu da Aparência, Fase F — #126): lista os itens
+ * com rótulos PT/IT, destino, posição, visibilidade e as flags "Cabeçalho"/"Rodapé"; permite
+ * adicionar, salvar (`POST /api/admin/navigation`) e excluir (`DELETE /api/admin/navigation/:itemId`).
+ * Item com as duas flags desmarcadas é recusado no cliente e no servidor (FR-003).
  *
- * @param props Área editada, itens persistidos, item ocupado e handlers do orquestrador.
- * @returns Lista de formulários de item ou estado vazio com CTA de adicionar.
+ * @param props Itens persistidos, item ocupado e handlers do orquestrador.
+ * @returns Lista única de formulários de item ou estado vazio com CTA de adicionar.
  * @throws Nunca lança — falhas de API viram toasts no orquestrador.
  * @example
- * <NavItemsPanel area="HEADER" items={headerItems} busyId={null} onSave={save} onDelete={remove} />
+ * <NavItemsPanel items={navItems} busyId={null} onSave={save} onDelete={remove} />
  */
-export function NavItemsPanel({ area, items, busyId, onSave, onDelete }: NavItemsPanelProps) {
+export function NavItemsPanel({ items, busyId, onSave, onDelete }: NavItemsPanelProps) {
   const t = useTranslations("adminStudio.texts");
   const tStudio = useTranslations("adminStudio");
   const { pushToast } = useAdminToast();
@@ -54,8 +53,7 @@ export function NavItemsPanel({ area, items, busyId, onSave, onDelete }: NavItem
   // então as linhas nascem dos itens recebidos sem efeito de sincronização.
   const [rows, setRows] = useState<NavigationRowDraft[]>(() => rowsFromItems(items));
 
-  const title = area === "HEADER" ? t("menu.headerTitle") : t("menu.footerTitle");
-  const subtitle = area === "HEADER" ? t("menu.headerSubtitle") : t("menu.footerSubtitle");
+  const title = t("menu.title");
 
   function updateRow(uid: string, patch: Partial<NavigationRowDraft>) {
     setRows((prev) => prev.map((row) => (row.uid === uid ? { ...row, ...patch } : row)));
@@ -72,6 +70,8 @@ export function NavItemsPanel({ area, items, busyId, onSave, onDelete }: NavItem
         labelIt: "",
         position: nextPosition(prev),
         isVisible: true,
+        showInHeader: true,
+        showInFooter: false,
       },
     ]);
   }
@@ -83,12 +83,13 @@ export function NavItemsPanel({ area, items, busyId, onSave, onDelete }: NavItem
     }
     await onSave({
       id: row.id ?? undefined,
-      area,
       href: row.href.trim(),
       labelPt: row.labelPt.trim(),
       labelIt: row.labelIt.trim(),
       position: row.position,
       isVisible: row.isVisible,
+      showInHeader: row.showInHeader,
+      showInFooter: row.showInFooter,
     });
   }
 
@@ -97,7 +98,7 @@ export function NavItemsPanel({ area, items, busyId, onSave, onDelete }: NavItem
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--admin-border)] pb-3">
         <div>
           <h2 className="font-serif text-reading font-semibold text-[var(--admin-text)]">{title}</h2>
-          <p className="text-meta text-[var(--admin-text-muted)]">{subtitle}</p>
+          <p className="text-meta text-[var(--admin-text-muted)]">{t("menu.subtitle")}</p>
         </div>
         <AdminActionButton
           icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -211,7 +212,10 @@ export function NavItemsPanel({ area, items, busyId, onSave, onDelete }: NavItem
                         className="jp-input w-24"
                       />
                     </div>
-                    <label htmlFor={`${uid}-visible`} className="flex min-h-[38px] items-center gap-2 text-meta font-medium">
+                    <label
+                      htmlFor={`${uid}-visible`}
+                      className="flex min-h-[38px] items-center gap-2 text-meta font-medium"
+                    >
                       <input
                         id={`${uid}-visible`}
                         type="checkbox"
@@ -220,6 +224,38 @@ export function NavItemsPanel({ area, items, busyId, onSave, onDelete }: NavItem
                         className="h-4 w-4"
                       />
                       {t("menu.visible")}
+                    </label>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
+                    <label
+                      htmlFor={`${uid}-header`}
+                      className="flex min-h-[38px] items-center gap-2 text-meta font-medium"
+                    >
+                      <input
+                        id={`${uid}-header`}
+                        type="checkbox"
+                        checked={row.showInHeader}
+                        onChange={(event) =>
+                          updateRow(uid, { showInHeader: event.target.checked })
+                        }
+                        className="h-4 w-4"
+                      />
+                      {t("menu.showInHeader")}
+                    </label>
+                    <label
+                      htmlFor={`${uid}-footer`}
+                      className="flex min-h-[38px] items-center gap-2 text-meta font-medium"
+                    >
+                      <input
+                        id={`${uid}-footer`}
+                        type="checkbox"
+                        checked={row.showInFooter}
+                        onChange={(event) =>
+                          updateRow(uid, { showInFooter: event.target.checked })
+                        }
+                        className="h-4 w-4"
+                      />
+                      {t("menu.showInFooter")}
                     </label>
                   </div>
                 </div>

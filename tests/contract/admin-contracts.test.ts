@@ -16,7 +16,6 @@ import {
   updateSiteTextsContractSchema,
   upsertNavigationItemContractSchema,
   adminSiteTextsQuerySchema,
-  adminNavigationQuerySchema,
   adminClientsListQuerySchema,
   createClientContractSchema,
   upsertLessonContractSchema,
@@ -409,9 +408,10 @@ describe("Contratos de textos da UI e menus — item 3 do PO", () => {
     expect(updateSiteTextsContractSchema.safeParse({ updates: tooMany }).success).toBe(false);
   });
 
-  it("upsertNavigationItemContractSchema: valida href seguro, área, rótulos e defaults", () => {
+  it("upsertNavigationItemContractSchema: valida href seguro, flags Cabeçalho/Rodapé, rótulos e defaults", () => {
     const base = {
-      area: "HEADER" as const,
+      showInHeader: true,
+      showInFooter: false,
       href: "/cursos",
       labelPt: "Cursos",
       labelIt: "Corsi",
@@ -424,8 +424,16 @@ describe("Contratos de textos da UI e menus — item 3 do PO", () => {
       upsertNavigationItemContractSchema.safeParse({
         ...base,
         id: "01950600-0000-7000-8000-000000000001",
-        area: "FOOTER",
+        showInHeader: false,
+        showInFooter: true,
         isVisible: false,
+      }).success,
+    ).toBe(true);
+    expect(
+      upsertNavigationItemContractSchema.safeParse({
+        ...base,
+        showInHeader: true,
+        showInFooter: true,
       }).success,
     ).toBe(true);
 
@@ -435,7 +443,18 @@ describe("Contratos de textos da UI e menus — item 3 do PO", () => {
         `href deveria ser rejeitado: ${badHref}`,
       ).toBe(false);
     }
-    expect(upsertNavigationItemContractSchema.safeParse({ ...base, area: "SIDEBAR" }).success).toBe(false);
+    // Flags: ambas desmarcadas → refine rejeita no campo da flag; `area` legada vira chave desconhecida.
+    const bothOff = upsertNavigationItemContractSchema.safeParse({
+      ...base,
+      showInHeader: false,
+      showInFooter: false,
+    });
+    expect(bothOff.success).toBe(false);
+    if (!bothOff.success) {
+      expect(bothOff.error.issues.some((issue) => issue.path.includes("showInHeader"))).toBe(true);
+    }
+    expect(upsertNavigationItemContractSchema.safeParse({ ...base, area: "HEADER" }).success).toBe(false);
+    expect(upsertNavigationItemContractSchema.safeParse({ ...base, showInHeader: undefined }).success).toBe(false);
     expect(upsertNavigationItemContractSchema.safeParse({ ...base, labelPt: "" }).success).toBe(false);
     expect(upsertNavigationItemContractSchema.safeParse({ ...base, labelIt: "" }).success).toBe(false);
     expect(upsertNavigationItemContractSchema.safeParse({ ...base, position: 0 }).success).toBe(false);
@@ -476,13 +495,10 @@ describe("Contratos de textos da UI e menus — item 3 do PO", () => {
     expect(createClientContractSchema.safeParse({ ...base, extra: true }).success).toBe(false);
   });
 
-  it("queries de textos/menus aceitam filtros opcionais e rejeitam parâmetros desconhecidos", () => {
+  it("queries de textos aceitam filtros opcionais e rejeitam parâmetros desconhecidos", () => {
     expect(adminSiteTextsQuerySchema.safeParse({}).success).toBe(true);
     expect(adminSiteTextsQuerySchema.safeParse({ namespace: "nav", q: "cursos" }).success).toBe(true);
     expect(adminSiteTextsQuerySchema.safeParse({ area: "HEADER" }).success).toBe(false);
-    expect(adminNavigationQuerySchema.safeParse({}).success).toBe(true);
-    expect(adminNavigationQuerySchema.safeParse({ area: "FOOTER" }).success).toBe(true);
-    expect(adminNavigationQuerySchema.safeParse({ area: "SIDEBAR" }).success).toBe(false);
   });
 });
 

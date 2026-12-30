@@ -2265,10 +2265,8 @@
         "unknownKey": "Chiave di testo sconosciuta nel dizionario predefinito."
       },
       "menu": {
-        "headerTitle": "Menu dell'intestazione",
-        "headerSubtitle": "Voci mostrate in cima al sito (desktop e mobile), nell'ordine della posizione.",
-        "footerTitle": "Menu del piè di pagina",
-        "footerSubtitle": "Voci mostrate nella colonna Esplora del piè di pagina, nell'ordine della posizione.",
+        "title": "Voci di menu",
+        "subtitle": "Elenco unico: ogni voce sceglie dove appare (intestazione e/o piè di pagina) e l'ordine segue la posizione.",
         "addCta": "Aggiungi voce",
         "newItemBadge": "Nuovo",
         "emptyTitle": "Nessuna voce configurata",
@@ -2278,13 +2276,15 @@
         "href": "Destinazione (es.: /cursos o https://…)",
         "position": "Posizione",
         "visible": "Visibile nel sito",
+        "showInHeader": "Intestazione",
+        "showInFooter": "Piè di pagina",
         "saveCta": "Salva voce",
         "savingCta": "Salvataggio…",
         "savedSuccess": "Voce di menu salvata.",
         "deletedSuccess": "Voce di menu eliminata.",
         "confirmDelete": "Eliminare questa voce dal menu? Non apparirà più nel sito.",
         "confirmDeleteLabel": "Elimina voce",
-        "invalid": "Compila entrambe le etichette, una destinazione sicura (/percorso o https://…) e la posizione tra 1 e 999.",
+        "invalid": "Compila entrambe le etichette, una destinazione sicura (/percorso o https://…), la posizione tra 1 e 999 e seleziona Intestazione e/o Piè di pagina.",
         "errors": {
           "loadFailed": "Non è stato possibile caricare le voci del menu.",
           "saveFailed": "Non è stato possibile salvare la voce del menu.",
@@ -2295,6 +2295,15 @@
     "appearance": {
       "title": "Aspetto del sito e dell'admin",
       "subtitle": "Colori, caratteri, logo e favicon — applicati subito al sito pubblico e allo Studio.",
+      "tabsAriaLabel": "Sezioni dell'aspetto",
+      "tabs": {
+        "preview": "Anteprima",
+        "cores": "Colori",
+        "fontes": "Caratteri",
+        "marca": "Marchio",
+        "menu": "Menu",
+        "textos": "Testi"
+      },
       "paletteTitle": "Colori",
       "paletteTabsLabel": "Palette di colori",
       "tabLight": "Chiaro",

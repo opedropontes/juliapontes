@@ -16,7 +16,6 @@ import type {
   ContentStatus,
   EditorialBlock,
   FreeResourceType,
-  NavigationArea,
   PublicSiteSettings,
   VideoProvider,
 } from "@/domain/content/types";
@@ -607,21 +606,21 @@ export interface AdminSiteTextsQuery {
   readonly search?: string;
 }
 
-/** Item de menu do cabeçalho/rodapé no Estúdio (`/admin/textos` — ADR-0011 §3). */
+/**
+ * Item de menu do cabeçalho/rodapé no Estúdio (aba Menu da Aparência — ADR-0011 §3).
+ * As flags `showInHeader`/`showInFooter` substituem a antiga coluna `area` (Fase F, #126).
+ */
 export interface AdminNavigationItemRecord {
   readonly id: string;
-  readonly area: NavigationArea;
   readonly href: string;
   readonly labelPt: string;
   readonly labelIt: string;
   readonly position: number;
   readonly isVisible: boolean;
+  readonly showInHeader: boolean;
+  readonly showInFooter: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
-}
-
-export interface AdminNavigationQuery {
-  readonly area?: NavigationArea;
 }
 
 /**

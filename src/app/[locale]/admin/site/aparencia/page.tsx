@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
-import { AdminAppearanceClient } from "@/components/admin/appearance/AdminAppearanceClient";
+import { AppearanceTabsClient } from "@/components/admin/appearance/AppearanceTabsClient";
+import { resolveAppearanceTab } from "@/components/admin/appearance/appearance-tabs";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
@@ -12,18 +13,31 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
+const DEFAULT_NAMESPACE = "nav";
+
 /**
- * `/admin/site/aparencia` — aparência configurável do site e do admin (movido de `/admin/aparencia`,
- * item 4 do PO — ADR-0011 §4): paletas (claro/sépia/escuro/admin), fontes, logo e favicon.
- * Exige `content:manage_site_ui` (ADMIN com 2FA); carrega o tema salvo (`site_settings.ui_theme`)
- * e o padrão para o botão "Restaurar padrões".
+ * `/admin/site/aparencia` — Aparência em abas (Fase F — #126): lê `?tab=`
+ * (`preview` padrão | `cores` | `fontes` | `marca` | `menu` | `textos`) e entrega tema,
+ * itens de menu e textos da UI ao `AppearanceTabsClient`. As rotas antigas
+ * (`.../menus`, `.../textos`) redirecionam para `?tab=menu`/`?tab=textos`. Exige
+ * `content:manage_site_ui` (ADMIN com 2FA).
+ *
+ * @param props `params` com o locale da rota e `searchParams` com a aba (`tab`).
+ * @returns Layout do Estúdio com o seletor de abas da Aparência.
+ * @throws Redirect (UNAUTHORIZED → login; TWO_FACTOR_REQUIRED → 2FA) e `NEXT_REDIRECT` do Next.js.
+ * @example
+ * // GET /pt/admin/site/aparencia?tab=menu → aba Menu ativa (lista única de itens)
  */
 export default async function AdminSiteAppearancePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 }) {
   const { locale } = await params;
+  const { tab: rawTab } = await searchParams;
+  const initialTab = resolveAppearanceTab(rawTab);
   const resolvedLocale = locale === "it" ? "it" : "pt";
   setRequestLocale(resolvedLocale);
 
@@ -70,7 +84,11 @@ export default async function AdminSiteAppearancePage({
     );
   }
 
-  const themeRes = await container.data.adminService.getUiThemeSettings(auth.data);
+  const [themeRes, navRes, textsRes] = await Promise.all([
+    container.data.adminService.getUiThemeSettings(auth.data),
+    container.data.adminService.listNavigationItems(auth.data),
+    container.data.adminService.listSiteTexts(auth.data, { namespace: DEFAULT_NAMESPACE }),
+  ]);
 
   return (
     <AdminStudioShell
@@ -81,8 +99,15 @@ export default async function AdminSiteAppearancePage({
       title={tStudio("appearance.title")}
       subtitle={tStudio("appearance.subtitle")}
     >
-      {themeRes.ok ? (
-        <AdminAppearanceClient initialTheme={themeRes.data} defaultTheme={DEFAULT_UI_THEME} />
+      {themeRes.ok && navRes.ok && textsRes.ok ? (
+        <AppearanceTabsClient
+          initialTab={initialTab}
+          initialTheme={themeRes.data}
+          defaultTheme={DEFAULT_UI_THEME}
+          initialNavItems={navRes.data}
+          initialTexts={textsRes.data}
+          initialNamespace={DEFAULT_NAMESPACE}
+        />
       ) : (
         <ErrorRetryCallout />
       )}

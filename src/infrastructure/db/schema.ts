@@ -472,26 +472,26 @@ export const siteTexts = pgTable(
   (table) => [primaryKey({ columns: [table.key, table.locale] })],
 );
 
-export const navigationItemAreaEnum = pgEnum("navigation_item_area", ["HEADER", "FOOTER"]);
-
 /**
  * Itens configuráveis dos menus do cabeçalho e do rodapé público (ADR-0011 §3).
- * Sem linhas visíveis numa área, `SiteHeader`/`SiteFooter` caem no fallback de links padrão.
+ * Cada item escolhe onde aparece (`show_in_header`/`show_in_footer`); sem itens visíveis,
+ * `SiteHeader`/`SiteFooter` caem no fallback de links padrão.
  */
 export const navigationItems = pgTable(
   "navigation_items",
   {
     id: uuid("id").primaryKey(),
-    area: navigationItemAreaEnum("area").notNull(),
     href: text("href").notNull(),
     labelPt: text("label_pt").notNull(),
     labelIt: text("label_it").notNull(),
     position: integer("position").notNull().default(1),
     isVisible: boolean("is_visible").notNull().default(true),
+    showInHeader: boolean("show_in_header").notNull().default(true),
+    showInFooter: boolean("show_in_footer").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("navigation_items_area_pos_idx").on(table.area, table.position)],
+  (table) => [index("navigation_items_pos_idx").on(table.position)],
 );
 
 // ============================================================================

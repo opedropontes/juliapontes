@@ -97,7 +97,9 @@ test.describe("Aparência configurável — /admin/site/aparencia (item 4 do PO)
       const pageAudit = await new AxeBuilder({ page }).analyze();
       expect(blockingAxeViolations(pageAudit.violations)).toEqual([]);
 
-      // 3. Troca a cor da marca (paleta clara) para #0055AA e salva.
+      // 3. Troca a cor da marca (paleta clara) para #0055AA e salva (aba Cores — Fase F).
+      await page.goto("/pt/admin/site/aparencia?tab=cores");
+      await expect(page.locator("main")).toHaveCount(1);
       const brandPrimaryInput = page.getByLabel("Cor da marca", { exact: true });
       await expect(brandPrimaryInput).toHaveValue("#8e3524");
       await brandPrimaryInput.fill("#0055AA");
@@ -112,7 +114,7 @@ test.describe("Aparência configurável — /admin/site/aparencia (item 4 do PO)
       expect(publicBrandPrimary).toBe("#0055aa");
 
       // 5. Contraste insuficiente (texto amarelo sobre o fundo claro) é recusado com mensagem.
-      await page.goto("/pt/admin/site/aparencia");
+      await page.goto("/pt/admin/site/aparencia?tab=cores");
       await expect(page.getByLabel("Cor da marca", { exact: true })).toHaveValue("#0055aa");
       await page.getByLabel("Texto principal", { exact: true }).fill("#ffff00");
       await page.getByRole("button", { name: "Salvar aparência" }).click();

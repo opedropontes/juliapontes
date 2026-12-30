@@ -5,6 +5,7 @@ import {
   extractFrIds,
   isCovered,
   loadRepo,
+  pendingClarifications,
   specStatus,
   type SpecDoc,
 } from "./helpers/spec-traceability";
@@ -40,7 +41,7 @@ describe("spec-traceability (puro)", () => {
     expect(isCovered("FR-001", "demo-feature", tests)).toBe(true);
   });
 
-  it("spec draft não exige testes; aprovada exige NEEDS CLARIFICATION resolvido", () => {
+  it("spec draft não exige testes; aprovada exige NEEDS CLARIFICATION pendente resolvido", () => {
     const draft: SpecDoc = {
       slug: "nova",
       content: "---\nstatus: draft\n---\n- FR-001 MUST algo\n- NEEDS CLARIFICATION: prazo?",
@@ -48,6 +49,28 @@ describe("spec-traceability (puro)", () => {
     expect(auditSpec(draft, new Map()).errors).toEqual([]);
     const approved: SpecDoc = { slug: "nova", content: draft.content.replace("draft", "approved") };
     expect(auditSpec(approved, new Map()).errors.some((e) => e.includes("NEEDS CLARIFICATION"))).toBe(true);
+    expect(pendingClarifications(draft.content)).toEqual(["- NEEDS CLARIFICATION: prazo?"]);
+
+    // Gate 1: `- [x] NEEDS CLARIFICATION: … → resolvida: …` (template) não é pendência.
+    const resolved: SpecDoc = {
+      slug: "nova",
+      content: approved.content.replace(
+        "- NEEDS CLARIFICATION: prazo?",
+        "- [x] NEEDS CLARIFICATION: prazo? → resolvida: 30 dias",
+      ),
+    };
+    expect(pendingClarifications(resolved.content)).toEqual([]);
+    expect(auditSpec(resolved, new Map()).errors.some((e) => e.includes("NEEDS CLARIFICATION"))).toBe(false);
+
+    // Checkbox desmarcado `- [ ]` continua sendo pendência mesmo com o texto "resolvida".
+    const unchecked: SpecDoc = {
+      slug: "nova",
+      content: approved.content.replace(
+        "- NEEDS CLARIFICATION: prazo?",
+        "- [ ] NEEDS CLARIFICATION: prazo? → resolvida: 30 dias",
+      ),
+    };
+    expect(auditSpec(unchecked, new Map()).errors.some((e) => e.includes("NEEDS CLARIFICATION"))).toBe(true);
   });
 });
 

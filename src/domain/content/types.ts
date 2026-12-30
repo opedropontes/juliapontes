@@ -141,9 +141,6 @@ export interface SitemapPostEntry {
   readonly slugsByLocale: Readonly<Partial<Record<SupportedLocale, string>>>;
 }
 
-/** Áreas configuráveis do menu público (ADR-0011 §3). */
-export type NavigationArea = "HEADER" | "FOOTER";
-
 /**
  * Link já resolvido para renderização no cabeçalho/rodapé: itens do banco trazem o
  * rótulo no locale pedido; o fallback padrão traz a chave `nav.*` para `getTranslations`.
@@ -157,12 +154,18 @@ export interface PublicNavigation {
   readonly footer: readonly PublicNavigationLink[];
 }
 
-/** Linha de `navigation_items` já com o rótulo resolvido pelo locale. */
+/**
+ * Linha de `navigation_items` com o rótulo já resolvido no locale e as flags de exibição
+ * (`showInHeader`/`showInFooter`, substituem `area` — Fase F, #126).
+ */
 export interface StoredNavigationRow {
   readonly id: string;
-  readonly area: NavigationArea;
   readonly href: string;
   readonly label: string;
+  readonly showInHeader: boolean;
+  readonly showInFooter: boolean;
+  readonly isVisible: boolean;
+  readonly position: number;
 }
 
 // Tema configurável (`/admin/aparencia` — ADR-0011 §4): tipos inferidos do contrato Zod

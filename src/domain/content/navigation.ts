@@ -1,12 +1,11 @@
 import type {
-  NavigationArea,
   PublicNavigation,
   PublicNavigationLink,
   StoredNavigationRow,
 } from "@/domain/content/types";
 
 /**
- * Links padrão do cabeçalho e do rodapé (fallback quando a área correspondente não tem
+ * Links padrão do cabeçalho e do rodapé (fallback quando o menu correspondente não tem
  * itens configurados em `navigation_items`). `labelKey` é resolvido em `nav.*` pelo
  * componente servidor — nenhum rótulo fixo em JSX.
  */
@@ -55,24 +54,27 @@ function fallbackLinks(): readonly PublicNavigationLink[] {
 }
 
 /**
- * Monta os menus público (cabeçalho e rodapé) a partir das linhas visíveis do banco.
- * Cada área sem itens (ou cujos itens tenham href inseguro) cai no fallback
- * `DEFAULT_NAVIGATION_LINKS`; itens do banco preservam a ordem recebida (já ordenados
- * por `position` no repositório).
+ * Monta os menus públicos (cabeçalho e rodapé) pelas flags de exibição das linhas de
+ * `navigation_items`: `showInHeader && isVisible` alimenta o cabeçalho, `showInFooter &&
+ * isVisible` alimenta o rodapé, ambos ordenados por `position`. Um menu sem itens válidos
+ * (ou cujos itens tenham href inseguro) cai no fallback `DEFAULT_NAVIGATION_LINKS`.
  *
- * @param rows Linhas visíveis de `navigation_items` com o rótulo resolvido no locale.
+ * @param rows Linhas de `navigation_items` com o rótulo resolvido no locale.
  * @returns `{ header, footer }` prontos para `SiteHeader`/`SiteFooter`.
  * @throws Nunca lança.
  * @example
- * buildPublicNavigation([{ id: "1", area: "HEADER", href: "/cursos", label: "Corsi" }]).header;
+ * buildPublicNavigation([
+ *   { id: "1", href: "/cursos", label: "Corsi", showInHeader: true, showInFooter: false, isVisible: true, position: 1 },
+ * ]).header;
  * // => [{ source: "db", id: "1", href: "/cursos", label: "Corsi" }]
  */
 export function buildPublicNavigation(
   rows: readonly StoredNavigationRow[],
 ): PublicNavigation {
-  const byArea = (area: NavigationArea): readonly PublicNavigationLink[] => {
+  const linksFor = (include: (row: StoredNavigationRow) => boolean): readonly PublicNavigationLink[] => {
     const links = rows
-      .filter((row) => row.area === area && isSafeNavigationHref(row.href))
+      .filter((row) => row.isVisible && include(row) && isSafeNavigationHref(row.href))
+      .sort((left, right) => left.position - right.position)
       .map((row) => ({
         source: "db" as const,
         id: row.id,
@@ -82,5 +84,8 @@ export function buildPublicNavigation(
     return links.length > 0 ? Object.freeze(links) : Object.freeze(fallbackLinks());
   };
 
-  return Object.freeze({ header: byArea("HEADER"), footer: byArea("FOOTER") });
+  return Object.freeze({
+    header: linksFor((row) => row.showInHeader),
+    footer: linksFor((row) => row.showInFooter),
+  });
 }

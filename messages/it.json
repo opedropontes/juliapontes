@@ -1241,6 +1241,7 @@
       "kindLabel": "Formato",
       "kindExerciseList": "Lista di Esercizi",
       "kindQuiz": "Quiz (con soglia minima)",
+      "kindToggleAriaLabel": "Tipo di valutazione",
       "modeLabel": "Composizione domande",
       "passingScoreLabel": "Soglia minima (%)",
       "rulesTitle": "Regole di sorteggio per livello e difficoltà",

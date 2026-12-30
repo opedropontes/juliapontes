@@ -51,6 +51,11 @@ export interface LiveClassUpdateRepoInput {
 export interface LiveClassesRepositoryPort {
   /** Lista as Aulas Ao Vivo não excluídas, ordenadas por `starts_at` (com vínculos e títulos). */
   listLiveClasses(): Promise<readonly LiveClassRecord[]>;
+  /**
+   * Lista as Aulas Ao Vivo não excluídas com `starts_at` no intervalo `[fromUtc, toUtc]`
+   * (inclusivo), ordenadas por `starts_at` — usada pela Agenda do Estúdio (`juliapontes#124`).
+   */
+  listLiveClassesInRange(fromUtc: Date, toUtc: Date): Promise<readonly LiveClassRecord[]>;
   /** Busca uma Aula Ao Vivo por id (inclusive soft-deleted, para o service decidir 404). */
   findLiveClassById(id: string): Promise<LiveClassRecord | null>;
   /** Cria a Aula Ao Vivo (valida janela, produto e insere na mesma transação). */

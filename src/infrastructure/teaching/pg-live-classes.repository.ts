@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
 import type {
   LiveClassCreateRepoInput,
   LiveClassesRepositoryPort,
@@ -200,6 +200,35 @@ export class PgLiveClassesRepository implements LiveClassesRepositoryPort {
       .select()
       .from(liveClasses)
       .where(isNull(liveClasses.deletedAt))
+      .orderBy(asc(liveClasses.startsAt), asc(liveClasses.createdAt), asc(liveClasses.id));
+    return this.hydrate(rows);
+  }
+
+  /**
+   * Aulas Ao Vivo não excluídas com `starts_at` no intervalo `[fromUtc, toUtc]` (inclusivo),
+   * ordenadas por `starts_at`, com vínculos e títulos hidratados em lote (sem N+1).
+   *
+   * @param fromUtc Início do intervalo (inclusive).
+   * @param toUtc Fim do intervalo (inclusive).
+   * @returns Aulas do intervalo (mesmo formato de `listLiveClasses`).
+   * @throws Propaga erro do PostgreSQL.
+   * @example
+   * const list = await repo.listLiveClassesInRange(from, to);
+   */
+  async listLiveClassesInRange(
+    fromUtc: Date,
+    toUtc: Date,
+  ): Promise<readonly LiveClassRecord[]> {
+    const rows = await this.db()
+      .select()
+      .from(liveClasses)
+      .where(
+        and(
+          isNull(liveClasses.deletedAt),
+          gte(liveClasses.startsAt, fromUtc),
+          lte(liveClasses.startsAt, toUtc),
+        ),
+      )
       .orderBy(asc(liveClasses.startsAt), asc(liveClasses.createdAt), asc(liveClasses.id));
     return this.hydrate(rows);
   }

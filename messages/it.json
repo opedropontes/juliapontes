@@ -1881,6 +1881,11 @@
     "navSubscriptions": "Abbonamenti",
     "navMessages": "Messaggi",
     "navAgenda": "Agenda",
+    "agenda": {
+      "errors": {
+        "invalidRange": "Periodo dell'agenda non valido."
+      }
+    },
     "navFormations": "Formazioni",
     "navModules": "Moduli",
     "navLessons": "Lezioni",

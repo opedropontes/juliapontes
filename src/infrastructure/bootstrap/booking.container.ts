@@ -7,6 +7,7 @@ import {
 } from "@/application/env";
 import { OutboxProcessorService } from "@/application/notifications/outbox-processor.service";
 import type { BookingPolicySettings } from "@/domain/booking/types";
+import type { CalendarProviderPort } from "@/domain/ports/booking.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 import { GoogleCalendarAdapter } from "@/infrastructure/booking/google-calendar.adapter";
 import { PgBookingRepository } from "@/infrastructure/booking/pg-booking.repository";
@@ -21,6 +22,8 @@ export interface BookingRuntimeContainer {
   readonly env: AppEnv;
   readonly bookingService: BookingService;
   readonly outboxProcessor: OutboxProcessorService;
+  /** Porta do Google Calendar usada pelo booking e pela Agenda do Estúdio. */
+  readonly calendarPort: CalendarProviderPort;
   readonly isProductionHttps: boolean;
 }
 
@@ -106,6 +109,7 @@ export function createBookingContainer(
       env,
       bookingService,
       outboxProcessor,
+      calendarPort,
       isProductionHttps,
     }),
   );

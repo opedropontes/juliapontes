@@ -1,9 +1,37 @@
-import type { BusyInterval } from "@/domain/booking/types";
+import type { BusyInterval, ExternalCalendarEvent } from "@/domain/booking/types";
 import type { CalendarProviderPort } from "@/domain/ports/booking.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
 
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_CALENDAR_API_BASE = "https://www.googleapis.com/calendar/v3";
+
+/** Item cru de `events.list` do Google Calendar (somente os campos consumidos). */
+interface GoogleEventDate {
+  readonly dateTime?: string;
+  readonly date?: string;
+}
+
+interface GoogleCalendarEventItem {
+  readonly id?: string;
+  readonly summary?: string;
+  readonly start?: GoogleEventDate;
+  readonly end?: GoogleEventDate;
+  readonly htmlLink?: string;
+}
+
+/** Converte `start`/`end` do Google em `Date` (all-day `date` vira 00:00 UTC); inválido → `null`. */
+function parseGoogleEventDate(value: GoogleEventDate | undefined): Date | null {
+  if (!value) return null;
+  const raw = value.dateTime ?? (value.date ? `${value.date}T00:00:00.000Z` : null);
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/** Só aceita links `https://` vindos do Google (defesa contra esquemas perigosos). */
+function parseHttpsLink(value: unknown): string | null {
+  return typeof value === "string" && value.startsWith("https://") ? value : null;
+}
 
 export interface GoogleCalendarAdapterConfig {
   readonly clientId: string | undefined;
@@ -273,6 +301,86 @@ export class GoogleCalendarAdapter implements CalendarProviderPort {
         );
       }
       return ok(undefined);
+    } catch {
+      return err(
+        createAppError("EXTERNAL_PROVIDER_ERROR", 502, "booking.errors.calendarUnavailable"),
+      );
+    }
+  }
+
+  /**
+   * Lista os eventos do calendário configurado via `events.list` (`singleEvents=true`,
+   * `orderBy=startTime`) no intervalo `[fromUtc, toUtc]`.
+   *
+   * Itens sem início válido são ignorados; `summary` vazio vira `"Google Calendar"`; `htmlLink`
+   * fora de `https://` vira `null`; evento de dia inteiro (`start.date`) usa 00:00 UTC.
+   *
+   * @param range Intervalo UTC (`timeMin`/`timeMax`).
+   * @returns Eventos normalizados ou `EXTERNAL_PROVIDER_ERROR 502` em falha/timeout do Google.
+   * @throws Nunca lança — erros de rede/timeout viram `Result`.
+   * @example
+   * const res = await adapter.listCalendarEvents({ fromUtc, toUtc });
+   * if (res.ok) res.data; // [{ id, title, startsAt, endsAt, htmlLink }]
+   */
+  async listCalendarEvents(range: {
+    readonly fromUtc: Date;
+    readonly toUtc: Date;
+  }): Promise<Result<readonly ExternalCalendarEvent[], AppError>> {
+    if (!this.isConfigured()) {
+      return ok(Object.freeze([]));
+    }
+
+    const tokenRes = await this.getAccessToken();
+    if (!tokenRes.ok) return tokenRes;
+
+    const calendarId = encodeURIComponent(this.config.calendarId!);
+    const query = new URLSearchParams({
+      timeMin: range.fromUtc.toISOString(),
+      timeMax: range.toUtc.toISOString(),
+      singleEvents: "true",
+      orderBy: "startTime",
+      maxResults: "250",
+    });
+
+    try {
+      const response = await fetch(
+        `${GOOGLE_CALENDAR_API_BASE}/calendars/${calendarId}/events?${query.toString()}`,
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${tokenRes.data}` },
+          signal: AbortSignal.timeout(8_000),
+        },
+      );
+
+      if (!response.ok) {
+        return err(
+          createAppError("EXTERNAL_PROVIDER_ERROR", 502, "booking.errors.calendarUnavailable"),
+        );
+      }
+
+      const payload = (await response.json()) as {
+        readonly items?: readonly (GoogleCalendarEventItem | null)[];
+      };
+
+      const parsed: ExternalCalendarEvent[] = [];
+      for (const item of payload.items ?? []) {
+        if (!item?.id) continue;
+        const startsAt = parseGoogleEventDate(item.start);
+        if (!startsAt) continue;
+        const endsAt = parseGoogleEventDate(item.end);
+        const summary = typeof item.summary === "string" ? item.summary.trim() : "";
+        parsed.push(
+          Object.freeze({
+            id: item.id,
+            title: summary || "Google Calendar",
+            startsAt,
+            endsAt: endsAt && endsAt.getTime() > startsAt.getTime() ? endsAt : null,
+            htmlLink: parseHttpsLink(item.htmlLink),
+          }),
+        );
+      }
+
+      return ok(Object.freeze(parsed));
     } catch {
       return err(
         createAppError("EXTERNAL_PROVIDER_ERROR", 502, "booking.errors.calendarUnavailable"),

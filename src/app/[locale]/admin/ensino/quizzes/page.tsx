@@ -12,13 +12,20 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
-/** `/admin/ensino/quizzes` — quizzes (aba "lists" de `/admin/exercicios`, kind `QUIZ`). */
+/**
+ * `/admin/ensino/quizzes` — página única de avaliações: `?kind=EXERCISE_LIST` exibe as Listas de
+ * Exercício; ausência ou qualquer outro valor mantém os Quizzes (`QUIZ`).
+ */
 export default async function AdminTeachingQuizzesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<{ kind?: string | string[] }>;
 }) {
   const { locale } = await params;
+  const { kind: rawKind } = await searchParams;
+  const fixedKind = rawKind === "EXERCISE_LIST" ? "EXERCISE_LIST" : "QUIZ";
   const resolvedLocale = locale === "it" ? "it" : "pt";
   setRequestLocale(resolvedLocale);
 
@@ -76,7 +83,7 @@ export default async function AdminTeachingQuizzesPage({
       actorName={auth.data.user.name}
       actorEmail={auth.data.user.email}
       eyebrow={tStudio("overviewEyebrow")}
-      title={tStudio("navQuizzes")}
+      title={tStudio(fixedKind === "EXERCISE_LIST" ? "navExerciseLists" : "navQuizzes")}
       subtitle={tStudio("exercises.subtitle")}
     >
       {quizzesData ? (
@@ -84,7 +91,7 @@ export default async function AdminTeachingQuizzesPage({
           initialQuestions={quizzesData.questions}
           initialAssessments={quizzesData.assessments}
           initialTaxonomy={quizzesData.taxonomy}
-          fixedKind="QUIZ"
+          fixedKind={fixedKind}
         />
       ) : (
         <ErrorRetryCallout />

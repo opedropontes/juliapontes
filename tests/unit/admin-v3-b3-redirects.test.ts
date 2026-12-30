@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -11,21 +13,19 @@ import AdminTaxonomyCategoriesPage from "@/app/[locale]/admin/configuracoes/taxo
 import AdminTaxonomyDisciplinesPage from "@/app/[locale]/admin/configuracoes/taxonomia/disciplinas/page";
 import AdminTaxonomyKeywordsPage from "@/app/[locale]/admin/configuracoes/taxonomia/palavras-chave/page";
 import AdminTeachingListsPage from "@/app/[locale]/admin/ensino/listas/page";
-import AdminSiteAppearanceMenusPage from "@/app/[locale]/admin/site/aparencia/menus/page";
-import AdminSiteAppearanceTextsPage from "@/app/[locale]/admin/site/aparencia/textos/page";
 import AdminSiteFreeAreaPage from "@/app/[locale]/admin/site/area-gratuita/page";
 
 /**
  * Rotas antigas do Estúdio que viram redirect server-side na Fase B3 (Estúdio IA v3, #122):
- * Configurações → Gerais; Aparência › Menus/Textos → abas da Aparência; Listas → Quiz/Lista;
- * Área Gratuita → Materiais; Taxonomia por tipo → aba `?tab=`.
+ * Configurações → Gerais; Listas → Quiz/Lista; Área Gratuita → Materiais; Taxonomia por tipo → `?tab=`.
+ *
+ * `/admin/site/aparencia/menus` e `/admin/site/aparencia/textos` NÃO redirecionam ainda: a página
+ * Aparência só ganha abas na Fase F, então as rotas antigas seguem funcionando (TODO Fase F).
  */
 const V3_REDIRECTS: ReadonlyArray<
   readonly [string, (props: { params: Promise<{ locale: string }> }) => Promise<unknown>, string]
 > = [
   ["/admin/configuracoes", AdminConfiguracoesPage, "/admin/gerais"],
-  ["/admin/site/aparencia/menus", AdminSiteAppearanceMenusPage, "/admin/site/aparencia?tab=menus"],
-  ["/admin/site/aparencia/textos", AdminSiteAppearanceTextsPage, "/admin/site/aparencia?tab=textos"],
   ["/admin/ensino/listas", AdminTeachingListsPage, "/admin/ensino/quizzes?kind=EXERCISE_LIST"],
   ["/admin/site/area-gratuita", AdminSiteFreeAreaPage, "/admin/ensino/materiais"],
   [
@@ -61,5 +61,16 @@ describe("Estúdio IA v3 — B3: redirects server-side para as rotas/abas unific
     await expect(
       AdminConfiguracoesPage({ params: Promise.resolve({ locale: "es" }) }),
     ).rejects.toThrow("NEXT_REDIRECT:/pt/admin/gerais");
+  });
+
+  it("Aparência › Menus/Textos seguem como páginas próprias até a Fase F (TODO Fase F no código)", () => {
+    const root = resolve(import.meta.dirname, "../..");
+    for (const page of [
+      "src/app/[locale]/admin/site/aparencia/menus/page.tsx",
+      "src/app/[locale]/admin/site/aparencia/textos/page.tsx",
+    ]) {
+      const source = readFileSync(join(root, page), "utf8");
+      expect(source, `${page} deve manter o TODO da Fase F`).toContain("TODO Fase F");
+    }
   });
 });

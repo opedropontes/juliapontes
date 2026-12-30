@@ -410,7 +410,8 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
       await expect(quizRow).toBeHidden();
 
       // 4. Listas: kind travado em EXERCISE_LIST e mesmos blocos N-N/pré-requisitos
-      await page.goto("/pt/admin/ensino/listas");
+      // (rota legada /admin/ensino/listas redireciona para ?kind=EXERCISE_LIST — Fase B3)
+      await page.goto("/pt/admin/ensino/quizzes?kind=EXERCISE_LIST");
       await waitForStreamedPage(page);
       await expect(
         page.getByRole("heading", { name: "Listas de Exercício", level: 1 }),

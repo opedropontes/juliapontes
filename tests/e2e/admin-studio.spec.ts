@@ -396,7 +396,9 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.goto("/pt/admin/ensino/listas");
       await waitForStreamedPage(page);
       await expect(page).toHaveURL(/\/pt\/admin\/ensino\/quizzes\?kind=EXERCISE_LIST$/u);
-      await expect(page.getByRole("heading", { name: "Quiz", level: 1 })).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Listas de Exercício", level: 1 }),
+      ).toBeVisible();
       await page.waitForTimeout(300);
       const exercisesListsAudit = await new AxeBuilder({ page }).analyze();
       expect(

@@ -1116,7 +1116,8 @@
       "noParentCategory": "Nessuna categoria madre (radice)",
       "categoryCycleError": "Non è possibile spostare la categoria dentro di sé o di una sottocategoria.",
       "parentCategoryNotFoundError": "La categoria madre selezionata non esiste più.",
-      "classificationLegend": "Classificazione (categorie, discipline e parole chiave)"
+      "classificationLegend": "Classificazione (categorie, discipline e parole chiave)",
+      "tabsAriaLabel": "Sezioni della tassonomia"
     },
     "prerequisites": {
       "legend": "Prerequisiti",
@@ -1151,6 +1152,59 @@
         "ASSESSMENT": "Lista o Quiz",
         "QUESTION": "Domanda"
       }
+    },
+    "entityTabs": {
+      "ariaLabel": "Schede dell'elemento",
+      "data": "Dati",
+      "prerequisites": "Prerequisiti",
+      "courses": "Corsi",
+      "modules": "Moduli",
+      "lessons": "Lezioni",
+      "materials": "Materiali di supporto",
+      "lists": "Liste di esercizi",
+      "quizzes": "Quiz",
+      "saveFirstHint": "Salva l'elemento per configurare…",
+      "closeCta": "Chiudi"
+    },
+    "courseModules": {
+      "legend": "Moduli del corso",
+      "hint": "Un modulo può essere riutilizzato in più corsi.",
+      "linkedCount": "Moduli collegati: {count}",
+      "linkedListLabel": "Moduli collegati",
+      "empty": "Nessun modulo collegato per ora.",
+      "addLabel": "Collega modulo",
+      "addPlaceholder": "Seleziona un modulo",
+      "linkCta": "Collega",
+      "unlinkCta": "Scollega",
+      "noAvailable": "Tutti i moduli del catalogo sono già collegati a questo corso.",
+      "emptyCatalog": "Nessun modulo registrato nello Studio.",
+      "loading": "Caricamento moduli...",
+      "loadError": "Non è stato possibile caricare i moduli.",
+      "unavailable": "Non hai i permessi per gestire i moduli.",
+      "saved": "Collegamento salvato.",
+      "removed": "Collegamento rimosso."
+    },
+    "contentLinks": {
+      "kinds": {
+        "MATERIAL": "Materiali di supporto",
+        "EXERCISE_LIST": "Liste di esercizi",
+        "QUIZ": "Quiz"
+      },
+      "empty": "Nessun elemento collegato.",
+      "add": "Aggiungi collegamento",
+      "remove": "Rimuovi",
+      "pick": "Seleziona",
+      "saved": "Collegamento salvato.",
+      "removed": "Collegamento rimosso.",
+      "error": "Non è stato possibile caricare i collegamenti.",
+      "loading": "Caricamento collegamenti...",
+      "unavailable": "Non hai i permessi per gestire i collegamenti di contenuto.",
+      "searchPlaceholder": "Cerca per collegare...",
+      "clearSearchLabel": "Cancella ricerca",
+      "alreadyLinked": "Già collegato",
+      "noCandidates": "Nessun elemento trovato.",
+      "resultsCount": "{count, plural, =1 {1 elemento} other {# elementi}}",
+      "loadMore": "Vedi di più"
     },
     "exercises": {
       "navLabel": "Esercizi",
@@ -1187,6 +1241,7 @@
       "kindLabel": "Formato",
       "kindExerciseList": "Lista di Esercizi",
       "kindQuiz": "Quiz (con soglia minima)",
+      "kindToggleAriaLabel": "Tipo di valutazione",
       "modeLabel": "Composizione domande",
       "passingScoreLabel": "Soglia minima (%)",
       "rulesTitle": "Regole di sorteggio per livello e difficoltà",

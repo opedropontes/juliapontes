@@ -8,6 +8,53 @@ export interface SegmentedOption<T extends string> {
   readonly tooltip?: string;
   readonly badge?: string | number;
   readonly accent?: "primary" | "secondary";
+  /** Desabilita a pílula (não clicável e ignorada na navegação por setas). */
+  readonly disabled?: boolean;
+}
+
+/**
+ * Índice da próxima opção habilitada a partir de `from` no sentido `step` (com volta circular).
+ *
+ * @param options Opções do controle segmentado.
+ * @param from Índice atual.
+ * @param step `1` avança (→/↓) ou `-1` retrocede (←/↑).
+ * @returns Índice habilitado encontrado ou `null` quando todas estão desabilitadas.
+ * @throws Nunca lança.
+ * @example
+ * nextEnabledIndex([{ value: "a", label: "A" }, { value: "b", label: "B", disabled: true }], 0, 1); // => 0
+ */
+function nextEnabledIndex<T extends string>(
+  options: readonly SegmentedOption<T>[],
+  from: number,
+  step: 1 | -1,
+): number | null {
+  const total = options.length;
+  for (let offset = 1; offset <= total; offset += 1) {
+    const index = (((from + step * offset) % total) + total) % total;
+    if (options[index]?.disabled !== true) return index;
+  }
+  return null;
+}
+
+/**
+ * Índice da primeira (`fromEnd = false`) ou da última (`fromEnd = true`) opção habilitada.
+ *
+ * @param options Opções do controle segmentado.
+ * @param fromEnd `true` busca do fim para o começo (tecla `End`).
+ * @returns Índice habilitado ou `null` quando todas estão desabilitadas.
+ * @throws Nunca lança.
+ * @example
+ * edgeEnabledIndex([{ value: "a", label: "A", disabled: true }, { value: "b", label: "B" }], false); // => 1
+ */
+function edgeEnabledIndex<T extends string>(
+  options: readonly SegmentedOption<T>[],
+  fromEnd: boolean,
+): number | null {
+  for (let i = 0; i < options.length; i += 1) {
+    const index = fromEnd ? options.length - 1 - i : i;
+    if (options[index]?.disabled !== true) return index;
+  }
+  return null;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -34,13 +81,13 @@ export function SegmentedControl<T extends string>({
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number | null = null;
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      nextIndex = (index + 1) % options.length;
+      nextIndex = nextEnabledIndex(options, index, 1);
     } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      nextIndex = (index - 1 + options.length) % options.length;
+      nextIndex = nextEnabledIndex(options, index, -1);
     } else if (event.key === "Home") {
-      nextIndex = 0;
+      nextIndex = edgeEnabledIndex(options, false);
     } else if (event.key === "End") {
-      nextIndex = options.length - 1;
+      nextIndex = edgeEnabledIndex(options, true);
     }
 
     if (nextIndex !== null) {
@@ -75,13 +122,18 @@ export function SegmentedControl<T extends string>({
             role="radio"
             title={option.tooltip ?? option.label}
             aria-checked={selected}
+            disabled={option.disabled}
             tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(option.value)}
+            onClick={() => {
+              if (option.disabled !== true) onChange(option.value);
+            }}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
-              selected
-                ? activeClasses
-                : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
+              option.disabled === true
+                ? "cursor-not-allowed border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)] opacity-60"
+                : selected
+                  ? `cursor-pointer ${activeClasses}`
+                  : "cursor-pointer border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
             }`}
           >
             <span>{option.label}</span>

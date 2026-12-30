@@ -131,6 +131,19 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
       await expect(page.getByRole("button", { name: "Nova formação" })).toBeVisible();
 
       await page.getByRole("button", { name: "Nova formação" }).click();
+      // Criação: só a aba Dados fica ativa; as abas de relação ficam desabilitadas com a dica.
+      await expect(page.getByRole("radiogroup", { name: "Abas do item" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Dados", exact: true })).toBeEnabled();
+      for (const label of [
+        "Pré-requisitos",
+        "Cursos",
+        "Materiais de Apoio",
+        "Listas de Exercícios",
+        "Quizzes",
+      ]) {
+        await expect(page.getByRole("radio", { name: label, exact: true })).toBeDisabled();
+      }
+      await expect(page.getByText("Salve o item para configurar…")).toBeVisible();
       await page.locator("#formation-slug").fill(formationSlug);
       await page.locator("#formation-pt-title").fill(formationTitle);
       await page.locator("#formation-pt-summary").fill("Formação criada no E2E do Estúdio.");
@@ -146,12 +159,41 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
         formationCard.getByText("Uma formação precisa de pelo menos 2 cursos para ser publicada."),
       ).toBeVisible();
 
-      // Vincula 1 curso, tenta publicar (continua bloqueado) e então o 2º curso
-      await formationCard
-        .getByLabel("Adicionar curso")
-        .selectOption(courseIds[0]!);
-      await formationCard.getByRole("button", { name: "Adicionar", exact: true }).click();
-      await expect(formationCard.getByText("Cursos vinculados: 1")).toBeVisible();
+      // Edição: 6 abas habilitadas; Pré-requisitos/Cursos/Materiais/Listas/Quizzes trocam o painel
+      await formationCard.getByRole("button", { name: "Editar", exact: true }).click();
+      const detailPanel = page.getByRole("tabpanel");
+      for (const label of ["Dados", "Pré-requisitos", "Cursos", "Materiais de Apoio", "Listas de Exercícios", "Quizzes"]) {
+        await expect(page.getByRole("radio", { name: label, exact: true })).toBeEnabled();
+      }
+      await expect(page.getByText("Salve o item para configurar…")).toHaveCount(0);
+
+      await page.getByRole("radio", { name: "Pré-requisitos", exact: true }).click();
+      await expect(page.getByRole("radio", { name: "Pré-requisitos", exact: true })).toBeChecked();
+      await expect(detailPanel.getByText("Pré-requisitos configurados")).toBeVisible();
+      await expect(page.locator("#formation-slug")).toHaveCount(0);
+
+      await page.getByRole("radio", { name: "Cursos", exact: true }).click();
+      await expect(detailPanel.getByRole("heading", { name: "Cursos da formação" })).toBeVisible();
+      await expect(detailPanel.getByText("Cursos vinculados: 0")).toBeVisible();
+      // Grava na hora e mantém a aba Cursos ativa após atualizar o registro
+      await detailPanel.getByLabel("Adicionar curso").selectOption(courseIds[0]!);
+      await detailPanel.getByRole("button", { name: "Adicionar", exact: true }).click();
+      await expect(detailPanel.getByText("Cursos vinculados: 1")).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Cursos", exact: true })).toBeChecked();
+
+      await page.getByRole("radio", { name: "Materiais de Apoio", exact: true }).click();
+      await expect(detailPanel.getByText("Nenhum item vinculado.")).toBeVisible();
+      await page.getByRole("radio", { name: "Quizzes", exact: true }).click();
+      await expect(detailPanel.getByText("Nenhum item vinculado.")).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Quizzes", exact: true })).toBeChecked();
+
+      // Volta para Dados, confirma o form atual e fecha
+      await page.getByRole("radio", { name: "Dados", exact: true }).click();
+      await expect(page.locator("#formation-slug")).toBeVisible();
+      await detailPanel.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await expect(page.getByRole("tabpanel")).toHaveCount(0);
+
+      // Publicar com 1 curso → continua bloqueado; vincula o 2º curso e publica
       await formationCard.getByRole("button", { name: "Publicar" }).click();
       await expect(
         formationCard.getByText("Uma formação precisa de pelo menos 2 cursos para ser publicada."),
@@ -259,7 +301,9 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
       await waitForStreamedPage(page);
       await expect(page.getByRole("heading", { name: "Aulas", exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Nova aula" }).click();
-      await expect(page.getByText("Salve o item para configurar pré-requisitos.")).toBeVisible();
+      // Aulas em abas (Fase E5): item novo mostra só Dados + dica de salvar o item.
+      await expect(page.getByRole("radiogroup", { name: "Abas do item" })).toBeVisible();
+      await expect(page.getByText("Salve o item para configurar…")).toBeVisible();
       await page.locator("#lesson-form-title-pt").fill(lessonTitle);
       await page.locator("#lesson-form-title-it").fill(`Lezione E2E N-N ${suffix}`);
       await page.locator("#lesson-form-summary-pt").fill("Resumo da aula E2E N-N.");

@@ -4,6 +4,7 @@ import { createAssessmentsContainer } from "@/infrastructure/bootstrap/assessmen
 import { createTaxonomyContainer } from "@/infrastructure/bootstrap/taxonomy.container";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
 import { ExercisesListsClient } from "@/components/admin/exercises/ExercisesListsClient";
+import { resolveAssessmentKind } from "@/components/admin/exercises/assessment-kind";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
 import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
@@ -14,7 +15,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * `/admin/ensino/quizzes` — página única de avaliações: `?kind=EXERCISE_LIST` exibe as Listas de
- * Exercício; ausência ou qualquer outro valor mantém os Quizzes (`QUIZ`).
+ * Exercício (título "Listas de Exercício"); ausência ou qualquer outro valor mantém os Quizzes
+ * (`QUIZ`). O toggle Quiz | Listas de Exercício vive no `ExercisesListsClient` (Fase E8).
  */
 export default async function AdminTeachingQuizzesPage({
   params,
@@ -25,7 +27,7 @@ export default async function AdminTeachingQuizzesPage({
 }) {
   const { locale } = await params;
   const { kind: rawKind } = await searchParams;
-  const fixedKind = rawKind === "EXERCISE_LIST" ? "EXERCISE_LIST" : "QUIZ";
+  const fixedKind = resolveAssessmentKind(rawKind);
   const resolvedLocale = locale === "it" ? "it" : "pt";
   setRequestLocale(resolvedLocale);
 

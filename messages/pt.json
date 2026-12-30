@@ -1116,7 +1116,8 @@
       "noParentCategory": "Sem categoria mãe (raiz)",
       "categoryCycleError": "Não é possível mover a categoria para dentro de si mesma ou de uma subcategoria.",
       "parentCategoryNotFoundError": "A categoria mãe selecionada não existe mais.",
-      "classificationLegend": "Classificação (categorias, disciplinas e palavras-chave)"
+      "classificationLegend": "Classificação (categorias, disciplinas e palavras-chave)",
+      "tabsAriaLabel": "Seções da taxonomia"
     },
     "prerequisites": {
       "legend": "Pré-requisitos",
@@ -1151,6 +1152,59 @@
         "ASSESSMENT": "Lista ou Quiz",
         "QUESTION": "Pergunta"
       }
+    },
+    "entityTabs": {
+      "ariaLabel": "Abas do item",
+      "data": "Dados",
+      "prerequisites": "Pré-requisitos",
+      "courses": "Cursos",
+      "modules": "Módulos",
+      "lessons": "Aulas",
+      "materials": "Materiais de Apoio",
+      "lists": "Listas de Exercícios",
+      "quizzes": "Quizzes",
+      "saveFirstHint": "Salve o item para configurar…",
+      "closeCta": "Fechar"
+    },
+    "courseModules": {
+      "legend": "Módulos do curso",
+      "hint": "Um módulo pode ser reutilizado em vários cursos.",
+      "linkedCount": "Módulos vinculados: {count}",
+      "linkedListLabel": "Módulos vinculados",
+      "empty": "Nenhum módulo vinculado ainda.",
+      "addLabel": "Vincular módulo",
+      "addPlaceholder": "Selecione um módulo",
+      "linkCta": "Vincular",
+      "unlinkCta": "Desvincular",
+      "noAvailable": "Todos os módulos do catálogo já estão vinculados a este curso.",
+      "emptyCatalog": "Nenhum módulo cadastrado no Estúdio.",
+      "loading": "Carregando módulos...",
+      "loadError": "Não foi possível carregar os módulos.",
+      "unavailable": "Você não tem permissão para gerenciar módulos.",
+      "saved": "Vínculo salvo.",
+      "removed": "Vínculo removido."
+    },
+    "contentLinks": {
+      "kinds": {
+        "MATERIAL": "Materiais de Apoio",
+        "EXERCISE_LIST": "Listas de Exercícios",
+        "QUIZ": "Quizzes"
+      },
+      "empty": "Nenhum item vinculado.",
+      "add": "Adicionar vínculo",
+      "remove": "Remover",
+      "pick": "Selecionar",
+      "saved": "Vínculo salvo.",
+      "removed": "Vínculo removido.",
+      "error": "Não foi possível carregar os vínculos.",
+      "loading": "Carregando vínculos...",
+      "unavailable": "Você não tem permissão para gerenciar vínculos de conteúdo.",
+      "searchPlaceholder": "Buscar para vincular...",
+      "clearSearchLabel": "Limpar busca",
+      "alreadyLinked": "Já vinculado",
+      "noCandidates": "Nenhum item encontrado.",
+      "resultsCount": "{count, plural, =1 {1 item} other {# itens}}",
+      "loadMore": "Ver mais"
     },
     "exercises": {
       "navLabel": "Exercícios",
@@ -1187,6 +1241,7 @@
       "kindLabel": "Formato",
       "kindExerciseList": "Lista de Exercícios",
       "kindQuiz": "Quiz (com nota mínima)",
+      "kindToggleAriaLabel": "Tipo de avaliação",
       "modeLabel": "Montagem das perguntas",
       "passingScoreLabel": "Nota mínima (%)",
       "rulesTitle": "Regras de sorteio por nível e dificuldade",

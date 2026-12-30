@@ -64,6 +64,8 @@ vi.mock("@/components/admin/ui", async () => {
     }) {
       return React.createElement("div", null, props.title ?? null, " ", props.description ?? null);
     },
+    AdminSearchableEntityPicker: () => null,
+    adminApiFetch: vi.fn(),
     useAdminApi: () => ({
       request: vi.fn(),
       errorTitle: (key?: string | null) => key ?? "errors.generic",
@@ -107,6 +109,15 @@ const courses: readonly AdminSellableOption[] = [
   { id: "c-2", labelPt: "Curso B1", labelIt: "Corso B1" },
   { id: "c-3", labelPt: "Curso C1", labelIt: "Corso C1" },
 ];
+
+const coursesTab = {
+  courses,
+  busy: false,
+  busyCourseId: null,
+  onAdd: () => undefined,
+  onRemove: () => undefined,
+  onMove: () => undefined,
+};
 
 describe("Formations helpers — payload e validação (issue #117)", () => {
   it("monta payload com trim, position numérica e as duas traduções", () => {
@@ -308,6 +319,37 @@ describe("FormationsPanel — render (issue #117)", () => {
     );
     expect(html).toContain("Formazione A1");
   });
+
+  it("abre a edição com as 6 abas habilitadas quando initialEditingId aponta para uma formação existente", () => {
+    const html = renderToStaticMarkup(
+      createElement(FormationsPanel, {
+        initialFormations: [baseFormation],
+        courses,
+        locale: "pt",
+        initialEditingId: baseFormation.id,
+      }),
+    );
+    expect(html.match(/role="radio"/g)?.length).toBe(6);
+    expect(html).not.toMatch(/<button[^>]*role="radio"[^>]*disabled=""/u);
+    expect(html).toContain("adminStudio.formations.editTitle");
+    expect(html).toContain('id="formation-slug"');
+    expect(html).toContain('value="formacao-a1"');
+    expect(html).toContain("adminStudio.entityTabs.prerequisites");
+    expect(html).toContain("adminStudio.entityTabs.quizzes");
+  });
+
+  it("mantém o formulário fechado quando initialEditingId não existe na lista", () => {
+    const html = renderToStaticMarkup(
+      createElement(FormationsPanel, {
+        initialFormations: [baseFormation],
+        courses,
+        locale: "pt",
+        initialEditingId: "01950000-0000-7000-8000-00000000ffff",
+      }),
+    );
+    expect(html).not.toContain('id="formation-slug"');
+    expect(html).not.toContain('role="radiogroup"');
+  });
 });
 
 describe("FormationForm — criação/edição com traduções PT/IT (issue #117)", () => {
@@ -315,9 +357,12 @@ describe("FormationForm — criação/edição com traduções PT/IT (issue #117
     const html = renderToStaticMarkup(
       createElement(FormationForm, {
         editing: true,
+        formation: baseFormation,
         initialValues: formationFormValuesFrom(baseFormation),
         errors: {},
         saving: false,
+        locale: "pt",
+        coursesTab,
         onSubmit: () => undefined,
         onCancel: () => undefined,
       }),
@@ -336,6 +381,7 @@ describe("FormationForm — criação/edição com traduções PT/IT (issue #117
     const html = renderToStaticMarkup(
       createElement(FormationForm, {
         editing: false,
+        formation: null,
         initialValues: EMPTY_FORMATION_FORM,
         errors: {
           slug: "adminStudio.formations.validation.slug",
@@ -343,6 +389,8 @@ describe("FormationForm — criação/edição com traduções PT/IT (issue #117
           translations: "adminStudio.formations.validation.translationsRequired",
         },
         saving: false,
+        locale: "pt",
+        coursesTab,
         onSubmit: () => undefined,
         onCancel: () => undefined,
       }),

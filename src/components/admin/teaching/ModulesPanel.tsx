@@ -39,6 +39,8 @@ export interface ModulesPanelProps {
   readonly courses: readonly AdminSellableOption[];
   /** Locale da interface (`pt` | `it`). */
   readonly locale: SupportedLocale;
+  /** Id de módulo a abrir já em edição (SSR/deep-link); ignorado se não existir. */
+  readonly initialEditingId?: string | null;
 }
 
 /**
@@ -62,14 +64,16 @@ export function resolveModuleActionErrorKey(result: {
 }
 
 /**
- * Painel real de `/admin/ensino/modulos` (Estúdio IA v2, Fase 6b — `juliapontes#117`): CRUD
- * standalone de módulos reutilizáveis (título PT/IT, slug opcional, status editorial, ordem e
- * exclusão lógica via `deleted_at`), vínculo de aulas (`module_lessons` por
- * `/api/admin/modules/[moduleId]/lessons`) e de cursos (`course_modules` por
- * `PATCH /api/admin/modules/[moduleId]`), atualizando a linha com `GET [moduleId]` após cada ação.
+ * Painel real de `/admin/ensino/modulos` (Estúdio IA v2, Fase 6b — `juliapontes#117`; v3,
+ * Fase E4 — `juliapontes#125`): CRUD standalone de módulos reutilizáveis (título PT/IT, slug
+ * opcional, status editorial, ordem e exclusão lógica via `deleted_at`), vínculo de aulas
+ * (`module_lessons` por `/api/admin/modules/[moduleId]/lessons`) e de cursos (`course_modules`
+ * por `PATCH /api/admin/modules/[moduleId]`), atualizando a linha com `GET [moduleId]` após
+ * cada ação. Ao editar, o formulário usa `EntityDetailTabs` com `Dados`, `Pré-requisitos`,
+ * `Aulas`, `Materiais de Apoio`, `Listas de Exercícios` e `Quizzes`; ao criar, só `Dados`.
  *
- * @param props Módulos iniciais, catálogos de aulas e cursos e locale.
- * @returns Lista de módulos com formulário inline, editor de aulas e editor de cursos.
+ * @param props Módulos iniciais, catálogos de aulas e cursos, locale e id opcional a abrir em edição.
+ * @returns Lista de módulos com formulário em abas, editor de aulas e editor de cursos.
  * @throws Nunca lança — falhas de API viram toast + aviso na linha (`role="alert"`).
  * @example
  * <ModulesPanel initialModules={modules} lessons={lessonOptions} courses={courseOptions} locale="pt" />
@@ -79,15 +83,21 @@ export function ModulesPanel({
   lessons,
   courses,
   locale,
+  initialEditingId = null,
 }: ModulesPanelProps) {
   const t = useTranslations();
   const translateKey = useTranslateKey();
   const api = useAdminApi();
   const { pushToast } = useAdminToast();
 
+  const initialEditing =
+    initialEditingId === null
+      ? null
+      : (initialModules.find((module) => module.id === initialEditingId) ?? null);
+
   const [modules, setModules] = useState<readonly ModulePanelRecord[]>(initialModules);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(initialEditing !== null);
+  const [editingId, setEditingId] = useState<string | null>(initialEditing?.id ?? null);
   const [formErrors, setFormErrors] = useState<ModuleFormErrors>({});
   const [saving, setSaving] = useState(false);
   const [busyModuleId, setBusyModuleId] = useState<string | null>(null);
@@ -271,9 +281,22 @@ export function ModulesPanel({
           <ModuleForm
             key={editingId ?? "new"}
             editing={editingId !== null}
+            module={editingModule}
             initialValues={moduleFormValuesFrom(editingModule)}
             errors={formErrors}
             saving={saving}
+            locale={locale}
+            lessonsTab={{
+              lessons,
+              busy: editingModule !== null && busyModuleId === editingModule.id,
+              busyLessonId,
+              onAdd: (lessonId) => {
+                if (editingModule) void handleLessonAction(editingModule.id, lessonId, "link");
+              },
+              onRemove: (lessonId) => {
+                if (editingModule) void handleLessonAction(editingModule.id, lessonId, "unlink");
+              },
+            }}
             onSubmit={(values) => {
               void handleSubmit(values);
             }}

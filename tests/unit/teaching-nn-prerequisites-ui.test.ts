@@ -604,8 +604,8 @@ describe("PrerequisitesEditor — bloco de pré-requisitos no formulário (issue
 const noop = () => undefined;
 
 describe("Formulários do Ensino — taxonomia N-N e pré-requisitos (issue #117)", () => {
-  it("CoursesLessonForm: seletores múltiplos (aula existente) e pré-requisitos", () => {
-    const html = renderToStaticMarkup(
+  it("CoursesLessonForm: aba Dados mantém os seletores múltiplos e a aba Pré-requisitos monta o editor (Fase E5)", () => {
+    const dataHtml = renderToStaticMarkup(
       createElement(CoursesLessonForm, {
         lesson: baseLesson,
         taxonomy,
@@ -614,17 +614,29 @@ describe("Formulários do Ensino — taxonomia N-N e pré-requisitos (issue #117
         onSaved: noop,
       }),
     );
-    expect(html).toContain("adminStudio.taxonomy.classificationLegend");
-    expect(html).toContain("adminStudio.taxonomy.disciplinesTitle");
-    expect(html).toContain('id="lesson-taxonomy-discipline-' + DISC_A + '"');
-    expect(html).toMatch(new RegExp(`id="lesson-taxonomy-discipline-${DISC_A}"[^>]*checked`));
-    expect(html).toMatch(new RegExp(`id="lesson-taxonomy-category-${CAT_CHILD}"[^>]*checked`));
-    expect(html).toMatch(new RegExp(`id="lesson-taxonomy-tag-${TAG_A}"[^>]*checked`));
-    expect(html).toContain("adminStudio.prerequisites.legend");
-    expect(html).toContain("adminStudio.prerequisites.loading");
+    expect(dataHtml).toContain("adminStudio.taxonomy.classificationLegend");
+    expect(dataHtml).toContain("adminStudio.taxonomy.disciplinesTitle");
+    expect(dataHtml).toContain('id="lesson-taxonomy-discipline-' + DISC_A + '"');
+    expect(dataHtml).toMatch(new RegExp(`id="lesson-taxonomy-discipline-${DISC_A}"[^>]*checked`));
+    expect(dataHtml).toMatch(new RegExp(`id="lesson-taxonomy-category-${CAT_CHILD}"[^>]*checked`));
+    expect(dataHtml).toMatch(new RegExp(`id="lesson-taxonomy-tag-${TAG_A}"[^>]*checked`));
+    expect(dataHtml).not.toContain("adminStudio.prerequisites.legend");
+
+    const prerequisitesHtml = renderToStaticMarkup(
+      createElement(CoursesLessonForm, {
+        lesson: baseLesson,
+        taxonomy,
+        locale: "pt",
+        initialTab: "prerequisites",
+        onCancel: noop,
+        onSaved: noop,
+      }),
+    );
+    expect(prerequisitesHtml).toContain("adminStudio.prerequisites.legend");
+    expect(prerequisitesHtml).toContain("adminStudio.prerequisites.loading");
   });
 
-  it("CoursesLessonForm: aula nova mostra orientação de salvar antes dos pré-requisitos", () => {
+  it("CoursesLessonForm: aula nova mostra a aba Dados com a orientação de salvar o item antes das abas de relação", () => {
     const html = renderToStaticMarkup(
       createElement(CoursesLessonForm, {
         lesson: null,
@@ -634,7 +646,8 @@ describe("Formulários do Ensino — taxonomia N-N e pré-requisitos (issue #117
         onSaved: noop,
       }),
     );
-    expect(html).toContain("adminStudio.prerequisites.saveFirstHint");
+    expect(html).toContain("adminStudio.entityTabs.saveFirstHint");
+    expect(html).not.toContain("adminStudio.prerequisites.legend");
   });
 
   it("ExercisesAssessmentForm: Quiz em página fixa trava o tipo, usa disciplinas N-N e pré-requisitos", () => {

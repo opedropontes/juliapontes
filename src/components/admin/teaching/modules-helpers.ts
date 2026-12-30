@@ -1,6 +1,7 @@
 import type { AdminSellableOption } from "@/domain/admin/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type { ModuleRecord, TeachingContentStatus } from "@/domain/teaching/types";
+import type { EntityDetailTab } from "./EntityDetailTabs";
 import { courseOptionLabel } from "./formations-helpers";
 
 /**
@@ -286,4 +287,64 @@ export function moduleLinkLabel(
   if (trimmed) return trimmed;
   const option = optionById.get(id);
   return option ? courseOptionLabel(option, locale) : id.slice(0, 8);
+}
+
+/** Ids, na ordem exibida, das abas de detalhe do Módulo (Estúdio IA v3, Fase E — `juliapontes#125`). */
+export const MODULE_DETAIL_TAB_IDS = [
+  "data",
+  "prerequisites",
+  "lessons",
+  "materials",
+  "lists",
+  "quizzes",
+] as const;
+
+/** Id estável de uma aba de detalhe do Módulo. */
+export type ModuleDetailTabId = (typeof MODULE_DETAIL_TAB_IDS)[number];
+
+/**
+ * Guarda de tipo para ids de aba de detalhe do Módulo (rejeita valores arbitrários do onChange).
+ *
+ * @param value Id recebido (ex.: do `SegmentedControl`).
+ * @returns `true` quando `value` é um id conhecido de aba do Módulo.
+ * @throws Nunca lança.
+ * @example
+ * isModuleDetailTabId("lessons"); // => true
+ * isModuleDetailTabId("courses"); // => false
+ */
+export function isModuleDetailTabId(value: string): value is ModuleDetailTabId {
+  return (MODULE_DETAIL_TAB_IDS as readonly string[]).includes(value);
+}
+
+/** Entrada de `moduleDetailTabs`: modo edição/criação, rótulos traduzidos e dica de salvar. */
+export interface ModuleDetailTabsInput {
+  /** `true` ao editar um módulo já salvo (habilita todas as abas de relação). */
+  readonly editing: boolean;
+  /** Resolve o rótulo traduzido de cada aba (namespace `adminStudio.entityTabs.*`). */
+  readonly labelFor: (id: ModuleDetailTabId) => string;
+  /** Dica exibida nas abas de relação quando o item ainda não foi salvo. */
+  readonly saveFirstHint: string;
+}
+
+/**
+ * Monta as abas de detalhe do formulário de Módulo: na edição as 6 abas ficam habilitadas
+ * (`Dados`, `Pré-requisitos`, `Aulas`, `Materiais de Apoio`, `Listas de Exercícios`, `Quizzes`);
+ * na criação só `Dados` fica ativa e as abas de relação ficam desabilitadas com a dica de salvar.
+ *
+ * @param input Modo edição/criação, resolvedor de rótulos e dica de salvar primeiro.
+ * @returns Lista de abas pronta para `EntityDetailTabs`.
+ * @throws Nunca lança.
+ * @example
+ * moduleDetailTabs({ editing: false, labelFor: (id) => t(`adminStudio.entityTabs.${id}`), saveFirstHint: hint });
+ * // => [{ id: "data", label: "Dados" }, { id: "prerequisites", label: "Pré-requisitos", disabled: true, tooltip: hint }, …]
+ */
+export function moduleDetailTabs(input: ModuleDetailTabsInput): readonly EntityDetailTab[] {
+  return MODULE_DETAIL_TAB_IDS.map((id) => {
+    const locked = !input.editing && id !== "data";
+    return {
+      id,
+      label: input.labelFor(id),
+      ...(locked ? { disabled: true, tooltip: input.saveFirstHint } : {}),
+    };
+  });
 }

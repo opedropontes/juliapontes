@@ -1481,6 +1481,17 @@
       "groupSite": "Sito",
       "logout": "Esci"
     },
+    "profile": {
+      "title": "Profilo",
+      "name": "Nome",
+      "contactEmail": "Email di contatto",
+      "phone": "Telefono",
+      "save": "Salva profilo",
+      "saving": "Salvataggio...",
+      "saved": "Profilo aggiornato.",
+      "saveError": "Impossibile salvare il profilo.",
+      "close": "Chiudi profilo"
+    },
     "toastRegionLabel": "Notifiche del pannello",
     "toastCloseLabel": "Chiudi notifica",
     "toastToneSuccess": "Completato",

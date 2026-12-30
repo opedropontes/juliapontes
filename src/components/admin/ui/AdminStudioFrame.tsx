@@ -33,6 +33,7 @@ import {
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
 import { AdminLogoutButton } from "./AdminLogoutButton";
+import { AdminProfileMenu, type AdminProfileValues } from "./AdminProfileMenu";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
 import { AdminBreadcrumb, type AdminBreadcrumbItem } from "./AdminBreadcrumb";
@@ -113,6 +114,8 @@ export interface AdminStudioFrameProps {
   readonly roleBadge: string;
   readonly actorInitials: string;
   readonly actorLabel: string;
+  readonly actorEmail: string;
+  readonly actorProfile: AdminProfileValues;
   readonly logoutLabel: string;
   readonly navAriaLabel: string;
   readonly navGroups: readonly AdminNavGroup[];
@@ -432,6 +435,8 @@ function AdminStudioFrameInner({
   roleBadge,
   actorInitials,
   actorLabel,
+  actorEmail,
+  actorProfile,
   logoutLabel,
   navAriaLabel,
   navGroups,
@@ -570,16 +575,16 @@ function AdminStudioFrameInner({
               />
             </div>
 
-            {/* Rodapé do rail com perfil discreto e saída da sessão */}
+            {/* Rodapé do rail: perfil em drawer (nome, contato e Sair) ou logout no modo ícone */}
             {!collapsed ? (
-              <div className="mt-3 space-y-2">
-                <div className="flex items-center justify-between gap-2 rounded-control bg-[var(--admin-surface-muted)] px-3 py-2 text-meta">
-                  <span className="truncate font-medium text-[var(--admin-text)]">{actorLabel}</span>
-                  <span className="shrink-0 rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
-                    {roleBadge}
-                  </span>
-                </div>
-                <AdminLogoutButton label={logoutLabel} />
+              <div className="mt-3">
+                <AdminProfileMenu
+                  initials={actorInitials}
+                  name={actorLabel}
+                  email={actorEmail}
+                  profile={actorProfile}
+                  roleBadge={roleBadge}
+                />
               </div>
             ) : (
               <div className="mt-3">
@@ -731,7 +736,13 @@ function AdminStudioFrameInner({
               />
             </div>
             <div className="mt-3">
-              <AdminLogoutButton label={logoutLabel} />
+              <AdminProfileMenu
+                initials={actorInitials}
+                name={actorLabel}
+                email={actorEmail}
+                profile={actorProfile}
+                roleBadge={roleBadge}
+              />
             </div>
           </div>
         </dialog>

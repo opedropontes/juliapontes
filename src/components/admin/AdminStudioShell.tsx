@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import {
   AdminStudioFrame,
   type AdminBreadcrumbItem,
+  type AdminProfileValues,
 } from "@/components/admin/ui";
 import { buildAdminNavGroups, type AdminNavLabels } from "@/components/admin/admin-nav";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
@@ -246,19 +247,38 @@ export async function AdminStudioShell({
     generalSettings: navLabels.settingsGeneral,
   };
 
+  const { container: identityContainer, actor } = await getServerSessionActor();
+
   // Chip de não lidas em Mensagens: só ADMIN vê o item; qualquer falha (sessão/2FA/container)
   // degrada para 0 sem derrubar a página.
   let unreadMessagesCount = 0;
-  if (actorRole === "ADMIN") {
-    const { actor } = await getServerSessionActor();
-    if (actor) {
-      const container = createAdminContainer();
-      if (container.ok) {
-        const unread = await container.data.adminService.countUnreadContactMessages(actor);
-        if (unread.ok) unreadMessagesCount = unread.data;
-      }
+  if (actorRole === "ADMIN" && actor) {
+    const container = createAdminContainer();
+    if (container.ok) {
+      const unread = await container.data.adminService.countUnreadContactMessages(actor);
+      if (unread.ok) unreadMessagesCount = unread.data;
     }
   }
+
+  // Perfil de contato do ator para o drawer do menu de perfil (Fase B4). Qualquer falha
+  // degrada para os dados da sessão (sem e-mail de contato) sem derrubar a página.
+  let actorProfile: AdminProfileValues = {
+    name: actorName ?? actor?.user.name ?? "",
+    contactEmail: null,
+    phone: actor?.user.phone ?? null,
+  };
+  if (identityContainer && actor) {
+    const profileResult = await identityContainer.identityService.getContactProfile(actor);
+    if (profileResult.ok) {
+      actorProfile = {
+        name: profileResult.data.name,
+        contactEmail: profileResult.data.contactEmail,
+        phone: profileResult.data.phone,
+      };
+    }
+  }
+  const resolvedActorName = actorName ?? actorProfile.name;
+  const resolvedActorEmail = actorEmail ?? actor?.user.email ?? "";
 
   const navGroups = buildAdminNavGroups({
     role: actorRole,
@@ -292,8 +312,10 @@ export async function AdminStudioShell({
       brandName={tNav("brandName")}
       brandSubtitle={tStudio("shell.brandSubtitle")}
       roleBadge={roleBadge}
-      actorInitials={getInitials(actorName)}
-      actorLabel={actorName ?? actorEmail ?? roleBadge}
+      actorInitials={getInitials(resolvedActorName || resolvedActorEmail)}
+      actorLabel={resolvedActorName || resolvedActorEmail || roleBadge}
+      actorEmail={resolvedActorEmail}
+      actorProfile={actorProfile}
       logoutLabel={tStudio("shell.logout")}
       navAriaLabel={tInt("navAriaLabel")}
       navGroups={navGroups}

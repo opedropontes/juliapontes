@@ -1481,6 +1481,17 @@
       "groupSite": "Site",
       "logout": "Sair"
     },
+    "profile": {
+      "title": "Perfil",
+      "name": "Nome",
+      "contactEmail": "E-mail de contato",
+      "phone": "Telefone",
+      "save": "Salvar perfil",
+      "saving": "Salvando...",
+      "saved": "Perfil atualizado.",
+      "saveError": "Não foi possível salvar o perfil.",
+      "close": "Fechar perfil"
+    },
     "toastRegionLabel": "Notificações do painel",
     "toastCloseLabel": "Fechar notificação",
     "toastToneSuccess": "Concluído",

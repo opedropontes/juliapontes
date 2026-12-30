@@ -1,7 +1,7 @@
 ---
 feature: "UX-01: Kanban de Leads sem estouro horizontal"
 issue: "#143"
-status: approved
+status: implemented
 risco: baixo
 ---
 

@@ -64,6 +64,7 @@ import type {
   VideoProvider,
 } from "@/domain/content/types";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
+import type { GeneralSettings } from "@/domain/admin/general-settings";
 import type { AppError, Result } from "@/domain/shared/result";
 
 /**
@@ -495,6 +496,10 @@ export interface AdminRepositoryPort {
   // Aparência configurável (site_settings key 'ui_theme' — item 4 do PO)
   getUiThemeValue(): Promise<unknown>;
   saveUiThemeValue(theme: UiThemeConfig, adminUserId: string, now: Date): Promise<void>;
+
+  // Configurações gerais (site_settings key 'general' — Fase D do Estúdio IA v3)
+  getGeneralSettingsValue(): Promise<unknown>;
+  saveGeneralSettingsValue(settings: GeneralSettings, adminUserId: string, now: Date): Promise<void>;
   listAuditLogs(query?: AdminAuditLogsQuery): Promise<AdminPagedResult<AdminAuditLogRecord>>;
 
   // Chaves de mídia em integration_secrets

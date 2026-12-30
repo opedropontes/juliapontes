@@ -435,6 +435,39 @@ export class BookingService {
     );
   }
 
+  /**
+   * Lista as reservas de Aulas 101 com `starts_at` no intervalo `[fromIso, toIso]` (inclusivo).
+   *
+   * @param actor Ator autenticado; exige `booking:manage_schedule` (ADMIN com 2FA).
+   * @param fromIso Início do intervalo em ISO-8601.
+   * @param toIso Fim do intervalo em ISO-8601 (estritamente posterior a `fromIso`).
+   * @returns Reservas ordenadas por `starts_at` crescente (com nome/e-mail do aluno).
+   * @throws Nunca lança — ISO inválido ou intervalo invertido vira `400 VALIDATION_ERROR`.
+   * @example
+   * const res = await bookingService.listAdminBookingsInRange(admin, fromIso, toIso);
+   * if (res.ok) res.data.map((b) => b.startsAt.toISOString());
+   */
+  async listAdminBookingsInRange(
+    actor: AuthenticatedActor | null,
+    fromIso: string,
+    toIso: string,
+  ): Promise<Result<readonly PrivateLessonBookingRecord[], AppError>> {
+    const auth = assertPermission(actor, "booking:manage_schedule");
+    if (!auth.ok) return auth;
+
+    const from = new Date(fromIso);
+    const to = new Date(toIso);
+    if (
+      Number.isNaN(from.getTime()) ||
+      Number.isNaN(to.getTime()) ||
+      to.getTime() <= from.getTime()
+    ) {
+      return err(createAppError("VALIDATION_ERROR", 400, "booking.errors.invalidDateRange"));
+    }
+
+    return ok(await this.deps.repo.listAdminBookingsInRange(from, to));
+  }
+
   async addAvailabilityRule(
     actor: AuthenticatedActor | null,
     input: CreateAvailabilityRuleInput,

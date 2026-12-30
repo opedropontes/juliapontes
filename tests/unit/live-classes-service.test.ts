@@ -71,6 +71,7 @@ function liveClass(overrides: Partial<LiveClassRecord> = {}): LiveClassRecord {
 function makeRepo(overrides: Partial<LiveClassesRepositoryPort> = {}): LiveClassesRepositoryPort {
   return {
     listLiveClasses: vi.fn(async () => [liveClass()]),
+    listLiveClassesInRange: vi.fn(async () => [liveClass()]),
     findLiveClassById: vi.fn(async () => liveClass()),
     createLiveClass: vi.fn(async () => ok(liveClass())),
     updateLiveClass: vi.fn(async () => ok(liveClass())),

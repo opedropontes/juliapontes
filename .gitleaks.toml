@@ -4,12 +4,16 @@ title = "Gitleaks configuration — Plataforma Júlia Pontes"
 useDefault = true
 
 # Allowlist global compatível com gitleaks 8.24 (`[[allowlists]]` só existe a partir da 8.25).
-# Só vale para arquivos em tests/ E para os placeholders sintéticos listados abaixo.
+# Vale para arquivos em tests/ com os placeholders sintéticos abaixo e, pontualmente, para um
+# falso positivo documentado da Agenda do Estúdio (Fase D4, #124): o literal de chave i18n
+# `labelKey: "agenda.kinds.*"` (badge por kind) casa com a regra `generic-api-key` mas não é
+# segredo. O padrão saiu do código (badge via switch); a entrada cobre o histórico do PR/main.
 [allowlist]
-description = "Permitir apenas placeholders sintéticos declarados exclusivamente na suíte tests/"
+description = "Permitir apenas placeholders sintéticos da suíte tests/ e o falso positivo agenda.kinds.* da Agenda"
 condition = "AND"
 paths = [
   '''^tests/''',
+  '''^src/components/admin/agenda/AgendaClient\.tsx$''',
 ]
 regexes = [
   '''whsec_(?:segredo|integration)_''',
@@ -18,4 +22,5 @@ regexes = [
   '''SyDummyTestKey''',
   '''DanteAlighieri2026''',
   '''QualquerSenha2026''',
+  '''agenda\.kinds\.[a-zA-Z0-9]+''',
 ]

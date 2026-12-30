@@ -71,6 +71,11 @@ import type {
   StockMediaSearchResult,
 } from "@/domain/admin/types";
 import {
+  GENERAL_SETTINGS_KEY,
+  parseStoredGeneralSettings,
+  type GeneralSettings,
+} from "@/domain/admin/general-settings";
+import {
   computeEditorialMetrics,
   richTextDocToRagMarkdown,
   type RichTextDoc,
@@ -2491,6 +2496,63 @@ export class AdminService {
       ...cleanSettings,
       resendConfigured: this.deps.resendConfigured,
     });
+  }
+
+  /**
+   * Carrega o setting "Gerais" (prazo de correção em dias após a submissão) a partir de
+   * `site_settings` key `general`, caindo no default de 7 dias quando ausente ou inválido.
+   *
+   * @param actor Ator autenticado; exige `settings:manage_site` (ADMIN com 2FA).
+   * @returns Configurações gerais válidas (`{ correctionDeadlineDays }`).
+   * @throws Nunca lança — RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.getGeneralSettings(admin2fa);
+   * if (res.ok) res.data.correctionDeadlineDays; // 7 (default) ou override persistido
+   */
+  async getGeneralSettings(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<GeneralSettings, AppError>> {
+    const auth = assertPermission(actor, "settings:manage_site");
+    if (!auth.ok) return auth;
+    return ok(parseStoredGeneralSettings(await this.deps.repo.getGeneralSettingsValue()));
+  }
+
+  /**
+   * Valida e grava o setting "Gerais" em `site_settings` key `general`, auditando
+   * `GENERAL_SETTINGS_UPDATED` com `resource: "site_settings"` e metadata segura.
+   *
+   * @param actor Ator autenticado; exige `settings:manage_site` (ADMIN com 2FA).
+   * @param input Prazo de correção em dias já validado por `generalSettingsContractSchema`.
+   * @param reqCtx Contexto da requisição para auditoria (IP hash).
+   * @returns O setting persistido.
+   * @throws Nunca lança — RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.updateGeneralSettings(admin2fa, { correctionDeadlineDays: 21 }, ctx);
+   * if (res.ok) res.data.correctionDeadlineDays; // 21
+   */
+  async updateGeneralSettings(
+    actor: AuthenticatedActor | null,
+    input: GeneralSettings,
+    reqCtx?: RequestContext,
+  ): Promise<Result<GeneralSettings, AppError>> {
+    const auth = assertPermission(actor, "settings:manage_site");
+    if (!auth.ok) return auth;
+
+    const settings: GeneralSettings = { correctionDeadlineDays: input.correctionDeadlineDays };
+    await this.deps.repo.saveGeneralSettingsValue(
+      settings,
+      auth.data.user.id,
+      this.deps.clock.now(),
+    );
+    await this.logAudit(
+      auth.data,
+      "GENERAL_SETTINGS_UPDATED",
+      "site_settings",
+      GENERAL_SETTINGS_KEY,
+      { correctionDeadlineDays: settings.correctionDeadlineDays },
+      reqCtx,
+    );
+    return ok(settings);
   }
 
   /** Item 5 do PO — usuários internos do Estúdio (ADMIN/EDITOR). */

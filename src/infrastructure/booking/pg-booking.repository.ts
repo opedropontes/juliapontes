@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte } from "drizzle-orm";
 import type {
   AvailabilityBlockRecord,
   AvailabilityRuleRecord,
@@ -465,6 +465,45 @@ export class PgBookingRepository implements BookingRepositoryPort {
       .innerJoin(users, eq(users.id, privateLessonBookings.studentUserId))
       .orderBy(desc(privateLessonBookings.startsAt))
       .limit(limit);
+
+    return Object.freeze(
+      rows.map((row) =>
+        mapBooking(row.booking, { name: row.studentName, email: row.studentEmail }),
+      ),
+    );
+  }
+
+  /**
+   * Reservas de Aulas 101 com `starts_at BETWEEN fromUtc AND toUtc` (inclusivo), ordenadas
+   * por `starts_at` crescente, com nome/e-mail do aluno (join em `users`).
+   *
+   * @param fromUtc Início do intervalo (inclusive).
+   * @param toUtc Fim do intervalo (inclusive).
+   * @returns Reservas do intervalo (todos os status, como `listAdminBookings`).
+   * @throws Propaga erro do PostgreSQL.
+   * @example
+   * const list = await repo.listAdminBookingsInRange(from, to); // ordenado por startsAt
+   */
+  async listAdminBookingsInRange(
+    fromUtc: Date,
+    toUtc: Date,
+  ): Promise<readonly PrivateLessonBookingRecord[]> {
+    const { db } = getDb(this.databaseUrl);
+    const rows = await db
+      .select({
+        booking: privateLessonBookings,
+        studentName: users.name,
+        studentEmail: users.email,
+      })
+      .from(privateLessonBookings)
+      .innerJoin(users, eq(users.id, privateLessonBookings.studentUserId))
+      .where(
+        and(
+          gte(privateLessonBookings.startsAt, fromUtc),
+          lte(privateLessonBookings.startsAt, toUtc),
+        ),
+      )
+      .orderBy(asc(privateLessonBookings.startsAt));
 
     return Object.freeze(
       rows.map((row) =>

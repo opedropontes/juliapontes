@@ -1,21 +1,25 @@
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { createAdminContainer } from "@/infrastructure/bootstrap/admin.container";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
+import { GeneralSettingsPanel } from "@/components/admin/settings/GeneralSettingsPanel";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 import { assertPermission } from "@/domain/identity/rbac";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 export const dynamic = "force-dynamic";
 
 /**
- * `/admin/gerais` — configurações gerais do Estúdio (grupo Configurações do Estúdio v3).
- * Página mínima da Fase B3: só título/subtítulo + shell; o campo "Prazo de correção"
- * (dias após a submissão) entra na Fase D (D1).
+ * `/admin/gerais` — configurações gerais do Estúdio (Configurações › Gerais): carrega o
+ * setting "Gerais" (`getGeneralSettings`) no server component e renderiza
+ * `GeneralSettingsPanel` com o prazo de correção (dias após a submissão).
+ * Exige `settings:manage_site` (ADMIN com 2FA).
  *
  * @param props `params` com o locale da rota.
- * @returns Página do Estúdio com o placeholder de "Gerais" (ou redirect de sessão).
- * @throws Nunca lança — sem sessão/2FA redireciona.
+ * @returns Página do Estúdio com o painel "Gerais" (ou callout/redirect).
+ * @throws Nunca lança — sem sessão/2FA redireciona; falha de dados vira callout com retry.
  * @example
  * // src/app/[locale]/admin/gerais/page.tsx
  * export default AdminGeneralSettingsPage;
@@ -30,7 +34,7 @@ export default async function AdminGeneralSettingsPage({
   setRequestLocale(resolvedLocale);
 
   const { actor } = await getServerSessionActor();
-  const auth = assertPermission(actor, "admin:access_studio");
+  const auth = assertPermission(actor, "settings:manage_site");
 
   if (!auth.ok) {
     if (auth.error.code === "UNAUTHORIZED") {
@@ -52,6 +56,25 @@ export default async function AdminGeneralSettingsPage({
   }
 
   const tStudio = await getTranslations("adminStudio");
+  const container = createAdminContainer();
+  if (!container.ok) {
+    return (
+      <AdminStudioShell
+        locale={resolvedLocale}
+        currentSection="generalSettings"
+        actorRole={auth.data.user.role}
+        actorName={auth.data.user.name}
+        actorEmail={auth.data.user.email}
+        eyebrow={tStudio("overviewEyebrow")}
+        title={tStudio("settingsGeneral.title")}
+        subtitle={tStudio("settingsGeneral.subtitle")}
+      >
+        <ErrorRetryCallout />
+      </AdminStudioShell>
+    );
+  }
+
+  const generalRes = await container.data.adminService.getGeneralSettings(auth.data);
 
   return (
     <AdminStudioShell
@@ -61,16 +84,14 @@ export default async function AdminGeneralSettingsPage({
       actorName={auth.data.user.name}
       actorEmail={auth.data.user.email}
       eyebrow={tStudio("overviewEyebrow")}
-      title={tStudio("navGeneralSettings")}
-      subtitle={tStudio("generalSettingsSubtitle")}
+      title={tStudio("settingsGeneral.title")}
+      subtitle={tStudio("settingsGeneral.subtitle")}
     >
-      {/* TODO Fase D: painel "Gerais" com o campo "Prazo de correção" (dias após a submissão). */}
-      <section
-        aria-label={tStudio("navGeneralSettings")}
-        className="jp-bento-card p-5 sm:p-7"
-      >
-        <p className="text-body text-[var(--admin-text-muted)]">{tStudio("comingSoon.body")}</p>
-      </section>
+      {generalRes.ok ? (
+        <GeneralSettingsPanel initialDays={generalRes.data.correctionDeadlineDays} />
+      ) : (
+        <ErrorRetryCallout />
+      )}
     </AdminStudioShell>
   );
 }

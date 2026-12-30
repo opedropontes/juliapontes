@@ -6,7 +6,6 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import AdminAgendaPage from "@/app/[locale]/admin/agenda/page";
 import AdminAppearancePage from "@/app/[locale]/admin/aparencia/page";
 import AdminClientsPage from "@/app/[locale]/admin/clientes/page";
 import AdminCommercialPage from "@/app/[locale]/admin/comercial/page";
@@ -22,7 +21,6 @@ const LEGACY_REDIRECTS: ReadonlyArray<
   ["/admin/conteudo", AdminContentPage, "/admin/site/artigos"],
   ["/admin/cursos", AdminCoursesPage, "/admin/ensino/cursos"],
   ["/admin/exercicios", AdminExercisesPage, "/admin/ensino/perguntas"],
-  ["/admin/agenda", AdminAgendaPage, "/admin/ensino/aulas-101"],
   ["/admin/comercial", AdminCommercialPage, "/admin/comercial/condicoes"],
   ["/admin/paginas", AdminPagesPage, "/admin/site/paginas"],
   ["/admin/textos", AdminTextsPage, "/admin/site/aparencia/menus"],

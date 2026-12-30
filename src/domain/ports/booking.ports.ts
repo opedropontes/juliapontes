@@ -7,6 +7,7 @@ import type {
   BookingStatus,
   BusyInterval,
   CreditLedgerEntry,
+  ExternalCalendarEvent,
   MeetingProvider,
   OutboxJobRecord,
   OutboxJobType,
@@ -39,6 +40,14 @@ export interface CalendarProviderPort {
     Result<{ readonly eventId: string; readonly googleMeetUrl: string | null }, AppError>
   >;
   deleteCalendarEvent(eventId: string): Promise<Result<void, AppError>>;
+  /**
+   * Lista os eventos do calendário externo no intervalo (opcional: adaptadores sem leitura omitem).
+   * A Agenda do Estúdio trata qualquer erro/exceção como lista vazia + log.
+   */
+  listCalendarEvents?(range: {
+    readonly fromUtc: Date;
+    readonly toUtc: Date;
+  }): Promise<Result<readonly ExternalCalendarEvent[], AppError>>;
 }
 
 /**
@@ -184,6 +193,11 @@ export interface BookingRepositoryPort {
   listActiveBookingsInRange(fromUtc: Date, toUtc: Date): Promise<readonly PrivateLessonBookingRecord[]>;
   listStudentBookings(userId: string, limit?: number): Promise<readonly PrivateLessonBookingRecord[]>;
   listAdminBookings(limit?: number): Promise<readonly PrivateLessonBookingRecord[]>;
+  /**
+   * Reservas de Aulas 101 com `starts_at` no intervalo `[fromUtc, toUtc]` (inclusivo),
+   * ordenadas por `starts_at` crescente e com nome/e-mail do aluno.
+   */
+  listAdminBookingsInRange(fromUtc: Date, toUtc: Date): Promise<readonly PrivateLessonBookingRecord[]>;
   getBookingById(bookingId: string): Promise<PrivateLessonBookingRecord | null>;
   getBookingWithStudentById(bookingId: string): Promise<PrivateLessonBookingRecord | null>;
   updateBookingMeetingDetails(input: {

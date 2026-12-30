@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createCouponContractSchema,
+  generalSettingsContractSchema,
   importStockMediaContractSchema,
   markContactMessageReadContractSchema,
   restoreTrashEntityContractSchema,
@@ -522,6 +523,21 @@ describe("Contrato da biblioteca de aulas — item 9 do PO", () => {
     ).toBe(false);
     expect(upsertLibraryLessonContractSchema.safeParse({ ...base, titlePt: "A" }).success).toBe(false);
     expect(upsertLibraryLessonContractSchema.safeParse({ ...base, extra: 1 }).success).toBe(false);
+  });
+
+  it("generalSettingsContractSchema: correctionDeadlineDays inteiro em 1..90, .strict() rejeita chaves extras", () => {
+    expect(generalSettingsContractSchema.safeParse({ correctionDeadlineDays: 1 }).success).toBe(true);
+    expect(generalSettingsContractSchema.safeParse({ correctionDeadlineDays: 7 }).success).toBe(true);
+    expect(generalSettingsContractSchema.safeParse({ correctionDeadlineDays: 90 }).success).toBe(true);
+
+    expect(generalSettingsContractSchema.safeParse({ correctionDeadlineDays: 0 }).success).toBe(false);
+    expect(generalSettingsContractSchema.safeParse({ correctionDeadlineDays: 91 }).success).toBe(false);
+    expect(generalSettingsContractSchema.safeParse({ correctionDeadlineDays: 1.5 }).success).toBe(false);
+    expect(generalSettingsContractSchema.safeParse({ correctionDeadlineDays: "7" }).success).toBe(false);
+    expect(generalSettingsContractSchema.safeParse({}).success).toBe(false);
+    expect(
+      generalSettingsContractSchema.safeParse({ correctionDeadlineDays: 7, extra: true }).success,
+    ).toBe(false);
   });
 
   it("upsertLessonContractSchema: moduleId passa a ser opcional/nullable (legado) mantendo position", () => {

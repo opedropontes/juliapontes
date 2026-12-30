@@ -1881,6 +1881,27 @@
     "navSubscriptions": "Abbonamenti",
     "navMessages": "Messaggi",
     "navAgenda": "Agenda",
+    "agenda": {
+      "title": "Agenda",
+      "subtitle": "Lezioni 101, Lezioni dal vivo, scadenze di correzione ed eventi di Google Calendar in un unico calendario.",
+      "viewLabel": "Visualizzazione dell'agenda",
+      "week": "Settimana",
+      "month": "Mese",
+      "today": "Oggi",
+      "prev": "Periodo precedente",
+      "next": "Periodo successivo",
+      "empty": "Nessun evento in questo periodo.",
+      "overdue": "Scaduta",
+      "kinds": {
+        "lesson101": "Lezione 101",
+        "liveClass": "Lezione dal vivo",
+        "correctionDue": "Correzione",
+        "googleCalendar": "Google Calendar"
+      },
+      "errors": {
+        "invalidRange": "Periodo dell'agenda non valido."
+      }
+    },
     "navFormations": "Formazioni",
     "navModules": "Moduli",
     "navLessons": "Lezioni",
@@ -1909,7 +1930,15 @@
     "navGeneralSettings": "Generali",
     "whatsappContactSubtitle": "Configura il pulsante WhatsApp e l'e-mail di contatto mostrati sul sito pubblico.",
     "activityLogSubtitle": "Consulta la cronologia delle azioni amministrative dello Studio.",
-    "generalSettingsSubtitle": "Impostazioni generali dello Studio e del sito.",
+    "settingsGeneral": {
+      "title": "Generali",
+      "subtitle": "Impostazioni generali dello Studio e del sito.",
+      "correctionDeadlineLabel": "Termine di correzione (giorni dopo l'invio)",
+      "correctionDeadlineHint": "Tra 1 e 90 giorni. Il termine decorre dalla data di invio dell'attività.",
+      "save": "Salva",
+      "saved": "Impostazioni generali salvate.",
+      "saveError": "Non è stato possibile salvare le impostazioni generali."
+    },
     "navDisciplines": "Discipline",
     "navCategories": "Categorie",
     "navKeywords": "Parole chiave",

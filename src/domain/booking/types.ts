@@ -59,6 +59,18 @@ export interface BusyInterval {
   readonly source: "BOOKING" | "BLOCK" | "GOOGLE_CALENDAR";
 }
 
+/**
+ * Evento do calendário externo (Google Agenda — `events.list`) exposto na Agenda do Estúdio.
+ * `htmlLink` só é preenchido quando a URL é `https://`; `endsAt` é `null` quando ausente/inválido.
+ */
+export interface ExternalCalendarEvent {
+  readonly id: string;
+  readonly title: string;
+  readonly startsAt: Date;
+  readonly endsAt: Date | null;
+  readonly htmlLink: string | null;
+}
+
 export interface AvailableSlot {
   readonly startAtUtc: string;
   readonly endAtUtc: string;

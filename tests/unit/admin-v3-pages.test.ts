@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedActor } from "@/domain/identity/types";
@@ -8,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   adminService: {
     getSiteSettings: vi.fn(),
     listAuditLogs: vi.fn(),
+    getGeneralSettings: vi.fn(),
   },
   containerOk: { admin: true },
   getServerSessionActor: vi.fn(),
@@ -52,6 +51,10 @@ vi.mock("@/components/admin/AdminSettingsClient", () => ({
   AdminSettingsClient: vi.fn(() => null),
 }));
 
+vi.mock("@/components/admin/settings/GeneralSettingsPanel", () => ({
+  GeneralSettingsPanel: vi.fn(() => null),
+}));
+
 vi.mock("@/components/auth/AuthPageShell", () => ({
   AuthPageShell: vi.fn(() => null),
 }));
@@ -61,6 +64,7 @@ import AdminGeneralSettingsPage from "@/app/[locale]/admin/gerais/page";
 import AdminWhatsappContactPage from "@/app/[locale]/admin/whatsapp-contato/page";
 import { AdminSettingsClient } from "@/components/admin/AdminSettingsClient";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
+import { GeneralSettingsPanel } from "@/components/admin/settings/GeneralSettingsPanel";
 import { AuthPageShell } from "@/components/auth/AuthPageShell";
 import { ErrorRetryCallout } from "@/components/ui/ErrorRetryCallout";
 
@@ -154,6 +158,10 @@ beforeEach(() => {
   mocks.getServerSessionActor.mockResolvedValue({ container: null, actor: ADMIN_ACTOR });
   mocks.adminService.getSiteSettings.mockResolvedValue({ ok: true, data: SETTINGS });
   mocks.adminService.listAuditLogs.mockResolvedValue({ ok: true, data: AUDIT_PAGE });
+  mocks.adminService.getGeneralSettings.mockResolvedValue({
+    ok: true,
+    data: { correctionDeadlineDays: 21 },
+  });
 });
 
 describe("Estúdio IA v3 — B3: páginas novas finas (whatsapp-contato / registro-atividades / gerais)", () => {
@@ -252,20 +260,40 @@ describe("Estúdio IA v3 — B3: páginas novas finas (whatsapp-contato / regist
     );
   });
 
-  it("gerais: página mínima no shell generalSettings com título/subtítulo i18n e TODO Fase D", async () => {
+  it("gerais: ADMIN com 2FA busca getGeneralSettings(actor) e renderiza GeneralSettingsPanel com initialDays", async () => {
     const tree = await AdminGeneralSettingsPage(localeParams("pt"));
 
     const shells = findByType(tree, AdminStudioShell);
     expect(shells).toHaveLength(1);
     expect(shells[0]?.props["currentSection"]).toBe("generalSettings");
-    expect(shells[0]?.props["title"]).toBe("adminStudio.navGeneralSettings");
-    expect(shells[0]?.props["subtitle"]).toBe("adminStudio.generalSettingsSubtitle");
+    expect(shells[0]?.props["title"]).toBe("adminStudio.settingsGeneral.title");
+    expect(shells[0]?.props["subtitle"]).toBe("adminStudio.settingsGeneral.subtitle");
 
-    const source = readFileSync(
-      join(resolve(import.meta.dirname, "../.."), "src/app/[locale]/admin/gerais/page.tsx"),
-      "utf8",
-    );
-    expect(source).toContain("TODO Fase D");
+    const panels = findByType(tree, GeneralSettingsPanel);
+    expect(panels).toHaveLength(1);
+    expect(panels[0]?.props["initialDays"]).toBe(21);
+    expect(findByType(tree, ErrorRetryCallout)).toHaveLength(0);
+    expect(mocks.adminService.getGeneralSettings).toHaveBeenCalledTimes(1);
+    expect(mocks.adminService.getGeneralSettings).toHaveBeenCalledWith(ADMIN_ACTOR);
+  });
+
+  it("gerais: falha ao carregar o setting mostra ErrorRetryCallout (sem painel)", async () => {
+    mocks.adminService.getGeneralSettings.mockResolvedValue(FAILURE);
+
+    const tree = await AdminGeneralSettingsPage(localeParams("pt"));
+
+    expect(findByType(tree, ErrorRetryCallout)).toHaveLength(1);
+    expect(findByType(tree, GeneralSettingsPanel)).toHaveLength(0);
+  });
+
+  it("gerais: container indisponível mostra ErrorRetryCallout sem chamar o serviço", async () => {
+    mocks.containerOk.admin = false;
+
+    const tree = await AdminGeneralSettingsPage(localeParams("pt"));
+
+    expect(findByType(tree, ErrorRetryCallout)).toHaveLength(1);
+    expect(findByType(tree, GeneralSettingsPanel)).toHaveLength(0);
+    expect(mocks.adminService.getGeneralSettings).not.toHaveBeenCalled();
   });
 
   it("gerais: sem sessão redireciona para o login preservando locale e next", async () => {
@@ -279,13 +307,22 @@ describe("Estúdio IA v3 — B3: páginas novas finas (whatsapp-contato / regist
     );
   });
 
-  it("gerais: EDITOR com admin:access_studio acessa a página (leitura liberada no Estúdio)", async () => {
+  it("gerais: ADMIN sem 2FA redireciona para a verificação em duas etapas", async () => {
+    mocks.getServerSessionActor.mockResolvedValue({ container: null, actor: ADMIN_NO_2FA });
+
+    await expect(AdminGeneralSettingsPage(localeParams("pt"))).rejects.toThrow(
+      "NEXT_REDIRECT:/pt/2fa?next=admin",
+    );
+    expect(mocks.adminService.getGeneralSettings).not.toHaveBeenCalled();
+  });
+
+  it("gerais: EDITOR (sem settings:manage_site) recebe AuthPageShell de acesso negado", async () => {
     mocks.getServerSessionActor.mockResolvedValue({ container: null, actor: EDITOR_ACTOR });
 
     const tree = await AdminGeneralSettingsPage(localeParams("pt"));
 
-    const shells = findByType(tree, AdminStudioShell);
-    expect(shells).toHaveLength(1);
-    expect(shells[0]?.props["actorRole"]).toBe("EDITOR");
+    expect(findByType(tree, AuthPageShell)).toHaveLength(1);
+    expect(findByType(tree, AdminStudioShell)).toHaveLength(0);
+    expect(mocks.adminService.getGeneralSettings).not.toHaveBeenCalled();
   });
 });

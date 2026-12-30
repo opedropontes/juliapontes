@@ -7,7 +7,7 @@ import type { MediaProviderKeyStatus, StockMediaProvider } from "@/domain/admin/
 
 /**
  * Estado e ações de gestão das chaves dos bancos de imagens (Unsplash/Pexels/Pixabay),
- * compartilhados entre Configurações (`/admin/configuracoes`) e Integrações (`/admin/integracoes`).
+ * compartilhados entre a seção "Bancos de imagens" e o drawer de mídia de `/admin/integracoes`.
  */
 export interface MediaProviderKeysState {
   readonly providers: readonly MediaProviderKeyStatus[];

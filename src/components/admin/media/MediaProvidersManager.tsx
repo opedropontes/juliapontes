@@ -13,7 +13,7 @@ export interface MediaProvidersManagerProps extends MediaProviderKeysState {
 /**
  * UI compartilhada de gestão das chaves dos bancos de imagens.
  *
- * - `settings`: seção "Bancos de imagem" de `/admin/configuracoes` (form horizontal + lista dividida).
+ * - `settings`: seção "Bancos de imagens" de `/admin/integracoes` (form horizontal + lista dividida).
  * - `hub`: drawer "Bancos de Imagens" de `/admin/integracoes` (form vertical + cartões).
  *
  * O estado e as chamadas de API vêm de `useMediaProviderKeys`; este componente só muda a casca visual,

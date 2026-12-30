@@ -3794,6 +3794,23 @@ export class PgAdminRepository implements AdminRepositoryPort {
   }
 
   /**
+   * Conta as mensagens de contato ainda não lidas (`read_at IS NULL`) — alimenta o chip
+   * numérico do item Mensagens na sidebar do Estúdio.
+   *
+   * @returns Total de mensagens não lidas (0 quando todas foram lidas).
+   * @throws Propaga erros de consulta do PostgreSQL.
+   * @example
+   * const unread = await repo.countUnreadContactMessages(); // => 3
+   */
+  async countUnreadContactMessages(): Promise<number> {
+    const rows = await this.db()
+      .select({ count: sql<number>`COUNT(*)::int` })
+      .from(contactMessages)
+      .where(isNull(contactMessages.readAt));
+    return Number(rows[0]?.count ?? 0);
+  }
+
+  /**
    * Marca/desmarca uma mensagem de contato como lida.
    *
    * @param messageId Id da mensagem.

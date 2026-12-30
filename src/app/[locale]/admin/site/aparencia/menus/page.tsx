@@ -14,6 +14,8 @@ export const dynamic = "force-dynamic";
 /**
  * `/admin/site/aparencia/menus` — itens de menu do cabeçalho e do rodapé (`navigation_items`),
  * separados de `/admin/textos`. Exige `content:manage_site_ui` (ADMIN com 2FA).
+ *
+ * TODO Fase F: redirecionar para `/admin/site/aparencia?tab=menus` quando a Aparência tiver abas.
  */
 export default async function AdminSiteMenusPage({
   params,

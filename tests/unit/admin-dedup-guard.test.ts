@@ -40,24 +40,29 @@ describe("Deduplicação Admin Settings ↔ Integrations (DT-07)", () => {
     ]);
   });
 
-  it("Settings e Integrations renderizam o compartilhado MediaProvidersManager (sem handlers duplicados)", () => {
+  it("Integrações renderizam o compartilhado MediaProvidersManager (drawer + seção de bancos de imagens)", () => {
+    // Fase B3 (#122): a seção de bancos de imagens saiu de Configurações e virou uma seção do
+    // hub de Integrações — AdminSettingsClient não mantém mais o painel nem estado de chave.
     const settings = sourceOf("src/components/admin/AdminSettingsClient.tsx");
-    expect(settings, "AdminSettingsClient: precisa importar MediaProvidersManager").toContain(
-      'from "@/components/admin/media/MediaProvidersManager"',
-    );
-    expect(settings, "AdminSettingsClient: precisa renderizar <MediaProvidersManager").toContain(
-      "<MediaProvidersManager",
-    );
+    expect(
+      settings,
+      "AdminSettingsClient: não pode mais renderizar bancos de imagens",
+    ).not.toContain("MediaProvidersManager");
     expect(settings, "AdminSettingsClient: não pode manter estado local de chave de mídia").not.toMatch(
       /\bmediaApiKey\b|\bselectedMediaProvider\b|\bsavingMediaKey\b/u,
     );
 
-    // O hub de integrações delega o drawer de mídia ao subpainel `integrations/HubDrawers`, que
-    // renderiza o mesmo componente compartilhado (DT-07: IntegrationsClient modularizado).
+    // O hub de integrações delega o drawer de mídia ao subpainel `integrations/HubDrawers` e a
+    // seção inline ao `integrations/StockProvidersPanel` — ambos renderizam o componente
+    // compartilhado (DT-07: IntegrationsClient modularizado).
     const integrations = sourceOf("src/components/admin/IntegrationsClient.tsx");
     expect(integrations, "IntegrationsClient: precisa delegar ao subpainel HubDrawers").toContain(
       "/integrations/HubDrawers",
     );
+    expect(
+      integrations,
+      "IntegrationsClient: precisa delegar a seção de bancos de imagens ao StockProvidersPanel",
+    ).toContain("/integrations/StockProvidersPanel");
     expect(
       integrations,
       "IntegrationsClient: não pode manter estado local de chave de mídia",
@@ -71,14 +76,22 @@ describe("Deduplicação Admin Settings ↔ Integrations (DT-07)", () => {
       "<MediaProvidersManager",
     );
 
-    // Único par de pontos de renderização no admin: Settings + subpainel de integrações.
+    const stockPanel = sourceOf("src/components/admin/integrations/StockProvidersPanel.tsx");
+    expect(stockPanel, "StockProvidersPanel: precisa importar MediaProvidersManager").toContain(
+      'from "@/components/admin/media/MediaProvidersManager"',
+    );
+    expect(stockPanel, "StockProvidersPanel: precisa renderizar <MediaProvidersManager").toContain(
+      "<MediaProvidersManager",
+    );
+
+    // Únicos pontos de renderização no admin: drawer de mídia + seção de bancos de imagens.
     expect(
       filesContaining("<MediaProvidersManager").filter(
         (file) => !file.startsWith("src/components/admin/media/"),
       ),
     ).toEqual([
-      "src/components/admin/AdminSettingsClient.tsx",
       "src/components/admin/integrations/HubDrawers.tsx",
+      "src/components/admin/integrations/StockProvidersPanel.tsx",
     ]);
   });
 

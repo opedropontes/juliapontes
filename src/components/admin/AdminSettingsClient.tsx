@@ -12,25 +12,49 @@ import {
   useAdminToast,
   useDebouncedValue,
 } from "@/components/admin/ui";
-import { MediaProvidersManager } from "@/components/admin/media/MediaProvidersManager";
-import { useMediaProviderKeys } from "@/components/admin/media/useMediaProviderKeys";
 import { Button } from "@/components/ui/Button";
 import type {
   AdminAuditLogRecord,
   AdminPagedResult,
   AdminSiteSettingsView,
-  MediaProviderKeyStatus,
 } from "@/domain/admin/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 
 export interface AdminSettingsClientProps {
   readonly locale: SupportedLocale;
-  readonly initialSettings: AdminSiteSettingsView;
-  readonly initialAuditLogsPage: AdminPagedResult<AdminAuditLogRecord>;
-  readonly initialMediaProviders: readonly MediaProviderKeyStatus[];
+  /** Seção exibida ao abrir a página (padrão: a primeira permitida em `sections`). */
+  readonly initialSection?: SettingsSectionId;
+  /** Seções permitidas nesta página; com uma só, o switcher lateral é omitido (padrão: todas). */
+  readonly sections?: readonly SettingsSectionId[];
+  /** Configurações atuais do site — exibidas na seção `channels` (WhatsApp e Contato). */
+  readonly initialSettings?: AdminSiteSettingsView;
+  /** Primeira página do registro de atividades — exibida na seção `audit`. */
+  readonly initialAuditLogsPage?: AdminPagedResult<AdminAuditLogRecord>;
 }
 
-type SettingsSectionId = "channels" | "stock" | "audit";
+/**
+ * Seções do painel de Configurações do Estúdio.
+ * A gestão de bancos de imagens (`stock`) vive em `/admin/integracoes` desde a Fase B3 (#122).
+ */
+export type SettingsSectionId = "channels" | "audit";
+
+const ALL_SETTINGS_SECTIONS: readonly SettingsSectionId[] = ["channels", "audit"];
+
+const EMPTY_SETTINGS: AdminSiteSettingsView = {
+  whatsappEnabled: false,
+  whatsappNumber: null,
+  whatsappMessagePt: "",
+  whatsappMessageIt: "",
+  contactEmail: "",
+  resendConfigured: false,
+};
+
+const EMPTY_AUDIT_PAGE: AdminPagedResult<AdminAuditLogRecord> = {
+  items: [],
+  total: 0,
+  page: 1,
+  pageSize: 15,
+};
 
 interface ChannelsDraft {
   readonly whatsappEnabled: boolean;
@@ -40,36 +64,58 @@ interface ChannelsDraft {
   readonly contactEmail: string;
 }
 
+/** Converte as configurações do site no rascunho editável dos canais públicos. */
+function toChannelsDraft(settings: AdminSiteSettingsView): ChannelsDraft {
+  return {
+    whatsappEnabled: settings.whatsappEnabled,
+    whatsappNumber: settings.whatsappNumber ?? "",
+    whatsappMessagePt: settings.whatsappMessagePt,
+    whatsappMessageIt: settings.whatsappMessageIt,
+    contactEmail: settings.contactEmail,
+  };
+}
+
 /**
- * Painel de Configurações inspirado na Proposta 01:
- * subnavegação lateral agrupada em 3 clusters, rastreamento de alterações não salvas
- * com barra contextual fixa (`Descartar` / `Salvar configurações →`) e confirmação inline.
+ * Painel de Configurações do Estúdio:
+ * seções `channels` (WhatsApp e Contato) e `audit` (Registro de Atividades) com subnavegação
+ * lateral agrupada, rastreamento de alterações não salvas com barra contextual fixa
+ * (`Descartar` / `Salvar configurações →`) e paginação.
+ *
+ * @param props Locale, seção inicial, seções permitidas e os dados iniciais de cada seção.
+ * @returns Painel de configurações (o switcher lateral só aparece com mais de uma seção).
+ * @throws Nunca lança — falhas de API viram toast de erro.
+ * @example
+ * <AdminSettingsClient locale="pt" initialSection="channels" sections={["channels"]} initialSettings={settings} />
  */
 export function AdminSettingsClient({
   locale,
+  initialSection = "channels",
+  sections,
   initialSettings,
   initialAuditLogsPage,
-  initialMediaProviders,
 }: AdminSettingsClientProps) {
   const t = useTranslations();
   const { pushToast } = useAdminToast();
 
-  const [section, setSection] = useState<SettingsSectionId>("channels");
-  const [savedChannels, setSavedChannels] = useState<ChannelsDraft>({
-    whatsappEnabled: initialSettings.whatsappEnabled,
-    whatsappNumber: initialSettings.whatsappNumber ?? "",
-    whatsappMessagePt: initialSettings.whatsappMessagePt,
-    whatsappMessageIt: initialSettings.whatsappMessageIt,
-    contactEmail: initialSettings.contactEmail,
-  });
+  const allowedSections = useMemo<readonly SettingsSectionId[]>(() => {
+    const requested = sections ?? ALL_SETTINGS_SECTIONS;
+    const unique = [...new Set(requested)].filter((id) => ALL_SETTINGS_SECTIONS.includes(id));
+    return unique.length > 0 ? unique : ALL_SETTINGS_SECTIONS;
+  }, [sections]);
+
+  const [section, setSection] = useState<SettingsSectionId>(() =>
+    allowedSections.includes(initialSection) ? initialSection : (allowedSections[0] ?? "channels"),
+  );
+
+  const settings = initialSettings ?? EMPTY_SETTINGS;
+  const [savedChannels, setSavedChannels] = useState<ChannelsDraft>(() => toChannelsDraft(settings));
   const [channels, setChannels] = useState<ChannelsDraft>(savedChannels);
   const [saving, setSaving] = useState(false);
 
-  const mediaKeys = useMediaProviderKeys(initialMediaProviders);
-
+  const auditInitialPage = initialAuditLogsPage ?? EMPTY_AUDIT_PAGE;
   const [auditFilter, setAuditFilter] = useState("");
   const [auditPage, setAuditPage] = useState(1);
-  const [auditPageSize, setAuditPageSize] = useState(initialAuditLogsPage.pageSize);
+  const [auditPageSize, setAuditPageSize] = useState(auditInitialPage.pageSize);
   const auditQuery = useDebouncedValue(auditFilter.trim(), 250);
   const auditUrl = useMemo(
     () =>
@@ -80,7 +126,7 @@ export function AdminSettingsClient({
       }),
     [auditQuery, auditPage, auditPageSize],
   );
-  const auditLogs = useAdminPagedList(initialAuditLogsPage, auditUrl);
+  const auditLogs = useAdminPagedList<AdminAuditLogRecord>(auditInitialPage, auditUrl);
 
   const isDirty = useMemo(
     () => JSON.stringify(channels) !== JSON.stringify(savedChannels),
@@ -130,19 +176,25 @@ export function AdminSettingsClient({
     readonly group: string;
     readonly items: ReadonlyArray<{ readonly id: SettingsSectionId; readonly label: string }>;
   }> = [
-    {
-      group: t("adminStudio.settingsGroupPublic"),
-      items: [{ id: "channels", label: t("adminStudio.settingsNavChannels") }],
-    },
-    {
-      group: t("adminStudio.settingsGroupVisual"),
-      items: [{ id: "stock", label: t("adminStudio.settingsNavStock") }],
-    },
-    {
-      group: t("adminStudio.settingsGroupAudit"),
-      items: [{ id: "audit", label: t("adminStudio.settingsNavAudit") }],
-    },
+    ...(allowedSections.includes("channels")
+      ? [
+          {
+            group: t("adminStudio.settingsGroupPublic"),
+            items: [{ id: "channels" as const, label: t("adminStudio.settingsNavChannels") }],
+          },
+        ]
+      : []),
+    ...(allowedSections.includes("audit")
+      ? [
+          {
+            group: t("adminStudio.settingsGroupAudit"),
+            items: [{ id: "audit" as const, label: t("adminStudio.settingsNavAudit") }],
+          },
+        ]
+      : []),
   ];
+
+  const showSwitcher = navClusters.length > 1;
 
   function auditResourceLabel(raw: string): string {
     switch (raw) {
@@ -181,54 +233,62 @@ export function AdminSettingsClient({
   }
 
   return (
-    <div className="jp-bento-card overflow-hidden lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:divide-x lg:divide-[var(--admin-border)]">
-      {/* Subnavegação lateral agrupada */}
-      <aside
-        aria-label={t("adminStudio.settingsTitle")}
-        className="divide-y divide-[var(--admin-border)] border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 lg:border-b-0"
-      >
-        {navClusters.map((cluster) => (
-          <div key={cluster.group} className="space-y-1 p-3.5">
-            <p className="px-3 pb-1 text-meta font-semibold uppercase tracking-[0.08em] text-[var(--color-secondary)]">
-              {cluster.group}
-            </p>
-            <ul className="space-y-0.5">
-              {cluster.items.map((item) => {
-                const active = section === item.id;
-                const showDirtyDot = item.id === "channels" && isDirty;
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      aria-current={active ? "page" : undefined}
-                      onClick={() => setSection(item.id)}
-                      className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between border-l-[3px] px-3 text-left text-body transition-colors ${
-                        active
-                          ? "border-[var(--color-brand-primary)] bg-[var(--color-surface)] font-semibold text-[var(--color-brand-primary)]"
-                          : "border-transparent text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
-                      }`}
-                    >
-                      <span>{item.label}</span>
-                      {showDirtyDot ? (
-                        <span
-                          aria-label={t("adminStudio.unsavedChangesLabel")}
-                          className="text-meta text-[var(--color-brand-primary)]"
-                        >
-                          ●
-                        </span>
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </aside>
+    <div
+      className={`jp-bento-card overflow-hidden${
+        showSwitcher
+          ? " lg:grid lg:grid-cols-[230px_minmax(0,1fr)] lg:divide-x lg:divide-[var(--admin-border)]"
+          : ""
+      }`}
+    >
+      {/* Subnavegação lateral agrupada (omitida quando a página expõe uma única seção) */}
+      {showSwitcher ? (
+        <aside
+          aria-label={t("adminStudio.settingsTitle")}
+          className="divide-y divide-[var(--admin-border)] border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 lg:border-b-0"
+        >
+          {navClusters.map((cluster) => (
+            <div key={cluster.group} className="space-y-1 p-3.5">
+              <p className="px-3 pb-1 text-meta font-semibold uppercase tracking-[0.08em] text-[var(--color-secondary)]">
+                {cluster.group}
+              </p>
+              <ul className="space-y-0.5">
+                {cluster.items.map((item) => {
+                  const active = section === item.id;
+                  const showDirtyDot = item.id === "channels" && isDirty;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        aria-current={active ? "page" : undefined}
+                        onClick={() => setSection(item.id)}
+                        className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between border-l-[3px] px-3 text-left text-body transition-colors ${
+                          active
+                            ? "border-[var(--color-brand-primary)] bg-[var(--color-surface)] font-semibold text-[var(--color-brand-primary)]"
+                            : "border-transparent text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {showDirtyDot ? (
+                          <span
+                            aria-label={t("adminStudio.unsavedChangesLabel")}
+                            className="text-meta text-[var(--color-brand-primary)]"
+                          >
+                            ●
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </aside>
+      ) : null}
 
       {/* Conteúdo principal */}
       <div className="flex min-w-0 flex-col justify-between">
-        {section === "channels" ? (
+        {section === "channels" && initialSettings ? (
           <form onSubmit={(e) => void handleSaveSettings(e)} className="flex flex-1 flex-col justify-between">
             <div className="space-y-5 p-5 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-hairline)] pb-4">
@@ -237,13 +297,13 @@ export function AdminSettingsClient({
                 </h2>
                 <span
                   className={`rounded-pill px-3 py-1 text-meta font-medium ${
-                    initialSettings.resendConfigured
+                    settings.resendConfigured
                       ? "bg-[var(--color-success-bg)] text-[var(--color-success-text)]"
                       : "bg-[var(--color-subtle)] text-[var(--color-secondary)]"
                   }`}
                 >
                   {t("adminStudio.resendStatusLabel")}:{" "}
-                  {initialSettings.resendConfigured
+                  {settings.resendConfigured
                     ? t("adminStudio.resendConnected")
                     : t("adminStudio.resendDemo")}
                 </span>
@@ -361,10 +421,6 @@ export function AdminSettingsClient({
               </div>
             </div>
           </form>
-        ) : null}
-
-        {section === "stock" ? (
-          <MediaProvidersManager variant="settings" {...mediaKeys} />
         ) : null}
 
         {section === "audit" ? (

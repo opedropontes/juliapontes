@@ -1881,6 +1881,25 @@ export class AdminService {
   }
 
   /**
+   * Conta as mensagens de contato não lidas (`read_at IS NULL`) para o chip numérico do menu
+   * Mensagens na sidebar do Estúdio.
+   *
+   * @param actor Ator autenticado; exige `admin:access_studio` (ADMIN com 2FA ativa).
+   * @returns `ok` com o total de mensagens não lidas; `err` em falha de RBAC/2FA.
+   * @throws Nunca lança — falhas de RBAC/2FA retornam `err`.
+   * @example
+   * const res = await adminService.countUnreadContactMessages(admin2fa);
+   * if (res.ok) logger.info("contact.unread", { count: res.data });
+   */
+  async countUnreadContactMessages(
+    actor: AuthenticatedActor | null,
+  ): Promise<Result<number, AppError>> {
+    const auth = assertPermission(actor, "admin:access_studio");
+    if (!auth.ok) return auth;
+    return ok(await this.deps.repo.countUnreadContactMessages());
+  }
+
+  /**
    * Marca ou desmarca uma mensagem de contato como lida — a Fila de Atenção do Painel do Dia
    * conta apenas mensagens com `read_at IS NULL`.
    *

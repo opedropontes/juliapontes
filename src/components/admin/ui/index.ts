@@ -21,6 +21,11 @@ export {
 export { AdminListToolbar, type AdminListToolbarProps } from "./AdminListToolbar";
 export { AdminPagination, type AdminPaginationProps } from "./AdminPagination";
 export {
+  AdminProfileMenu,
+  type AdminProfileMenuProps,
+  type AdminProfileValues,
+} from "./AdminProfileMenu";
+export {
   AdminSearchableEntityPicker,
   type AdminPickerItem,
   type AdminPickerItemBadge,

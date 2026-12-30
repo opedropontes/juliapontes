@@ -466,6 +466,7 @@ export interface AdminRepositoryPort {
   listContactMessages(
     query?: AdminContactMessagesQuery,
   ): Promise<AdminPagedResult<AdminContactMessageRecord>>;
+  countUnreadContactMessages(): Promise<number>;
   markContactMessageRead(
     messageId: string,
     read: boolean,

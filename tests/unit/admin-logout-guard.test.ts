@@ -12,13 +12,18 @@ describe("Logout do Estúdio Administrativo (item 1 do PO)", () => {
     expect(source).toContain('router.refresh()');
   });
 
-  it("o shell entrega logoutLabel ao frame e o frame renderiza o botão (rail, colapsado e mobile)", () => {
+  it("o shell entrega logoutLabel ao frame; o rail recolhido e o menu de perfil renderizam o botão Sair", () => {
     const shell = readFileSync(resolve(ADMIN_UI, "AdminStudioShell.tsx"), "utf8");
     expect(shell).toContain('logoutLabel={tStudio("shell.logout")}');
 
     const frame = readFileSync(resolve(ADMIN_UI, "ui/AdminStudioFrame.tsx"), "utf8");
     expect(frame).toContain("readonly logoutLabel: string;");
-    expect(frame).toContain("<AdminLogoutButton label={logoutLabel} />");
-    expect(frame.match(/<AdminLogoutButton/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+    // Rail recolhido mantém o logout direto; expandido e mobile usam o AdminProfileMenu (drawer com Sair)
+    expect(frame).toMatch(/<AdminLogoutButton\s+label=\{logoutLabel\}/u);
+    expect(frame.match(/<AdminProfileMenu/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+
+    const profileMenu = readFileSync(resolve(ADMIN_UI, "ui/AdminProfileMenu.tsx"), "utf8");
+    expect(profileMenu).toContain("<AdminLogoutButton");
+    expect(profileMenu).toContain('t("shell.logout")');
   });
 });

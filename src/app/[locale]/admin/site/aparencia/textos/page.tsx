@@ -16,6 +16,8 @@ const DEFAULT_NAMESPACE = "nav";
 /**
  * `/admin/site/aparencia/textos` — overrides por chave i18n (PT/IT) dos textos da UI,
  * separados de `/admin/textos`. Exige `content:manage_site_ui` (ADMIN com 2FA).
+ *
+ * TODO Fase F: redirecionar para `/admin/site/aparencia?tab=textos` quando a Aparência tiver abas.
  */
 export default async function AdminSiteUiTextsPage({
   params,

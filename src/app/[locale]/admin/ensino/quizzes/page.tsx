@@ -71,7 +71,7 @@ export default async function AdminTeachingQuizzesPage({
   return (
     <AdminStudioShell
       locale={resolvedLocale}
-      currentSection="quizzes"
+      currentSection="assessments"
       actorRole={auth.data.user.role}
       actorName={auth.data.user.name}
       actorEmail={auth.data.user.email}

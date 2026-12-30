@@ -7,9 +7,14 @@ import {
 import { buildAdminNavGroups, type AdminNavLabels } from "@/components/admin/admin-nav";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
 
-/** Seções canônicas do Estúdio (chaves de itens e subitens da árvore de navegação v2). */
+/**
+ * Seções canônicas do Estúdio (chaves de itens e subitens da árvore de navegação v3).
+ * As seções legadas (`menus`, `uiTexts`, `freeArea`, `disciplines`, `categories`, `keywords`,
+ * `exerciseLists`, `quizzes`, `settingsGeneral`) permanecem para os redirects não quebrarem.
+ */
 export type AdminStudioSection =
   | "overview"
+  | "agenda"
   | "messages"
   | "reports"
   | "formations"
@@ -18,6 +23,7 @@ export type AdminStudioSection =
   | "lessons"
   | "materials"
   | "exerciseLists"
+  | "assessments"
   | "quizzes"
   | "questions"
   | "live101"
@@ -46,7 +52,10 @@ export type AdminStudioSection =
   | "keywords"
   | "adminUsers"
   | "integrations"
-  | "settingsGeneral";
+  | "whatsappContact"
+  | "activityLog"
+  | "settingsGeneral"
+  | "generalSettings";
 
 export interface AdminStudioShellProps {
   readonly locale: SupportedLocale;
@@ -71,8 +80,8 @@ function getInitials(name?: string, fallback = "JP"): string {
 
 /**
  * Moldura servidora do Estúdio Administrativo (*Caderno Modular*):
- * monta a árvore de navegação v2 (Visão geral, Ensino, Site, Comercial, Configurações)
- * com ícones seriais, badge de pendências e metadados de sessão.
+ * monta a árvore de navegação v3 (Visão geral, Ensino, Site, Comercial, Marketing e Configurações)
+ * com ícones seriais, badges de pendências/não lidas e metadados de sessão.
  *
  * @param props Seção atual, ator da sessão, dados de título/subtítulo e conteúdo da página.
  * @returns Frame do Estúdio com sidebar hierárquica, breadcrumb e main.
@@ -99,6 +108,7 @@ export async function AdminStudioShell({
 
   const pathMap: Readonly<Record<AdminStudioSection, string>> = {
     overview: "/admin",
+    agenda: "/admin/agenda",
     messages: "/admin/mensagens",
     reports: "/admin/relatorios",
     formations: "/admin/ensino/formacoes",
@@ -107,6 +117,7 @@ export async function AdminStudioShell({
     lessons: "/admin/ensino/aulas",
     materials: "/admin/ensino/materiais",
     exerciseLists: "/admin/ensino/listas",
+    assessments: "/admin/ensino/quizzes",
     quizzes: "/admin/ensino/quizzes",
     questions: "/admin/ensino/perguntas",
     live101: "/admin/ensino/aulas-101",
@@ -135,7 +146,10 @@ export async function AdminStudioShell({
     keywords: "/admin/configuracoes/taxonomia/palavras-chave",
     adminUsers: "/admin/usuarios",
     integrations: "/admin/integracoes",
+    whatsappContact: "/admin/whatsapp-contato",
+    activityLog: "/admin/registro-atividades",
     settingsGeneral: "/admin/configuracoes",
+    generalSettings: "/admin/gerais",
   };
   const currentPath = pathMap[currentSection];
 
@@ -145,9 +159,11 @@ export async function AdminStudioShell({
       teaching: tStudio("shell.groupTeaching"),
       site: tStudio("shell.groupSite"),
       commercial: tStudio("shell.groupCommercial"),
+      marketing: tStudio("shell.groupMarketing"),
       settings: tStudio("shell.groupSettings"),
     },
     dashboard: tStudio("shell.navDashboard"),
+    agenda: tStudio("navAgenda"),
     messages: tStudio("navMessages"),
     reports: tStudio("navReports"),
     formations: tStudio("navFormations"),
@@ -155,41 +171,36 @@ export async function AdminStudioShell({
     modules: tStudio("navModules"),
     lessons: tStudio("navLessons"),
     materials: tStudio("navMaterials"),
-    exerciseLists: tStudio("navExerciseLists"),
-    quizzes: tStudio("navQuizzes"),
+    assessments: tStudio("navAssessments"),
     questions: tStudio("navQuestions"),
     live101: tStudio("navLive101"),
     liveClasses: tStudio("navLiveClasses"),
     articles: tStudio("navArticles"),
     pages: tStudio("navPages"),
+    media: tStudio("navMedia"),
     newsletter: tStudio("navNewsletter"),
     appearance: tStudio("navAppearance"),
-    menus: tStudio("navMenus"),
-    uiTexts: tStudio("navUiTexts"),
-    media: tStudio("navMedia"),
-    freeArea: tStudio("navFreeArea"),
     clients: tStudio("navClients"),
     products: tStudio("navProducts"),
     commercialRules: tStudio("navCommercialRules"),
-    campaigns: tStudio("navCampaigns"),
-    coupons: tStudio("navCoupons"),
     orders: tStudio("navOrders"),
-    leads: tStudio("navLeads"),
     subscriptions: tStudio("navSubscriptions"),
-    taxonomy: tStudio("navTaxonomy"),
-    disciplines: tStudio("navDisciplines"),
-    categories: tStudio("navCategories"),
-    keywords: tStudio("navKeywords"),
+    leads: tStudio("navLeads"),
+    coupons: tStudio("navCoupons"),
+    campaigns: tStudio("navCampaigns"),
     adminUsers: tStudio("navAdminUsers"),
     integrations: tInt("navIntegrations"),
-    settingsGeneral: tStudio("shell.navSettingsGeneral"),
-    moderation: tStudio("navModeration"),
+    whatsappContact: tStudio("navWhatsappContact"),
+    activityLog: tStudio("navActivityLog"),
+    taxonomy: tStudio("navTaxonomy"),
+    settingsGeneral: tStudio("navGeneralSettings"),
     corrections: tStudio("navCorrections"),
     comments: tStudio("navComments"),
   };
 
   const sectionLabelMap: Readonly<Record<AdminStudioSection, string>> = {
     overview: navLabels.dashboard,
+    agenda: navLabels.agenda,
     messages: navLabels.messages,
     reports: navLabels.reports,
     formations: navLabels.formations,
@@ -197,8 +208,9 @@ export async function AdminStudioShell({
     modules: navLabels.modules,
     lessons: navLabels.lessons,
     materials: navLabels.materials,
-    exerciseLists: navLabels.exerciseLists,
-    quizzes: navLabels.quizzes,
+    exerciseLists: tStudio("navExerciseLists"),
+    assessments: navLabels.assessments,
+    quizzes: tStudio("navQuizzes"),
     questions: navLabels.questions,
     live101: navLabels.live101,
     liveClasses: navLabels.liveClasses,
@@ -208,10 +220,10 @@ export async function AdminStudioShell({
     pages: navLabels.pages,
     newsletter: navLabels.newsletter,
     appearance: navLabels.appearance,
-    menus: navLabels.menus,
-    uiTexts: navLabels.uiTexts,
+    menus: tStudio("navMenus"),
+    uiTexts: tStudio("navUiTexts"),
     media: navLabels.media,
-    freeArea: navLabels.freeArea,
+    freeArea: tStudio("navFreeArea"),
     clients: navLabels.clients,
     products: navLabels.products,
     commercialRules: navLabels.commercialRules,
@@ -221,12 +233,15 @@ export async function AdminStudioShell({
     leads: navLabels.leads,
     subscriptions: navLabels.subscriptions,
     taxonomy: navLabels.taxonomy,
-    disciplines: navLabels.disciplines,
-    categories: navLabels.categories,
-    keywords: navLabels.keywords,
+    disciplines: tStudio("navDisciplines"),
+    categories: tStudio("navCategories"),
+    keywords: tStudio("navKeywords"),
     adminUsers: navLabels.adminUsers,
     integrations: navLabels.integrations,
+    whatsappContact: navLabels.whatsappContact,
+    activityLog: navLabels.activityLog,
     settingsGeneral: navLabels.settingsGeneral,
+    generalSettings: navLabels.settingsGeneral,
   };
 
   const navGroups = buildAdminNavGroups({

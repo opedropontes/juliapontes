@@ -24,6 +24,7 @@ import type { TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { useTranslateKey } from "@/i18n/translate-key";
 import { CoursesLessonAttachForm } from "./CoursesLessonAttachForm";
 import { CoursesLessonForm } from "./CoursesLessonForm";
+import { lessonTitle } from "./courses-helpers";
 
 export interface CoursesLessonsPanelProps {
   readonly initialData: AdminPagedResult<AdminLibraryLessonRecord>;
@@ -33,17 +34,20 @@ export interface CoursesLessonsPanelProps {
   readonly locale: SupportedLocale;
   /** Notifica o orquestrador quando o total da biblioteca muda (badge da aba). */
   readonly onTotalChange?: (total: number) => void;
+  /** Id de aula a abrir já em edição (SSR/deep-link); ignorado se não existir na página inicial. */
+  readonly initialEditingId?: string | null;
 }
 
 /**
  * Aba "Aulas" de `/admin/ensino/aulas`: biblioteca única de aulas reutilizáveis entre cursos
  * (item 9 do PO / ADR-0013). Lista paginada com busca por título/resumo, contagem de uso
- * (`module_items`) e cursos onde cada aula aparece; criação/edição inline (com taxonomia N-N e
- * pré-requisitos no formulário); exclusão confirmada (bloqueada pelo servidor com
+ * (`module_items`) e cursos onde cada aula aparece; criação/edição inline (com taxonomia N-N na
+ * aba Dados e, na edição, abas de Pré-requisitos, Materiais de Apoio, Listas de Exercícios e
+ * Quizzes via `EntityDetailTabs`); exclusão confirmada (bloqueada pelo servidor com
  * `409 LESSON_IN_USE` quando há progresso); e "Anexar a módulo"
  * (curso → módulo → `POST /api/admin/courses/[courseId]/items`).
  *
- * @param props Página inicial (Server Component), catálogo de cursos/módulos, taxonomia e locale.
+ * @param props Página inicial (Server Component), catálogo de cursos/módulos, taxonomia, locale e id opcional a abrir em edição.
  * @returns Toolbar de busca + formulários inline + lista de aulas da biblioteca + paginação.
  * @throws Nunca lança — erros de API viram toasts ou alerta inline.
  * @example
@@ -55,16 +59,24 @@ export function CoursesLessonsPanel({
   taxonomy,
   locale,
   onTotalChange,
+  initialEditingId = null,
 }: CoursesLessonsPanelProps) {
   const t = useTranslations("adminStudio.lessons");
   const translateKey = useTranslateKey();
   const { pushToast } = useAdminToast();
 
+  const initialEditingLesson =
+    initialEditingId === null
+      ? null
+      : (initialData.items.find((lesson) => lesson.id === initialEditingId) ?? null);
+
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim(), 250);
   const [page, setPage] = useState(initialData.page);
   const [pageSize, setPageSize] = useState(initialData.pageSize);
-  const [formLesson, setFormLesson] = useState<AdminLibraryLessonRecord | "new" | null>(null);
+  const [formLesson, setFormLesson] = useState<AdminLibraryLessonRecord | "new" | null>(
+    initialEditingLesson,
+  );
   const [attachingLesson, setAttachingLesson] = useState<AdminLibraryLessonRecord | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -108,8 +120,7 @@ export function CoursesLessonsPanel({
     }
   }
 
-  const displayTitle = (lesson: AdminLibraryLessonRecord): string =>
-    locale === "it" ? lesson.titleIt || lesson.titlePt : lesson.titlePt || lesson.titleIt;
+  const displayTitle = (lesson: AdminLibraryLessonRecord): string => lessonTitle(lesson, locale);
   const altTitle = (lesson: AdminLibraryLessonRecord): string =>
     locale === "it" ? lesson.titlePt : lesson.titleIt;
 

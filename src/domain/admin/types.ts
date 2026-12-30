@@ -432,6 +432,12 @@ export interface AdminPagedResult<T> {
   readonly pageSize: number;
 }
 
+/** Contrato de resposta padrão de `POST /api/admin/<recurso>/bulk`: quantos ids foram aplicados e quais falharam. */
+export interface AdminBulkResult {
+  readonly updated: number;
+  readonly failed: readonly string[];
+}
+
 export interface AdminPaginationQuery {
   readonly page?: number;
   readonly pageSize?: number;

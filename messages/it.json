@@ -1908,6 +1908,13 @@
       "markedRead": "Messaggio segnato come letto.",
       "markedUnread": "Messaggio segnato come non letto."
     },
+    "bulk": {
+      "region": "Azioni in blocco",
+      "selectedCount": "{count} selezionati",
+      "clear": "Deseleziona",
+      "selectAll": "Seleziona tutti della pagina",
+      "selectRow": "Seleziona elemento"
+    },
     "newsletter": {
       "subtitle": "Iscritti alla newsletter del sito — conferma la base, segui gli stati ed esporta in CSV.",
       "searchPlaceholder": "Cerca per e-mail",

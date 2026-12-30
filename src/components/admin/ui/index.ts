@@ -62,6 +62,8 @@ export {
   type AdminRestoreButtonProps,
   type AdminTrashToggleProps,
 } from "./AdminTrashToggle";
+export { BulkActionsBar, type BulkActionsBarProps } from "./BulkActionsBar";
+export { BulkCheckbox, type BulkCheckboxProps } from "./BulkCheckbox";
 export { CefrMultiSelect, type CefrMultiSelectProps } from "./CefrMultiSelect";
 export {
   CommercialRuleSelectField,
@@ -81,3 +83,4 @@ export {
   useDebouncedValue,
   type AdminPagedListHook,
 } from "./useAdminPagedList";
+export { useBulkSelection, type BulkSelectionApi } from "./useBulkSelection";

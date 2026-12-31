@@ -66,7 +66,7 @@ Como admin, quero abrir `/admin/site/aparencia?tab=…` e alternar entre as seis
 | FR-004 / FR-005 | e2e | `tests/e2e/admin-appearance-tabs.spec.ts` |
 
 > Ordem: contrato → integração → e2e → unidade. Cada arquivo começa com
-> `// Spec: docs/specs/estudio-v3-fase-f-aparencia-menu.md`; cada teste cita `// FR-###`.
+> `// Spec: docs/specs/0001-estudio-v3-fase-f-aparencia-menu.md`; cada teste cita `// FR-###`.
 
 ## Clarifications (Gate 1)
 - [x] NEEDS CLARIFICATION: ordem das abas → resolvida: preview, cores, fontes, marca, menu, textos (padrão do plano v3).

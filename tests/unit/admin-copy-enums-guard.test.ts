@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-06-ux-09-ux-20-copy-enums.md
+// Spec: docs/specs/0005-ux-06-ux-09-ux-20-copy-enums.md
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createElement, type ReactNode } from "react";

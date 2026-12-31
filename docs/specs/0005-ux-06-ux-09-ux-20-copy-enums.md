@@ -115,7 +115,7 @@ decorativo.
 | FR-003 | e2e | `tests/e2e/admin-copy-enums.spec.ts` |
 
 > Ordem de escrita: contrato → integração → e2e → unidade. Cada arquivo de teste começa com
-> `// Spec: docs/specs/ux-06-ux-09-ux-20-copy-enums.md`; cada teste cita `// FR-###` e descreve
+> `// Spec: docs/specs/0005-ux-06-ux-09-ux-20-copy-enums.md`; cada teste cita `// FR-###` e descreve
 > comportamento.
 
 ## Clarifications (Gate 1)

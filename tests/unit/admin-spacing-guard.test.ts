@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-17-espacamento-ratchet.md
+// Spec: docs/specs/0009-ux-17-espacamento-ratchet.md
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";

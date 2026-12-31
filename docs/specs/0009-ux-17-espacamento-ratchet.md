@@ -115,7 +115,7 @@ novo e obrigue a baixar a baseline a cada ocorrência removida.
 | FR-003 | unit | `tests/unit/admin-spacing-guard.test.ts` |
 | FR-004 | unit | `tests/unit/admin-spacing-guard.test.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-17-espacamento-ratchet.md`; cada teste
+> Cada arquivo de teste começa com `// Spec: docs/specs/0009-ux-17-espacamento-ratchet.md`; cada teste
 > cita `// FR-###` e descreve comportamento. A verificação de runtime (sem regressão de densidade e
 > axe) usa os e2e existentes `admin-table-density`, `admin-studio` e `admin-uiux-screens`.
 

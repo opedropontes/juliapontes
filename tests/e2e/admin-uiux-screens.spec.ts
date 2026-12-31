@@ -89,6 +89,8 @@ interface LayoutMetrics {
   readonly tableCount: number;
   readonly stickyHeader: boolean;
   readonly h1Count: number;
+  /** Landmarks `complementary` do banner de cookies (0 esperado nas 34 rotas — UX-13, issue #150). */
+  readonly cookieBannerLandmarks: number;
 }
 
 async function collectMetrics(page: Page, route: string, viewport: number): Promise<LayoutMetrics> {
@@ -131,6 +133,12 @@ async function collectMetrics(page: Page, route: string, viewport: number): Prom
         (th) => getComputedStyle(th).position === "sticky",
       );
 
+      // UX-13 (issue #150): o banner de cookies é `<aside aria-label="…cookie…">` (complementary).
+      // Spec: docs/specs/ux-13-banner-cookies-admin.md — FR-003
+      const cookieBannerLandmarks = Array.from(
+        document.querySelectorAll<HTMLElement>("aside[aria-label]"),
+      ).filter((el) => /cookie/i.test(el.getAttribute("aria-label") ?? "")).length;
+
       return {
         route: routeName,
         viewport: vw,
@@ -146,6 +154,7 @@ async function collectMetrics(page: Page, route: string, viewport: number): Prom
         tableCount: tables.length,
         stickyHeader,
         h1Count: document.querySelectorAll("h1").length,
+        cookieBannerLandmarks,
       };
     },
     { routeName: route, vw: viewport },

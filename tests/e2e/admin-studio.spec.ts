@@ -120,6 +120,18 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.getByRole("button", { name: "Expandir barra lateral" }).click();
       await expect(page.getByRole("button", { name: "Recolher barra lateral" })).toBeVisible();
 
+      // Issue #150 (UX-13): o Estúdio é ferramenta interna (só cookies essenciais) — o banner de
+      // consentimento não é renderizado em /admin/**, mesmo sem `jp_consent` (o cadastro acima não
+      // aceitou cookies). A hidratação já aconteceu (cliques no tooltip e na barra lateral).
+      // Spec: docs/specs/ux-13-banner-cookies-admin.md — FR-001 / FR-003
+      await expect(
+        page.getByRole("complementary", { name: /Aviso de privacidade/ }),
+      ).toHaveCount(0);
+      const adminBannerReserve = await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue("--jp-cookie-banner-h"),
+      );
+      expect(adminBannerReserve).toBe("");
+
       const dashAudit = await new AxeBuilder({ page }).analyze();
       expect(
         blockingAxeViolations(dashAudit.violations),
@@ -260,6 +272,13 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.locator("footer").getByText(/palavras/)).toBeVisible();
       await expect(page.locator("footer").getByText(/caracteres/)).toBeVisible();
       await expect(page.locator("footer").getByText(/Leitura estimada/)).toBeVisible();
+
+      // Issue #150 (UX-13): subrota do Estúdio (/admin/site/artigos) — o banner de consentimento
+      // segue ausente mesmo com o editor aberto (cliente hidratado).
+      // Spec: docs/specs/ux-13-banner-cookies-admin.md — FR-001 / FR-003
+      await expect(
+        page.getByRole("complementary", { name: /Aviso de privacidade/ }),
+      ).toHaveCount(0);
 
       // Editor ocupa toda a largura e não desenha caixa de foco interna
       const prose = page.locator(".jp-tiptap-editor .ProseMirror");
@@ -759,6 +778,12 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
 
       // 9. Área Gratuita unificada (/pt/gratis)
       await page.goto("/pt/gratis");
+      // Issue #150 (UX-13): no site público (mesmo fluxo, ainda sem `jp_consent`) o banner de
+      // consentimento continua visível — a supressão vale só para /admin/**.
+      // Spec: docs/specs/ux-13-banner-cookies-admin.md — FR-001 / FR-003
+      await expect(
+        page.getByRole("complementary", { name: /Aviso de privacidade/ }),
+      ).toBeVisible();
       await expect(page.getByRole("link", { name: "Materiais", exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: "Artigos", exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: "Cursos", exact: true })).toBeVisible();

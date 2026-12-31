@@ -57,14 +57,14 @@ export function ReportsKpiCards({ locale, cards }: ReportsKpiCardsProps) {
         const format = card.format ?? "currency";
         const delta = formatReportDeltaView(card.metric.deltaPct, locale);
         return (
-          <div key={card.key} className="jp-bento-card flex flex-col gap-1.5 p-4">
+          <div key={card.key} className="jp-bento-card flex flex-col gap-2 p-4">
             <dt className="text-meta font-medium text-[var(--admin-text-muted)]">{card.label}</dt>
             <dd className="text-section font-semibold tabular-nums text-[var(--admin-text)]">
               {formatReportMetricValue(card.metric.value, format, locale)}
             </dd>
-            <dd className="flex flex-wrap items-center gap-1.5 text-meta">
+            <dd className="flex flex-wrap items-center gap-2 text-meta">
               <span
-                className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 font-semibold tabular-nums ${toneClass(delta.tone)}`}
+                className={`inline-flex items-center gap-1 rounded-pill px-2 py-1 font-semibold tabular-nums ${toneClass(delta.tone)}`}
               >
                 <span aria-hidden="true">{toneArrow(delta.tone)}</span>
                 <span>{delta.label}</span>

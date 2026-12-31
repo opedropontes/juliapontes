@@ -534,12 +534,12 @@ export function CommercialRulesPanel({ rules, setRules, locale }: CommercialRule
                           />
                         </h2>
                         {rule.isDefault && !isDeleted ? (
-                          <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2.5 py-0.5 text-meta font-semibold text-[var(--admin-positive)]">
+                          <span className="rounded-pill bg-[var(--admin-positive-soft)] px-3 py-1 text-meta font-semibold text-[var(--admin-positive)]">
                             {t("adminStudio.commercialRules.defaultBadge")}
                           </span>
                         ) : null}
                         {isDeleted ? (
-                          <span className="rounded-pill bg-[var(--admin-alert-soft)] px-2.5 py-0.5 text-meta font-semibold text-[var(--admin-alert)]">
+                          <span className="rounded-pill bg-[var(--admin-alert-soft)] px-3 py-1 text-meta font-semibold text-[var(--admin-alert)]">
                             {t("adminStudio.trash.deletedBadge")}
                           </span>
                         ) : null}

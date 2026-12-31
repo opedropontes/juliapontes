@@ -579,7 +579,7 @@ export function CommercialCouponsPanel({
                                 : t("adminStudio.couponBestDiscountBadge")}
                             </span>
                             {c.singleUsePerPerson ? (
-                              <span className="mt-1 block w-fit rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
+                              <span className="mt-1 block w-fit rounded-pill bg-[var(--admin-accent-soft)] px-2 py-1 text-meta font-semibold text-[var(--admin-accent)]">
                                 {t("adminStudio.couponSingleUseBadge")}
                               </span>
                             ) : null}
@@ -589,7 +589,7 @@ export function CommercialCouponsPanel({
                           </td>
                           <td className="px-4">
                             <span
-                              className={`rounded-pill px-2 py-0.5 text-meta font-semibold ${
+                              className={`rounded-pill px-2 py-1 text-meta font-semibold ${
                                 isDeleted
                                   ? "bg-[var(--admin-alert-soft)] text-[var(--admin-alert)]"
                                   : c.isActive

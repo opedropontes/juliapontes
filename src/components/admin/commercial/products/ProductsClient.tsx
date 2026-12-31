@@ -144,7 +144,7 @@ export function ProductsClient({
                   <h3 className="text-block font-semibold text-[var(--admin-text)]">
                     {labelFor({ labelPt: product.titlePt, labelIt: product.titleIt })}
                   </h3>
-                  <span className="shrink-0 rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta text-[var(--admin-accent)]">
+                  <span className="shrink-0 rounded-pill bg-[var(--admin-accent-soft)] px-2 py-1 text-meta text-[var(--admin-accent)]">
                     {product.status === "PUBLISHED"
                       ? t("adminStudio.coursesLifecycle.statusActive")
                       : product.status === "DRAFT"

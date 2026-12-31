@@ -338,7 +338,7 @@ export function ExercisesQuestionForm({
                         tooltip={tEx("addOptionCta")}
                         disabled={qOptions.length >= 26}
                         onClick={handleAddOption}
-                        className="min-h-control-sm px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                     </div>
                     {qOptions.map((opt, idx) => (

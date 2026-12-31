@@ -47,7 +47,7 @@ export function AdminListToolbar({
               placeholder={placeholder}
               value={searchValue ?? ""}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="jp-input h-control-md py-0 pl-9 pr-8 text-meta"
+              className="jp-input h-control-md py-0 pl-10 pr-8 text-meta"
             />
             {searchValue ? (
               <button
@@ -66,7 +66,7 @@ export function AdminListToolbar({
         {filters}
 
         {totalCount !== undefined ? (
-          <span className="inline-flex h-control-sm items-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
+          <span className="inline-flex h-control-sm items-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
             {t("resultsCount", { count: totalCount })}
           </span>
         ) : null}

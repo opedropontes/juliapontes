@@ -241,7 +241,7 @@ describe("Course taxonomy helpers — seleção múltipla (issue #117)", () => {
     expect(categoryIndentClass(0)).toBe("pl-0");
     expect(categoryIndentClass(1)).toBe("pl-4");
     expect(categoryIndentClass(2)).toBe("pl-8");
-    expect(categoryIndentClass(9)).toBe("pl-12");
+    expect(categoryIndentClass(9)).toBe("pl-10");
     expect(taxonomyLabel("Gramática", "", "it")).toBe("Gramática");
     expect(taxonomyLabel("Gramática", "Grammatica", "it")).toBe("Grammatica");
   });

@@ -133,7 +133,7 @@ export function PagesListPanel({
                     {formatAdminShortDate(record.updatedAt, resolvedLocale)}
                   </td>
                   <td className="px-4">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       {deleted ? (
                         <AdminRestoreButton
                           itemLabel={title}

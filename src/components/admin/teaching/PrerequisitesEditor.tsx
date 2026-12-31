@@ -240,15 +240,15 @@ export function PrerequisitesEditor({
                       key={record.id}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/50 px-3 py-2"
                     >
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <span className="rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <span className="rounded-pill bg-[var(--admin-accent-soft)] px-2 py-1 text-meta font-semibold text-[var(--admin-accent)]">
                           {t(`types.${record.prerequisiteType}`)}
                         </span>
                         <span className="truncate text-meta font-medium text-[var(--admin-text)]">
                           {title}
                         </span>
                         <span
-                          className={`rounded-pill px-2 py-0.5 text-meta font-semibold ${
+                          className={`rounded-pill px-2 py-1 text-meta font-semibold ${
                             record.blocksAccess
                               ? "bg-[var(--admin-alert-soft)] text-[var(--admin-alert)]"
                               : "border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
@@ -264,7 +264,7 @@ export function PrerequisitesEditor({
                         variant="outline"
                         disabled={disabled || removingId === record.id}
                         onClick={() => void handleRemove(record.id)}
-                        className="min-h-control-sm px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                     </li>
                   );

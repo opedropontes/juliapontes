@@ -278,7 +278,7 @@ export function MediaLibraryModal({
             variant="outline"
             size="sm"
             title={t("adminStudio.cancelCta")}
-            className="gap-1.5"
+            className="gap-2"
             onClick={onClose}
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -287,7 +287,7 @@ export function MediaLibraryModal({
         </div>
 
         <div
-          className="flex gap-1.5 border-b border-[var(--admin-border)] pb-3"
+          className="flex gap-2 border-b border-[var(--admin-border)] pb-3"
           role="tablist"
           aria-label={t("adminStudio.mediaModalTitle")}
         >
@@ -299,7 +299,7 @@ export function MediaLibraryModal({
             title={t("adminStudio.mediaTabLibrary")}
             aria-selected={activeTab === "library"}
             onClick={() => setActiveTab("library")}
-            className={`inline-flex min-h-control-md cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
+            className={`inline-flex min-h-control-md cursor-pointer items-center gap-2 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               activeTab === "library"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
@@ -316,7 +316,7 @@ export function MediaLibraryModal({
             title={t("adminStudio.mediaTabStock")}
             aria-selected={activeTab === "stock"}
             onClick={() => setActiveTab("stock")}
-            className={`inline-flex min-h-control-md cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
+            className={`inline-flex min-h-control-md cursor-pointer items-center gap-2 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               activeTab === "stock"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
@@ -387,7 +387,7 @@ export function MediaLibraryModal({
                   type="submit"
                   size="sm"
                   title={t("adminStudio.uploadCta")}
-                  className="gap-1.5"
+                  className="gap-2"
                   disabled={uploading}
                 >
                   <Upload className="h-3.5 w-3.5" aria-hidden="true" />
@@ -438,7 +438,7 @@ export function MediaLibraryModal({
                       size="sm"
                       variant="outline"
                       title={t("adminStudio.useMediaCta")}
-                      className="gap-1.5"
+                      className="gap-2"
                       onClick={() => {
                         onSelectAsset(asset);
                         onClose();
@@ -476,7 +476,7 @@ export function MediaLibraryModal({
                   href="/admin/integracoes"
                   title={t("adminStudio.configureStockProvidersCta")}
                   onClick={onClose}
-                  className="inline-flex min-h-control-md items-center gap-1.5 rounded-control border border-[var(--admin-accent)] bg-[var(--admin-accent)] px-3.5 py-1.5 text-meta font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
+                  className="inline-flex min-h-control-md items-center gap-2 rounded-control border border-[var(--admin-accent)] bg-[var(--admin-accent)] px-3.5 py-1.5 text-meta font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
                 >
                   <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("adminStudio.configureStockProvidersCta")}</span>
@@ -532,7 +532,7 @@ export function MediaLibraryModal({
                   <Button
                     type="submit"
                     title={t("adminStudio.stockSearchCta")}
-                    className="gap-1.5"
+                    className="gap-2"
                     disabled={searchingStock}
                   >
                     <Search className="h-3.5 w-3.5" aria-hidden="true" />
@@ -567,7 +567,7 @@ export function MediaLibraryModal({
                           type="button"
                           size="sm"
                           title={t("adminStudio.importAndUseCta")}
-                          className="gap-1.5"
+                          className="gap-2"
                           disabled={importingId === itemKey}
                           onClick={() => void handleImportStock(item)}
                         >

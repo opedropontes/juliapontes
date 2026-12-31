@@ -150,7 +150,7 @@ export function CoursesSubmissionsPanel({
                       <p className="text-meta text-[var(--color-secondary)]">{sub.studentEmail}</p>
                     </div>
                     <span
-                      className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+                      className={`rounded-pill px-3 py-1 text-meta font-semibold ${
                         sub.status === "GRADED"
                           ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                           : sub.status === "RESUBMISSION_REQUESTED"
@@ -240,7 +240,7 @@ export function CoursesSubmissionsPanel({
                         <p className="text-meta text-[var(--admin-text-muted)]">{item.studentEmail}</p>
                       </div>
                       <span
-                        className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+                        className={`rounded-pill px-3 py-1 text-meta font-semibold ${
                           item.status === "GRADED"
                             ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                             : "bg-[var(--admin-accent-soft)] text-[var(--admin-accent)]"

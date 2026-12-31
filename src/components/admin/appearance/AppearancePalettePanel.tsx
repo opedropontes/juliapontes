@@ -33,7 +33,7 @@ function ColorField({ id, label, value, onChange }: ColorFieldProps) {
   const normalized = valid ? text.trim().toLowerCase() : value;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-meta font-medium text-[var(--admin-text-muted)]">
         {label}
       </label>
@@ -143,7 +143,7 @@ export function AppearancePalettePanel({
       <div className="flex flex-col gap-2">
         <h3 className="text-body font-semibold text-[var(--admin-text)]">{t("contrastTitle")}</h3>
         <p className="text-meta text-[var(--admin-text-muted)]">{t("contrastHint")}</p>
-        <ul className="grid gap-1.5 sm:grid-cols-2">
+        <ul className="grid gap-2 sm:grid-cols-2">
           {contrastStatuses.map((status) => (
             <li
               key={status.pair}
@@ -152,7 +152,7 @@ export function AppearancePalettePanel({
               <span className="text-[var(--admin-text)]">
                 {t(`pairs.${contrastPairKey(status.pair)}`)}
               </span>
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2">
                 <span
                   className={
                     status.pass

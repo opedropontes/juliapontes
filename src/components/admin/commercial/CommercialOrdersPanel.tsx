@@ -149,7 +149,7 @@ export function CommercialOrdersPanel({
                         <td className="px-4 text-[var(--color-secondary)]">{ord.productTitles}</td>
                         <td className="px-4">
                           <span
-                            className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+                            className={`rounded-pill px-3 py-1 text-meta font-semibold ${
                               ord.status === "PAID"
                                 ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                                 : ord.status === "PENDING"

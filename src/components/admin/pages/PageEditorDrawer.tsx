@@ -168,7 +168,7 @@ export function PageEditorDrawer({
         </div>
 
         <div
-          className="flex items-center gap-1.5 border-b border-[var(--admin-border)] pb-2"
+          className="flex items-center gap-2 border-b border-[var(--admin-border)] pb-2"
           role="group"
           aria-label={tStudio("inspectorBlockLanguages")}
         >
@@ -252,7 +252,7 @@ export function PageEditorDrawer({
           )}
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <p className="text-meta font-medium">{t("contentLabel")}</p>
           <EditorialTiptapEditor
             key={activeLocale}

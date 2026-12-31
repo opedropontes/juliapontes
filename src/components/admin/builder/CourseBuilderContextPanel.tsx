@@ -153,7 +153,7 @@ export function CourseBuilderContextPanel({ model }: CourseBuilderContextPanelPr
                       </p>
                     ) : null}
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => setLessonLocale("pt")}

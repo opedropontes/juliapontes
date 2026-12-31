@@ -540,7 +540,7 @@ export function CourseBuilderCurriculumTab({
                   aria-expanded={allModulesExpanded}
                   title={allModulesExpanded ? tCb("collapseAllModules") : tCb("expandAllModules")}
                   onClick={handleToggleAllModules}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 py-1 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                 >
                   {allModulesExpanded ? (
                     <>
@@ -575,7 +575,7 @@ export function CourseBuilderCurriculumTab({
                     }`}
                   >
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 bg-[var(--admin-surface-muted)]/60 px-3 py-2.5 text-meta font-semibold text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] [&::-webkit-details-marker]:hidden">
-                      <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="flex min-w-0 items-center gap-2">
                         <ChevronDown
                           className="h-3.5 w-3.5 shrink-0 text-[var(--admin-text-muted)] transition-transform duration-150 -rotate-90 group-open:rotate-0"
                           aria-hidden="true"
@@ -584,13 +584,13 @@ export function CourseBuilderCurriculumTab({
                           {mIdx + 1}. {mod.titlePt}
                         </span>
                       </span>
-                      <span className="shrink-0 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
+                      <span className="shrink-0 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-1 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
                         {modItems.length}
                       </span>
                     </summary>
 
                     <div className="border-t border-[var(--admin-border)]">
-                      <div className="flex flex-wrap gap-1.5 border-b border-[var(--admin-border)]/70 bg-[var(--admin-surface-muted)]/25 px-3 py-2">
+                      <div className="flex flex-wrap gap-2 border-b border-[var(--admin-border)]/70 bg-[var(--admin-surface-muted)]/25 px-3 py-2">
                         <button
                           type="button"
                           title={`${t("addLessonCta")} (${mod.titlePt})`}
@@ -598,7 +598,7 @@ export function CourseBuilderCurriculumTab({
                             setSelectedModuleId(mod.id);
                             setEditorKind("lesson");
                           }}
-                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
+                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
                         >
                           <BookOpen className="h-3 w-3" aria-hidden="true" />
                           + {tCb("itemLesson")}
@@ -610,7 +610,7 @@ export function CourseBuilderCurriculumTab({
                             setSelectedModuleId(mod.id);
                             setEditorKind("assessment");
                           }}
-                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
+                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
                         >
                           <ClipboardList className="h-3 w-3" aria-hidden="true" />
                           + {tCb("itemQuiz")}
@@ -622,7 +622,7 @@ export function CourseBuilderCurriculumTab({
                             setSelectedModuleId(mod.id);
                             setEditorKind("material");
                           }}
-                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
+                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
                         >
                           <FileText className="h-3 w-3" aria-hidden="true" />
                           + {tCb("itemMaterial")}
@@ -641,7 +641,7 @@ export function CourseBuilderCurriculumTab({
                               className="flex items-center justify-between gap-2 px-3 py-2 text-meta"
                             >
                               <div className="min-w-0 flex-1">
-                                <span className="inline-block rounded-sm bg-[var(--admin-accent-soft)] px-1.5 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
+                                <span className="inline-block rounded-sm bg-[var(--admin-accent-soft)] px-1.5 py-1 text-meta font-semibold text-[var(--admin-accent)]">
                                   {badgeLabel(item.itemType)}
                                 </span>
                                 <p className="mt-0.5 truncate font-medium text-[var(--admin-text)]">

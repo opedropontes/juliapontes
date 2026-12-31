@@ -124,7 +124,7 @@ export function ScheduleBookingsPanel({ locale, bookings }: ScheduleBookingsPane
                         </td>
                         <td className="px-4">
                           <span
-                            className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+                            className={`rounded-pill px-3 py-1 text-meta font-semibold ${
                               STATUS_TONE_CLASSES[bookingStatusTone(item.status)]
                             }`}
                           >

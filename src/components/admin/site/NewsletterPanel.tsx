@@ -34,7 +34,7 @@ const EXPORT_PATH = "/api/admin/newsletter/export";
 const DEFAULT_PAGE_SIZE = 20;
 
 const EXPORT_LINK_CLASSES =
-  "inline-flex min-h-control-md items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
+  "inline-flex min-h-control-md items-center justify-center gap-2 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
 
 /**
  * Classes do badge de status conforme o estado da inscrição (cores tokenizadas do Estúdio).
@@ -177,7 +177,7 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
           searchAriaLabel={t("adminStudio.newsletter.searchPlaceholder")}
           totalCount={data.total}
           filters={
-            <label className="inline-flex items-center gap-1.5 text-meta text-[var(--admin-text-muted)]">
+            <label className="inline-flex items-center gap-2 text-meta text-[var(--admin-text-muted)]">
               <span className="visually-hidden">{t("adminStudio.newsletter.filterStatusLabel")}</span>
               <select
                 aria-label={t("adminStudio.newsletter.filterStatusLabel")}
@@ -291,7 +291,7 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
                     <td className="px-4 font-medium text-[var(--admin-text)]">{row.email}</td>
                     <td className="px-4">
                       <span
-                        className={`inline-flex items-center rounded-pill px-2 py-0.5 font-semibold ${statusBadgeClasses(row.status)}`}
+                        className={`inline-flex items-center rounded-pill px-2 py-1 font-semibold ${statusBadgeClasses(row.status)}`}
                       >
                         {statusLabel(row.status)}
                       </span>

@@ -166,7 +166,7 @@ export function CommercialSubscriptionsPanel({
                       <td className="px-4 text-[var(--color-secondary)]">{productTitle(item)}</td>
                       <td className="px-4">
                         <span
-                          className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${statusBadgeClasses(item.status)}`}
+                          className={`rounded-pill px-3 py-1 text-meta font-semibold ${statusBadgeClasses(item.status)}`}
                         >
                           {t(`adminStudio.subscriptions.status.${item.status}`)}
                         </span>

@@ -636,7 +636,7 @@ export function ContentBlogPanel({
                               <span className="tabular-nums">{post.readingMinutes} min</span>
                               <span aria-hidden="true">·</span>
                               <span
-                                className={`rounded-pill px-2 py-0.5 ${
+                                className={`rounded-pill px-2 py-1 ${
                                   post.status === "PUBLISHED"
                                     ? "bg-[var(--color-success-bg)] text-[var(--color-success-text)]"
                                     : post.status === "ARCHIVED"
@@ -647,11 +647,11 @@ export function ContentBlogPanel({
                                 {statusLabel(post.status)}
                               </span>
                               {post.indexInTutor ? (
-                                <span className="rounded-pill bg-[var(--color-info-bg)] px-2 py-0.5 text-[var(--color-brand-accent)]">
+                                <span className="rounded-pill bg-[var(--color-info-bg)] px-2 py-1 text-[var(--color-brand-accent)]">
                                   Tutor
                                 </span>
                               ) : null}
-                              <span className="rounded-sm border border-[var(--color-hairline)] px-1.5 py-0.5 text-meta">
+                              <span className="rounded-sm border border-[var(--color-hairline)] px-1.5 py-1 text-meta">
                                 {post.translations.pt ? "PT" : "—"} / {post.translations.it ? "IT" : "—"}
                               </span>
                             </div>

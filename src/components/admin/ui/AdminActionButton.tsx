@@ -49,7 +49,7 @@ export function AdminActionButton({
       disabled={disabled}
       aria-pressed={ariaPressed}
       onClick={onClick}
-      className={`inline-flex min-h-control-md cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-control border px-3 py-1.5 text-meta font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${VARIANT_CLASSES[variant]} ${className}`}
+      className={`inline-flex min-h-control-md cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-control border px-3 py-1.5 text-meta font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${VARIANT_CLASSES[variant]} ${className}`}
     >
       <span className="inline-flex shrink-0 items-center" aria-hidden="true">
         {icon}
@@ -81,7 +81,7 @@ export function AdminActionLink({
   external = false,
   className = "",
 }: AdminActionLinkProps) {
-  const cls = `inline-flex min-h-control-md items-center justify-center gap-1.5 whitespace-nowrap rounded-control border px-3 py-1.5 text-meta font-medium transition-colors ${VARIANT_CLASSES[variant]} ${className}`;
+  const cls = `inline-flex min-h-control-md items-center justify-center gap-2 whitespace-nowrap rounded-control border px-3 py-1.5 text-meta font-medium transition-colors ${VARIANT_CLASSES[variant]} ${className}`;
 
   if (external || href.startsWith("http") || href.startsWith("/api/") || href.startsWith("mailto:")) {
     return (

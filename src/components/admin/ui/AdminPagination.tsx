@@ -53,7 +53,7 @@ export function AdminPagination({
           {t("showing", { start, end, total: totalItems })}
         </span>
         {onPageSizeChange ? (
-          <label className="inline-flex items-center gap-1.5">
+          <label className="inline-flex items-center gap-2">
             <span>{t("perPage")}</span>
             <select
               aria-label={t("perPage")}
@@ -76,13 +76,13 @@ export function AdminPagination({
       </div>
 
       {totalPages > 1 ? (
-        <nav aria-label={t("navLabel")} className="flex flex-wrap items-center gap-1.5">
+        <nav aria-label={t("navLabel")} className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             disabled={safePage <= 1}
             title={t("previousTooltip")}
             onClick={() => onPageChange(safePage - 1)}
-            className="inline-flex min-h-control-sm cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-control-sm cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t("previous")}</span>
@@ -116,7 +116,7 @@ export function AdminPagination({
             disabled={safePage >= totalPages}
             title={t("nextTooltip")}
             onClick={() => onPageChange(safePage + 1)}
-            className="inline-flex min-h-control-sm cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-control-sm cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <span>{t("next")}</span>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />

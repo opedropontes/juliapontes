@@ -646,7 +646,7 @@ export function CourseProductForm({
               variant="outline"
               disabled={savingProd}
               onClick={requestCloseProductForm}
-              className="min-h-control-sm px-2.5 text-meta"
+              className="min-h-control-sm px-3 text-meta"
             />
           </div>
           {activeTab === "prerequisites" ? (

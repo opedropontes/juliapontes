@@ -131,7 +131,7 @@ export function AdminProfileMenu({
           {name}
         </span>
         {roleBadge ? (
-          <span className="shrink-0 rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
+          <span className="shrink-0 rounded-pill bg-[var(--admin-accent-soft)] px-2 py-1 text-meta font-semibold text-[var(--admin-accent)]">
             {roleBadge}
           </span>
         ) : null}
@@ -148,7 +148,7 @@ export function AdminProfileMenu({
           <>
             <AdminLogoutButton
               label={t("shell.logout")}
-              className="mr-auto inline-flex min-h-control-md cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
+              className="mr-auto inline-flex min-h-control-md cursor-pointer items-center justify-center gap-2 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
             />
             <button
               type="submit"

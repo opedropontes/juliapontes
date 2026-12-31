@@ -341,7 +341,7 @@ function NavList({
             />
           ) : (
             <span
-              className={`inline-flex min-w-[20px] items-center justify-center rounded-pill px-1.5 py-0.5 text-meta font-semibold leading-none tabular-nums ${
+              className={`inline-flex min-w-[20px] items-center justify-center rounded-pill px-1.5 py-1 text-meta font-semibold leading-none tabular-nums ${
                 active
                   ? "bg-white/20 text-[var(--admin-on-accent)]"
                   : "bg-[var(--admin-alert)] text-[var(--admin-on-accent)]"
@@ -639,7 +639,7 @@ function AdminStudioFrameInner({
                     target="_blank"
                     rel="noopener noreferrer"
                     title={viewSiteLabel}
-                    className="inline-flex min-h-control-md items-center gap-1.5 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-control-md items-center gap-2 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     <span>{viewSiteLabel}</span>
                     <ExternalLink className="h-3.5 w-3.5 text-[var(--admin-text-muted)]" strokeWidth={1.75} aria-hidden="true" />

@@ -106,7 +106,7 @@ export function AdminDashboardClient({
               <Calendar className="h-4 w-4 text-[var(--admin-accent)]" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("dashboard.scheduleTitle")}</span>
             </h2>
-            <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
+            <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-1 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
               {snapshot.upcomingBookingsCount}
             </span>
           </div>
@@ -350,7 +350,7 @@ export function AdminDashboardClient({
 
                 <div className="flex items-center justify-between border-t border-[var(--admin-border)]/70 pt-3 text-meta">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 font-semibold ${
+                    className={`inline-flex items-center gap-2 rounded-pill px-3 py-1 font-semibold ${
                       mod.active
                         ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                         : "bg-[var(--admin-surface)] text-[var(--admin-text-muted)] ring-1 ring-[var(--admin-border)]"

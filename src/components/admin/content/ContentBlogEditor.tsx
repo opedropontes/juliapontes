@@ -180,7 +180,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
               }`}
             >
               {/* Coluna Principal: Canvas First */}
-              <div className="flex min-w-0 flex-col gap-4 p-5 sm:p-7">
+              <div className="flex min-w-0 flex-col gap-4 p-5 sm:p-8">
                 {postErrorEntries.length > 0 ? (
                   <div
                     role="alert"
@@ -190,13 +190,13 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                     <span className="font-semibold">
                       {t("adminStudio.validation.summaryBannerPrefix")}
                     </span>
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       {postErrorEntries.map(([key]) => (
                         <button
                           key={key}
                           type="button"
                           onClick={() => focusBlogField(key)}
-                          className="inline-flex min-h-6 cursor-pointer items-center rounded-pill border border-[var(--admin-alert)]/40 bg-[var(--admin-surface)] px-2.5 py-0.5 text-meta font-semibold text-[var(--admin-alert)] underline-offset-2 hover:underline"
+                          className="inline-flex min-h-6 cursor-pointer items-center rounded-pill border border-[var(--admin-alert)]/40 bg-[var(--admin-surface)] px-3 py-1 text-meta font-semibold text-[var(--admin-alert)] underline-offset-2 hover:underline"
                         >
                           {blogFieldLabel(key)}
                         </button>
@@ -288,7 +288,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                             : { ...prev, itSlug: generated };
                         });
                       }}
-                      className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 text-meta font-medium text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                      className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
                     >
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
                       <span>{t("adminStudio.generateSlugAutoCta")}</span>
@@ -308,12 +308,12 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
 
                 {/* Abas PT / IT destacadas acima do editor */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-border)] pb-2">
-                  <div className="flex items-center gap-1.5" role="group" aria-label={t("adminStudio.inspectorBlockLanguages")}>
+                  <div className="flex items-center gap-2" role="group" aria-label={t("adminStudio.inspectorBlockLanguages")}>
                     <button
                       type="button"
                       aria-pressed={editorLocale === "pt"}
                       onClick={() => setEditorLocale("pt")}
-                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
+                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-2 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         editorLocale === "pt"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                           : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -330,7 +330,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                       type="button"
                       aria-pressed={editorLocale === "it"}
                       onClick={() => setEditorLocale("it")}
-                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
+                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-2 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         editorLocale === "it"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                           : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -346,7 +346,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                   </div>
                 </div>
 
-                <div id="editor-body-wrap" className="flex flex-col gap-1.5">
+                <div id="editor-body-wrap" className="flex flex-col gap-2">
                   <EditorialTiptapEditor
                     key={`${editorLocale}-${editorVersionKey}`}
                     invalid={Boolean(postErrors[activeContentKey])}
@@ -627,7 +627,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                     <p className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--color-brand-primary)]">
                       {t("adminStudio.inspectorBlockExcerpt")}
                     </p>
-                    <div className="flex flex-col gap-1.5">
+                    <div className="flex flex-col gap-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <label htmlFor="editor-excerpt-input" className="text-meta font-medium text-[var(--color-primary)]">
                           {t("adminStudio.excerptLabel")} ({editorLocale.toUpperCase()}) <span className="text-[var(--admin-alert)]">*</span>

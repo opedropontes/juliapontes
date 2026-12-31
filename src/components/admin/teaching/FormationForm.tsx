@@ -320,7 +320,7 @@ export function FormationForm({
               variant="outline"
               disabled={saving}
               onClick={onCancel}
-              className="min-h-control-sm px-2.5 text-meta"
+              className="min-h-control-sm px-3 text-meta"
             />
           </div>
           {activeTab === "prerequisites" ? (

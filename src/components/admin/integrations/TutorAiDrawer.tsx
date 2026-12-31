@@ -181,7 +181,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
         icon={<Sparkles className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
         badge={
           <span
-            className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+            className={`rounded-pill px-3 py-1 text-meta font-semibold ${
               tutorActive
                 ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                 : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"
@@ -355,7 +355,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                               <span className="text-body font-semibold text-[var(--admin-text)]">
                                 {item.displayName}
                               </span>
-                              <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-positive)]">
+                              <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-1 text-meta font-semibold text-[var(--admin-positive)]">
                                 {item.source === "DATABASE"
                                   ? t("integrations.statusConnectedDb")
                                   : t("integrations.statusConnectedEnv")}
@@ -659,7 +659,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                             : (doc.productTitle ?? t("integrations.scopeProductSpecific"))}
                         </p>
                       </div>
-                      <span className="shrink-0 rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-semibold">
+                      <span className="shrink-0 rounded-pill bg-[var(--admin-surface-muted)] px-2 py-1 text-meta font-semibold">
                         {docStatusLabel(doc.indexStatus)}
                       </span>
                     </li>

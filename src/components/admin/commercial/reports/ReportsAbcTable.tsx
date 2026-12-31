@@ -17,7 +17,7 @@ export interface ReportsAbcTableProps {
 }
 
 const EXPORT_LINK_CLASSES =
-  "inline-flex min-h-control-md items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
+  "inline-flex min-h-control-md items-center justify-center gap-2 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
 
 function classBadgeClasses(abcClass: AbcClass): string {
   if (abcClass === "A") return "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]";
@@ -81,9 +81,9 @@ export function ReportsAbcTable({
           {data.classes.map((summary) => (
             <li
               key={summary.abcClass}
-              className="inline-flex items-center gap-2 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2.5 py-1 text-meta"
+              className="inline-flex items-center gap-2 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-1 text-meta"
             >
-              <span className={`rounded-pill px-1.5 py-0.5 font-semibold ${classBadgeClasses(summary.abcClass)}`}>
+              <span className={`rounded-pill px-1.5 py-1 font-semibold ${classBadgeClasses(summary.abcClass)}`}>
                 {t(`adminStudio.reports.abcClasses.${summary.abcClass}`)}
               </span>
               <span className="text-[var(--admin-text-muted)]">
@@ -151,7 +151,7 @@ export function ReportsAbcTable({
                     </td>
                     <td className="px-4">
                       <span
-                        className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${classBadgeClasses(item.abcClass)}`}
+                        className={`rounded-pill px-3 py-1 text-meta font-semibold ${classBadgeClasses(item.abcClass)}`}
                       >
                         {t(`adminStudio.reports.abcClasses.${item.abcClass}`)}
                       </span>

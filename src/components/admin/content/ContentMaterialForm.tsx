@@ -324,7 +324,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                           ) : null}
                         </div>
                       ) : (
-                        <div className="flex flex-col gap-1.5">
+                        <div className="flex flex-col gap-2">
                           <label htmlFor="res-external-url" className="text-meta font-medium text-[var(--admin-text)]">
                             {t("adminStudio.materials.audioEmbedUrlLabel")} *
                           </label>
@@ -346,7 +346,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                               {t("adminStudio.materials.audioEmbedUrlHint")}
                             </span>
                             {detectedAudioEmbed ? (
-                              <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2.5 py-0.5 font-semibold text-[var(--admin-positive)]">
+                              <span className="rounded-pill bg-[var(--admin-positive-soft)] px-3 py-1 font-semibold text-[var(--admin-positive)]">
                                 {t("adminStudio.materials.audioDetectedProvider", {
                                   provider: audioEmbedProviderLabel(detectedAudioEmbed.provider),
                                 })}
@@ -395,7 +395,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                             icon={<ImageIcon className="h-3.5 w-3.5" />}
                             label={t("adminStudio.chooseMediaCta")}
                             tooltip={t("adminStudio.chooseMediaCta")}
-                            className="min-h-control-sm px-2.5 text-meta"
+                            className="min-h-control-sm px-3 text-meta"
                             onClick={() => openMediaPicker((asset) => setResCoverImagePath(asset.publicUrl))}
                           />
                         </div>
@@ -445,13 +445,13 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                   <legend className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-accent)]">
                     {t("adminStudio.materials.sectionBilingual")}
                   </legend>
-                  <div className="flex items-center gap-1.5" role="group" aria-label={t("adminStudio.materials.sectionBilingual")}>
+                  <div className="flex items-center gap-2" role="group" aria-label={t("adminStudio.materials.sectionBilingual")}>
                     <button
                       type="button"
                       title={t("adminStudio.versionPtTab")}
                       aria-pressed={resLocale === "pt"}
                       onClick={() => setResLocale("pt")}
-                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
+                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-2 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         resLocale === "pt"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                           : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -469,7 +469,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                       title={t("adminStudio.versionItTab")}
                       aria-pressed={resLocale === "it"}
                       onClick={() => setResLocale("it")}
-                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
+                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-2 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         resLocale === "it"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                           : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"

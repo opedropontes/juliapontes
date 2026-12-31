@@ -44,11 +44,11 @@ export function CefrMultiSelect({
   }
 
   return (
-    <div id={id} className="flex flex-col gap-1.5">
+    <div id={id} className="flex flex-col gap-2">
       {label ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-meta font-medium text-[var(--color-primary)]">{label}</span>
-          <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-text-muted)]">
+          <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-1 text-meta font-semibold text-[var(--admin-text-muted)]">
             {formatted}
           </span>
         </div>
@@ -57,7 +57,7 @@ export function CefrMultiSelect({
       <div
         role="group"
         aria-label={label ?? "CEFR"}
-        className="flex flex-wrap items-center gap-1.5"
+        className="flex flex-wrap items-center gap-2"
       >
         {allowAllOption ? (
           <button
@@ -84,7 +84,7 @@ export function CefrMultiSelect({
               aria-pressed={active}
               title={`CEFR ${lvl}`}
               onClick={() => toggleLevel(lvl)}
-              className={`min-h-control-sm min-w-control-md cursor-pointer rounded-pill border px-2.5 text-meta font-semibold transition-colors ${
+              className={`min-h-control-sm min-w-control-md cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
                 active
                   ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                   : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:border-[var(--admin-accent)]/40 hover:text-[var(--admin-text)]"

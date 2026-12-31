@@ -110,7 +110,7 @@ export function GeneralSettingsPanel({ initialDays }: GeneralSettingsPanelProps)
       onSubmit={(event) => {
         void handleSubmit(event);
       }}
-      className="jp-bento-card p-5 sm:p-7"
+      className="jp-bento-card p-5 sm:p-8"
     >
       <div className="flex max-w-md flex-col gap-2">
         <label htmlFor={fieldId} className="text-meta font-medium text-[var(--admin-text)]">
@@ -146,7 +146,7 @@ export function GeneralSettingsPanel({ initialDays }: GeneralSettingsPanelProps)
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex min-h-control-lg cursor-pointer items-center justify-center gap-1.5 rounded-control bg-[var(--admin-accent)] px-4 text-meta font-semibold text-[var(--admin-on-accent)] transition-colors hover:bg-[var(--admin-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-control-lg cursor-pointer items-center justify-center gap-2 rounded-control bg-[var(--admin-accent)] px-4 text-meta font-semibold text-[var(--admin-on-accent)] transition-colors hover:bg-[var(--admin-accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Save className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>{t("settingsGeneral.save")}</span>

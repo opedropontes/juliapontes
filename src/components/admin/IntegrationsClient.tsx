@@ -702,7 +702,7 @@ export function IntegrationsClient({
 
             <div className="flex items-center justify-between border-t border-[var(--admin-border)]/70 pt-3">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+                className={`inline-flex items-center gap-2 rounded-pill px-3 py-1 text-meta font-semibold ${
                   mod.active
                     ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                     : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"

@@ -372,7 +372,7 @@ export function ExercisesAssessmentForm({
                   <button
                     type="button"
                     onClick={() => setASlug(slugifyEditorialText(aTitlePt || aTitleIt))}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 text-meta"
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta"
                   >
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
                     <span>{t("generateSlugAutoCta")}</span>

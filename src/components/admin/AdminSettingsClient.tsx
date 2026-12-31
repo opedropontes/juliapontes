@@ -291,7 +291,7 @@ export function AdminSettingsClient({
       <div className="flex min-w-0 flex-col justify-between">
         {section === "channels" && initialSettings ? (
           <form onSubmit={(e) => void handleSaveSettings(e)} className="flex flex-1 flex-col justify-between">
-            <div className="space-y-5 p-5 sm:p-7">
+            <div className="space-y-5 p-5 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-hairline)] pb-4">
                 <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
                   {t("adminStudio.settingsNavChannels")}
@@ -390,7 +390,7 @@ export function AdminSettingsClient({
             </div>
 
             {/* Barra contextual fixa de alterações não salvas */}
-            <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] bg-[var(--color-canvas)] px-5 py-3.5 sm:px-7">
+            <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] bg-[var(--color-canvas)] px-5 py-3.5 sm:px-8">
               <p
                 className={`text-meta font-semibold ${
                   isDirty
@@ -435,7 +435,7 @@ export function AdminSettingsClient({
               searchPlaceholder={t("adminStudio.auditFilterPlaceholder")}
               totalCount={auditLogs.data.total}
               filters={
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <h2 className="text-body font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
                     {t("auth.admin.activityTitle")}
                   </h2>

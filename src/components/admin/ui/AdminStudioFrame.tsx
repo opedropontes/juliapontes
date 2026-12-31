@@ -343,7 +343,7 @@ function NavList({
             <span
               className={`inline-flex min-w-[20px] items-center justify-center rounded-pill px-1.5 py-0.5 text-meta font-semibold leading-none tabular-nums ${
                 active
-                  ? "bg-white/20 text-[var(--admin-on-accent)]"
+                  ? "bg-[var(--admin-on-accent)]/20 text-[var(--admin-on-accent)]"
                   : "bg-[var(--admin-alert)] text-[var(--admin-on-accent)]"
               }`}
             >
@@ -555,7 +555,7 @@ function AdminStudioFrameInner({
                   aria-label={collapsed ? expandSidebarLabel : collapseSidebarLabel}
                   title={collapsed ? expandSidebarLabel : collapseSidebarLabel}
                   onClick={toggleCollapsed}
-                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                  className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
                 >
                   {collapsed ? (
                     <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

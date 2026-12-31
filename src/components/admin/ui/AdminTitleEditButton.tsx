@@ -42,7 +42,7 @@ export function AdminTitleEditButton({
       type="button"
       title={`${editTooltipPrefix}: ${label}`}
       onClick={onClick}
-      className={`inline-flex min-h-6 min-w-6 max-w-full cursor-pointer items-center text-left font-semibold text-[var(--admin-text)] transition-colors hover:text-[var(--admin-accent)] hover:underline hover:underline-offset-4 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)] ${className}`.trim()}
+      className={`inline-flex min-h-6 min-w-6 max-w-full cursor-pointer items-center text-left font-semibold text-[var(--admin-text)] transition-colors hover:text-[var(--admin-accent)] hover:underline hover:underline-offset-4 focus-visible:rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)] ${className}`.trim()}
     >
       {label}
     </button>

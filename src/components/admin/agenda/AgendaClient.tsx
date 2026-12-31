@@ -219,7 +219,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
     const style = KIND_STYLES[event.kind];
     return renderEventLink(
       event,
-      "flex flex-col gap-1 rounded-sm border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] p-2 transition-colors hover:border-[var(--admin-accent)]",
+      "flex flex-col gap-1 rounded-card border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] p-2 transition-colors hover:border-[var(--admin-accent)]",
       <>
         <span className="flex flex-wrap items-center gap-1.5">
           <span className="text-meta font-semibold tabular-nums text-[var(--admin-text)]">
@@ -367,7 +367,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
                   <div
                     key={`blank-${index}`}
                     aria-hidden="true"
-                    className="min-h-[96px] rounded-sm border border-dashed border-[var(--admin-border)]"
+                    className="min-h-[96px] rounded-card border border-dashed border-[var(--admin-border)]"
                   />
                 );
               }
@@ -380,7 +380,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
                   data-day={cell}
                   title={allTitles.length > 0 ? allTitles : undefined}
                   aria-label={formatWeekdayLong(cell, intlLocale)}
-                  className="group relative flex min-h-[96px] flex-col gap-1 rounded-sm border border-[var(--admin-border)] bg-[var(--admin-surface)] p-1.5"
+                  className="group relative flex min-h-[96px] flex-col gap-1 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface)] p-1.5"
                 >
                   <span className="text-meta font-semibold tabular-nums text-[var(--admin-text-muted)]">
                     {formatDayNumber(cell, intlLocale)}

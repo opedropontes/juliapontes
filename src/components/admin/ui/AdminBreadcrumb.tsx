@@ -37,7 +37,7 @@ export function AdminBreadcrumb({
               {!isLast && item.href ? (
                 <Link
                   href={item.href}
-                  className="inline-flex min-h-[28px] items-center rounded-sm px-1 hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                  className="inline-flex min-h-[28px] items-center rounded-control px-1 hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
                 >
                   {item.label}
                 </Link>

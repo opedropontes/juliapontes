@@ -160,7 +160,7 @@ export function MediaProvidersManager({
         </Button>
       </form>
 
-      <ul className="divide-y divide-[var(--color-hairline)] rounded-sm border border-[var(--color-hairline)]">
+      <ul className="divide-y divide-[var(--color-hairline)] rounded-card border border-[var(--color-hairline)]">
         {providers.map((item) => (
           <li
             key={item.provider}

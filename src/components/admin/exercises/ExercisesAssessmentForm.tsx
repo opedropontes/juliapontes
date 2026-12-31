@@ -367,12 +367,12 @@ export function ExercisesAssessmentForm({
                     aria-label={t("slugLabel")}
                     value={aSlug}
                     onChange={(e) => setASlug(e.target.value)}
-                    className="min-w-[160px] flex-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1 text-meta text-[var(--admin-text)]"
+                    className="min-w-[160px] flex-1 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1 text-meta text-[var(--admin-text)]"
                   />
                   <button
                     type="button"
                     onClick={() => setASlug(slugifyEditorialText(aTitlePt || aTitleIt))}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 text-meta"
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 text-meta"
                   >
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
                     <span>{t("generateSlugAutoCta")}</span>
@@ -426,7 +426,7 @@ export function ExercisesAssessmentForm({
                     {aRules.map((rule, idx) => (
                       <div
                         key={idx}
-                        className="flex flex-wrap items-center gap-2 rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/55 p-2.5 text-meta"
+                        className="flex flex-wrap items-center gap-2 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/55 p-2.5 text-meta"
                       >
                         <select
                           aria-label={tEx("cefrLabel")}

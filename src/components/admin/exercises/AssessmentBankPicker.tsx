@@ -255,7 +255,7 @@ export function AssessmentBankPicker({
                               <button
                                 type="button"
                                 onClick={() => moveQuestion(idx, -1)}
-                                className="cursor-pointer rounded-sm p-1 hover:bg-[var(--admin-surface-muted)]"
+                                className="cursor-pointer rounded-control p-1 hover:bg-[var(--admin-surface-muted)]"
                                 aria-label={t("moveUpCta")}
                               >
                                 <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
@@ -263,7 +263,7 @@ export function AssessmentBankPicker({
                               <button
                                 type="button"
                                 onClick={() => moveQuestion(idx, 1)}
-                                className="cursor-pointer rounded-sm p-1 hover:bg-[var(--admin-surface-muted)]"
+                                className="cursor-pointer rounded-control p-1 hover:bg-[var(--admin-surface-muted)]"
                                 aria-label={t("moveDownCta")}
                               >
                                 <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -271,7 +271,7 @@ export function AssessmentBankPicker({
                               <button
                                 type="button"
                                 onClick={() => setSelectedQIds((prev) => prev.filter((id) => id !== qId))}
-                                className="cursor-pointer rounded-sm p-1 text-[var(--admin-alert)]"
+                                className="cursor-pointer rounded-control p-1 text-[var(--admin-alert)]"
                                 aria-label={t("deleteCta")}
                               >
                                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

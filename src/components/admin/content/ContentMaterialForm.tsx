@@ -245,7 +245,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                         </div>
                         <div className="flex flex-wrap items-center gap-4">
                           {resCoverImagePath.trim() ? (
-                            <div className="h-20 w-36 shrink-0 overflow-hidden rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]">
+                            <div className="h-20 w-36 shrink-0 overflow-hidden rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={resCoverImagePath}
@@ -535,7 +535,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                             setResSlugIt(slugifyEditorialText(resTitleIt));
                           }
                         }}
-                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                       >
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
                         <span>{t("adminStudio.generateSlugAutoCta")}</span>

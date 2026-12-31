@@ -602,7 +602,7 @@ export function CommercialCampaignsPanel({
                       </label>
                     </div>
                     {!campScopeAll ? (
-                      <div className="flex max-h-36 flex-col gap-1.5 overflow-y-auto rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/40 p-2.5 text-meta">
+                      <div className="flex max-h-36 flex-col gap-1.5 overflow-y-auto rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/40 p-2.5 text-meta">
                         {products.map((prod) => (
                           <label key={prod.id} className="flex cursor-pointer items-center gap-2">
                             <input

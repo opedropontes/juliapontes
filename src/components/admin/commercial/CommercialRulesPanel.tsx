@@ -353,7 +353,7 @@ export function CommercialRulesPanel({ rules, setRules, locale }: CommercialRule
                     {ALL_PAYMENT_METHODS.map((method) => (
                       <label
                         key={method}
-                        className="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)]/50 px-3 py-2 text-meta font-medium text-[var(--admin-text)]"
+                        className="flex cursor-pointer items-center gap-2 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)]/50 px-3 py-2 text-meta font-medium text-[var(--admin-text)]"
                       >
                         <input
                           type="checkbox"

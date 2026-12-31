@@ -55,7 +55,7 @@ export function ReportsRevenueChart({
               >
                 <div
                   aria-hidden="true"
-                  className="w-full rounded-sm bg-[var(--admin-accent)]"
+                  className="w-full rounded-control bg-[var(--admin-accent)]"
                   style={{ height: `${Math.max(bar.heightPct, bar.revenueCents > 0 ? 2 : 0)}%` }}
                 />
                 <span aria-hidden="true" className="whitespace-nowrap text-meta tabular-nums text-[var(--admin-text-muted)]">

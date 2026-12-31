@@ -5,7 +5,7 @@
 > continua virando `LL-NNN` (`lessons-learned`).
 
 ## 1. Especificar antes (Spec-Driven)
-- Toda funcionalidade nasce de `docs/specs/<slug>.md` (template `_TEMPLATE.md`): cenários Given/When/Then,
+- Toda funcionalidade nasce de `docs/specs/NNNN-<slug>.md` (template `_TEMPLATE.md`): cenários Given/When/Then,
   `FR-###` (MUST), `SC-###`, casos de borda, fora de escopo, `Test Plan` e `NEEDS CLARIFICATION`.
 - Ambiguidade vira `NEEDS CLARIFICATION` e é resolvida no Gate 1 junto do Test Plan — nunca "decidida" no código.
 - Papéis: a **issue** é o tracker, o **plano** (`.hermes/plans/`) é o plano técnico, a **spec** é o contrato.
@@ -14,7 +14,7 @@
 ## 2. Test-First é inegociável (TDD)
 - Os testes derivam da spec e são escritos ANTES do código de produção; têm de falhar primeiro pelo
   motivo certo (RED de asserção). Esqueleto que compila e lança é permitido. Depois GREEN e refactor.
-- Rastreabilidade no teste: cabeçalho `// Spec: docs/specs/<slug>.md` e `// FR-###` em cada teste que
+- Rastreabilidade no teste: cabeçalho `// Spec: docs/specs/NNNN-<slug>.md` e `// FR-###` em cada teste que
   valida o requisito. Ordem de escrita: contrato → integração → e2e → unidade.
 - Guarda executável: `tests/contract/spec-traceability.test.ts` (spec `approved|implemented`: todo FR
   precisa de teste que cite FR + slug; `NEEDS CLARIFICATION` pendente reprova).

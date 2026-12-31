@@ -73,7 +73,7 @@ test.describe("Páginas institucionais — CRUD no Estúdio e rota pública (ite
       const listAudit = await new AxeBuilder({ page }).analyze();
       expect(blockingAxeViolations(listAudit.violations)).toEqual([]);
 
-      await page.getByRole("button", { name: "Nova página" }).click();
+      await page.getByRole("button", { name: "Nova página" }).first().click();
       const drawer = page.locator("dialog[open]");
       await expect(drawer).toBeVisible();
       await drawer.locator("#page-slug-input").fill(PAGE_SLUG);

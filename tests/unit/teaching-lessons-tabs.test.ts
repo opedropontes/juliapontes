@@ -21,6 +21,7 @@ vi.mock("@/components/admin/TaxonomyMultiPicker", () => ({
 vi.mock("@/components/admin/ui", async () => {
   const React = await import("react");
   return {
+    AdminLoadingStatus: () => null,
     AdminActionButton: function StubActionButton(props: {
       readonly label?: string;
       readonly tooltip?: string;

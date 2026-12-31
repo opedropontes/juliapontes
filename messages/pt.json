@@ -597,7 +597,8 @@
     "contactCta": "Falar com a Júlia"
   },
   "loading": {
-    "label": "Carregando conteúdo…"
+    "label": "Carregando conteúdo…",
+    "adminLabel": "Carregando o Estúdio Administrativo…"
   },
   "forms": {
     "validation": {
@@ -1907,6 +1908,8 @@
     "moveUpCta": "Subir",
     "moveDownCta": "Descer",
     "loadMoreCta": "Mostrar mais",
+    "listLoading": "Carregando resultados…",
+    "navigationLoading": "Carregando página…",
     "accessKeyLabel": "Chave de acesso",
     "accessKeyPlaceholder": "Cole a chave de acesso...",
     "systemActorLabel": "Sistema",
@@ -2050,7 +2053,9 @@
       "emptyDescription": "Quando alguém se inscrever pelo site, aparecerá nesta lista.",
       "emptyFilteredTitle": "Nenhum inscrito encontrado com esses filtros",
       "emptyFilteredDescription": "Ajuste a busca ou o status para ver outros inscritos.",
-      "loadingLabel": "Carregando inscritos..."
+      "loadingLabel": "Carregando inscritos...",
+      "emptyCta": "Abrir página da newsletter",
+      "clearFilters": "Limpar filtros"
     },
     "formations": {
       "subtitle": "Crie formações, organize os cursos vinculados e publique quando cada uma tiver pelo menos 2 cursos.",

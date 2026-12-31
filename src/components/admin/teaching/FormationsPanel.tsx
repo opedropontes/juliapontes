@@ -321,6 +321,16 @@ export function FormationsPanel({
             icon={<GraduationCap className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
             title={t("adminStudio.formations.emptyTitle")}
             description={t("adminStudio.formations.emptyDescription")}
+            action={
+              <AdminActionButton
+                icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                label={t("adminStudio.formations.newCta")}
+                tooltip={t("adminStudio.formations.newCta")}
+                variant="primary"
+                onClick={openCreateForm}
+                disabled={formOpen && editingId === null}
+              />
+            }
           />
         </section>
       ) : (

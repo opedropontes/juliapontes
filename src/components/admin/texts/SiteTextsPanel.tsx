@@ -1,6 +1,11 @@
 "use client";
 
-import { AdminActionButton, AdminListToolbar, EmptyStateCard } from "@/components/admin/ui";
+import {
+  AdminActionButton,
+  AdminListToolbar,
+  AdminLoadingStatus,
+  EmptyStateCard,
+} from "@/components/admin/ui";
 import type { AdminSiteTextItem, AdminSiteTextsView } from "@/domain/admin/types";
 import { Save, SearchX } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -168,43 +173,46 @@ export function SiteTextsPanel({
           description={t("emptyDescription")}
         />
       ) : (
-        <div
-          tabIndex={0}
-          role="region"
-          aria-label={t("title")}
-          aria-busy={loading}
-          className="jp-table-wrap rounded-none border-0"
-        >
-          <table className="text-left text-meta">
-            <caption className="visually-hidden">{t("tableCaption")}</caption>
-            <thead className="text-[var(--color-secondary)]">
-              <tr>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  {t("columns.key")}
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  {t("columns.pt")}
-                </th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
-                  {t("columns.it")}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--color-hairline)]">
-              {data.items.map((item) => (
-                <tr key={item.key}>
-                  <td className="px-4 py-3 align-top">
-                    <code className="break-all font-mono text-meta text-[var(--color-primary)]">
-                      {item.key}
-                    </code>
-                  </td>
-                  <td className="px-4 py-3 align-top">{renderLocaleCell(item, "pt")}</td>
-                  <td className="px-4 py-3 align-top">{renderLocaleCell(item, "it")}</td>
+        <>
+          <AdminLoadingStatus loading={loading} />
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label={t("title")}
+            aria-busy={loading}
+            className="jp-table-wrap rounded-none border-0"
+          >
+            <table className="text-left text-meta">
+              <caption className="visually-hidden">{t("tableCaption")}</caption>
+              <thead className="text-[var(--color-secondary)]">
+                <tr>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    {t("columns.key")}
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    {t("columns.pt")}
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-semibold">
+                    {t("columns.it")}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-hairline)]">
+                {data.items.map((item) => (
+                  <tr key={item.key}>
+                    <td className="px-4 py-3 align-top">
+                      <code className="break-all font-mono text-meta text-[var(--color-primary)]">
+                        {item.key}
+                      </code>
+                    </td>
+                    <td className="px-4 py-3 align-top">{renderLocaleCell(item, "pt")}</td>
+                    <td className="px-4 py-3 align-top">{renderLocaleCell(item, "it")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );

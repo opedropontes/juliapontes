@@ -5,6 +5,7 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { describe, expect, it, vi } from "vitest";
+import { PagesListPanel } from "@/components/admin/pages/PagesListPanel";
 import itMessages from "../../messages/it.json";
 import ptMessages from "../../messages/pt.json";
 
@@ -201,7 +202,7 @@ describe("FR-001 — loading.tsx do Estúdio acessível (UX-07)", () => {
 
   // FR-001
   it("barra de rota só aparece após 150ms e respeita prefers-reduced-motion", () => {
-    expect(GLOBALS_CSS).toMatch(/\.jp-route-progress\s*\{[^}]*animation:[^;]*150ms/su);
+    expect(GLOBALS_CSS).toMatch(/\.jp-route-progress[^{]*\{[^}]*animation:[^;]*150ms/su);
     expect(GLOBALS_CSS).toMatch(/prefers-reduced-motion[^{]*\{[^}]*\.jp-route-progress/su);
   });
 
@@ -209,6 +210,24 @@ describe("FR-001 — loading.tsx do Estúdio acessível (UX-07)", () => {
   it("rótulo traduzido loading.adminLabel existe em pt.json e it.json", () => {
     for (const messages of [ptMessages, itMessages]) {
       const value = readMessage(messages, "loading.adminLabel");
+      expect(typeof value).toBe("string");
+      expect(String(value).trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  // FR-001
+  it("navegação do rail anuncia pendência via useLinkStatus + barra de rota", () => {
+    const frame = readSource("src/components/admin/ui/AdminStudioFrame.tsx");
+    expect(frame).toContain("AdminNavPendingIndicator");
+
+    const indicator = readSource("src/components/admin/ui/AdminNavPendingIndicator.tsx");
+    expect(indicator).toContain("useLinkStatus");
+    expect(indicator).toContain('role="status"');
+    expect(indicator).toContain("jp-route-progress");
+    expect(indicator).toContain("navigationLoading");
+
+    for (const messages of [ptMessages, itMessages]) {
+      const value = readMessage(messages, "adminStudio.navigationLoading");
       expect(typeof value).toBe("string");
       expect(String(value).trim().length).toBeGreaterThan(0);
     }
@@ -301,14 +320,17 @@ describe("FR-003 — busca/filtro com estado de carregamento acessível (UX-12)"
   });
 
   // FR-003
-  it("toda região aria-busy do Estúdio usa AdminLoadingStatus", () => {
+  it("toda região aria-busy do Estúdio tem anúncio de status (AdminLoadingStatus ou role=status)", () => {
     const busyFiles = collectTsx(ADMIN_COMPONENTS_DIR).filter((file) =>
       readFileSync(file, "utf8").includes("aria-busy={"),
     );
     expect(busyFiles.length).toBeGreaterThanOrEqual(10);
 
     const offenders = busyFiles
-      .filter((file) => !readFileSync(file, "utf8").includes("AdminLoadingStatus"))
+      .filter((file) => {
+        const source = readFileSync(file, "utf8");
+        return !source.includes("AdminLoadingStatus") && !source.includes('role="status"');
+      })
       .map((file) => file.replace(join(REPO_ROOT, "src"), "src").replaceAll("\\", "/"));
     expect(offenders).toEqual([]);
   });

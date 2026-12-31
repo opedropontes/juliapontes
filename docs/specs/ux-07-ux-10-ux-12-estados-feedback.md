@@ -1,7 +1,7 @@
 ---
 feature: "UX v3 T-F — Estados: navegação, vazio e busca (UX-07/UX-10/UX-12)"
 issue: "#148"
-status: approved
+status: implemented
 risco: baixo
 ---
 

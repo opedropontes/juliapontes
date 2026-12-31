@@ -3,12 +3,13 @@
 import { formatAdminShortDate } from "@/components/admin/commercial/format";
 import {
   AdminActionButton,
+  AdminLoadingStatus,
   AdminPagination,
   AdminRestoreButton,
   ConfirmInlineAction,
   EmptyStateCard,
 } from "@/components/admin/ui";
-import { FileText, Pencil, Trash2 } from "lucide-react";
+import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { AdminInstitutionalPageRecord } from "@/domain/admin/types";
 import type { ContentStatus } from "@/domain/content/types";
@@ -24,6 +25,7 @@ export interface PagesListPanelProps {
   readonly onPageChange: (nextPage: number) => void;
   readonly onPageSizeChange: (nextPageSize: number) => void;
   readonly onEdit: (record: AdminInstitutionalPageRecord) => void;
+  readonly onCreate: () => void;
   readonly onDelete: (record: AdminInstitutionalPageRecord) => void | Promise<void>;
   readonly onRestore: (record: AdminInstitutionalPageRecord) => void | Promise<void>;
 }
@@ -49,6 +51,7 @@ export function PagesListPanel({
   onPageChange,
   onPageSizeChange,
   onEdit,
+  onCreate,
   onDelete,
   onRestore,
 }: PagesListPanelProps) {
@@ -69,12 +72,24 @@ export function PagesListPanel({
         icon={<FileText className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
         title={showingTrash ? t("trashEmptyTitle") : t("emptyTitle")}
         description={showingTrash ? t("trashEmptyDescription") : t("emptyDescription")}
+        action={
+          showingTrash ? undefined : (
+            <AdminActionButton
+              icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+              label={t("newCta")}
+              tooltip={t("newTitle")}
+              variant="primary"
+              onClick={onCreate}
+            />
+          )
+        }
       />
     );
   }
 
   return (
     <>
+      <AdminLoadingStatus loading={loading} />
       <div
         tabIndex={0}
         role="region"

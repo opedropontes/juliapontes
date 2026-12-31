@@ -21,6 +21,7 @@ import type {
 } from "@/domain/content/types";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
 import type { AssignmentSubmissionStatus } from "@/domain/lms/types";
+import type { DashboardMonthlyRevenue } from "./dashboard-kpi";
 
 export type MediaAssetKind = "IMAGE" | "VIDEO_CLIP" | "AUDIO_CLIP" | "DOCUMENT";
 export type MediaSourceProvider = "UPLOAD" | "UNSPLASH" | "PEXELS" | "PIXABAY";
@@ -468,8 +469,7 @@ export interface AdminUpcomingBookingItem {
   readonly meetingJoinUrl: string | null;
 }
 
-export interface AdminDashboardSnapshot {
-  readonly revenueMonthCents: number;
+export interface AdminDashboardSnapshot extends DashboardMonthlyRevenue {
   readonly paidOrdersMonthCount: number;
   readonly activeStudentsCount: number;
   readonly pendingSubmissionsCount: number;

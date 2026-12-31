@@ -161,7 +161,7 @@ Todos os componentes abaixo serão construídos no FigCraft com **Variants** e *
    - `Modal` / `Drawer` / `InlineConfirm` (confirmações inline sem `window.confirm`)
    - `DataTable` reutilizável (ordenação, filtros, busca, paginação, empty state — Admin e Histórico do Aluno)
    - `Tabs`, `Toast` (`success | info | warning | danger`, com suporte a ação `Desfazer`, empilhamento até 3 e `aria-live`), `Skeleton` (variantes geométricas sem CLS), `ProgressBar` (determinada para uploads/PDF e barra ultrafina `2px` de navegação), `Pagination`
-   - `CookieConsentBanner` (1ª camada ANPD/GDPR: 3 ações com **paridade visual estrita** — Aceitar todos, Recusar não essenciais, Gerenciar preferências — sem *dark patterns* e com links diretos para Política de Cookies/Privacidade)
+   - `CookieConsentBanner` (1ª camada ANPD/GDPR: 3 ações com **paridade visual estrita** — Aceitar todos, Recusar não essenciais, Gerenciar preferências — sem *dark patterns* e com links diretos para Política de Cookies/Privacidade; **escopo:** só site público e Área do Aluno — no Estúdio Administrativo, ferramenta interna com apenas cookies essenciais de sessão, o banner não é renderizado em `/admin/**`; guarda `tests/unit/cookie-banner-admin-guard.test.ts` + e2e `admin-studio`)
    - `CookiePreferencesModal` (2ª camada granular com toggles desmarcados por padrão por finalidade e versão da política)
 2. **Editorial & Público (`editorial/`):**
    - `Navbar` bilíngue limpa (marca tipográfica *Júlia Pontes*, navegação enxuta, `LocaleSwitcher PT | IT`, seletor de tema, Entrar / Área do Aluno)

@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-04-alturas-controle.md
+// Spec: docs/specs/0007-ux-04-alturas-controle.md
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";

@@ -84,7 +84,7 @@ Estúdio para não confundir controles com texto ou fundo, inclusive nos temas S
 | FR-004 | unit | `tests/unit/theme-contrast.test.ts` |
 | FR-004 | unit | `tests/unit/admin-interactive-border-guard.test.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-03-contraste-borda-hover.md`; cada
+> Cada arquivo de teste começa com `// Spec: docs/specs/0003-ux-03-contraste-borda-hover.md`; cada
 > teste cita `// FR-###` e descreve comportamento.
 
 ## Clarifications (Gate 1)

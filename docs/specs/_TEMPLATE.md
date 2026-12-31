@@ -7,6 +7,8 @@ risco: medio         # baixo | medio | alto
 
 <!-- YAML: se o valor tiver `: ` (dois-pontos + espaço) ou `#`, ponha entre aspas — ex.: feature: "Fase F: …", issue: "#126". -->
 
+<!-- Nome do arquivo: docs/specs/NNNN-<slug>.md — NNNN = próximo número sequencial livre (4 dígitos; ex.: 0001). -->
+
 # <Feature> — Especificação
 
 ## Contexto e intenção

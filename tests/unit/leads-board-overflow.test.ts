@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-01-kanban-leads-overflow.md
+// Spec: docs/specs/0002-ux-01-kanban-leads-overflow.md
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";

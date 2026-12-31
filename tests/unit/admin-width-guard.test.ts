@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-08-ux-18-largura-main-campos.md
+// Spec: docs/specs/0004-ux-08-ux-18-largura-main-campos.md
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createElement, type ReactNode } from "react";

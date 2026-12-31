@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-07-ux-10-ux-12-estados-feedback.md
+// Spec: docs/specs/0006-ux-07-ux-10-ux-12-estados-feedback.md
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";

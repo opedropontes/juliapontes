@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-07-ux-10-ux-12-estados-feedback.md
+// Spec: docs/specs/0006-ux-07-ux-10-ux-12-estados-feedback.md
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { randomUUID } from "node:crypto";

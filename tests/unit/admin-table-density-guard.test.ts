@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-05-densidade-tabela.md
+// Spec: docs/specs/0008-ux-05-densidade-tabela.md
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";

@@ -1,4 +1,4 @@
-// Spec: docs/specs/estudio-v3-fase-f-aparencia-menu.md
+// Spec: docs/specs/0001-estudio-v3-fase-f-aparencia-menu.md
 import { getTableColumns } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { upsertNavigationItemContractSchema } from "@/application/contracts/admin.contracts";

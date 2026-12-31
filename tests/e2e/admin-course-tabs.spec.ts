@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-21-entity-detail-tabs-aria.md
+// Spec: docs/specs/0015-ux-21-entity-detail-tabs-aria.md
 // FR-005 (UX-21): painel das abas de detalhe escopado por região nomeada (getByRole("region")),
 // zero role="tabpanel" em cena.
 import { expect, test, type Page } from "@playwright/test";

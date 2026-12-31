@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-21-entity-detail-tabs-aria.md
+// Spec: docs/specs/0015-ux-21-entity-detail-tabs-aria.md
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { createElement } from "react";

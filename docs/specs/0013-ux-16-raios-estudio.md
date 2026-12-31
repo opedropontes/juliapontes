@@ -152,7 +152,7 @@ um híbrido com o site público (4/8px) — em todos os 3 temas.
 | FR-005 | e2e | `tests/e2e/admin-commercial.spec.ts` |
 | FR-006 | unit | `tests/unit/admin-radius-guard.test.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-16-raios-estudio.md`; cada teste cita
+> Cada arquivo de teste começa com `// Spec: docs/specs/0013-ux-16-raios-estudio.md`; cada teste cita
 > `// FR-###` e descreve comportamento. A prova de runtime é o e2e `admin-commercial` (raio
 > computado em `<main>` de `/pt/admin/relatorios` dentro da escala do Estúdio) e a prova de SSR
 > dos primitivos na própria guarda unitária.

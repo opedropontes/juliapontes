@@ -148,7 +148,7 @@ Relatórios.
 | FR-006 | unit | `tests/unit/admin-dashboard-kpi-delta.test.ts` |
 
 > Ordem de escrita: contrato → integração → e2e → unidade. Cada arquivo de teste começa com
-> `// Spec: docs/specs/ux-19-kpi-dashboard-delta-periodo.md`; cada teste cita `// FR-###` e
+> `// Spec: docs/specs/0014-ux-19-kpi-dashboard-delta-periodo.md`; cada teste cita `// FR-###` e
 > descreve comportamento. A prova de runtime é o e2e `admin-studio` (card + JSON da API) e a prova
 > de SSR é a guarda unitária (rótulos reais de `messages/pt.json`).
 

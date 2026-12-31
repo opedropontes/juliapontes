@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-23-toast-pausa-hover-foco.md
+// Spec: docs/specs/0016-ux-23-toast-pausa-hover-foco.md
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createElement } from "react";

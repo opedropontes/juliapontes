@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-19-kpi-dashboard-delta-periodo.md
+// Spec: docs/specs/0014-ux-19-kpi-dashboard-delta-periodo.md
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createElement } from "react";

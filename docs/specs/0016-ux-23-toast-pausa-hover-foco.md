@@ -127,7 +127,7 @@ mensagem e alcançar o botão de fechar.
 | FR-005 | unit | `tests/unit/ux-23-toast-pause.test.ts` |
 
 > Ordem de escrita: contrato → integração → e2e → unidade. Cada arquivo de teste começa com
-> `// Spec: docs/specs/ux-23-toast-pausa-hover-foco.md`; cada teste cita `// FR-###` e descreve
+> `// Spec: docs/specs/0016-ux-23-toast-pausa-hover-foco.md`; cada teste cita `// FR-###` e descreve
 > comportamento. O commit `test` traz o esqueleto RED de `toast-timer.ts` com o comportamento atual
 > (timer sem pausa e sem reduced motion); a implementação vem no commit `feat`. A prova de runtime
 > é o e2e `admin-toast-pause` (foco/hover > 6 s, dispensa após sair, reduced motion) e a prova da

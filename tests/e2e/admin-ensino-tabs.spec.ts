@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-21-entity-detail-tabs-aria.md
+// Spec: docs/specs/0015-ux-21-entity-detail-tabs-aria.md
 // FR-005 (UX-21): painel das abas de detalhe como região nomeada (<section aria-label>),
 // teclado (ArrowRight/End/Home) e axe verdes com as abas abertas; zero role="tabpanel".
 import AxeBuilder from "@axe-core/playwright";

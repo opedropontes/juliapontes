@@ -136,13 +136,13 @@ async function collectMetrics(page: Page, route: string, viewport: number): Prom
       );
 
       // UX-13 (issue #150): o banner de cookies é `<aside aria-label="…cookie…">` (complementary).
-      // Spec: docs/specs/ux-13-banner-cookies-admin.md — FR-003
+      // Spec: docs/specs/0011-ux-13-banner-cookies-admin.md — FR-003
       const cookieBannerLandmarks = Array.from(
         document.querySelectorAll<HTMLElement>("aside[aria-label]"),
       ).filter((el) => /cookie/i.test(el.getAttribute("aria-label") ?? "")).length;
 
       // UX-15 (issue #150): títulos de seção (h2/h3) não podem estar em text-meta 12px.
-      // Spec: docs/specs/ux-15-hierarquia-titulos.md — FR-006
+      // Spec: docs/specs/0012-ux-15-hierarquia-titulos.md — FR-006
       const metaHeadings = Array.from(document.querySelectorAll<HTMLElement>("main h2, main h3"))
         .map((el) => ({
           tag: el.tagName.toLowerCase(),

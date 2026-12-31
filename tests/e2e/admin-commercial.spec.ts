@@ -144,7 +144,7 @@ test.describe("Comercial — relatórios comparados, Curva ABC e assinaturas (it
       await expect(customerRow).toContainText(/Classe [ABC]/);
 
       // UX-15 (issue #150): títulos de seção dos relatórios na escala do DS — h2/h3 ≥ 14px,
-      // nunca em text-meta (12px). Spec: docs/specs/ux-15-hierarquia-titulos.md — FR-006
+      // nunca em text-meta (12px). Spec: docs/specs/0012-ux-15-hierarquia-titulos.md — FR-006
       const smallReportHeadings = await page.evaluate(() =>
         Array.from(document.querySelectorAll<HTMLElement>("main h2, main h3"))
           .map((el) => ({
@@ -158,7 +158,7 @@ test.describe("Comercial — relatórios comparados, Curva ABC e assinaturas (it
 
       // UX-16 (issue #150): raios do Estúdio tokenizados — todo elemento de <main> em
       // /admin/relatorios tem border-top-left-radius computado na escala {0, 10, 12, 16, 999}px
-      // (rounded-none/control/card/bento/pill). Spec: docs/specs/ux-16-raios-estudio.md — FR-005
+      // (rounded-none/control/card/bento/pill). Spec: docs/specs/0013-ux-16-raios-estudio.md — FR-005
       const STUDIO_RADII_PX: readonly number[] = [0, 10, 12, 16, 999];
       const offScaleRadii = await page.evaluate((allowedRadii) => {
         const main = document.querySelector("main");

@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-15-hierarquia-titulos.md
+// Spec: docs/specs/0012-ux-15-hierarquia-titulos.md
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import ts from "typescript";

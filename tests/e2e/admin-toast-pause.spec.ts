@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-23-toast-pausa-hover-foco.md
+// Spec: docs/specs/0016-ux-23-toast-pausa-hover-foco.md
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { cleanupE2eTestUser } from "./db-cleanup";

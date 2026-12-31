@@ -137,7 +137,7 @@ peso acima dos rótulos e metadados, para escanear a página e saber onde cada s
 | FR-005 | unit | `tests/unit/admin-heading-hierarchy-guard.test.ts` |
 | FR-006 | e2e | `tests/e2e/admin-commercial.spec.ts` + `tests/e2e/admin-uiux-screens.spec.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-15-hierarquia-titulos.md`; cada teste
+> Cada arquivo de teste começa com `// Spec: docs/specs/0012-ux-15-hierarquia-titulos.md`; cada teste
 > cita `// FR-###` e descreve comportamento. A prova de runtime é o e2e `admin-commercial`
 > (`h2/h3` ≥ 14px em `/pt/admin/relatorios`) e a auditoria opt-in `UIUX_SHOTS=1` (`metrics.json`
 > `metaHeadings`).

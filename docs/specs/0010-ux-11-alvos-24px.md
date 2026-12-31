@@ -120,7 +120,7 @@ tenham área de acerto de ao menos 24×24px para não errar o clique em telas de
 | FR-003 | unit | `tests/unit/admin-target-size-guard.test.ts` |
 | FR-004 | unit | `tests/unit/admin-target-size-guard.test.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-11-alvos-24px.md`; cada teste cita
+> Cada arquivo de teste começa com `// Spec: docs/specs/0010-ux-11-alvos-24px.md`; cada teste cita
 > `// FR-###` e descreve comportamento. A prova de runtime (medição e axe) é a auditoria opt-in
 > `tests/e2e/admin-uiux-screens.spec.ts` (`UIUX_SHOTS=1` → `metrics.json` `smallTargets`).
 

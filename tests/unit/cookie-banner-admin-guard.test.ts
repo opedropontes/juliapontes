@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-13-banner-cookies-admin.md
+// Spec: docs/specs/0011-ux-13-banner-cookies-admin.md
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -158,7 +158,7 @@ describe("banner de cookies suprimido no Estúdio (UX-13)", () => {
 
   // FR-003
   it("e2e admin-studio afirma 0 complementary de cookies no Estúdio e banner visível no site público", () => {
-    expect(E2E_STUDIO).toContain("docs/specs/ux-13-banner-cookies-admin.md");
+    expect(E2E_STUDIO).toContain("docs/specs/0011-ux-13-banner-cookies-admin.md");
     expect(
       E2E_STUDIO,
       "assertiva de ausência do complementary no Estúdio",

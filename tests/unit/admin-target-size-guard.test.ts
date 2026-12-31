@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-11-alvos-24px.md
+// Spec: docs/specs/0010-ux-11-alvos-24px.md
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { createElement } from "react";

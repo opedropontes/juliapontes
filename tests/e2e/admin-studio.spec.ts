@@ -69,7 +69,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
           );
           // UX-19 (issue #150): receita no mês corrente + no 1º dia 00:00 UTC do mês anterior
           // (início da janela de comparação) para o KPI "Resumo do Mês" exibir Δ% e período.
-          // Spec: docs/specs/ux-19-kpi-dashboard-delta-periodo.md — FR-005
+          // Spec: docs/specs/0014-ux-19-kpi-dashboard-delta-periodo.md — FR-005
           const orderBase = `idem-e2e-dash-${Date.now()}`;
           await pool.query(
             `INSERT INTO orders (id, user_id, status, subtotal_cents, discount_cents, total_cents, payment_method, idempotency_key, paid_at, created_at, updated_at)
@@ -108,7 +108,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
 
       // UX-19 (issue #150): o card "Resumo do Mês" mostra Δ% (seta + percentual) e o período
       // explícito, e o snapshot da API carrega receita comparada + janelas resolvidas.
-      // Spec: docs/specs/ux-19-kpi-dashboard-delta-periodo.md — FR-005
+      // Spec: docs/specs/0014-ux-19-kpi-dashboard-delta-periodo.md — FR-005
       const summaryCard = page.locator("section", {
         has: page.getByRole("heading", { name: "Resumo do Mês" }),
       });
@@ -174,7 +174,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       // Issue #150 (UX-13): o Estúdio é ferramenta interna (só cookies essenciais) — o banner de
       // consentimento não é renderizado em /admin/**, mesmo sem `jp_consent` (o cadastro acima não
       // aceitou cookies). A hidratação já aconteceu (cliques no tooltip e na barra lateral).
-      // Spec: docs/specs/ux-13-banner-cookies-admin.md — FR-001 / FR-003
+      // Spec: docs/specs/0011-ux-13-banner-cookies-admin.md — FR-001 / FR-003
       await expect(
         page.getByRole("complementary", { name: /Aviso de privacidade/ }),
       ).toHaveCount(0);
@@ -326,7 +326,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
 
       // Issue #150 (UX-13): subrota do Estúdio (/admin/site/artigos) — o banner de consentimento
       // segue ausente mesmo com o editor aberto (cliente hidratado).
-      // Spec: docs/specs/ux-13-banner-cookies-admin.md — FR-001 / FR-003
+      // Spec: docs/specs/0011-ux-13-banner-cookies-admin.md — FR-001 / FR-003
       await expect(
         page.getByRole("complementary", { name: /Aviso de privacidade/ }),
       ).toHaveCount(0);
@@ -831,7 +831,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.goto("/pt/gratis");
       // Issue #150 (UX-13): no site público (mesmo fluxo, ainda sem `jp_consent`) o banner de
       // consentimento continua visível — a supressão vale só para /admin/**.
-      // Spec: docs/specs/ux-13-banner-cookies-admin.md — FR-001 / FR-003
+      // Spec: docs/specs/0011-ux-13-banner-cookies-admin.md — FR-001 / FR-003
       await expect(
         page.getByRole("complementary", { name: /Aviso de privacidade/ }),
       ).toBeVisible();

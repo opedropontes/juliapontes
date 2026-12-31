@@ -138,7 +138,7 @@ e trocar de aba sem usar o mouse.
 | FR-006 | unit | `tests/unit/ux-21-entity-detail-tabs-aria.test.ts` |
 
 > Ordem de escrita: contrato → integração → e2e → unidade. Cada arquivo de teste começa com
-> `// Spec: docs/specs/ux-21-entity-detail-tabs-aria.md`; cada teste cita `// FR-###` e descreve
+> `// Spec: docs/specs/0015-ux-21-entity-detail-tabs-aria.md`; cada teste cita `// FR-###` e descreve
 > comportamento. A prova de runtime é o e2e `admin-ensino-tabs` (teclado + região nomeada + axe)
 > e a prova de SSR é a guarda unitária (rótulos reais de `messages/pt.json`).
 

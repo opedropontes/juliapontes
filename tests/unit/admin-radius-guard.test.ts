@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-16-raios-estudio.md
+// Spec: docs/specs/0013-ux-16-raios-estudio.md
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { createElement } from "react";

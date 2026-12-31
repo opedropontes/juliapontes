@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-19-kpi-dashboard-delta-periodo.md
+// Spec: docs/specs/0014-ux-19-kpi-dashboard-delta-periodo.md
 import { computeDeltaPct } from "./report-metrics";
 import { resolveReportPeriods, type ReportPeriodRange } from "./report-period";
 import type { ReportPeriodRangeView } from "./report-types";

@@ -125,7 +125,7 @@ ANPD/GDPR no site público e na Área do Aluno.
 | FR-003 | e2e | `tests/e2e/admin-uiux-screens.spec.ts` |
 | FR-004 | unit | `tests/unit/cookie-banner-admin-guard.test.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-13-banner-cookies-admin.md`; cada teste
+> Cada arquivo de teste começa com `// Spec: docs/specs/0011-ux-13-banner-cookies-admin.md`; cada teste
 > cita `// FR-###` e descreve comportamento. A prova de runtime é o e2e `admin-studio` (sem
 > `jp_consent`, `/pt/admin` sem `complementary` de cookies × `/pt/gratis` com banner) e a auditoria
 > opt-in `tests/e2e/admin-uiux-screens.spec.ts` (`UIUX_SHOTS=1` → `metrics.json`

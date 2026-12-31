@@ -540,7 +540,7 @@ export function CourseBuilderCurriculumTab({
                   aria-expanded={allModulesExpanded}
                   title={allModulesExpanded ? tCb("collapseAllModules") : tCb("expandAllModules")}
                   onClick={handleToggleAllModules}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 py-1 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 py-1 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                 >
                   {allModulesExpanded ? (
                     <>
@@ -598,7 +598,7 @@ export function CourseBuilderCurriculumTab({
                             setSelectedModuleId(mod.id);
                             setEditorKind("lesson");
                           }}
-                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
+                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
                         >
                           <BookOpen className="h-3 w-3" aria-hidden="true" />
                           + {tCb("itemLesson")}
@@ -610,7 +610,7 @@ export function CourseBuilderCurriculumTab({
                             setSelectedModuleId(mod.id);
                             setEditorKind("assessment");
                           }}
-                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
+                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
                         >
                           <ClipboardList className="h-3 w-3" aria-hidden="true" />
                           + {tCb("itemQuiz")}
@@ -622,7 +622,7 @@ export function CourseBuilderCurriculumTab({
                             setSelectedModuleId(mod.id);
                             setEditorKind("material");
                           }}
-                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
+                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-0.5 text-meta font-medium hover:bg-[var(--admin-accent-soft)] hover:text-[var(--admin-accent)]"
                         >
                           <FileText className="h-3 w-3" aria-hidden="true" />
                           + {tCb("itemMaterial")}

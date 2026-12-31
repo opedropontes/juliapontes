@@ -170,7 +170,7 @@ export function AdminSearchableEntityPicker({
           <button
             type="button"
             onClick={() => setVisibleLimit((prev) => prev + initialLimit)}
-            className="cursor-pointer rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-1 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-border)]/50"
+            className="cursor-pointer rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] px-3 py-1 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-border)]/50"
           >
             {loadMoreLabel} ({items.length - visibleLimit})
           </button>

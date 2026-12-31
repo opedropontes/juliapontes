@@ -36,7 +36,7 @@ export function ModuleSwitch({
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-pill border transition-colors ${
           checked
             ? "border-[var(--admin-positive)] bg-[var(--admin-positive)]"
-            : "border-[var(--admin-border)] bg-[var(--admin-surface-muted)] group-hover:border-[var(--admin-text-muted)]"
+            : "border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] group-hover:border-[var(--admin-text-muted)]"
         }`}
       >
         <span

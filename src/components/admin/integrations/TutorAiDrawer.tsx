@@ -284,7 +284,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                       <button
                         type="button"
                         onClick={() => setShowNewApiKey((prev) => !prev)}
-                        className="min-h-control-md rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)]"
+                        className="min-h-control-md rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)]"
                       >
                         {showNewApiKey ? t("integrations.hideKey") : t("integrations.showKey")}
                       </button>

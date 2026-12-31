@@ -33,6 +33,7 @@ import {
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
 import { AdminLogoutButton } from "./AdminLogoutButton";
+import { AdminNavPendingIndicator } from "./AdminNavPendingIndicator";
 import { AdminProfileMenu, type AdminProfileValues } from "./AdminProfileMenu";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
@@ -350,6 +351,7 @@ function NavList({
             </span>
           )
         ) : null}
+        <AdminNavPendingIndicator />
       </Link>
     );
   };
@@ -372,7 +374,7 @@ function NavList({
                   aria-expanded={!groupCollapsed}
                   aria-controls={listId}
                   onClick={() => onToggleGroup(group.id)}
-                  className="mb-1.5 flex min-h-control-sm w-full cursor-pointer items-center justify-between gap-2 rounded-control px-3 text-left text-meta font-semibold uppercase tracking-[0.07em] text-[var(--admin-text-muted)]/85 transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                  className="mb-1.5 flex min-h-control-sm w-full cursor-pointer items-center justify-between gap-2 rounded-control px-3 text-left text-meta font-semibold uppercase tracking-[0.07em] text-[var(--admin-text-muted)] transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
                 >
                   <span className="min-w-0 truncate">{group.heading}</span>
                   <ChevronDown
@@ -404,6 +406,7 @@ function NavList({
                               }`}
                             >
                               {child.label}
+                              <AdminNavPendingIndicator />
                             </Link>
                           </li>
                         ))}
@@ -590,14 +593,16 @@ function AdminStudioFrameInner({
               <div className="mt-3">
                 <AdminLogoutButton
                   label={logoutLabel}
-                  className="inline-flex min-h-control-md w-full cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
+                  className="inline-flex min-h-control-md w-full cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
                 />
               </div>
             )}
           </aside>
 
-          {/* Coluna Principal */}
-          <div className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-5"}`}>
+          {/* Coluna Principal — largura máxima do DS §5 (1480px), centralizada ao lado do rail (UX-08) */}
+          <div
+            className={`mx-auto flex w-full min-w-0 max-w-[1480px] flex-1 flex-col ${focusMode ? "gap-0" : "gap-5"}`}
+          >
             {/* Cabeçalho em 2 linhas limpas — oculto em Modo Estúdio Expandido */}
             {!focusMode ? (
               <header className="flex flex-col gap-3 px-1 pt-0.5">
@@ -608,7 +613,7 @@ function AdminStudioFrameInner({
                     type="button"
                     aria-label={menuButtonLabel}
                     onClick={() => drawerRef.current?.showModal()}
-                    className="inline-flex min-h-control-md min-w-control-md shrink-0 cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)] lg:hidden"
+                    className="inline-flex min-h-control-md min-w-control-md shrink-0 cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)] lg:hidden"
                   >
                     <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   </button>
@@ -634,7 +639,7 @@ function AdminStudioFrameInner({
                     target="_blank"
                     rel="noopener noreferrer"
                     title={viewSiteLabel}
-                    className="inline-flex min-h-control-md items-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-control-md items-center gap-1.5 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     <span>{viewSiteLabel}</span>
                     <ExternalLink className="h-3.5 w-3.5 text-[var(--admin-text-muted)]" strokeWidth={1.75} aria-hidden="true" />
@@ -642,7 +647,7 @@ function AdminStudioFrameInner({
                   <Link
                     href="/aluno"
                     title={studentAreaLabel}
-                    className="inline-flex min-h-control-md items-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-control-md items-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     {studentAreaLabel}
                   </Link>
@@ -651,7 +656,7 @@ function AdminStudioFrameInner({
                     locale={otherLocale}
                     title={switchLanguageAriaLabel}
                     aria-label={switchLanguageAriaLabel}
-                    className="inline-flex min-h-control-md items-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-control-md items-center rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     {switchLanguageText}
                   </Link>
@@ -708,7 +713,7 @@ function AdminStudioFrameInner({
                 type="button"
                 onClick={() => drawerRef.current?.close()}
                 aria-label={closeMenuLabel}
-                className="inline-flex min-h-control-lg min-w-control-lg cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                className="inline-flex min-h-control-lg min-w-control-lg cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>

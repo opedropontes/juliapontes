@@ -162,7 +162,7 @@ export function AppearanceBrandPanel({ brand, onChange }: AppearanceBrandPanelPr
                 onChange={(event) => {
                   void handleFile(config.slot, config.uploadAlt, event);
                 }}
-                className="max-w-full cursor-pointer text-meta text-[var(--admin-text)] file:mr-2 file:min-h-6 file:cursor-pointer file:rounded-control file:border file:border-[var(--admin-border)] file:bg-[var(--admin-surface)] file:px-2.5 file:py-1 file:text-meta file:font-medium file:text-[var(--admin-text)]"
+                className="max-w-full cursor-pointer text-meta text-[var(--admin-text)] file:mr-2 file:min-h-6 file:cursor-pointer file:rounded-control file:border file:border-[var(--admin-border-strong)] file:bg-[var(--admin-surface)] file:px-2.5 file:py-1 file:text-meta file:font-medium file:text-[var(--admin-text)]"
               />
               <div className="flex flex-wrap items-center gap-2">
                 {busy ? (
@@ -172,7 +172,7 @@ export function AppearanceBrandPanel({ brand, onChange }: AppearanceBrandPanelPr
                   <button
                     type="button"
                     onClick={() => onChange(withBrandAsset(brand, config.slot, null))}
-                    className="inline-flex min-h-6 items-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2.5 py-1 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-6 items-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 py-1 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     {t("removeCta")}
                   </button>

@@ -47,7 +47,7 @@ function ColorField({ id, label, value, onChange }: ColorFieldProps) {
             setText(next);
             onChange(next);
           }}
-          className="h-10 w-12 cursor-pointer rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] p-1"
+          className="h-10 w-12 cursor-pointer rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] p-1"
         />
         <input
           id={id}

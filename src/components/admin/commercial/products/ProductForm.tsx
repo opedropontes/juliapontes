@@ -229,7 +229,7 @@ export function ProductForm({
               }}
               aria-invalid={errors.sellable ? "true" : "false"}
               aria-describedby={errors.sellable ? `${uid}-sellable-error` : undefined}
-              className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+              className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
             >
               <option value="">{t("adminStudio.products.sellableNoneOption")}</option>
               {SELLABLE_TYPES.map((type) => (
@@ -249,7 +249,7 @@ export function ProductForm({
                 id={`${uid}-sellable-entity`}
                 value={sellableId}
                 onChange={(event) => setSellableId(event.target.value)}
-                className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+                className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
               >
                 <option value="">{t("adminStudio.products.sellableEntityPlaceholder")}</option>
                 {entityOptions.map((option) => {
@@ -286,7 +286,7 @@ export function ProductForm({
             id={`${uid}-legacy-type`}
             value={productType}
             onChange={(event) => setProductType(event.target.value as ProductType)}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           >
             {LEGACY_PRODUCT_TYPES.map((type) => (
               <option key={type} value={type}>
@@ -318,7 +318,7 @@ export function ProductForm({
             onChange={(event) => setTitlePt(event.target.value)}
             aria-invalid={errors.title ? "true" : "false"}
             aria-describedby={errors.title ? `${uid}-title-error` : undefined}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
         </div>
         <div className="space-y-1.5">
@@ -329,7 +329,7 @@ export function ProductForm({
             id={`${uid}-title-it`}
             value={titleIt}
             onChange={(event) => setTitleIt(event.target.value)}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
         </div>
         <div className="space-y-1.5">
@@ -342,7 +342,7 @@ export function ProductForm({
             onChange={(event) => setSubtitlePt(event.target.value)}
             aria-invalid={errors.subtitle ? "true" : "false"}
             aria-describedby={errors.subtitle ? `${uid}-subtitle-error` : undefined}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
         </div>
         <div className="space-y-1.5">
@@ -353,7 +353,7 @@ export function ProductForm({
             id={`${uid}-subtitle-it`}
             value={subtitleIt}
             onChange={(event) => setSubtitleIt(event.target.value)}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
         </div>
       </div>
@@ -381,7 +381,7 @@ export function ProductForm({
             onKeyDown={handleBrlDecimalKeyDown}
             aria-invalid={errors.price ? "true" : "false"}
             aria-describedby={errors.price ? `${uid}-price-error` : `${uid}-price-hint`}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
           <p id={`${uid}-price-hint`} className="text-meta text-[var(--admin-text-muted)]">
             {t("adminStudio.priceBrlHint")}
@@ -397,7 +397,7 @@ export function ProductForm({
             value={maxInstallments}
             onChange={(event) => setMaxInstallments(sanitizeIntegerInput(event.target.value))}
             onKeyDown={handleIntegerKeyDown}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
         </div>
         <div className="space-y-1.5">
@@ -411,7 +411,7 @@ export function ProductForm({
             onChange={(event) => setCreditsGranted(sanitizeIntegerInput(event.target.value))}
             onKeyDown={handleIntegerKeyDown}
             disabled={productType !== "PRIVATE_LESSON_PACK"}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)] disabled:opacity-60"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)] disabled:opacity-60"
           />
         </div>
       </div>
@@ -429,7 +429,7 @@ export function ProductForm({
           id={`${uid}-status`}
           value={status}
           onChange={(event) => setStatus(event.target.value as ContentStatus)}
-          className="w-full max-w-xs rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+          className="w-full max-w-xs rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
         >
           <option value="PUBLISHED">{t("adminStudio.coursesLifecycle.statusActive")}</option>
           <option value="DRAFT">{t("adminStudio.coursesLifecycle.statusPaused")}</option>

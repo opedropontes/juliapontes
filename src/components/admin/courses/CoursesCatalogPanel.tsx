@@ -425,7 +425,7 @@ export function CoursesCatalogPanel({
                               href="/admin/ensino/modulos"
                               prefetch={false}
                               title={`${t("adminStudio.coursesLifecycle.manageModulesCta")}: ${prod.titlePt}`}
-                              className="inline-flex min-h-control-sm items-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]"
+                              className="inline-flex min-h-control-sm items-center gap-1.5 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]"
                             >
                               <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>{t("adminStudio.coursesLifecycle.manageModulesCta")}</span>

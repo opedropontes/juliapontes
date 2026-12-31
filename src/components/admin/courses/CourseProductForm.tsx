@@ -397,7 +397,7 @@ export function CourseProductForm({
                     className={`min-h-control-sm cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
                       prodLocale === "pt"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                        : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                        : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                     }`}
                   >
                     {t("adminStudio.versionPtTab")} {prodTitlePt.trim() ? "✓" : ""}
@@ -409,7 +409,7 @@ export function CourseProductForm({
                     className={`min-h-control-sm cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
                       prodLocale === "it"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                        : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                        : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                     }`}
                   >
                     {t("adminStudio.versionItTab")} {prodTitleIt.trim() ? "✓" : ""}
@@ -467,7 +467,7 @@ export function CourseProductForm({
                             if (prodErrors.slugIt) setProdErrors((prev) => ({ ...prev, slugIt: undefined }));
                           }
                         }}
-                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                       >
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
                         <span>{t("adminStudio.generateSlugAutoCta")}</span>

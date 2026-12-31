@@ -271,8 +271,7 @@ export function FormationsPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-meta text-[var(--admin-text-muted)]">{t("adminStudio.formations.subtitle")}</p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <AdminActionButton
           icon={<Plus className="h-3.5 w-3.5" />}
           label={t("adminStudio.formations.newCta")}
@@ -321,6 +320,16 @@ export function FormationsPanel({
             icon={<GraduationCap className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
             title={t("adminStudio.formations.emptyTitle")}
             description={t("adminStudio.formations.emptyDescription")}
+            action={
+              <AdminActionButton
+                icon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
+                label={t("adminStudio.formations.newCta")}
+                tooltip={t("adminStudio.formations.newCta")}
+                variant="primary"
+                onClick={openCreateForm}
+                disabled={formOpen && editingId === null}
+              />
+            }
           />
         </section>
       ) : (

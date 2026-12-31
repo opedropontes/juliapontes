@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Plus } from "lucide-react";
+import { Package, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { AdminActionButton, EmptyStateCard, useAdminApi, useAdminToast } from "@/components/admin/ui";
@@ -125,7 +125,7 @@ export function ProductsClient({
 
       {products.length === 0 ? (
         <EmptyStateCard
-          icon={<span aria-hidden="true">✦</span>}
+          icon={<Package className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
           title={t("adminStudio.products.emptyTitle")}
           description={t("adminStudio.products.emptyDescription")}
         />

@@ -4,6 +4,7 @@ import { Receipt } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   AdminListToolbar,
+  AdminLoadingStatus,
   AdminPagination,
   EmptyStateCard,
 } from "@/components/admin/ui";
@@ -119,6 +120,7 @@ export function CommercialOrdersPanel({
             />
           ) : (
             <>
+              <AdminLoadingStatus loading={ordersList.loading} />
               <div
                 tabIndex={0}
                 role="region"

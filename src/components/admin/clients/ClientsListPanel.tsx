@@ -4,6 +4,7 @@ import { Eye, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import {
   AdminActionButton,
+  AdminLoadingStatus,
   AdminPagination,
   EmptyStateCard,
 } from "@/components/admin/ui";
@@ -55,6 +56,7 @@ export function ClientsListPanel({
 
   return (
     <>
+      <AdminLoadingStatus loading={loading} />
       <div
         tabIndex={0}
         role="region"

@@ -34,6 +34,7 @@ export const uiAdminPaletteSchema = z
     surface: hexColorSchema,
     surfaceMuted: hexColorSchema,
     border: hexColorSchema,
+    borderStrong: hexColorSchema,
     text: hexColorSchema,
     textMuted: hexColorSchema,
     accent: hexColorSchema,

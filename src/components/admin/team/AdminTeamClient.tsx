@@ -7,6 +7,7 @@ import {
   AdminActionButton,
   AdminInlineFormPanel,
   AdminListToolbar,
+  AdminLoadingStatus,
   AdminPagination,
   buildPagedListUrl,
   ConfirmInlineAction,
@@ -208,6 +209,7 @@ export function AdminTeamClient({ initialData, actorUserId, locale }: AdminTeamC
         />
       ) : (
         <>
+          <AdminLoadingStatus loading={list.loading} />
           <div
             tabIndex={0}
             role="region"

@@ -4,9 +4,18 @@ import { AdminListToolbar, AdminPagination, EmptyStateCard } from "@/components/
 import { Calendar } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
+import { BOOKING_STATUSES } from "@/domain/booking/types";
 import { formatBookingDateTime } from "@/domain/booking/timezone";
 import type { SupportedLocale } from "@/domain/identity/types";
+import { bookingStatusLabelKey, bookingStatusTone, type BookingStatusTone } from "./booking-status";
 import type { SerializedAdminBooking } from "./types";
+
+/** Classes do badge de status por tom visual (positivo, alerta ou neutro). */
+const STATUS_TONE_CLASSES: Readonly<Record<BookingStatusTone, string>> = {
+  positive: "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]",
+  alert: "bg-[var(--admin-alert-soft)] text-[var(--admin-alert)]",
+  neutral: "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]",
+};
 
 export interface ScheduleBookingsPanelProps {
   readonly locale: SupportedLocale;
@@ -67,10 +76,11 @@ export function ScheduleBookingsPanel({ locale, bookings }: ScheduleBookingsPane
                 className="jp-input jp-toolbar-select"
               >
                 <option value="">{t("adminStudio.filterAll")}</option>
-                <option value="CONFIRMED">{t("adminStudio.enums.bookingStatus.CONFIRMED")}</option>
-                <option value="COMPLETED">{t("adminStudio.enums.bookingStatus.COMPLETED")}</option>
-                <option value="CANCELLED">{t("adminStudio.enums.bookingStatus.CANCELLED")}</option>
-                <option value="NO_SHOW">{t("adminStudio.enums.bookingStatus.NO_SHOW")}</option>
+                {BOOKING_STATUSES.map((status) => (
+                  <option key={status} value={status}>
+                    {t(bookingStatusLabelKey(status))}
+                  </option>
+                ))}
               </select>
             }
           />
@@ -115,22 +125,10 @@ export function ScheduleBookingsPanel({ locale, bookings }: ScheduleBookingsPane
                         <td className="px-4">
                           <span
                             className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
-                              item.status === "CONFIRMED" || item.status === "COMPLETED"
-                                ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
-                                : item.status === "CANCELLED" || item.status === "NO_SHOW"
-                                  ? "bg-[var(--admin-alert-soft)] text-[var(--admin-alert)]"
-                                  : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"
+                              STATUS_TONE_CLASSES[bookingStatusTone(item.status)]
                             }`}
                           >
-                            {item.status === "CONFIRMED"
-                              ? t("adminStudio.enums.bookingStatus.CONFIRMED")
-                              : item.status === "COMPLETED"
-                                ? t("adminStudio.enums.bookingStatus.COMPLETED")
-                                : item.status === "CANCELLED"
-                                  ? t("adminStudio.enums.bookingStatus.CANCELLED")
-                                  : item.status === "NO_SHOW"
-                                    ? t("adminStudio.enums.bookingStatus.NO_SHOW")
-                                    : item.status}
+                            {t(bookingStatusLabelKey(item.status))}
                           </span>
                         </td>
                       </tr>

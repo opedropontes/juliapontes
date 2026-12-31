@@ -190,7 +190,7 @@ function LeadDrawerDetails({
             value={noteBody}
             onChange={(event) => setNoteBody(event.target.value)}
             placeholder={t("adminStudio.leads.notePlaceholder")}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
           <AdminActionButton
             type="submit"
@@ -232,7 +232,7 @@ function LeadDrawerDetails({
               inputMode="numeric"
               aria-invalid={convertError ? "true" : "false"}
               aria-describedby={convertError ? `${uid}-cpf-error` : undefined}
-              className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+              className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
             />
             {convertError ? (
               <p id={`${uid}-cpf-error`} role="alert" className="text-meta text-[var(--admin-alert)]">

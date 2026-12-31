@@ -121,7 +121,7 @@ export function AdminDashboardClient({
                   isAdmin ? (
                     <Link
                       href="/admin/ensino/aulas-101"
-                      className="inline-flex min-h-control-md items-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
+                      className="inline-flex min-h-control-md items-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                     >
                       {t("dashboard.scheduleManageCta")}
                     </Link>
@@ -156,7 +156,7 @@ export function AdminDashboardClient({
                   ) : (
                     <Link
                       href="/admin/ensino/aulas-101"
-                      className="inline-flex min-h-control-md shrink-0 items-center rounded-control border border-[var(--admin-border)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
+                      className="inline-flex min-h-control-md shrink-0 items-center rounded-control border border-[var(--admin-border-strong)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                     >
                       {t("dashboard.scheduleManageCta")}
                     </Link>

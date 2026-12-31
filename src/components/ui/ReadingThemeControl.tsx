@@ -91,7 +91,7 @@ export function ReadingThemeControl({
       aria-label={label}
       className={
         isStudio
-          ? "inline-flex min-h-[40px] items-center gap-0.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] p-1 text-meta shadow-[var(--admin-shadow)]"
+          ? "inline-flex min-h-[40px] items-center gap-0.5 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] p-1 text-meta shadow-[var(--admin-shadow)]"
           : "inline-flex items-center gap-1 rounded-md border border-[var(--color-hairline)] bg-[var(--color-subtle)] p-1 text-meta"
       }
     >

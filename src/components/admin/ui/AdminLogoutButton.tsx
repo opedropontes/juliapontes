@@ -39,7 +39,7 @@ export function AdminLogoutButton({ label, className }: AdminLogoutButtonProps) 
       title={label}
       className={
         className ??
-        "inline-flex min-h-control-md w-full cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
+        "inline-flex min-h-control-md w-full cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
       }
     >
       <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />

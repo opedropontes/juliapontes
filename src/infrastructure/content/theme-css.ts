@@ -26,6 +26,7 @@ function adminVars(palette: UiAdminPalette): string {
       `--admin-surface:${palette.surface}`,
       `--admin-surface-muted:${palette.surfaceMuted}`,
       `--admin-border:${palette.border}`,
+      `--admin-border-strong:${palette.borderStrong}`,
       `--admin-text:${palette.text}`,
       `--admin-text-muted:${palette.textMuted}`,
       `--admin-accent:${palette.accent}`,

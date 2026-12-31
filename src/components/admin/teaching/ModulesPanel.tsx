@@ -262,10 +262,7 @@ export function ModulesPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-meta text-[var(--admin-text-muted)]">
-          {t("adminStudio.modules.subtitle")}
-        </p>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <AdminActionButton
           icon={<Plus className="h-3.5 w-3.5" />}
           label={t("adminStudio.modules.newCta")}

@@ -597,7 +597,8 @@
     "contactCta": "Falar com a Júlia"
   },
   "loading": {
-    "label": "Carregando conteúdo…"
+    "label": "Carregando conteúdo…",
+    "adminLabel": "Carregando o Estúdio Administrativo…"
   },
   "forms": {
     "validation": {
@@ -1821,10 +1822,14 @@
         "EDITOR": "Editor"
       },
       "bookingStatus": {
+        "HOLD": "Aguardando",
         "CONFIRMED": "Confirmada",
+        "RESCHEDULED": "Remarcada",
+        "CANCELED_BY_STUDENT": "Cancelada pelo aluno",
+        "CANCELED_BY_TEACHER": "Cancelada pela professora",
         "COMPLETED": "Concluída",
-        "CANCELLED": "Cancelada",
-        "NO_SHOW": "Ausência"
+        "NO_SHOW": "Ausência",
+        "UNKNOWN": "Status desconhecido"
       },
       "mediaSource": {
         "UPLOAD": "Envio próprio",
@@ -1907,6 +1912,8 @@
     "moveUpCta": "Subir",
     "moveDownCta": "Descer",
     "loadMoreCta": "Mostrar mais",
+    "listLoading": "Carregando resultados…",
+    "navigationLoading": "Carregando página…",
     "accessKeyLabel": "Chave de acesso",
     "accessKeyPlaceholder": "Cole a chave de acesso...",
     "systemActorLabel": "Sistema",
@@ -2050,7 +2057,9 @@
       "emptyDescription": "Quando alguém se inscrever pelo site, aparecerá nesta lista.",
       "emptyFilteredTitle": "Nenhum inscrito encontrado com esses filtros",
       "emptyFilteredDescription": "Ajuste a busca ou o status para ver outros inscritos.",
-      "loadingLabel": "Carregando inscritos..."
+      "loadingLabel": "Carregando inscritos...",
+      "emptyCta": "Abrir página da newsletter",
+      "clearFilters": "Limpar filtros"
     },
     "formations": {
       "subtitle": "Crie formações, organize os cursos vinculados e publique quando cada uma tiver pelo menos 2 cursos.",
@@ -2326,6 +2335,7 @@
         "bg": "Fundo do admin",
         "surfaceMuted": "Faixa suave do admin",
         "border": "Linhas e bordas do admin",
+        "borderStrong": "Bordas de componentes interativos (inputs, botões)",
         "text": "Texto do admin",
         "textMuted": "Texto secundário do admin",
         "accent": "Cor de destaque do admin",
@@ -2357,7 +2367,9 @@
         "onAccent_accentHover": "Texto do botão sobre a cor de destaque do admin (hover)",
         "accent_bg": "Cor de destaque do admin sobre fundo do admin",
         "accent_surface": "Cor de destaque do admin sobre cartões do admin",
-        "accent_surfaceMuted": "Cor de destaque do admin sobre a faixa suave"
+        "accent_surfaceMuted": "Cor de destaque do admin sobre a faixa suave",
+        "borderStrong_surface": "Borda de componente do admin sobre cartões do admin",
+        "borderStrong_bg": "Borda de componente do admin sobre fundo do admin"
       },
       "fontsTitle": "Fontes",
       "fontSerifLabel": "Fonte dos títulos",

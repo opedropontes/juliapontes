@@ -104,7 +104,8 @@ O Estúdio Administrativo (`/admin/**`, escopado em `.jp-admin-studio`) tem iden
 | `--admin-bg` | `#F1F0EC` | `#ECE4D5` | `#13161A` | Fundo do Estúdio (canvas) |
 | `--admin-surface` | `#FFFFFF` | `#FAF6EC` | `#1B1F25` | Cartões, painéis e superfícies elevadas |
 | `--admin-surface-muted` | `#F7F6F2` | `#F2E9D8` | `#232830` | Faixas internas, cabeçalhos de tabela, hovers |
-| `--admin-border` | `#E5E3DC` | `#D9CCB6` | `#2E343F` | Fios e bordas estruturais |
+| `--admin-border` | `#E5E3DC` | `#D9CCB6` | `#2E343F` | Fios e bordas estruturais (separadores e cartões — decorativo) |
+| `--admin-border-strong` | `#87857D` | `#897B64` | `#6B7890` | Limites de componente interativo (inputs, selects, paginação, botões outline/fantasma) — ≥3:1 contra `--admin-surface`/`--admin-bg`/`--admin-surface-muted` nos 3 temas (WCAG 2.2 SC 1.4.11) |
 | `--admin-text` | `#1A1D21` | `#241D15` | `#ECEFF4` | Texto principal |
 | `--admin-text-muted` | `#545B64` | `#5E5142` | `#A8B0BC` | Metadados, legendas e rótulos |
 | `--admin-accent` (Azul Tinta) | `#213A57` | `#213A57` | `#8BB4E3` | Ação primária, foco e links do Estúdio |
@@ -129,7 +130,7 @@ O Estúdio Administrativo (`/admin/**`, escopado em `.jp-admin-studio`) tem iden
 - **Grades intencionais por contexto:**
   - **Público / Editorial:** contêiner `1240px` em 12 colunas com **composições assimétricas** (ex.: coluna de índice/rubrica `3 col` + conteúdo principal `9 col`, ou texto principal `7 col` + notas marginais `4 col`), separados por fios finos `1px` horizontais e verticais discretos;
   - **Artigo de Blog:** coluna central de leitura `680px` + margem lateral direita `240px` para notas gramaticais/índice (em mobile, notas recolhíveis inline);
-  - **Workspace EAD & Admin:** largura fluida até `1480px`, margens enxutas (`16px–24px`), painéis redimensionáveis/recolhíveis para maximizar área de vídeo/leitura/edição.
+  - **Workspace EAD & Admin:** largura fluida até `1480px`, margens enxutas (`16px–24px`), painéis redimensionáveis/recolhíveis para maximizar área de vídeo/leitura/edição. No Estúdio, a coluna de conteúdo (`<header>` + `<main>`) é limitada a `max-w-[1480px]` e centralizada ao lado do rail; campos `.jp-input` de formulários inline (`.jp-inline-form`) têm largura máxima de leitura de `480px` (50–75ch; §8b do benchmark), nunca 100% em telas largas.
 - **Raios (`border-radius`) contidos e tokenizados —** nenhum valor literal fora dos tokens em `src/` (guarda em `tests/unit/design-tokens-guard.test.ts`):
 
 | Token (`docs/design/tokens.css`) | Utilitário | Valor | Uso |

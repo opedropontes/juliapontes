@@ -273,7 +273,7 @@ export function LeadsKanbanClient({
               value={newStageName}
               onChange={(event) => setNewStageName(event.target.value)}
               placeholder={t("adminStudio.leads.stageNamePlaceholder")}
-              className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+              className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
             />
           </label>
           <AdminActionButton

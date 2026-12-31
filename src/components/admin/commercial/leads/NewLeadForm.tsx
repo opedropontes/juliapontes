@@ -108,7 +108,7 @@ export function NewLeadForm({
             onChange={(event) => setName(event.target.value)}
             aria-invalid={errors.name ? "true" : "false"}
             aria-describedby={errors.name ? `${uid}-name-error` : undefined}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
           {errors.name ? (
             <p id={`${uid}-name-error`} role="alert" className="text-meta text-[var(--admin-alert)]">
@@ -127,7 +127,7 @@ export function NewLeadForm({
             onChange={(event) => setEmail(event.target.value)}
             aria-invalid={errors.email ? "true" : "false"}
             aria-describedby={errors.email ? `${uid}-email-error` : undefined}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
           {errors.email ? (
             <p id={`${uid}-email-error`} role="alert" className="text-meta text-[var(--admin-alert)]">
@@ -145,7 +145,7 @@ export function NewLeadForm({
             onChange={(event) => setPhone(event.target.value)}
             aria-invalid={errors.phone ? "true" : "false"}
             aria-describedby={errors.phone ? `${uid}-phone-error` : undefined}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
           {errors.phone ? (
             <p id={`${uid}-phone-error`} role="alert" className="text-meta text-[var(--admin-alert)]">
@@ -162,7 +162,7 @@ export function NewLeadForm({
             value={source}
             onChange={(event) => setSource(event.target.value)}
             placeholder={t("adminStudio.leads.leadSourcePlaceholder")}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
         </div>
         <div className="space-y-1.5">
@@ -173,7 +173,7 @@ export function NewLeadForm({
             id={`${uid}-stage`}
             value={stageId}
             onChange={(event) => setStageId(event.target.value)}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           >
             {stages.map((stage) => (
               <option key={stage.id} value={stage.id}>
@@ -190,7 +190,7 @@ export function NewLeadForm({
             id={`${uid}-locale`}
             value={locale}
             onChange={(event) => setLocale(event.target.value === "it" ? "it" : "pt")}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           >
             <option value="pt">{t("adminStudio.clients.localePt")}</option>
             <option value="it">{t("adminStudio.clients.localeIt")}</option>
@@ -205,7 +205,7 @@ export function NewLeadForm({
             rows={2}
             value={statusNote}
             onChange={(event) => setStatusNote(event.target.value)}
-            className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
+            className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-2 text-meta text-[var(--admin-text)]"
           />
         </div>
       </div>

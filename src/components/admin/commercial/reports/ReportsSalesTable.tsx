@@ -14,7 +14,7 @@ export interface ReportsSalesTableProps {
 }
 
 const EXPORT_LINK_CLASSES =
-  "inline-flex min-h-control-md items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
+  "inline-flex min-h-control-md items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
 
 function productTitle(product: AdminReportSalesProductRow, locale: SupportedLocale): string {
   const preferIt = locale === "it";

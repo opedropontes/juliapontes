@@ -5,6 +5,7 @@ import { useTranslateKey } from "@/i18n/translate-key";
 import { useMemo, useState, type FormEvent } from "react";
 import {
   AdminListToolbar,
+  AdminLoadingStatus,
   AdminPagination,
   buildPagedListUrl,
   HelpTooltip,
@@ -455,6 +456,8 @@ export function AdminSettingsClient({
                 {t("errors.generic")}
               </p>
             ) : null}
+
+            <AdminLoadingStatus loading={auditLogs.loading} />
 
             <div
               tabIndex={0}

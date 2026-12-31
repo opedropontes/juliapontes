@@ -179,6 +179,7 @@ export function PagesStudioClient({ initialData }: PagesStudioClientProps) {
           setPage(1);
         }}
         onEdit={(record) => openEditor(recordToPageDraft(record))}
+        onCreate={() => openEditor(emptyPageDraft())}
         onDelete={handleDelete}
         onRestore={handleRestore}
       />

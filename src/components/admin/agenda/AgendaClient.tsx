@@ -219,7 +219,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
     const style = KIND_STYLES[event.kind];
     return renderEventLink(
       event,
-      "flex flex-col gap-1 rounded-sm border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] p-2 transition-colors hover:border-[var(--admin-accent)]",
+      "flex flex-col gap-1 rounded-sm border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] p-2 transition-colors hover:border-[var(--admin-accent)]",
       <>
         <span className="flex flex-wrap items-center gap-1.5">
           <span className="text-meta font-semibold tabular-nums text-[var(--admin-text)]">
@@ -255,7 +255,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
       : formatMonthLabel(anchorIso, intlLocale);
 
   const navButtonClass =
-    "inline-flex min-h-control-md min-w-control-md cursor-pointer items-center justify-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:border-[var(--admin-accent)] hover:bg-[var(--admin-surface-muted)]";
+    "inline-flex min-h-control-md min-w-control-md cursor-pointer items-center justify-center rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:border-[var(--admin-accent)] hover:bg-[var(--admin-surface-muted)]";
 
   return (
     <div data-view={view} className="flex flex-col gap-4">

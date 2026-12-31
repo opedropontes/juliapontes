@@ -166,5 +166,5 @@
 
 ---
 
-*Documento gravado em:* `C:/Users/pspon/Desktop/20-Areas/Dev/juliapontes/docs/design/admin-uiux-benchmark.md`  
+*Documento gravado em:* `C:/Users/pspon/Desktop/20-Areas/Dev-Workspace/juliapontes/docs/design/admin-uiux-benchmark.md`  
 *Versão:* 1.0 | *Próxima revisão:* conforme evolução do Estúdio Administrativo

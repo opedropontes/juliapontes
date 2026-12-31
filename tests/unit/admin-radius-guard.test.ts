@@ -276,7 +276,7 @@ describe("UX-16 — raios por papel nos componentes do Estúdio (FR-002)", () =>
   // FR-002
   it("AdminBreadcrumb: link da trilha em rounded-control e AdminStudioFrame: botão de colapsar em rounded-control", () => {
     const breadcrumb = sourceOf("ui/AdminBreadcrumb.tsx");
-    expect(breadcrumb).toContain('className="inline-flex min-h-[28px] items-center rounded-control px-1');
+    expect(breadcrumb).toContain('className="inline-flex min-h-control-sm items-center rounded-control px-1');
     const frame = sourceOf("ui/AdminStudioFrame.tsx");
     expect(frame).toContain("items-center justify-center rounded-control text-[var(--admin-text-muted)]");
     expect(frame).not.toMatch(/(?<![\w-])rounded-(?:sm|md)(?![\w-])/u);

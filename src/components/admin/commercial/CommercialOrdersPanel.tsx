@@ -132,24 +132,24 @@ export function CommercialOrdersPanel({
                   <caption className="visually-hidden">{t("adminStudio.tabOrders")}</caption>
                   <thead className="text-[var(--color-secondary)]">
                     <tr>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.student")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.product")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.status")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.value")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.date")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.student")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.product")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.status")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.value")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.date")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-hairline)]">
                     {filteredOrders.map((ord) => (
                       <tr key={ord.id}>
-                        <td className="px-4 py-3">
+                        <td className="px-4">
                           <p className="font-medium text-[var(--color-primary)]">{ord.studentName}</p>
                           <p className="text-[var(--color-secondary)]">{ord.studentEmail}</p>
                         </td>
-                        <td className="px-4 py-3 text-[var(--color-secondary)]">{ord.productTitles}</td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 text-[var(--color-secondary)]">{ord.productTitles}</td>
+                        <td className="px-4">
                           <span
-                            className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+                            className={`rounded-pill px-3 py-1 text-meta font-semibold ${
                               ord.status === "PAID"
                                 ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                                 : ord.status === "PENDING"
@@ -160,10 +160,10 @@ export function CommercialOrdersPanel({
                             {orderStatusLabel(ord.status)}
                           </span>
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[var(--color-primary)]">
+                        <td className="px-4 tabular-nums text-[var(--color-primary)]">
                           {formatBrlCents(ord.totalCents, locale)}
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-[var(--color-secondary)]">
+                        <td className="px-4 tabular-nums text-[var(--color-secondary)]">
                           {new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "pt-BR", {
                             dateStyle: "short",
                             timeZone: "America/Sao_Paulo",

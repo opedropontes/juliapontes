@@ -408,13 +408,13 @@ export function TaxonomyPanel({
                       onRestore={() => void handleRestoreTaxonomy("DISCIPLINE", d.id)}
                     />
                   ) : (
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-2">
                       <AdminActionButton
                         icon={<Pencil className="h-3 w-3" />}
                         label={tStudio("editCta")}
                         tooltip={`${tStudio("editCta")}: ${d.namePt}`}
                         onClick={() => openEditDiscipline(d)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                       {!d.legacyCode ? (
                         <ConfirmInlineAction
@@ -423,10 +423,10 @@ export function TaxonomyPanel({
                           confirmLabel={tStudio("confirmDeleteCta")}
                           cancelLabel={tStudio("cancelCta")}
                           onConfirm={() => handleDeleteDiscipline(d.id)}
-                          className="min-h-[32px] px-2.5 text-meta"
+                          className="min-h-control-sm px-3 text-meta"
                         />
                       ) : (
-                        <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-medium text-[var(--admin-text-muted)]">
+                        <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-1 text-meta font-medium text-[var(--admin-text-muted)]">
                           {t("defaultBadge")}
                         </span>
                       )}
@@ -559,13 +559,13 @@ export function TaxonomyPanel({
                       onRestore={() => void handleRestoreTaxonomy("CATEGORY", cat.id)}
                     />
                   ) : (
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-2">
                       <AdminActionButton
                         icon={<Pencil className="h-3 w-3" />}
                         label={tStudio("editCta")}
                         tooltip={`${tStudio("editCta")}: ${cat.namePt}`}
                         onClick={() => openEditCategory(cat)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={tStudio("deleteCta")}
@@ -573,7 +573,7 @@ export function TaxonomyPanel({
                         confirmLabel={tStudio("confirmDeleteCta")}
                         cancelLabel={tStudio("cancelCta")}
                         onConfirm={() => handleDeleteCategory(cat.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                     </div>
                   )}
@@ -668,13 +668,13 @@ export function TaxonomyPanel({
                       onRestore={() => void handleRestoreTaxonomy("TAG", tag.id)}
                     />
                   ) : (
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-2">
                       <AdminActionButton
                         icon={<Pencil className="h-3 w-3" />}
                         label={tStudio("editCta")}
                         tooltip={`${tStudio("editCta")}: #${tag.namePt}`}
                         onClick={() => openEditTag(tag)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={tStudio("deleteCta")}
@@ -682,7 +682,7 @@ export function TaxonomyPanel({
                         confirmLabel={tStudio("confirmDeleteCta")}
                         cancelLabel={tStudio("cancelCta")}
                         onConfirm={() => handleDeleteTag(tag.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                     </div>
                   )}

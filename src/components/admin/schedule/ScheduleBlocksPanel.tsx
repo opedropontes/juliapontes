@@ -185,7 +185,7 @@ export function ScheduleBlocksPanel({
                   className="jp-input"
                 />
               </div>
-              <Button type="submit" disabled={addingBlock} className="min-h-[44px]">
+              <Button type="submit" disabled={addingBlock} className="min-h-control-lg">
                 {t("booking.addBlockCta")}
               </Button>
             </form>

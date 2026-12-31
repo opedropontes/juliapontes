@@ -71,13 +71,13 @@ export function toggleSelectedId(ids: readonly string[], id: string): readonly s
 }
 
 /** Classes estáticas de indentação da árvore (Tailwind precisa ver as classes literais). */
-const CATEGORY_INDENT_CLASSES = ["pl-0", "pl-4", "pl-8", "pl-12"] as const;
+const CATEGORY_INDENT_CLASSES = ["pl-0", "pl-4", "pl-8", "pl-10"] as const;
 
 /**
- * Classe Tailwind de indentação para a profundidade da categoria na árvore (máximo `pl-12`).
+ * Classe Tailwind de indentação para a profundidade da categoria na árvore (máximo `pl-10`).
  *
  * @param depth Profundidade retornada por `buildCategorySelectOptions` (0 = raiz).
- * @returns Classe utilitária literal (`pl-0`, `pl-4`, `pl-8` ou `pl-12`).
+ * @returns Classe utilitária literal (`pl-0`, `pl-4`, `pl-8` ou `pl-10`).
  * @throws Nunca lança.
  * @example
  * categoryIndentClass(1); // => "pl-4"

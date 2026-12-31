@@ -214,7 +214,7 @@ export function NavItemsPanel({ items, busyId, onSave, onDelete }: NavItemsPanel
                     </div>
                     <label
                       htmlFor={`${uid}-visible`}
-                      className="flex min-h-[38px] items-center gap-2 text-meta font-medium"
+                      className="flex min-h-control-md items-center gap-2 text-meta font-medium"
                     >
                       <input
                         id={`${uid}-visible`}
@@ -229,7 +229,7 @@ export function NavItemsPanel({ items, busyId, onSave, onDelete }: NavItemsPanel
                   <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
                     <label
                       htmlFor={`${uid}-header`}
-                      className="flex min-h-[38px] items-center gap-2 text-meta font-medium"
+                      className="flex min-h-control-md items-center gap-2 text-meta font-medium"
                     >
                       <input
                         id={`${uid}-header`}
@@ -244,7 +244,7 @@ export function NavItemsPanel({ items, busyId, onSave, onDelete }: NavItemsPanel
                     </label>
                     <label
                       htmlFor={`${uid}-footer`}
-                      className="flex min-h-[38px] items-center gap-2 text-meta font-medium"
+                      className="flex min-h-control-md items-center gap-2 text-meta font-medium"
                     >
                       <input
                         id={`${uid}-footer`}

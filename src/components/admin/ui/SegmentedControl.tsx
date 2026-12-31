@@ -103,7 +103,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={`inline-flex max-w-full flex-wrap items-center gap-1.5 ${className}`}
+      className={`inline-flex max-w-full flex-wrap items-center gap-2 ${className}`}
     >
       {options.map((option, index) => {
         const selected = option.value === value;
@@ -128,7 +128,7 @@ export function SegmentedControl<T extends string>({
               if (option.disabled !== true) onChange(option.value);
             }}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
+            className={`inline-flex min-h-control-md items-center justify-center gap-2 whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               option.disabled === true
                 ? "cursor-not-allowed border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)] opacity-60"
                 : selected
@@ -139,7 +139,7 @@ export function SegmentedControl<T extends string>({
             <span>{option.label}</span>
             {option.badge !== undefined ? (
               <span
-                className={`rounded-pill px-1.5 py-0.5 text-meta leading-none tabular-nums ${
+                className={`rounded-pill px-1.5 py-1 text-meta leading-none tabular-nums ${
                   selected
                     ? "bg-white/20 text-current"
                     : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"

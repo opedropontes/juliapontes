@@ -392,7 +392,7 @@ export function ContentMaterialsPanel({
                           )}
                         </div>
                         <div className="min-w-0 flex-1 space-y-1.5">
-                          <p className="flex flex-wrap items-center gap-1.5 text-meta font-semibold uppercase tracking-[0.06em] text-[var(--admin-text-muted)]">
+                          <p className="flex flex-wrap items-center gap-2 text-meta font-semibold uppercase tracking-[0.06em] text-[var(--admin-text-muted)]">
                             <span className="text-[var(--admin-positive)]">{item.disciplineName}</span>
                             <span aria-hidden="true">·</span>
                             <span>{resourceTypeLabel(item.resourceType)}</span>
@@ -402,11 +402,11 @@ export function ContentMaterialsPanel({
                             <span className="tabular-nums">
                               {t("adminStudio.downloadsCount", { count: item.downloadCount })}
                             </span>
-                            <span className="rounded-sm border border-[var(--admin-border)] px-1.5 py-0.5 text-meta">
+                            <span className="rounded-sm border border-[var(--admin-border)] px-1.5 py-1 text-meta">
                               {item.hasPt ? "PT" : "—"} / {item.hasIt ? "IT" : "—"}
                             </span>
                             {item.isFreeArea ? (
-                              <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-0.5 text-meta font-semibold text-[var(--admin-positive)]">
+                              <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-1 text-meta font-semibold text-[var(--admin-positive)]">
                                 {t("adminStudio.freeAreaToggleLabel")}
                               </span>
                             ) : null}
@@ -428,7 +428,7 @@ export function ContentMaterialsPanel({
                                 : t("adminStudio.accessGateAccount")
                               : t("adminStudio.statusPublished")}
                           </p>
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-meta text-[var(--admin-text-muted)]">
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5 text-meta text-[var(--admin-text-muted)]">
                             <span className="font-medium">{t("adminStudio.materials.linkedInLabel")}</span>
                             {item.linkedReferences.length === 0 ? (
                               <span>{t("adminStudio.materials.linkedEmpty")}</span>
@@ -436,7 +436,7 @@ export function ContentMaterialsPanel({
                               item.linkedReferences.map((ref) => (
                                 <span
                                   key={ref.id}
-                                  className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2.5 py-0.5 font-medium text-[var(--admin-text)]"
+                                  className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-1 font-medium text-[var(--admin-text)]"
                                 >
                                   {t("adminStudio.materials.linkedCoursePrefix")} {ref.title}
                                   {ref.moduleTitle ? ` · ${ref.moduleTitle}` : ""}

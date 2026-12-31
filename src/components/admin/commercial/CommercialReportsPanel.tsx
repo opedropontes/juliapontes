@@ -191,7 +191,7 @@ export function CommercialReportsPanel({ locale }: CommercialReportsPanelProps) 
           <button
             type="button"
             onClick={() => setReloadTick((tick) => tick + 1)}
-            className="inline-flex min-h-[38px] items-center rounded-control border border-[var(--admin-alert)]/50 bg-[var(--admin-surface)] px-3 py-1.5 font-medium text-[var(--admin-alert)]"
+            className="inline-flex min-h-control-md items-center rounded-control border border-[var(--admin-alert)]/50 bg-[var(--admin-surface)] px-3 py-1.5 font-medium text-[var(--admin-alert)]"
           >
             {t("adminStudio.reports.retry")}
           </button>

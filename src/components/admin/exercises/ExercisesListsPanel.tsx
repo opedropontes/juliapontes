@@ -234,15 +234,15 @@ export function ExercisesListsPanel({
                 {pagedAssessments.map((a) => (
                   <li key={a.id} className="flex flex-col justify-between gap-3 p-5 md:flex-row md:items-center">
                     <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5 text-meta font-semibold uppercase tracking-[0.06em]">
-                        <span className="rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-[var(--admin-accent)]">
+                      <div className="flex flex-wrap items-center gap-2 text-meta font-semibold uppercase tracking-[0.06em]">
+                        <span className="rounded-pill bg-[var(--admin-accent-soft)] px-2 py-1 text-[var(--admin-accent)]">
                           {a.kind === "QUIZ" ? tEx("kindQuiz") : tEx("kindExerciseList")}
                         </span>
-                        <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-[var(--admin-text-muted)]">
+                        <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-1 text-[var(--admin-text-muted)]">
                           {modeLabel(a.selectionMode)}
                         </span>
                         {a.isFreeArea ? (
-                          <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-0.5 text-[var(--admin-positive)]">
+                          <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-1 text-[var(--admin-positive)]">
                             {t("freeAreaToggleLabel")}
                           </span>
                         ) : null}
@@ -262,7 +262,7 @@ export function ExercisesListsPanel({
                             })
                           : tEx("questionsCount", { count: a.items.length })}
                       </p>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-meta text-[var(--admin-text-muted)]">
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5 text-meta text-[var(--admin-text-muted)]">
                         <span className="font-medium">{t("materials.linkedInLabel")}</span>
                         {(a.linkedReferences ?? []).length === 0 ? (
                           <span>{t("materials.linkedEmpty")}</span>
@@ -270,7 +270,7 @@ export function ExercisesListsPanel({
                           (a.linkedReferences ?? []).map((ref, refIdx) => (
                             <span
                               key={`${ref.id}-${refIdx}`}
-                              className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2.5 py-0.5 font-medium text-[var(--admin-text)]"
+                              className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-1 font-medium text-[var(--admin-text)]"
                             >
                               {t("materials.linkedCoursePrefix")} {ref.title}
                               {ref.moduleTitle ? ` · ${ref.moduleTitle}` : ""}

@@ -303,7 +303,7 @@ export function LeadDrawer({
       icon={<User className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />}
       badge={
         detail?.convertedUserId ? (
-          <span className="rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta text-[var(--admin-accent)]">
+          <span className="rounded-pill bg-[var(--admin-accent-soft)] px-2 py-1 text-meta text-[var(--admin-accent)]">
             {t("adminStudio.leads.convertedBadge")}
           </span>
         ) : undefined

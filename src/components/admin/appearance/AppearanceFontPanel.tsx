@@ -44,7 +44,7 @@ export function AppearanceFontPanel({ fonts, onChange }: AppearanceFontPanelProp
         {t("fontsTitle")}
       </h2>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label
             htmlFor="appearance-font-serif"
             className="text-meta font-medium text-[var(--admin-text-muted)]"
@@ -64,7 +64,7 @@ export function AppearanceFontPanel({ fonts, onChange }: AppearanceFontPanelProp
             ))}
           </select>
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-2">
           <label
             htmlFor="appearance-font-sans"
             className="text-meta font-medium text-[var(--admin-text-muted)]"

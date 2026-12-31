@@ -262,7 +262,7 @@ export function AdminSettingsClient({
                         type="button"
                         aria-current={active ? "page" : undefined}
                         onClick={() => setSection(item.id)}
-                        className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between border-l-[3px] px-3 text-left text-body transition-colors ${
+                        className={`flex min-h-control-lg w-full cursor-pointer items-center justify-between border-l-[3px] px-3 text-left text-body transition-colors ${
                           active
                             ? "border-[var(--color-brand-primary)] bg-[var(--color-surface)] font-semibold text-[var(--color-brand-primary)]"
                             : "border-transparent text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
@@ -291,7 +291,7 @@ export function AdminSettingsClient({
       <div className="flex min-w-0 flex-col justify-between">
         {section === "channels" && initialSettings ? (
           <form onSubmit={(e) => void handleSaveSettings(e)} className="flex flex-1 flex-col justify-between">
-            <div className="space-y-5 p-5 sm:p-7">
+            <div className="space-y-5 p-5 sm:p-8">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-hairline)] pb-4">
                 <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
                   {t("adminStudio.settingsNavChannels")}
@@ -390,7 +390,7 @@ export function AdminSettingsClient({
             </div>
 
             {/* Barra contextual fixa de alterações não salvas */}
-            <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] bg-[var(--color-canvas)] px-5 py-3.5 sm:px-7">
+            <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-hairline)] bg-[var(--color-canvas)] px-5 py-3.5 sm:px-8">
               <p
                 className={`text-meta font-semibold ${
                   isDirty
@@ -409,14 +409,14 @@ export function AdminSettingsClient({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="min-h-[44px]"
+                    className="min-h-control-lg"
                     disabled={saving}
                     onClick={handleDiscard}
                   >
                     {t("adminStudio.discardChangesCta")}
                   </Button>
                 ) : null}
-                <Button type="submit" disabled={saving || !isDirty} className="min-h-[44px]">
+                <Button type="submit" disabled={saving || !isDirty} className="min-h-control-lg">
                   {saving ? t("adminStudio.savingCta") : `${t("adminStudio.saveSettingsCta")} →`}
                 </Button>
               </div>
@@ -435,7 +435,7 @@ export function AdminSettingsClient({
               searchPlaceholder={t("adminStudio.auditFilterPlaceholder")}
               totalCount={auditLogs.data.total}
               filters={
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-2">
                   <h2 className="text-body font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
                     {t("auth.admin.activityTitle")}
                   </h2>
@@ -470,25 +470,25 @@ export function AdminSettingsClient({
                 <caption className="visually-hidden">{t("auth.admin.activityTitle")}</caption>
                 <thead className="text-[var(--color-secondary)]">
                   <tr>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("auth.admin.colEvent")}</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("auth.admin.colResource")}</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.responsible")}</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("auth.admin.colDate")}</th>
+                    <th scope="col" className="px-4 font-semibold">{t("auth.admin.colEvent")}</th>
+                    <th scope="col" className="px-4 font-semibold">{t("auth.admin.colResource")}</th>
+                    <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.responsible")}</th>
+                    <th scope="col" className="px-4 font-semibold">{t("auth.admin.colDate")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-hairline)]">
                   {auditLogs.data.items.map((log) => (
                     <tr key={log.id}>
-                      <td className="px-4 py-2.5 font-medium text-[var(--color-primary)]">
+                      <td className="px-4 font-medium text-[var(--color-primary)]">
                         {log.action}
                       </td>
-                      <td className="px-4 py-2.5 text-[var(--admin-text-muted)]">
+                      <td className="px-4 text-[var(--admin-text-muted)]">
                         {auditResourceLabel(log.resourceType)}
                       </td>
-                      <td className="px-4 py-2.5 text-[var(--color-secondary)]">
+                      <td className="px-4 text-[var(--color-secondary)]">
                         {log.actorEmail ?? t("adminStudio.systemActorLabel")}
                       </td>
-                      <td className="px-4 py-2.5 text-[var(--color-secondary)] tabular-nums">
+                      <td className="px-4 text-[var(--color-secondary)] tabular-nums">
                         {new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "pt-BR", {
                           dateStyle: "short",
                           timeStyle: "medium",

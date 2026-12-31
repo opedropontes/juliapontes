@@ -147,7 +147,7 @@ export function TaxonomyInlinePicker({
       <div className="space-y-1.5">
         <p className="text-meta font-medium text-[var(--admin-text)]">{t("categoriesLabel")}</p>
         {visibleCategories.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {visibleCategories.map((cat) => {
               const active = selectedCategoryIds.includes(cat.id);
               return (
@@ -156,7 +156,7 @@ export function TaxonomyInlinePicker({
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleCategory(cat.id)}
-                  className={`cursor-pointer rounded-pill border px-2.5 py-1 text-meta font-medium transition-colors ${
+                  className={`cursor-pointer rounded-pill border px-3 py-1 text-meta font-medium transition-colors ${
                     active
                       ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                       : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -171,7 +171,7 @@ export function TaxonomyInlinePicker({
           <p className="text-meta text-[var(--admin-text-muted)]">{t("emptyCategories")}</p>
         )}
         {onCategoryCreated ? (
-          <div className="flex gap-1.5 pt-1">
+          <div className="flex gap-2 pt-1">
             <input
               type="text"
               placeholder={t("quickCategoryPlaceholder")}
@@ -202,7 +202,7 @@ export function TaxonomyInlinePicker({
       <div className="space-y-1.5">
         <p className="text-meta font-medium text-[var(--admin-text)]">{t("tagsLabel")}</p>
         {tags.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-2">
             {tags.map((tag) => {
               const active = selectedTagIds.includes(tag.id);
               return (
@@ -211,7 +211,7 @@ export function TaxonomyInlinePicker({
                   type="button"
                   aria-pressed={active}
                   onClick={() => toggleTag(tag.id)}
-                  className={`cursor-pointer rounded-pill border px-2.5 py-1 text-meta font-medium transition-colors ${
+                  className={`cursor-pointer rounded-pill border px-3 py-1 text-meta font-medium transition-colors ${
                     active
                       ? "border-[var(--admin-positive)] bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                       : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -225,7 +225,7 @@ export function TaxonomyInlinePicker({
         ) : (
           <p className="text-meta text-[var(--admin-text-muted)]">{t("emptyTags")}</p>
         )}
-        <div className="flex gap-1.5 pt-1">
+        <div className="flex gap-2 pt-1">
           <input
             type="text"
             placeholder={t("quickTagPlaceholder")}

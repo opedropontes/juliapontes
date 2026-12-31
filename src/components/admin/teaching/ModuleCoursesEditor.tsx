@@ -109,7 +109,7 @@ export function ModuleCoursesEditor({
                   variant="danger"
                   disabled={rowBusy}
                   onClick={() => onRemove(course.courseId)}
-                  className="min-h-[32px] px-2.5 text-meta"
+                  className="min-h-control-sm px-3 text-meta"
                 />
               </li>
             );

@@ -139,7 +139,7 @@ export function SchedulePolicyPanel({ policyForm, validation, handleSavePolicy }
               />
             </div>
             <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-              <Button type="submit" disabled={savingPolicy} className="min-h-[44px]">
+              <Button type="submit" disabled={savingPolicy} className="min-h-control-lg">
                 {t("booking.savePolicyCta")}
               </Button>
               <span className="text-meta text-[var(--color-secondary)]">

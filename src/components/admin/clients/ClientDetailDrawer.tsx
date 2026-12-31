@@ -179,7 +179,7 @@ export function ClientDetailDrawer({
       badge={
         detail ? (
           <span
-            className={`inline-flex items-center whitespace-nowrap rounded-pill border px-2 py-0.5 text-meta font-medium ${
+            className={`inline-flex items-center whitespace-nowrap rounded-pill border px-2 py-1 text-meta font-medium ${
               detail.kind === "STUDENT"
                 ? "border-[var(--admin-positive)]/40 bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                 : "border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"

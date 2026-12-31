@@ -68,22 +68,22 @@ export function ClientsListPanel({
           <caption className="visually-hidden">{t("title")}</caption>
           <thead className="text-[var(--color-secondary)]">
             <tr>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.name")}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.email")}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.type")}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.accesses")}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.credits")}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.actions")}
               </th>
             </tr>
@@ -93,11 +93,11 @@ export function ClientsListPanel({
               const isStudent = client.kind === "STUDENT";
               return (
                 <tr key={client.id}>
-                  <td className="px-4 py-3 font-medium text-[var(--color-primary)]">{client.name}</td>
-                  <td className="px-4 py-3 text-[var(--color-secondary)]">{client.email}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 font-medium text-[var(--color-primary)]">{client.name}</td>
+                  <td className="px-4 text-[var(--color-secondary)]">{client.email}</td>
+                  <td className="px-4">
                     <span
-                      className={`inline-flex items-center whitespace-nowrap rounded-pill border px-2 py-0.5 text-meta font-medium ${
+                      className={`inline-flex items-center whitespace-nowrap rounded-pill border px-2 py-1 text-meta font-medium ${
                         isStudent
                           ? "border-[var(--admin-positive)]/40 bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                           : "border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"
@@ -106,13 +106,13 @@ export function ClientsListPanel({
                       {isStudent ? t("kindStudent") : t("kindFree")}
                     </span>
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-[var(--color-primary)]">
+                  <td className="px-4 tabular-nums text-[var(--color-primary)]">
                     {client.activeEntitlementsCount}
                   </td>
-                  <td className="px-4 py-3 tabular-nums text-[var(--color-primary)]">
+                  <td className="px-4 tabular-nums text-[var(--color-primary)]">
                     {client.creditBalance}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4">
                     <AdminActionButton
                       icon={<Eye className="h-3.5 w-3.5" aria-hidden="true" />}
                       label={t("viewDetailCta")}

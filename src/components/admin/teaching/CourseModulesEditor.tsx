@@ -181,7 +181,7 @@ export function CourseModulesEditor({
                       onClick={() => {
                         void runModuleAction(entry.module.id, "unlink_course");
                       }}
-                      className="min-h-[32px] px-2.5 text-meta"
+                      className="min-h-control-sm px-3 text-meta"
                     />
                   </li>
                 );

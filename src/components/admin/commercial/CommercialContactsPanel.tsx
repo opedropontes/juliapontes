@@ -214,7 +214,7 @@ export function CommercialContactsPanel({
                         </div>
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           <span
-                            className={`inline-flex items-center rounded-pill px-2 py-0.5 text-meta font-semibold ${
+                            className={`inline-flex items-center rounded-pill px-2 py-1 text-meta font-semibold ${
                               msg.readAt !== null
                                 ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                                 : "bg-[var(--admin-alert-soft)] text-[var(--admin-alert)]"

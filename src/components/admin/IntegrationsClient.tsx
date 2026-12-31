@@ -702,7 +702,7 @@ export function IntegrationsClient({
 
             <div className="flex items-center justify-between border-t border-[var(--admin-border)]/70 pt-3">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+                className={`inline-flex items-center gap-2 rounded-pill px-3 py-1 text-meta font-semibold ${
                   mod.active
                     ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                     : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"
@@ -723,7 +723,7 @@ export function IntegrationsClient({
                   e.stopPropagation();
                   setOpenModule(mod.id);
                 }}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 text-meta font-semibold text-[var(--admin-accent)] group-hover:underline group-hover:underline-offset-4"
+                className="inline-flex min-h-control-md cursor-pointer items-center gap-1 text-meta font-semibold text-[var(--admin-accent)] group-hover:underline group-hover:underline-offset-4"
               >
                 <span>{t("adminStudio.hub.configureCta")}</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />

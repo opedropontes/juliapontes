@@ -97,24 +97,24 @@ export function ScheduleBookingsPanel({ locale, bookings }: ScheduleBookingsPane
                   <caption className="visually-hidden">{t("booking.bookingsListTitle")}</caption>
                   <thead className="text-[var(--color-secondary)]">
                     <tr>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.student")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("booking.disciplineLabel")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.timeSp")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.status")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.student")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("booking.disciplineLabel")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.timeSp")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.status")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-hairline)]">
                     {pagedBookings.map((item) => (
                       <tr key={item.id}>
-                        <td className="px-4 py-3 font-medium text-[var(--color-primary)]">
+                        <td className="px-4 font-medium text-[var(--color-primary)]">
                           {item.studentName}
                         </td>
-                        <td className="px-4 py-3 text-[var(--color-secondary)]">
+                        <td className="px-4 text-[var(--color-secondary)]">
                           {item.discipline === "PORTUGUESE"
                             ? t("catalog.disciplinePortuguese")
                             : t("catalog.disciplineItalian")}
                         </td>
-                        <td className="px-4 py-3 text-[var(--color-secondary)] tabular-nums">
+                        <td className="px-4 text-[var(--color-secondary)] tabular-nums">
                           {formatBookingDateTime(
                             new Date(item.startsAt),
                             new Date(item.endsAt),
@@ -122,9 +122,9 @@ export function ScheduleBookingsPanel({ locale, bookings }: ScheduleBookingsPane
                             locale,
                           ).fullLabel}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4">
                           <span
-                            className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+                            className={`rounded-pill px-3 py-1 text-meta font-semibold ${
                               STATUS_TONE_CLASSES[bookingStatusTone(item.status)]
                             }`}
                           >

@@ -394,7 +394,7 @@ export function CourseProductForm({
                     type="button"
                     aria-pressed={prodLocale === "pt"}
                     onClick={() => setProdLocale("pt")}
-                    className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
+                    className={`min-h-control-sm cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
                       prodLocale === "pt"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                         : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -406,7 +406,7 @@ export function CourseProductForm({
                     type="button"
                     aria-pressed={prodLocale === "it"}
                     onClick={() => setProdLocale("it")}
-                    className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
+                    className={`min-h-control-sm cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
                       prodLocale === "it"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                         : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -646,7 +646,7 @@ export function CourseProductForm({
               variant="outline"
               disabled={savingProd}
               onClick={requestCloseProductForm}
-              className="min-h-[32px] px-2.5 text-meta"
+              className="min-h-control-sm px-3 text-meta"
             />
           </div>
           {activeTab === "prerequisites" ? (

@@ -379,7 +379,7 @@ export function CoursesCatalogPanel({
                   >
                     <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
                       <div className="min-w-0 flex-1 space-y-1">
-                        <p className="flex flex-wrap items-center gap-1.5 text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
+                        <p className="flex flex-wrap items-center gap-2 text-meta font-semibold uppercase tracking-[0.06em] text-[var(--color-secondary)]">
                           <span className="text-[var(--color-brand-secondary)]">
                             {prod.discipline === "PORTUGUESE"
                               ? t("catalog.disciplinePortuguese")
@@ -393,7 +393,7 @@ export function CoursesCatalogPanel({
                           <span className="tabular-nums">
                             {formatBrlCents(prod.priceCents, locale)}
                           </span>
-                          <span className={`rounded-pill px-2 py-0.5 text-meta font-semibold normal-case tracking-normal ${statusBadgeClass}`}>
+                          <span className={`rounded-pill px-2 py-1 text-meta font-semibold normal-case tracking-normal ${statusBadgeClass}`}>
                             {statusBadgeLabel}
                           </span>
                         </p>
@@ -425,7 +425,7 @@ export function CoursesCatalogPanel({
                               href="/admin/ensino/modulos"
                               prefetch={false}
                               title={`${t("adminStudio.coursesLifecycle.manageModulesCta")}: ${prod.titlePt}`}
-                              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]"
+                              className="inline-flex min-h-control-sm items-center gap-2 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]"
                             >
                               <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>{t("adminStudio.coursesLifecycle.manageModulesCta")}</span>

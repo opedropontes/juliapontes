@@ -101,19 +101,19 @@ export function PagesListPanel({
           <caption className="visually-hidden">{t("title")}</caption>
           <thead className="text-[var(--color-secondary)]">
             <tr>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.slug")}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.title")}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.status")}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.updatedAt")}
               </th>
-              <th scope="col" className="px-4 py-2.5 font-semibold">
+              <th scope="col" className="px-4 font-semibold">
                 {t("columns.actions")}
               </th>
             </tr>
@@ -124,16 +124,16 @@ export function PagesListPanel({
               const title = record.translations.pt?.title ?? record.translations.it?.title ?? "";
               return (
                 <tr key={record.id}>
-                  <td className="px-4 py-3 font-medium text-[var(--color-primary)]">
+                  <td className="px-4 font-medium text-[var(--color-primary)]">
                     /{record.slug}
                   </td>
-                  <td className="px-4 py-3 text-[var(--color-secondary)]">{title}</td>
-                  <td className="px-4 py-3">{statusLabel(record.status)}</td>
-                  <td className="px-4 py-3 text-[var(--color-secondary)]">
+                  <td className="px-4 text-[var(--color-secondary)]">{title}</td>
+                  <td className="px-4">{statusLabel(record.status)}</td>
+                  <td className="px-4 text-[var(--color-secondary)]">
                     {formatAdminShortDate(record.updatedAt, resolvedLocale)}
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <td className="px-4">
+                    <div className="flex flex-wrap items-center gap-2">
                       {deleted ? (
                         <AdminRestoreButton
                           itemLabel={title}

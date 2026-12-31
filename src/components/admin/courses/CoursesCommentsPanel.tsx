@@ -151,7 +151,7 @@ export function CoursesCommentsPanel({
                         </h2>
                       </div>
                       <span
-                        className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${
+                        className={`rounded-pill px-3 py-1 text-meta font-semibold ${
                           item.status === "FLAGGED"
                             ? "bg-[var(--color-warning-bg)] text-[var(--color-warning-text)]"
                             : item.status === "HIDDEN"

@@ -17,7 +17,7 @@ export interface ReportsAbcTableProps {
 }
 
 const EXPORT_LINK_CLASSES =
-  "inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
+  "inline-flex min-h-control-md items-center justify-center gap-2 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
 
 function classBadgeClasses(abcClass: AbcClass): string {
   if (abcClass === "A") return "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]";
@@ -81,9 +81,9 @@ export function ReportsAbcTable({
           {data.classes.map((summary) => (
             <li
               key={summary.abcClass}
-              className="inline-flex items-center gap-2 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2.5 py-1 text-meta"
+              className="inline-flex items-center gap-2 rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-1 text-meta"
             >
-              <span className={`rounded-pill px-1.5 py-0.5 font-semibold ${classBadgeClasses(summary.abcClass)}`}>
+              <span className={`rounded-pill px-1.5 py-1 font-semibold ${classBadgeClasses(summary.abcClass)}`}>
                 {t(`adminStudio.reports.abcClasses.${summary.abcClass}`)}
               </span>
               <span className="text-[var(--admin-text-muted)]">
@@ -112,17 +112,17 @@ export function ReportsAbcTable({
             <caption className="visually-hidden">{t("adminStudio.reports.abcTitle")}</caption>
             <thead className="text-[var(--color-secondary)]">
               <tr>
-                <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.reports.table.rank")}</th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">
+                <th scope="col" className="px-4 font-semibold">{t("adminStudio.reports.table.rank")}</th>
+                <th scope="col" className="px-4 font-semibold">
                   {t(data.dimension === "customer" ? "adminStudio.reports.table.customer" : "adminStudio.reports.table.product")}
                 </th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.revenue")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.orders")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.share")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.cumulative")}</th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.reports.table.abcClass")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.previous")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.delta")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.revenue")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.orders")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.share")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.cumulative")}</th>
+                <th scope="col" className="px-4 font-semibold">{t("adminStudio.reports.table.abcClass")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.previous")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.delta")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-hairline)]">
@@ -130,36 +130,36 @@ export function ReportsAbcTable({
                 const delta = formatReportDeltaView(item.deltaPct, locale);
                 return (
                   <tr key={item.entityId}>
-                    <td className="px-4 py-3 tabular-nums text-[var(--color-secondary)]">{item.rank}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 tabular-nums text-[var(--color-secondary)]">{item.rank}</td>
+                    <td className="px-4">
                       <p className="font-medium text-[var(--color-primary)]">{itemName(item, locale)}</p>
                       {item.email ? (
                         <p className="text-[var(--color-secondary)]">{item.email}</p>
                       ) : null}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-primary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-primary)]">
                       {formatBrlCents(item.revenueCents, locale)}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">
                       {item.ordersCount}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">
                       {formatReportMetricValue(item.sharePct, "percent", locale)}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">
                       {formatReportMetricValue(item.cumulativePct, "percent", locale)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4">
                       <span
-                        className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${classBadgeClasses(item.abcClass)}`}
+                        className={`rounded-pill px-3 py-1 text-meta font-semibold ${classBadgeClasses(item.abcClass)}`}
                       >
                         {t(`adminStudio.reports.abcClasses.${item.abcClass}`)}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">
                       {formatBrlCents(item.previousRevenueCents, locale)}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-primary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-primary)]">
                       {delta.label}
                     </td>
                   </tr>

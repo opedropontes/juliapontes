@@ -110,7 +110,7 @@ export function CommercialRuleSelectField({
       {hasRules ? null : (
         <p
           id={hintId}
-          className="flex flex-wrap items-center gap-1.5 text-meta text-[var(--admin-text-muted)]"
+          className="flex flex-wrap items-center gap-2 text-meta text-[var(--admin-text-muted)]"
         >
           <span>{emptyHint}.</span>
           <Link

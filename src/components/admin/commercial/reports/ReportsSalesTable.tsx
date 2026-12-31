@@ -14,7 +14,7 @@ export interface ReportsSalesTableProps {
 }
 
 const EXPORT_LINK_CLASSES =
-  "inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
+  "inline-flex min-h-control-md items-center justify-center gap-2 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
 
 function productTitle(product: AdminReportSalesProductRow, locale: SupportedLocale): string {
   const preferIt = locale === "it";
@@ -60,14 +60,14 @@ export function ReportsSalesTable({ locale, products, exportUrl }: ReportsSalesT
             <caption className="visually-hidden">{t("adminStudio.reports.salesTitle")}</caption>
             <thead className="text-[var(--color-secondary)]">
               <tr>
-                <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.reports.table.rank")}</th>
-                <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.reports.table.product")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.revenue")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.units")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.orders")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.share")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.previous")}</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.table.delta")}</th>
+                <th scope="col" className="px-4 font-semibold">{t("adminStudio.reports.table.rank")}</th>
+                <th scope="col" className="px-4 font-semibold">{t("adminStudio.reports.table.product")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.revenue")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.units")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.orders")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.share")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.previous")}</th>
+                <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.table.delta")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-hairline)]">
@@ -75,26 +75,26 @@ export function ReportsSalesTable({ locale, products, exportUrl }: ReportsSalesT
                 const delta = formatReportDeltaView(product.deltaPct, locale);
                 return (
                   <tr key={product.productId}>
-                    <td className="px-4 py-3 tabular-nums text-[var(--color-secondary)]">{index + 1}</td>
-                    <td className="px-4 py-3 font-medium text-[var(--color-primary)]">
+                    <td className="px-4 tabular-nums text-[var(--color-secondary)]">{index + 1}</td>
+                    <td className="px-4 font-medium text-[var(--color-primary)]">
                       {productTitle(product, locale)}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-primary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-primary)]">
                       {formatBrlCents(product.revenueCents, locale)}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">
                       {product.unitsSold}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">
                       {product.ordersCount}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">
                       {formatReportMetricValue(product.sharePct, "percent", locale)}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">
                       {formatBrlCents(product.previousRevenueCents, locale)}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-primary)]">
+                    <td className="px-4 text-right tabular-nums text-[var(--color-primary)]">
                       {delta.label}
                     </td>
                   </tr>

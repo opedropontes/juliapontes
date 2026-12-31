@@ -465,7 +465,7 @@ export function EditorialTiptapEditor({
           <button
             type="button"
             onClick={() => onRequestMedia(insertMediaAsset)}
-            className="ms-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-positive)]/35 bg-[var(--admin-positive-soft)] px-2.5 text-meta font-semibold text-[var(--admin-positive)] hover:opacity-90"
+            className="ms-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-positive)]/35 bg-[var(--admin-positive-soft)] px-3 text-meta font-semibold text-[var(--admin-positive)] hover:opacity-90"
           >
             <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
             <span>{t("editorMedia")}</span>

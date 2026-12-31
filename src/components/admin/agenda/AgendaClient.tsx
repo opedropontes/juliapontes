@@ -210,7 +210,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
 
   const overdueBadge = (event: AgendaEvent): ReactNode =>
     event.overdue ? (
-      <span className="rounded-pill border border-[var(--admin-alert)] bg-[var(--admin-alert-soft)] px-1.5 py-0.5 text-meta font-semibold text-[var(--admin-alert)]">
+      <span className="rounded-pill border border-[var(--admin-alert)] bg-[var(--admin-alert-soft)] px-1.5 py-1 text-meta font-semibold text-[var(--admin-alert)]">
         {t("agenda.overdue")}
       </span>
     ) : null;
@@ -221,12 +221,12 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
       event,
       "flex flex-col gap-1 rounded-card border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] p-2 transition-colors hover:border-[var(--admin-accent)]",
       <>
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-2">
           <span className="text-meta font-semibold tabular-nums text-[var(--admin-text)]">
             {formatTime(event.startsAt, intlLocale)}
           </span>
           <span
-            className={`rounded-pill border px-1.5 py-0.5 text-meta font-medium ${style.chipClass}`}
+            className={`rounded-pill border px-1.5 py-1 text-meta font-medium ${style.chipClass}`}
           >
             {kindLabel(event.kind)}
           </span>
@@ -244,7 +244,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
       : style.chipClass;
     return renderEventLink(
       event,
-      `block truncate rounded-pill border px-1.5 py-0.5 text-meta font-medium ${overdueClass}`,
+      `block truncate rounded-pill border px-1.5 py-1 text-meta font-medium ${overdueClass}`,
       event.title,
     );
   };
@@ -255,7 +255,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
       : formatMonthLabel(anchorIso, intlLocale);
 
   const navButtonClass =
-    "inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:border-[var(--admin-accent)] hover:bg-[var(--admin-surface-muted)]";
+    "inline-flex min-h-control-md min-w-control-md cursor-pointer items-center justify-center rounded-pill border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:border-[var(--admin-accent)] hover:bg-[var(--admin-surface-muted)]";
 
   return (
     <div data-view={view} className="flex flex-col gap-4">
@@ -338,7 +338,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
                   </span>
                 </header>
                 {dayEvents.length > 0 ? (
-                  <ul className="flex flex-col gap-1.5">
+                  <ul className="flex flex-col gap-2">
                     {dayEvents.map((event) => (
                       <li key={event.id}>{renderWeekEvent(event)}</li>
                     ))}
@@ -349,8 +349,8 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
           })}
         </div>
       ) : (
-        <div className="flex flex-col gap-1.5">
-          <div className="grid grid-cols-7 gap-1.5" aria-hidden="true">
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-7 gap-2" aria-hidden="true">
             {weekdayHeaders.map((label) => (
               <div
                 key={label}
@@ -360,7 +360,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="grid grid-cols-7 gap-2">
             {monthCells.map((cell, index) => {
               if (cell === null) {
                 return (

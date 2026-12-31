@@ -78,7 +78,7 @@ export function HubDrawers({
           <EditorialCallout tone="info">{t("adminStudio.hub.asaasNote")}</EditorialCallout>
           <Link
             href="/admin/comercial/condicoes"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-control bg-[var(--admin-accent)] px-4 text-body font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
+            className="inline-flex min-h-control-lg items-center justify-center rounded-control bg-[var(--admin-accent)] px-4 text-body font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
           >
             {t("adminStudio.hub.openCommercialCta")} →
           </Link>
@@ -116,7 +116,7 @@ export function HubDrawers({
           <EditorialCallout tone="info">{t("adminStudio.hub.emailNote")}</EditorialCallout>
           <Link
             href="/admin/whatsapp-contato"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-control bg-[var(--admin-accent)] px-4 text-body font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
+            className="inline-flex min-h-control-lg items-center justify-center rounded-control bg-[var(--admin-accent)] px-4 text-body font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
           >
             {t("adminStudio.hub.openSettingsCta")} →
           </Link>

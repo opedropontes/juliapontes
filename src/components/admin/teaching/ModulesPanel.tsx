@@ -326,7 +326,7 @@ export function ModulesPanel({
                           {title}
                         </h2>
                         <span
-                          className={`inline-flex items-center rounded-pill px-2 py-0.5 text-meta font-semibold ${moduleStatusBadgeClasses(module.status)}`}
+                          className={`inline-flex items-center rounded-pill px-2 py-1 text-meta font-semibold ${moduleStatusBadgeClasses(module.status)}`}
                         >
                           {t(moduleStatusLabelKey(module.status))}
                         </span>
@@ -338,14 +338,14 @@ export function ModulesPanel({
                         </p>
                       ) : null}
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <AdminActionButton
                         icon={<Pencil className="h-3 w-3" />}
                         label={t("adminStudio.editCta")}
                         tooltip={`${t("adminStudio.editCta")}: ${title}`}
                         disabled={busy}
                         onClick={() => openEditForm(module.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={t("adminStudio.deleteCta")}
@@ -355,7 +355,7 @@ export function ModulesPanel({
                         cancelLabel={t("adminStudio.cancelCta")}
                         loading={busy}
                         onConfirm={() => handleDelete(module.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                     </div>
                   </div>

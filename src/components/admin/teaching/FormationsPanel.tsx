@@ -348,7 +348,7 @@ export function FormationsPanel({
                           {title}
                         </h2>
                         <span
-                          className={`inline-flex items-center rounded-pill px-2 py-0.5 text-meta font-semibold ${formationStatusBadgeClasses(formation.status)}`}
+                          className={`inline-flex items-center rounded-pill px-2 py-1 text-meta font-semibold ${formationStatusBadgeClasses(formation.status)}`}
                         >
                           {t(formationStatusLabelKey(formation.status))}
                         </span>
@@ -357,7 +357,7 @@ export function FormationsPanel({
                         {t("adminStudio.slugLabel")}: <span className="font-mono">{formation.slug}</span>
                       </p>
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       {formation.status !== "PUBLISHED" ? (
                         <AdminActionButton
                           icon={<Send className="h-3.5 w-3.5" />}
@@ -367,7 +367,7 @@ export function FormationsPanel({
                           onClick={() => {
                             void handlePublish(formation.id);
                           }}
-                          className="min-h-[32px] px-2.5 text-meta"
+                          className="min-h-control-sm px-3 text-meta"
                         />
                       ) : null}
                       <AdminActionButton
@@ -376,7 +376,7 @@ export function FormationsPanel({
                         tooltip={`${t("adminStudio.editCta")}: ${title}`}
                         disabled={busy}
                         onClick={() => openEditForm(formation.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={t("adminStudio.deleteCta")}
@@ -386,7 +386,7 @@ export function FormationsPanel({
                         cancelLabel={t("adminStudio.cancelCta")}
                         loading={busy}
                         onConfirm={() => handleDelete(formation.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                     </div>
                   </div>

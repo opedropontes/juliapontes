@@ -113,7 +113,7 @@ export function AdminDashboardClient({
               <Calendar className="h-4 w-4 text-[var(--admin-accent)]" strokeWidth={1.75} aria-hidden="true" />
               <span>{t("dashboard.scheduleTitle")}</span>
             </h2>
-            <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
+            <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-1 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
               {snapshot.upcomingBookingsCount}
             </span>
           </div>
@@ -128,7 +128,7 @@ export function AdminDashboardClient({
                   isAdmin ? (
                     <Link
                       href="/admin/ensino/aulas-101"
-                      className="inline-flex min-h-[36px] items-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
+                      className="inline-flex min-h-control-md items-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                     >
                       {t("dashboard.scheduleManageCta")}
                     </Link>
@@ -155,7 +155,7 @@ export function AdminDashboardClient({
                       href={booking.meetingJoinUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-control bg-[var(--admin-accent)] px-3 text-meta font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
+                      className="inline-flex min-h-control-md shrink-0 items-center gap-1 rounded-control bg-[var(--admin-accent)] px-3 text-meta font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
                     >
                       <span>{t("dashboard.scheduleOpenRoom")}</span>
                       <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
@@ -163,7 +163,7 @@ export function AdminDashboardClient({
                   ) : (
                     <Link
                       href="/admin/ensino/aulas-101"
-                      className="inline-flex min-h-[36px] shrink-0 items-center rounded-control border border-[var(--admin-border-strong)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
+                      className="inline-flex min-h-control-md shrink-0 items-center rounded-control border border-[var(--admin-border-strong)] px-3 text-meta font-medium text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]"
                     >
                       {t("dashboard.scheduleManageCta")}
                     </Link>
@@ -187,7 +187,7 @@ export function AdminDashboardClient({
             <li>
               <Link
                 href="/admin/ensino/cursos"
-                className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
+                className="flex min-h-control-lg items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
               >
                 <span className="inline-flex items-center gap-2.5">
                   {snapshot.pendingSubmissionsCount > 0 ? (
@@ -207,7 +207,7 @@ export function AdminDashboardClient({
             <li>
               <Link
                 href="/admin/ensino/cursos"
-                className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
+                className="flex min-h-control-lg items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
               >
                 <span className="inline-flex items-center gap-2.5">
                   {snapshot.flaggedCommentsCount > 0 ? (
@@ -228,7 +228,7 @@ export function AdminDashboardClient({
               <li>
                 <Link
                   href="/admin/comercial/condicoes"
-                  className="flex min-h-[48px] items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
+                  className="flex min-h-control-lg items-center justify-between gap-3 py-2.5 text-body transition-colors hover:text-[var(--admin-accent)]"
                 >
                   <span className="inline-flex items-center gap-2.5">
                     {snapshot.contactMessagesCount > 0 ? (
@@ -375,7 +375,7 @@ export function AdminDashboardClient({
 
                 <div className="flex items-center justify-between border-t border-[var(--admin-border)]/70 pt-3 text-meta">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 font-semibold ${
+                    className={`inline-flex items-center gap-2 rounded-pill px-3 py-1 font-semibold ${
                       mod.active
                         ? "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                         : "bg-[var(--admin-surface)] text-[var(--admin-text-muted)] ring-1 ring-[var(--admin-border)]"

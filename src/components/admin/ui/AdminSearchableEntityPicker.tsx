@@ -104,7 +104,7 @@ export function AdminSearchableEntityPicker({
         </div>
         {filters}
         {resultsCountLabel ? (
-          <span className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2.5 py-1 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
+          <span className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-1 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
             {resultsCountLabel}
           </span>
         ) : null}
@@ -123,11 +123,11 @@ export function AdminSearchableEntityPicker({
             >
               <div className="min-w-0 flex-1 space-y-1">
                 {item.badges && item.badges.length > 0 ? (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     {item.badges.map((b, idx) => (
                       <span
                         key={`${b.label}-${idx}`}
-                        className={`rounded-pill px-2 py-0.5 text-meta font-semibold ${badgeToneClass(b.tone)}`}
+                        className={`rounded-pill px-2 py-1 text-meta font-semibold ${badgeToneClass(b.tone)}`}
                       >
                         {b.label}
                       </span>
@@ -144,7 +144,7 @@ export function AdminSearchableEntityPicker({
 
               <div className="shrink-0">
                 {item.alreadyLinked ? (
-                  <span className="inline-flex min-h-[32px] items-center gap-1 rounded-pill bg-[var(--admin-positive-soft)] px-2.5 py-1 text-meta font-semibold text-[var(--admin-positive)]">
+                  <span className="inline-flex min-h-control-sm items-center gap-1 rounded-pill bg-[var(--admin-positive-soft)] px-3 py-1 text-meta font-semibold text-[var(--admin-positive)]">
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{alreadyLinkedLabel}</span>
                   </span>
@@ -156,7 +156,7 @@ export function AdminSearchableEntityPicker({
                     variant="primary"
                     disabled={busyId === item.id}
                     onClick={() => onSelect(item.id)}
-                    className="min-h-[34px] px-2.5 text-meta"
+                    className="min-h-control-sm px-3 text-meta"
                   />
                 )}
               </div>

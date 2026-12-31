@@ -62,7 +62,7 @@ export function CourseBuilderPanel({
       {/* Topbar fixa do Construtor */}
       <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--admin-border)] bg-[var(--admin-surface)] px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
-          <Button type="button" variant="outline" size="sm" onClick={onClose} className="min-h-[38px]">
+          <Button type="button" variant="outline" size="sm" onClick={onClose} className="min-h-control-md">
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{tCb("backToCourses")}</span>
           </Button>

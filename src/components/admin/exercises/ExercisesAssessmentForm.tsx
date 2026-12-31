@@ -269,7 +269,7 @@ export function ExercisesAssessmentForm({
                   <button
                     type="button"
                     onClick={() => setALocale("pt")}
-                    className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-medium ${
+                    className={`min-h-control-sm cursor-pointer rounded-pill border px-3 text-meta font-medium ${
                       aLocale === "pt"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                         : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
@@ -280,7 +280,7 @@ export function ExercisesAssessmentForm({
                   <button
                     type="button"
                     onClick={() => setALocale("it")}
-                    className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-medium ${
+                    className={`min-h-control-sm cursor-pointer rounded-pill border px-3 text-meta font-medium ${
                       aLocale === "it"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                         : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
@@ -372,7 +372,7 @@ export function ExercisesAssessmentForm({
                   <button
                     type="button"
                     onClick={() => setASlug(slugifyEditorialText(aTitlePt || aTitleIt))}
-                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2.5 text-meta"
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta"
                   >
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
                     <span>{t("generateSlugAutoCta")}</span>

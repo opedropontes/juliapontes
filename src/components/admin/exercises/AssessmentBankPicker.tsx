@@ -135,7 +135,7 @@ export function AssessmentBankPicker({
                         tooltip={tEx("openBankSearchCta")}
                         variant={bankPickerOpen ? "outline" : "primary"}
                         onClick={() => setBankPickerOpen((prev) => !prev)}
-                        className="min-h-[34px] px-3 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                     </div>
 

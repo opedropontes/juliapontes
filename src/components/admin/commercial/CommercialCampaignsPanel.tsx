@@ -602,7 +602,7 @@ export function CommercialCampaignsPanel({
                       </label>
                     </div>
                     {!campScopeAll ? (
-                      <div className="flex max-h-36 flex-col gap-1.5 overflow-y-auto rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/40 p-2.5 text-meta">
+                      <div className="flex max-h-36 flex-col gap-2 overflow-y-auto rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/40 p-2.5 text-meta">
                         {products.map((prod) => (
                           <label key={prod.id} className="flex cursor-pointer items-center gap-2">
                             <input
@@ -697,12 +697,12 @@ export function CommercialCampaignsPanel({
                           />
                         </h2>
                         <span
-                          className={`rounded-pill px-2.5 py-0.5 text-meta font-semibold ${statusInfo.badgeClass}`}
+                          className={`rounded-pill px-3 py-1 text-meta font-semibold ${statusInfo.badgeClass}`}
                         >
                           {statusInfo.label}
                         </span>
                         {camp.badgePt ? (
-                          <span className="rounded-pill bg-[var(--admin-accent-soft)] px-2.5 py-0.5 text-meta font-semibold text-[var(--admin-accent)]">
+                          <span className="rounded-pill bg-[var(--admin-accent-soft)] px-3 py-1 text-meta font-semibold text-[var(--admin-accent)]">
                             {camp.badgePt}
                           </span>
                         ) : null}

@@ -221,7 +221,7 @@ export function ContentLinksEditor({
                         variant="outline"
                         disabled={disabled || removingId === item.linkId}
                         onClick={() => void handleRemove(item.linkId)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-3 text-meta"
                       />
                     </li>
                   );

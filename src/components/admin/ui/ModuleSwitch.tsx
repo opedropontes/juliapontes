@@ -30,7 +30,7 @@ export function ModuleSwitch({
         event.stopPropagation();
         onChange(!checked);
       }}
-      className="group inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-pill pr-1 text-meta font-medium text-[var(--admin-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+      className="group inline-flex min-h-control-lg cursor-pointer items-center gap-2.5 rounded-pill pr-1 text-meta font-medium text-[var(--admin-text-muted)] transition-colors disabled:cursor-not-allowed disabled:opacity-60"
     >
       <span
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-pill border transition-colors ${

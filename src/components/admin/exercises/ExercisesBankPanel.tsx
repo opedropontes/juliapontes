@@ -286,18 +286,18 @@ export function ExercisesBankPanel({
                 {pagedQuestions.map((q) => (
                   <li key={q.id} className="flex flex-col justify-between gap-3 p-5 md:flex-row md:items-center">
                     <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex flex-wrap items-center gap-1.5 text-meta font-semibold uppercase tracking-[0.06em]">
-                        <span className="rounded-pill bg-[var(--admin-accent-soft)] px-2 py-0.5 text-[var(--admin-accent)]">
+                      <div className="flex flex-wrap items-center gap-2 text-meta font-semibold uppercase tracking-[0.06em]">
+                        <span className="rounded-pill bg-[var(--admin-accent-soft)] px-2 py-1 text-[var(--admin-accent)]">
                           {typeLabel(q.questionType)}
                         </span>
-                        <span className="rounded-pill border border-[var(--admin-border)] px-2 py-0.5 text-[var(--admin-text)]">
+                        <span className="rounded-pill border border-[var(--admin-border)] px-2 py-1 text-[var(--admin-text)]">
                           {q.cefrLevel}
                         </span>
-                        <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-[var(--admin-text-muted)]">
+                        <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-1 text-[var(--admin-text-muted)]">
                           {diffLabel(q.difficulty)}
                         </span>
                         {q.media.length > 0 ? (
-                          <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-0.5 text-[var(--admin-positive)]">
+                          <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-1 text-[var(--admin-positive)]">
                             {tEx("mediaCount", { count: q.media.length })}
                           </span>
                         ) : null}
@@ -310,7 +310,7 @@ export function ExercisesBankPanel({
                           onClick={() => openEditQuestion(q)}
                         />
                       </p>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-meta text-[var(--admin-text-muted)]">
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5 text-meta text-[var(--admin-text-muted)]">
                         <span className="font-medium">{t("materials.linkedInLabel")}</span>
                         {(q.linkedReferences ?? []).length === 0 ? (
                           <span>{tEx("linkedQuestionEmpty")}</span>
@@ -318,7 +318,7 @@ export function ExercisesBankPanel({
                           (q.linkedReferences ?? []).map((ref) => (
                             <span
                               key={ref.id}
-                              className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2.5 py-0.5 font-medium text-[var(--admin-text)]"
+                              className="rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-3 py-1 font-medium text-[var(--admin-text)]"
                             >
                               {ref.kind === "QUIZ" ? tEx("kindQuiz") : tEx("kindExerciseList")}:{" "}
                               {ref.title}

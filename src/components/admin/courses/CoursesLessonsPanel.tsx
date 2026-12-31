@@ -214,22 +214,22 @@ export function CoursesLessonsPanel({
                         <p className="mt-0.5 text-meta text-[var(--admin-text-muted)]">
                           {altTitle(lesson)}
                         </p>
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex items-center whitespace-nowrap rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center whitespace-nowrap rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface-muted)] px-2 py-1 text-meta font-medium text-[var(--admin-text-muted)] tabular-nums">
                             {t("durationMinutes", { minutes })}
                           </span>
                           {lesson.isFreePreview ? (
-                            <span className="inline-flex items-center whitespace-nowrap rounded-pill border border-[var(--admin-positive)]/40 bg-[var(--admin-positive-soft)] px-2 py-0.5 text-meta font-medium text-[var(--admin-positive)]">
+                            <span className="inline-flex items-center whitespace-nowrap rounded-pill border border-[var(--admin-positive)]/40 bg-[var(--admin-positive-soft)] px-2 py-1 text-meta font-medium text-[var(--admin-positive)]">
                               {t("freePreviewBadge")}
                             </span>
                           ) : null}
                           {lesson.indexInTutor ? (
-                            <span className="inline-flex items-center whitespace-nowrap rounded-pill border border-[var(--admin-accent)]/40 bg-[var(--admin-accent-soft)] px-2 py-0.5 text-meta font-medium text-[var(--admin-accent)]">
+                            <span className="inline-flex items-center whitespace-nowrap rounded-pill border border-[var(--admin-accent)]/40 bg-[var(--admin-accent-soft)] px-2 py-1 text-meta font-medium text-[var(--admin-accent)]">
                               {t("tutorBadge")}
                             </span>
                           ) : null}
                           <span
-                            className={`inline-flex items-center whitespace-nowrap rounded-pill border px-2 py-0.5 text-meta font-medium ${
+                            className={`inline-flex items-center whitespace-nowrap rounded-pill border px-2 py-1 text-meta font-medium ${
                               lesson.usageCount > 0
                                 ? "border-[var(--admin-positive)]/40 bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
                                 : "border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"
@@ -253,7 +253,7 @@ export function CoursesLessonsPanel({
                           </p>
                         ) : null}
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <AdminActionButton
                           icon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
                           label={t("editAction")}

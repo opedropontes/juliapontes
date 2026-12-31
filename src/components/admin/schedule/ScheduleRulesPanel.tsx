@@ -236,7 +236,7 @@ export function ScheduleRulesPanel({
                 </select>
               </div>
               <div className="col-span-2 md:col-span-6">
-                <Button type="submit" disabled={addingRule} className="min-h-[44px]">
+                <Button type="submit" disabled={addingRule} className="min-h-control-lg">
                   {t("booking.addRuleCta")}
                 </Button>
               </div>

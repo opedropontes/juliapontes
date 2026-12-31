@@ -150,6 +150,25 @@ O Estúdio Administrativo (`/admin/**`, escopado em `.jp-admin-studio`) tem iden
 
 - **KPI com Δ e período (`UX-19` — benchmark §13h):** todo KPI do Estúdio traz **rótulo + valor + Δ% + período explícito** — o "Resumo do Mês" do Painel do Dia (`/admin`) mostra o valor em BRL, o badge de Δ% com seta (`▲`/`▼`/`•`) + percentual assinado + tom semântico (`reportDeltaToneClass`/`reportDeltaToneArrow`, nunca só cor), o valor do período comparado (`Período anterior: R$ …`) e as datas do período (`Período: dd/mm/aaaa – dd/mm/aaaa`, `formatReportDateRange`). Todos os números vêm do snapshot do servidor (`buildDashboardMonthlyRevenue` com `resolveReportPeriods({ preset: "current_month" })` + `computeDeltaPct`/`formatReportDeltaView`, o mesmo Δ dos Relatórios comerciais), sem relógio no cliente. A guarda `tests/unit/admin-dashboard-kpi-delta.test.ts` cobre o builder puro (clamp, virada de ano, Δ positivo/negativo/zero/null), o SSR do card (rótulos reais de `messages/pt.json`) e a paridade i18n; a prova de runtime é o e2e `admin-studio` (card + `GET /api/admin/dashboard`).
 
+- **Altura de controles (`--spacing-control-*`, UX-04):** o Estúdio Administrativo tem **3 alturas** de controle — nenhuma altura literal `h-[NNpx]`/`min-h-[NNpx]` em `src/components/admin/**` (guarda `tests/unit/admin-uiux-guard.test.ts`; alvo WCAG 2.5.8 ≥ 24px):
+
+| Token (`docs/design/tokens.css`) | Utilitário | Valor | Uso |
+| :--- | :--- | :---: | :--- |
+| `--spacing-control-sm` | `min-h-control-sm` / `h-control-sm` | `32px` | Controles compactos: pills, toggles, ações de linha, paginação, breadcrumbs e inputs pequenos |
+| `--spacing-control-md` | `min-h-control-md` / `h-control-md` | `40px` | Padrão do Estúdio: botões, inputs, selects (`.jp-toolbar-select`), segmented control e toolbar |
+| `--spacing-control-lg` | `min-h-control-lg` / `h-control-lg` | `44px` | Toque e navegação: itens do rail, submit de formulário, switch e botões de ícone (fechar) |
+
+- **Densidade de tabela (`--spacing-row-*`, UX-05):** as tabelas do Estúdio (`.jp-table-wrap`) têm **uma única densidade** — linha *comfortable* de 44px e cabeçalho sticky de 48px (faixa da auditoria: 40–48px); a célula não usa `py-*`/`pt-*`/`pb-*` nem altura própria (guarda `tests/unit/admin-table-density-guard.test.ts`):
+
+| Token (`docs/design/tokens.css`) | Utilitário | Valor | Uso |
+| :--- | :--- | :---: | :--- |
+| `--spacing-row-comfortable` | `h-row-comfortable` | `44px` | Altura de toda linha de dados (`tbody td`) das tabelas do Estúdio — cabe botão de 40px, selo e duas linhas de texto |
+| `--spacing-row-header` | `h-row-header` | `48px` | Altura do cabeçalho sticky (`thead th`) das tabelas do Estúdio |
+
+> A altura vem do CSS compartilhado `.jp-admin-studio .jp-table-wrap` (`height: var(--spacing-row-*)` e `padding-block: 0`), não de classe por célula; tabelas com campos editáveis na célula (Textos) partem de 44px e crescem com o campo. O select de papel de Usuários usa `h-control-md` (40px) + `py-0` para caber na linha.
+
+- **Espaçamento (`UX-17` — allowlist + ratchet):** os utilitários de espaçamento do Estúdio (`p`/`px`/`py`/`pt`/`pb`/`pl`/`pr`, `m`/`mx`/`my`/`mt`/`mb`/`ml`/`mr`/`ms`/`me`, `gap`/`gap-x`/`gap-y`, `space-x`/`space-y`) só usam os passos da allowlist **`{0, 1, 2, 3, 4, 5, 6, 8, 10}`** — `0` e `4–40px` em múltiplos de 4 (`8px` é a base; `4px` fica para micro-elementos) — mais `auto` em margens; nenhum meio-passo (`0.5`/`1.5`/`2.5`/`3.5` = 2/6/10/14px), valor arbitrário (`p-[…]`) ou passo `7`/`9`/`12` (`28`/`36`/`48px`). O que ainda resta em meios-passos é dívida técnica **`DT-11`** sob ratchet: `tests/unit/admin-spacing-guard.test.ts` compara a contagem por classe com a baseline (hoje **174** em 23 classes — `py-1.5` 35 · `space-y-1.5` 24 · `mt-0.5` 19 · `gap-2.5` 17 · `py-2.5` 11 · `px-1.5` 10 · `space-y-0.5`/`px-3.5`/`p-3.5` 8 cada · …) e só aceita queda — remover uma ocorrência obriga a baixar a baseline; adicionar qualquer uma reprova. Meio-passo novo nunca entra na baseline: o mapeamento de migração arredonda **para cima** (`0.5→1` = 4px, `1.5→2` = 8px, `2.5→3` = 12px, `3.5→4` = 16px).
+
 - **Elevação tokenizada:** padrão **flat com `1px solid border.hairline`**; sombras vivem em `tokens.css` e são reservadas a elementos flutuantes reais — `--shadow-dialog` (modais `<dialog>`), `--shadow-toast` (toasts), `--shadow-banner` (banner de cookies); overlays `--overlay-backdrop` (modais) e `--overlay-drawer` (drawer mobile). No Estúdio Admin: `--admin-shadow` (cards `.jp-bento-card`) e `--admin-shadow-elevated` (drawers, toasts, tooltips), com overlay `--admin-overlay`.
 
 ---

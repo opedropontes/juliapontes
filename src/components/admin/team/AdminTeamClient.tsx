@@ -221,11 +221,11 @@ export function AdminTeamClient({ initialData, actorUserId, locale }: AdminTeamC
               <caption className="visually-hidden">{t("title")}</caption>
               <thead className="text-[var(--color-secondary)]">
                 <tr>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">{t("columns.name")}</th>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">{t("columns.email")}</th>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">{t("columns.role")}</th>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">{t("columns.status")}</th>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">{t("columns.actions")}</th>
+                  <th scope="col" className="px-4 font-semibold">{t("columns.name")}</th>
+                  <th scope="col" className="px-4 font-semibold">{t("columns.email")}</th>
+                  <th scope="col" className="px-4 font-semibold">{t("columns.role")}</th>
+                  <th scope="col" className="px-4 font-semibold">{t("columns.status")}</th>
+                  <th scope="col" className="px-4 font-semibold">{t("columns.actions")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-hairline)]">
@@ -234,25 +234,25 @@ export function AdminTeamClient({ initialData, actorUserId, locale }: AdminTeamC
                   const disabled = member.disabledAt !== null;
                   return (
                     <tr key={member.id}>
-                      <td className="px-4 py-3 font-medium text-[var(--color-primary)]">{member.name}</td>
-                      <td className="px-4 py-3 text-[var(--color-secondary)]">{member.email}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 font-medium text-[var(--color-primary)]">{member.name}</td>
+                      <td className="px-4 text-[var(--color-secondary)]">{member.email}</td>
+                      <td className="px-4">
                         <select
                           aria-label={`${t("roleChangeLabel")}: ${member.name}`}
                           value={member.role}
                           onChange={(e) => {
                             void patchMember(member.id, { role: e.target.value });
                           }}
-                          className="jp-input max-w-[170px]"
+                          className="jp-input h-control-md max-w-[170px] py-0"
                         >
                           <option value="EDITOR">{t("roleEditor")}</option>
                           <option value="ADMIN">{t("roleAdmin")}</option>
                         </select>
                       </td>
-                      <td className="px-4 py-3 text-[var(--color-secondary)]">
+                      <td className="px-4 text-[var(--color-secondary)]">
                         {disabled ? t("statusDisabled") : t("statusActive")}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4">
                         {disabled ? (
                           <AdminActionButton
                             icon={<UserCheck className="h-3.5 w-3.5" aria-hidden="true" />}

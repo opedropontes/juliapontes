@@ -115,7 +115,8 @@ html {
     width: auto;
     min-width: 148px;
     max-width: 220px;
-    height: 38px;
+    /* Altura do token md do Estúdio (DS §5, UX-04 — `--spacing-control-md` = 40px) */
+    height: var(--spacing-control-md);
     padding: 0 0.75rem;
     font-size: var(--text-meta);
     line-height: var(--text-meta--line-height);
@@ -586,9 +587,19 @@ dialog.jp-mobile-drawer::backdrop {
 }
 
 .jp-admin-studio .jp-table-wrap thead th {
+  /* Densidade única do Estúdio (DS §5, UX-05): cabeçalho sticky de 48px e linha de 44px.
+     A célula não tem `py-*`: o ritmo vertical vem do token (guarda em
+     tests/unit/admin-table-density-guard.test.ts). */
+  height: var(--spacing-row-header);
+  padding-block: 0;
   background-color: var(--admin-surface-muted);
   border-block-end-color: var(--admin-border);
   color: var(--admin-text-muted);
+}
+
+.jp-admin-studio .jp-table-wrap tbody td {
+  height: var(--spacing-row-comfortable);
+  padding-block: 0;
 }
 
 @layer components {

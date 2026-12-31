@@ -302,7 +302,7 @@ export function MediaLibraryModal({
             className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               activeTab === "library"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
             }`}
           >
             <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
@@ -319,7 +319,7 @@ export function MediaLibraryModal({
             className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               activeTab === "stock"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
             }`}
           >
             <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />

@@ -148,7 +148,7 @@ export function AdminProfileMenu({
           <>
             <AdminLogoutButton
               label={t("shell.logout")}
-              className="mr-auto inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
+              className="mr-auto inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
             />
             <button
               type="submit"

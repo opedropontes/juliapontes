@@ -9,7 +9,7 @@ const VARIANT_CLASSES: Record<AdminActionVariant, string> = {
   primary:
     "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]",
   outline:
-    "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]",
+    "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]",
   ghost:
     "border-transparent bg-transparent text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]",
   danger:

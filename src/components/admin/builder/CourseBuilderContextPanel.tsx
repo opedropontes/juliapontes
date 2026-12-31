@@ -160,7 +160,7 @@ export function CourseBuilderContextPanel({ model }: CourseBuilderContextPanelPr
                       className={`min-h-[32px] cursor-pointer rounded-pill border px-3 text-meta font-medium ${
                         lessonLocale === "pt"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                          : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
+                          : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
                       }`}
                     >
                       {t("versionPtTab")}
@@ -171,7 +171,7 @@ export function CourseBuilderContextPanel({ model }: CourseBuilderContextPanelPr
                       className={`min-h-[32px] cursor-pointer rounded-pill border px-3 text-meta font-medium ${
                         lessonLocale === "it"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                          : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
+                          : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
                       }`}
                     >
                       {t("versionItTab")}
@@ -282,7 +282,7 @@ export function CourseBuilderContextPanel({ model }: CourseBuilderContextPanelPr
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href="/admin/ensino/perguntas"
-                      className="inline-flex min-h-[36px] items-center rounded-control border border-[var(--admin-border)] px-3 text-meta font-medium hover:bg-[var(--admin-surface-muted)]"
+                      className="inline-flex min-h-[36px] items-center rounded-control border border-[var(--admin-border-strong)] px-3 text-meta font-medium hover:bg-[var(--admin-surface-muted)]"
                     >
                       {tCb("manageExercisesLink")} ↗
                     </Link>
@@ -368,7 +368,7 @@ export function CourseBuilderContextPanel({ model }: CourseBuilderContextPanelPr
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       href="/admin/site/artigos"
-                      className="inline-flex min-h-[36px] items-center rounded-control border border-[var(--admin-border)] px-3 text-meta font-medium hover:bg-[var(--admin-surface-muted)]"
+                      className="inline-flex min-h-[36px] items-center rounded-control border border-[var(--admin-border-strong)] px-3 text-meta font-medium hover:bg-[var(--admin-surface-muted)]"
                     >
                       {tCb("manageMaterialsLink")} ↗
                     </Link>

@@ -117,7 +117,7 @@ export function ConfirmInlineAction({
           title={cancelLabel}
           disabled={loading}
           onClick={handleCancel}
-          className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{cancelLabel}</span>

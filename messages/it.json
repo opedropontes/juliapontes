@@ -2326,6 +2326,7 @@
         "bg": "Sfondo dell'admin",
         "surfaceMuted": "Fascia tenue dell'admin",
         "border": "Linee e bordi dell'admin",
+        "borderStrong": "Bordi di componenti interattivi (input, pulsanti)",
         "text": "Testo dell'admin",
         "textMuted": "Testo secondario dell'admin",
         "accent": "Colore d'accento dell'admin",
@@ -2357,7 +2358,9 @@
         "onAccent_accentHover": "Testo del pulsante sul colore d'accento dell'admin (hover)",
         "accent_bg": "Colore d'accento dell'admin sullo sfondo dell'admin",
         "accent_surface": "Colore d'accento dell'admin sulle schede dell'admin",
-        "accent_surfaceMuted": "Colore d'accento dell'admin sulla fascia tenue"
+        "accent_surfaceMuted": "Colore d'accento dell'admin sulla fascia tenue",
+        "borderStrong_surface": "Bordo di componente dell'admin sulle schede dell'admin",
+        "borderStrong_bg": "Bordo di componente dell'admin sullo sfondo dell'admin"
       },
       "fontsTitle": "Caratteri",
       "fontSerifLabel": "Carattere dei titoli",

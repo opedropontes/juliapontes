@@ -162,7 +162,7 @@ export function EditorialTiptapEditor({
     `inline-flex h-8 min-w-[32px] cursor-pointer items-center justify-center gap-1 rounded-md border px-2 text-meta font-medium transition-colors ${
       active
         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-        : "border-transparent bg-transparent text-[var(--admin-text)] hover:border-[var(--admin-border)] hover:bg-[var(--admin-surface)]"
+        : "border-transparent bg-transparent text-[var(--admin-text)] hover:border-[var(--admin-border-strong)] hover:bg-[var(--admin-surface)]"
     }`;
 
   const divider = <span className="mx-0.5 h-5 w-px bg-[var(--admin-border)]" aria-hidden="true" />;
@@ -172,7 +172,7 @@ export function EditorialTiptapEditor({
       className={`flex flex-col overflow-hidden rounded-card border bg-[var(--admin-surface)] transition-colors ${
         invalid
           ? "border-[var(--admin-alert)] ring-2 ring-[var(--admin-alert)]/20"
-          : "border-[var(--admin-border)] focus-within:border-[var(--admin-accent)] focus-within:ring-2 focus-within:ring-[var(--admin-accent)]/20"
+          : "border-[var(--admin-border-strong)] focus-within:border-[var(--admin-accent)] focus-within:ring-2 focus-within:ring-[var(--admin-accent)]/20"
       }`}
     >
       {/* Toolbar completa e enxuta */}
@@ -527,7 +527,7 @@ export function EditorialTiptapEditor({
               setLinkOpen(false);
               setLinkError(null);
             }}
-            className="inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)]"
+            className="inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)]"
           >
             {t("cancelCta")}
           </button>

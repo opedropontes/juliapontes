@@ -123,7 +123,7 @@ export function LeadsBoard({
                       value={editName}
                       onChange={(event) => setEditName(event.target.value)}
                       placeholder={t("adminStudio.leads.stageNamePlaceholder")}
-                      className="mt-1 w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-1.5 text-meta text-[var(--admin-text)]"
+                      className="mt-1 w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1.5 text-meta text-[var(--admin-text)]"
                     />
                   </label>
                   <label className="block text-meta font-medium text-[var(--admin-text)]">
@@ -132,7 +132,7 @@ export function LeadsBoard({
                       value={editColor}
                       onChange={(event) => setEditColor(event.target.value)}
                       placeholder={t("adminStudio.leads.stageColorPlaceholder")}
-                      className="mt-1 w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-1.5 text-meta text-[var(--admin-text)]"
+                      className="mt-1 w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1.5 text-meta text-[var(--admin-text)]"
                     />
                   </label>
                   <div className="flex flex-wrap gap-3">
@@ -207,7 +207,7 @@ export function LeadsBoard({
                       onClick={() => {
                         void onMoveStage(stage.id, -1);
                       }}
-                      className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] disabled:cursor-not-allowed disabled:opacity-55"
+                      className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] disabled:cursor-not-allowed disabled:opacity-55"
                     >
                       <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                     </button>
@@ -219,7 +219,7 @@ export function LeadsBoard({
                       onClick={() => {
                         void onMoveStage(stage.id, 1);
                       }}
-                      className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] disabled:cursor-not-allowed disabled:opacity-55"
+                      className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] disabled:cursor-not-allowed disabled:opacity-55"
                     >
                       <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                     </button>
@@ -228,7 +228,7 @@ export function LeadsBoard({
                       aria-label={`${t("adminStudio.leads.editStageCta")}: ${stage.name}`}
                       title={t("adminStudio.leads.editStageCta")}
                       onClick={() => startEditStage(stage)}
-                      className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
+                      className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
                     >
                       <Pencil className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                     </button>
@@ -279,7 +279,7 @@ export function LeadsBoard({
                           onChange={(event) => {
                             void onMoveLead(lead.id, event.target.value);
                           }}
-                          className="w-full rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 py-1 text-meta text-[var(--admin-text)]"
+                          className="w-full rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1 text-meta text-[var(--admin-text)]"
                         >
                           {stages.map((option) => (
                             <option key={option.id} value={option.id}>
@@ -296,7 +296,7 @@ export function LeadsBoard({
                         onClick={() => {
                           void onMoveLead(lead.id, lead.stageId, leadIndex - 1);
                         }}
-                        className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] disabled:cursor-not-allowed disabled:opacity-55"
+                        className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] disabled:cursor-not-allowed disabled:opacity-55"
                       >
                         <ArrowUp className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                       </button>
@@ -308,7 +308,7 @@ export function LeadsBoard({
                         onClick={() => {
                           void onMoveLead(lead.id, lead.stageId, leadIndex + 1);
                         }}
-                        className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] disabled:cursor-not-allowed disabled:opacity-55"
+                        className="inline-flex min-h-[36px] min-w-[36px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] disabled:cursor-not-allowed disabled:opacity-55"
                       >
                         <ArrowDown className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                       </button>

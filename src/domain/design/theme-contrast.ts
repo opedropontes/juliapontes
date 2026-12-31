@@ -46,6 +46,9 @@ const ADMIN_PAIRS: readonly ContrastPair<UiAdminPalette>[] = [
   { foreground: "accent", background: "bg", min: MIN_TEXT_CONTRAST },
   { foreground: "accent", background: "surface", min: MIN_TEXT_CONTRAST },
   { foreground: "accent", background: "surfaceMuted", min: MIN_TEXT_CONTRAST },
+  // Limite de componente (WCAG 2.2 SC 1.4.11): borda interativa ≥3:1 sobre superfície e fundo.
+  { foreground: "borderStrong", background: "surface", min: MIN_UI_CONTRAST },
+  { foreground: "borderStrong", background: "bg", min: MIN_UI_CONTRAST },
 ];
 
 /** Status de contraste de um par (exibido no `/admin/aparencia` e base da validação). */
@@ -94,7 +97,7 @@ function checkPalette<TPalette extends Record<string, string>>(
 
 /**
  * Avalia **todos** os pares de contraste do tema (10 de texto + 1 de UI em cada tema
- * público e 9 de texto no admin) com `ratio`/`min`/`pass` — alimenta os badges ✔/✘ do
+ * público e 9 de texto + 2 de UI no admin) com `ratio`/`min`/`pass` — alimenta os badges ✔/✘ do
  * `/admin/aparencia` e a checagem de contraste calculada no cliente.
  *
  * @param theme Tema completo (`uiThemeSchema`).

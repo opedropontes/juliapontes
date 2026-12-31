@@ -159,7 +159,7 @@ export function TaxonomyInlinePicker({
                   className={`cursor-pointer rounded-pill border px-2.5 py-1 text-meta font-medium transition-colors ${
                     active
                       ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
-                      : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                      : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                   }`}
                 >
                   {cat.namePt}
@@ -190,7 +190,7 @@ export function TaxonomyInlinePicker({
               disabled={creatingCat || !newCatName.trim()}
               onClick={() => void handleQuickCreateCategory()}
               aria-label={t("quickAddCategory")}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 text-meta text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] disabled:opacity-50"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 text-meta text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] disabled:opacity-50"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -214,7 +214,7 @@ export function TaxonomyInlinePicker({
                   className={`cursor-pointer rounded-pill border px-2.5 py-1 text-meta font-medium transition-colors ${
                     active
                       ? "border-[var(--admin-positive)] bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
-                      : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                      : "border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                   }`}
                 >
                   #{tag.namePt}
@@ -244,7 +244,7 @@ export function TaxonomyInlinePicker({
             disabled={creatingTag || !newTagName.trim()}
             onClick={() => void handleQuickCreateTag()}
             aria-label={t("quickAddTag")}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface)] px-2 text-meta text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] disabled:opacity-50"
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 text-meta text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           </button>

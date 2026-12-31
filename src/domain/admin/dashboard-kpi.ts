@@ -1,4 +1,6 @@
-// Spec: docs/specs/ux-19-kpi-dashboard-delta-periodo.md — esqueleto do contrato (RED)
+// Spec: docs/specs/ux-19-kpi-dashboard-delta-periodo.md
+import { computeDeltaPct } from "./report-metrics";
+import { resolveReportPeriods, type ReportPeriodRange } from "./report-period";
 import type { ReportPeriodRangeView } from "./report-types";
 
 /**
@@ -13,24 +15,43 @@ export interface DashboardMonthlyRevenue {
   readonly comparison: ReportPeriodRangeView;
 }
 
+/** Converte o intervalo resolvido (com `Date`) na view serializável da API/UI (ISO UTC). */
+function toRangeView(range: ReportPeriodRange): ReportPeriodRangeView {
+  return Object.freeze({
+    from: range.from.toISOString(),
+    to: range.to.toISOString(),
+    labelKey: range.labelKey,
+  });
+}
+
 /**
- * Monta o KPI mensal do dashboard — esqueleto (RED) até a implementação de `FR-001`.
+ * Monta o KPI mensal do dashboard com as mesmas janelas e o mesmo Δ% dos Relatórios comerciais
+ * (preset `current_month`): período = 1º dia do mês corrente 00:00 UTC → `now`; comparação =
+ * 1º dia do mês anterior 00:00 UTC → mesmo dia/hora (com clamp no último dia do mês anterior).
  *
- * @param currentCents Receita (PAID) do mês corrente em centavos.
- * @param previousCents Receita (PAID) do mesmo trecho do mês anterior em centavos.
- * @param now Instante de referência (relógio do servidor).
- * @returns Contrato do KPI mensal (ainda não implementado).
- * @throws Error Sempre — esqueleto do ciclo RED.
+ * @param currentCents Receita (pedidos `PAID`) do período corrente, em centavos.
+ * @param previousCents Receita (pedidos `PAID`) do período de comparação, em centavos.
+ * @param now Instante de referência (relógio do servidor, UTC).
+ * @returns KPI congelado: valores, `revenueMonthDeltaPct` (`computeDeltaPct`; `null` sem base) e
+ *   as views `period`/`comparison` com `labelKey` de `adminStudio.reports.period.*`.
+ * @throws RangeError Quando `now` não é uma `Date` válida (propagada de `resolveReportPeriods`).
  * @example
- * buildDashboardMonthlyRevenue(200800, 160000, new Date("2026-12-15T12:00:00.000Z"));
+ * const kpi = buildDashboardMonthlyRevenue(200800, 160000, new Date("2026-12-15T12:00:00.000Z"));
+ * kpi.revenueMonthDeltaPct; // 25.5
+ * kpi.period.from; // "2026-12-01T00:00:00.000Z"
+ * kpi.comparison.to; // "2026-11-15T12:00:00.000Z"
  */
 export function buildDashboardMonthlyRevenue(
   currentCents: number,
   previousCents: number,
   now: Date,
 ): DashboardMonthlyRevenue {
-  void currentCents;
-  void previousCents;
-  void now;
-  throw new Error("buildDashboardMonthlyRevenue: esqueleto (RED) — implementar em FR-001");
+  const { current, comparison } = resolveReportPeriods({ preset: "current_month" }, now);
+  return Object.freeze({
+    revenueMonthCents: currentCents,
+    revenuePreviousMonthCents: previousCents,
+    revenueMonthDeltaPct: computeDeltaPct(currentCents, previousCents),
+    period: toRangeView(current),
+    comparison: toRangeView(comparison),
+  });
 }

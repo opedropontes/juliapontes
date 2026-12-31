@@ -317,6 +317,37 @@ export function formatReportDeltaView(
   return { label: formatDeltaPct(deltaPct, locale), tone: reportDeltaTone(deltaPct) };
 }
 
+/**
+ * Classes de cor do badge de Δ% conforme o tom semântico (o sinal nunca depende só da cor:
+ * a seta e o percentual assinado acompanham o badge).
+ *
+ * @param tone Tom retornado por `reportDeltaTone`/`formatReportDeltaView`.
+ * @returns Utilitários Tailwind com os tokens do Estúdio para fundo e texto do badge.
+ * @throws Nunca lança.
+ * @example
+ * reportDeltaToneClass("positive"); // "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]"
+ */
+export function reportDeltaToneClass(tone: ReportDeltaTone): string {
+  if (tone === "positive") return "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]";
+  if (tone === "negative") return "bg-[var(--admin-alert-soft)] text-[var(--admin-alert)]";
+  return "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]";
+}
+
+/**
+ * Seta do badge de Δ% por tom (`▲` sobe, `▼` desce, `•` estável ou sem base anterior).
+ *
+ * @param tone Tom retornado por `reportDeltaTone`/`formatReportDeltaView`.
+ * @returns Glifo decorativo (`aria-hidden` no consumidor) da seta correspondente.
+ * @throws Nunca lança.
+ * @example
+ * reportDeltaToneArrow("negative"); // "▼"
+ */
+export function reportDeltaToneArrow(tone: ReportDeltaTone): string {
+  if (tone === "positive") return "▲";
+  if (tone === "negative") return "▼";
+  return "•";
+}
+
 /** Formata `ReportMetricValue` mantendo o formato pedido (re-export de conveniência). */
 export function metricPreviousLabel(
   metric: ReportMetricValue,

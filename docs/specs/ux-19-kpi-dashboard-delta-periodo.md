@@ -1,7 +1,7 @@
 ---
 feature: "UX-19: KPI \"Resumo do Mês\" do Painel do Dia com Δ e período explícito"
 issue: "#150"
-status: approved
+status: implemented
 risco: baixo
 ---
 

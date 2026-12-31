@@ -6,7 +6,8 @@ import type { SupportedLocale } from "@/domain/identity/types";
 import {
   formatReportDeltaView,
   formatReportMetricValue,
-  type ReportDeltaTone,
+  reportDeltaToneArrow,
+  reportDeltaToneClass,
   type ReportMetricFormat,
 } from "./report-ui";
 
@@ -20,18 +21,6 @@ export interface ReportKpiCard {
 export interface ReportsKpiCardsProps {
   readonly locale: SupportedLocale;
   readonly cards: readonly ReportKpiCard[];
-}
-
-function toneClass(tone: ReportDeltaTone): string {
-  if (tone === "positive") return "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]";
-  if (tone === "negative") return "bg-[var(--admin-alert-soft)] text-[var(--admin-alert)]";
-  return "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]";
-}
-
-function toneArrow(tone: ReportDeltaTone): string {
-  if (tone === "positive") return "▲";
-  if (tone === "negative") return "▼";
-  return "•";
 }
 
 /**
@@ -64,9 +53,9 @@ export function ReportsKpiCards({ locale, cards }: ReportsKpiCardsProps) {
             </dd>
             <dd className="flex flex-wrap items-center gap-1.5 text-meta">
               <span
-                className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 font-semibold tabular-nums ${toneClass(delta.tone)}`}
+                className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 font-semibold tabular-nums ${reportDeltaToneClass(delta.tone)}`}
               >
-                <span aria-hidden="true">{toneArrow(delta.tone)}</span>
+                <span aria-hidden="true">{reportDeltaToneArrow(delta.tone)}</span>
                 <span>{delta.label}</span>
               </span>
               <span className="text-[var(--admin-text-muted)]">

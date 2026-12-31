@@ -1708,6 +1708,7 @@
       "summaryTooltipLabel": "Sobre o resumo financeiro do mês",
       "summaryTooltipText": "Total de matrículas e pacotes com pagamento já confirmado neste mês.",
       "summaryMeta": "{orders} pedidos pagos · {students} alunos · {posts} artigos",
+      "summaryPeriod": "Período: {period}",
       "editorSummaryTitle": "Resumo Editorial",
       "editorSummaryMeta": "{posts} artigos · {resources} gratuitos · {media} arquivos",
       "modulesTitle": "Módulos e Integrações",

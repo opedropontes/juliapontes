@@ -1,7 +1,7 @@
 ---
 feature: "UX-21: ARIA consistente no EntityDetailTabs (radiogroup + painel nomeado)"
 issue: "#150"
-status: approved
+status: implemented
 risco: baixo
 ---
 

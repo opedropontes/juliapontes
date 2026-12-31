@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-21-entity-detail-tabs-aria.md
+// Spec: docs/specs/0015-ux-21-entity-detail-tabs-aria.md
 // FR-005 (UX-21): painel das abas de detalhe escopado por região nomeada (getByRole("region")),
 // zero role="tabpanel" em cena.
 import AxeBuilder from "@axe-core/playwright";
@@ -47,6 +47,25 @@ async function registerAdmin(page: Page, email: string, pool: Pool | null): Prom
       adminId,
     ]);
   }
+}
+
+/**
+ * Fecha os toasts do Estúdio pelo botão de fechar (UX-23): o auto-dismiss pausa em hover/foco,
+ * `error` fica até fechamento explícito e a região fixa do canto inferior direito pode cobrir
+ * controles do card — então fecha antes de interagir com o conteúdo por baixo dela.
+ */
+async function closeAdminToasts(page: Page): Promise<void> {
+  const toasts = page.locator(".jp-admin-toast-item");
+  for (let remaining = await toasts.count(); remaining > 0; remaining -= 1) {
+    // O auto-dismiss (5 s) pode levar o toast entre a contagem e o clique; o timeout curto e o
+    // `expect` final por contagem evitam travar o teste se isso acontecer.
+    await toasts
+      .first()
+      .getByRole("button")
+      .click({ timeout: 3_000 })
+      .catch(() => undefined);
+  }
+  await expect(toasts).toHaveCount(0);
 }
 
 /**
@@ -155,12 +174,14 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
       const formationCard = page.locator(`section[aria-label="${formationTitle}"]`);
       await expect(formationCard).toBeVisible();
       await expect(formationCard.getByText("Rascunho", { exact: true })).toBeVisible();
+      await closeAdminToasts(page);
 
       // Publicar com 0 cursos → erro de regra de negócio (422 FORMATION_MIN_COURSES)
       await formationCard.getByRole("button", { name: "Publicar" }).click();
       await expect(
         formationCard.getByText("Uma formação precisa de pelo menos 2 cursos para ser publicada."),
       ).toBeVisible();
+      await closeAdminToasts(page);
 
       // Edição: 6 abas habilitadas; Pré-requisitos/Cursos/Materiais/Listas/Quizzes trocam o painel
       await formationCard.getByRole("button", { name: "Editar", exact: true }).click();
@@ -189,6 +210,7 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
       await coursesPanel.getByRole("button", { name: "Adicionar", exact: true }).click();
       await expect(coursesPanel.getByText("Cursos vinculados: 1")).toBeVisible();
       await expect(page.getByRole("radio", { name: "Cursos", exact: true })).toBeChecked();
+      await closeAdminToasts(page);
 
       await page.getByRole("radio", { name: "Materiais de Apoio", exact: true }).click();
       await expect(
@@ -213,17 +235,20 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
       await expect(
         formationCard.getByText("Uma formação precisa de pelo menos 2 cursos para ser publicada."),
       ).toBeVisible();
+      await closeAdminToasts(page);
 
       await formationCard
         .getByLabel("Adicionar curso")
         .selectOption(courseIds[1]!);
       await formationCard.getByRole("button", { name: "Adicionar", exact: true }).click();
       await expect(formationCard.getByText("Cursos vinculados: 2")).toBeVisible();
+      await closeAdminToasts(page);
       await formationCard.getByRole("button", { name: "Publicar" }).click();
       await expect(formationCard.getByText("Publicado", { exact: true })).toBeVisible();
 
       const formationAudit = await new AxeBuilder({ page }).analyze();
       expect(blockingAxeViolations(formationAudit.violations)).toEqual([]);
+      await closeAdminToasts(page);
 
       // Exclui a formação criada
       await formationCard.getByRole("button", { name: /Excluir/ }).click();
@@ -248,6 +273,7 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
 
       const moduleAudit = await new AxeBuilder({ page }).analyze();
       expect(blockingAxeViolations(moduleAudit.violations)).toEqual([]);
+      await closeAdminToasts(page);
 
       await moduleCard.getByRole("button", { name: /Excluir/ }).click();
       await moduleCard.getByRole("button", { name: "Confirmar" }).click();

@@ -56,7 +56,7 @@ export function ReportsAbcTable({
       <div className="flex flex-col gap-3 border-b border-[var(--admin-border)] px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-meta font-semibold text-[var(--admin-text)]">
+            <h3 className="text-body font-semibold text-[var(--admin-text)]">
               {t("adminStudio.reports.abcTitle")}
             </h3>
             <p className="text-meta tabular-nums text-[var(--admin-text-muted)]">

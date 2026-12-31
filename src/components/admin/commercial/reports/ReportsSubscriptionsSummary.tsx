@@ -116,7 +116,7 @@ export function ReportsSubscriptionsSummary({
       </div>
       <ReportsKpiCards locale={locale} cards={cards} />
       <div className="jp-bento-card overflow-hidden">
-        <h3 className="border-b border-[var(--admin-border)] px-4 py-3 text-meta font-semibold text-[var(--admin-text)] sm:px-5">
+        <h3 className="border-b border-[var(--admin-border)] px-4 py-3 text-body font-semibold text-[var(--admin-text)] sm:px-5">
           {t("adminStudio.reports.cohortsTitle")}
         </h3>
         {data.cohorts.length === 0 ? (

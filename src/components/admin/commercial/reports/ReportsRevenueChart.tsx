@@ -36,7 +36,7 @@ export function ReportsRevenueChart({
 
   return (
     <section className="jp-bento-card flex flex-col gap-3 p-4 sm:p-5" aria-label={title}>
-      <h3 className="text-meta font-semibold text-[var(--admin-text)]">{title}</h3>
+      <h3 className="text-body font-semibold text-[var(--admin-text)]">{title}</h3>
       {bars.length === 0 ? (
         <p className="text-meta text-[var(--admin-text-muted)]">
           {t("adminStudio.reports.emptySection")}

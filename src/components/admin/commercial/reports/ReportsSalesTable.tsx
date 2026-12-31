@@ -37,7 +37,7 @@ export function ReportsSalesTable({ locale, products, exportUrl }: ReportsSalesT
   return (
     <section className="jp-bento-card overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--admin-border)] px-4 py-3 sm:px-5">
-        <h3 className="text-meta font-semibold text-[var(--admin-text)]">
+        <h3 className="text-body font-semibold text-[var(--admin-text)]">
           {t("adminStudio.reports.salesTitle")}
         </h3>
         <a href={exportUrl} className={EXPORT_LINK_CLASSES} download>

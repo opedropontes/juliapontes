@@ -143,6 +143,19 @@ test.describe("Comercial — relatórios comparados, Curva ABC e assinaturas (it
       await expect(customerRow).toBeVisible();
       await expect(customerRow).toContainText(/Classe [ABC]/);
 
+      // UX-15 (issue #150): títulos de seção dos relatórios na escala do DS — h2/h3 ≥ 14px,
+      // nunca em text-meta (12px). Spec: docs/specs/ux-15-hierarquia-titulos.md — FR-006
+      const smallReportHeadings = await page.evaluate(() =>
+        Array.from(document.querySelectorAll<HTMLElement>("main h2, main h3"))
+          .map((el) => ({
+            tag: el.tagName.toLowerCase(),
+            text: (el.textContent ?? "").trim().slice(0, 60),
+            fontSize: Number.parseFloat(getComputedStyle(el).fontSize),
+          }))
+          .filter((heading) => heading.text !== "" && heading.fontSize < 14),
+      );
+      expect(smallReportHeadings, "h2/h3 abaixo de 14px em /admin/relatorios").toEqual([]);
+
       // 4. Troca o preset para "Mês anterior" (refaz as consultas com o novo período)
       const previousMonthResponse = page.waitForResponse(
         (res) =>

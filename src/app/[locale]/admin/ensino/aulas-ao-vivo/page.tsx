@@ -1,3 +1,4 @@
+import { Video } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AdminStudioShell } from "@/components/admin/AdminStudioShell";
@@ -38,10 +39,13 @@ export default async function AdminLiveClassesPage({
       actorRole={auth.data.user.role}
       actorName={auth.data.user.name}
       actorEmail={auth.data.user.email}
-      title={tStudio("comingSoon.title")}
-      subtitle={tStudio("comingSoon.body")}
+      title={tStudio("navLiveClasses")}
     >
-      <EmptyStateCard icon={<span aria-hidden="true">✦</span>} title={tStudio("comingSoon.title")} description={tStudio("comingSoon.body")} />
+      <EmptyStateCard
+        icon={<Video className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
+        title={tStudio("comingSoon.title")}
+        description={tStudio("comingSoon.body")}
+      />
     </AdminStudioShell>
   );
 }

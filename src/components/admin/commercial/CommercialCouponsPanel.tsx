@@ -545,12 +545,12 @@ export function CommercialCouponsPanel({
                   <caption className="visually-hidden">{t("adminStudio.tabCoupons")}</caption>
                   <thead className="text-[var(--color-secondary)]">
                     <tr>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.couponCodeLabel")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.discount")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.couponCampaignRuleCol")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.uses")}</th>
-                      <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.status")}</th>
-                      <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.table.action")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.couponCodeLabel")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.discount")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.couponCampaignRuleCol")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.uses")}</th>
+                      <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.status")}</th>
+                      <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.table.action")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--color-hairline)]">
@@ -559,7 +559,7 @@ export function CommercialCouponsPanel({
                       const isBusy = busyCouponId === c.id;
                       return (
                         <tr key={c.id}>
-                          <td className="px-4 py-3 font-semibold text-[var(--color-primary)]">
+                          <td className="px-4 font-semibold text-[var(--color-primary)]">
                             <AdminTitleEditButton
                               label={c.code}
                               editTooltipPrefix={t("adminStudio.editCta")}
@@ -567,12 +567,12 @@ export function CommercialCouponsPanel({
                               onClick={() => openEditCouponForm(c)}
                             />
                           </td>
-                          <td className="px-4 py-3 tabular-nums">
+                          <td className="px-4 tabular-nums">
                             {c.discountType === "PERCENTAGE"
                               ? `${c.discountValue}%`
                               : formatBrlCents(c.discountValue, locale)}
                           </td>
-                          <td className="px-4 py-3 text-[var(--color-secondary)]">
+                          <td className="px-4 text-[var(--color-secondary)]">
                             <span>
                               {c.stackableWithCampaign
                                 ? t("adminStudio.couponStackableBadge")
@@ -584,10 +584,10 @@ export function CommercialCouponsPanel({
                               </span>
                             ) : null}
                           </td>
-                          <td className="px-4 py-3 tabular-nums text-[var(--color-secondary)]">
+                          <td className="px-4 tabular-nums text-[var(--color-secondary)]">
                             {c.currentUses} / {c.maxUses ?? "∞"}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-4">
                             <span
                               className={`rounded-pill px-2 py-0.5 text-meta font-semibold ${
                                 isDeleted
@@ -604,7 +604,7 @@ export function CommercialCouponsPanel({
                                   : t("adminStudio.inactiveBadge")}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 text-right">
                             <div className="flex flex-wrap justify-end gap-2">
                               {isDeleted ? (
                                 <AdminRestoreButton

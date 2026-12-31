@@ -467,25 +467,25 @@ export function AdminSettingsClient({
                 <caption className="visually-hidden">{t("auth.admin.activityTitle")}</caption>
                 <thead className="text-[var(--color-secondary)]">
                   <tr>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("auth.admin.colEvent")}</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("auth.admin.colResource")}</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.table.responsible")}</th>
-                    <th scope="col" className="px-4 py-2.5 font-semibold">{t("auth.admin.colDate")}</th>
+                    <th scope="col" className="px-4 font-semibold">{t("auth.admin.colEvent")}</th>
+                    <th scope="col" className="px-4 font-semibold">{t("auth.admin.colResource")}</th>
+                    <th scope="col" className="px-4 font-semibold">{t("adminStudio.table.responsible")}</th>
+                    <th scope="col" className="px-4 font-semibold">{t("auth.admin.colDate")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-hairline)]">
                   {auditLogs.data.items.map((log) => (
                     <tr key={log.id}>
-                      <td className="px-4 py-2.5 font-medium text-[var(--color-primary)]">
+                      <td className="px-4 font-medium text-[var(--color-primary)]">
                         {log.action}
                       </td>
-                      <td className="px-4 py-2.5 text-[var(--admin-text-muted)]">
+                      <td className="px-4 text-[var(--admin-text-muted)]">
                         {auditResourceLabel(log.resourceType)}
                       </td>
-                      <td className="px-4 py-2.5 text-[var(--color-secondary)]">
+                      <td className="px-4 text-[var(--color-secondary)]">
                         {log.actorEmail ?? t("adminStudio.systemActorLabel")}
                       </td>
-                      <td className="px-4 py-2.5 text-[var(--color-secondary)] tabular-nums">
+                      <td className="px-4 text-[var(--color-secondary)] tabular-nums">
                         {new Intl.DateTimeFormat(locale === "it" ? "it-IT" : "pt-BR", {
                           dateStyle: "short",
                           timeStyle: "medium",

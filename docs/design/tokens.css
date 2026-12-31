@@ -62,6 +62,13 @@
   --spacing-control-md: 40px;
   --spacing-control-lg: 44px;
 
+  /* Densidade de tabela do Estúdio (DS §5, UX-05) — uma única altura de linha
+     (comfortable 44px) + cabeçalho sticky 48px; viram utilitários `h-row-*` e a
+     altura das células vem do CSS compartilhado `.jp-table-wrap` do Estúdio
+     (guarda em tests/unit/admin-table-density-guard.test.ts). */
+  --spacing-row-comfortable: 44px;
+  --spacing-row-header: 48px;
+
   /* Elevação e overlays (DS §5) */
   --shadow-dialog: 0 12px 36px rgba(28, 25, 23, 0.22);
   --shadow-toast: 0 8px 24px rgba(28, 25, 23, 0.14);

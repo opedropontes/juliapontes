@@ -134,19 +134,19 @@ export function ReportsSubscriptionsSummary({
               <caption className="visually-hidden">{t("adminStudio.reports.cohortsTitle")}</caption>
               <thead className="text-[var(--color-secondary)]">
                 <tr>
-                  <th scope="col" className="px-4 py-2.5 font-semibold">{t("adminStudio.reports.cohortsMonth")}</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.cohortsTotal")}</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.cohortsActive")}</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-semibold">{t("adminStudio.reports.cohortsRetention")}</th>
+                  <th scope="col" className="px-4 font-semibold">{t("adminStudio.reports.cohortsMonth")}</th>
+                  <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.cohortsTotal")}</th>
+                  <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.cohortsActive")}</th>
+                  <th scope="col" className="px-4 text-right font-semibold">{t("adminStudio.reports.cohortsRetention")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-hairline)]">
                 {data.cohorts.map((cohort) => (
                   <tr key={cohort.month}>
-                    <td className="px-4 py-3 tabular-nums text-[var(--color-primary)]">{cohort.month}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">{cohort.total}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-secondary)]">{cohort.active}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-[var(--color-primary)]">
+                    <td className="px-4 tabular-nums text-[var(--color-primary)]">{cohort.month}</td>
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">{cohort.total}</td>
+                    <td className="px-4 text-right tabular-nums text-[var(--color-secondary)]">{cohort.active}</td>
+                    <td className="px-4 text-right tabular-nums text-[var(--color-primary)]">
                       {formatReportMetricValue(cohort.retentionPct, "percent", locale)}
                     </td>
                   </tr>

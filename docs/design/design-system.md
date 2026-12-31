@@ -149,6 +149,15 @@ O Estúdio Administrativo (`/admin/**`, escopado em `.jp-admin-studio`) tem iden
 | `--spacing-control-md` | `min-h-control-md` / `h-control-md` | `40px` | Padrão do Estúdio: botões, inputs, selects (`.jp-toolbar-select`), segmented control e toolbar |
 | `--spacing-control-lg` | `min-h-control-lg` / `h-control-lg` | `44px` | Toque e navegação: itens do rail, submit de formulário, switch e botões de ícone (fechar) |
 
+- **Densidade de tabela (`--spacing-row-*`, UX-05):** as tabelas do Estúdio (`.jp-table-wrap`) têm **uma única densidade** — linha *comfortable* de 44px e cabeçalho sticky de 48px (faixa da auditoria: 40–48px); a célula não usa `py-*`/`pt-*`/`pb-*` nem altura própria (guarda `tests/unit/admin-table-density-guard.test.ts`):
+
+| Token (`docs/design/tokens.css`) | Utilitário | Valor | Uso |
+| :--- | :--- | :---: | :--- |
+| `--spacing-row-comfortable` | `h-row-comfortable` | `44px` | Altura de toda linha de dados (`tbody td`) das tabelas do Estúdio — cabe botão de 40px, selo e duas linhas de texto |
+| `--spacing-row-header` | `h-row-header` | `48px` | Altura do cabeçalho sticky (`thead th`) das tabelas do Estúdio |
+
+> A altura vem do CSS compartilhado `.jp-admin-studio .jp-table-wrap` (`height: var(--spacing-row-*)` e `padding-block: 0`), não de classe por célula; tabelas com campos editáveis na célula (Textos) partem de 44px e crescem com o campo. O select de papel de Usuários usa `h-control-md` (40px) + `py-0` para caber na linha.
+
 - **Elevação tokenizada:** padrão **flat com `1px solid border.hairline`**; sombras vivem em `tokens.css` e são reservadas a elementos flutuantes reais — `--shadow-dialog` (modais `<dialog>`), `--shadow-toast` (toasts), `--shadow-banner` (banner de cookies); overlays `--overlay-backdrop` (modais) e `--overlay-drawer` (drawer mobile). No Estúdio Admin: `--admin-shadow` (cards `.jp-bento-card`) e `--admin-shadow-elevated` (drawers, toasts, tooltips), com overlay `--admin-overlay`.
 
 ---

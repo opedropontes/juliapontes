@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   AdminActionButton,
   AdminListToolbar,
+  AdminLoadingStatus,
   AdminPagination,
   ConfirmInlineAction,
   EmptyStateCard,
@@ -196,6 +197,7 @@ export function CoursesLessonsPanel({
           />
         ) : (
           <>
+            <AdminLoadingStatus loading={list.loading} />
             <ul
               aria-label={t("sectionTitle")}
               aria-busy={list.loading}

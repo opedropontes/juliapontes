@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import {
   AdminListToolbar,
+  AdminLoadingStatus,
   AdminPagination,
   EmptyStateCard,
   buildPagedListUrl,
@@ -117,6 +118,7 @@ export function CommercialSubscriptionsPanel({
         />
       ) : (
         <>
+          <AdminLoadingStatus loading={list.loading} />
           <div
             tabIndex={0}
             role="region"

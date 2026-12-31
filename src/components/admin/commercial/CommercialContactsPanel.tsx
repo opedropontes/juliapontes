@@ -8,6 +8,7 @@ import {
   AdminActionButton,
   AdminActionLink,
   AdminListToolbar,
+  AdminLoadingStatus,
   AdminPagination,
   BulkActionsBar,
   BulkCheckbox,
@@ -177,6 +178,7 @@ export function CommercialContactsPanel({
                   disabled={bulkBusy}
                 />
               </BulkActionsBar>
+              <AdminLoadingStatus loading={contactsList.loading} />
               <ul
                 className="divide-y divide-[var(--color-hairline)]"
                 aria-busy={contactsList.loading}

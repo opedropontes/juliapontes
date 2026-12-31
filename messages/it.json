@@ -597,7 +597,8 @@
     "contactCta": "Scrivere a Júlia"
   },
   "loading": {
-    "label": "Caricamento contenuti…"
+    "label": "Caricamento contenuti…",
+    "adminLabel": "Caricamento dello Studio Amministrativo…"
   },
   "forms": {
     "validation": {
@@ -1911,6 +1912,8 @@
     "moveUpCta": "Sposta su",
     "moveDownCta": "Sposta giù",
     "loadMoreCta": "Mostra di più",
+    "listLoading": "Caricamento risultati…",
+    "navigationLoading": "Caricamento pagina…",
     "accessKeyLabel": "Chiave di accesso",
     "accessKeyPlaceholder": "Incolla la chiave di accesso...",
     "systemActorLabel": "Sistema",
@@ -2054,7 +2057,9 @@
       "emptyDescription": "Quando qualcuno si iscriverà dal sito, comparirà in questa lista.",
       "emptyFilteredTitle": "Nessun iscritto con questi filtri",
       "emptyFilteredDescription": "Modifica la ricerca o lo stato per vedere altri iscritti.",
-      "loadingLabel": "Caricamento iscritti..."
+      "loadingLabel": "Caricamento iscritti...",
+      "emptyCta": "Apri la pagina della newsletter",
+      "clearFilters": "Azzera filtri"
     },
     "formations": {
       "subtitle": "Crea le formazioni, organizza i corsi collegati e pubblica quando ciascuna ha almeno 2 corsi.",

@@ -128,9 +128,9 @@ test.describe("Estúdio IA v2 — Ensino: Formações, Módulos, N-N, Pré-requi
       await waitForStreamedPage(page);
       await expect(page.getByRole("heading", { name: "Formações", level: 1 })).toBeVisible();
       await expect(page.getByText(/Em construção/i)).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Nova formação" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Nova formação" }).first()).toBeVisible();
 
-      await page.getByRole("button", { name: "Nova formação" }).click();
+      await page.getByRole("button", { name: "Nova formação" }).first().click();
       // Criação: só a aba Dados fica ativa; as abas de relação ficam desabilitadas com a dica.
       await expect(page.getByRole("radiogroup", { name: "Abas do item" })).toBeVisible();
       await expect(page.getByRole("radio", { name: "Dados", exact: true })).toBeEnabled();

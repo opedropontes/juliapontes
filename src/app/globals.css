@@ -228,6 +228,41 @@ dialog.jp-dialog::backdrop {
   --jp-reading-size: 1.25rem;
 }
 
+/* Barra ultrafina de progresso de rota do Estúdio (UX-07): só aparece após 150ms (anti-flash) */
+@keyframes jp-route-progress-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.jp-route-progress {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Visível no loading.tsx (sem data-pending) e no link pendente (`useLinkStatus`) */
+.jp-route-progress:not([data-pending]),
+.jp-route-progress[data-pending="true"] {
+  animation: jp-route-progress-in 120ms ease-out 150ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jp-route-progress:not([data-pending]),
+  .jp-route-progress[data-pending="true"] {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* Lista em busca/filtro (UX-12): esmaece o conteúdo antigo enquanto aria-busy=true */
+.jp-table-wrap[aria-busy="true"] {
+  opacity: 0.55;
+  transition: opacity 150ms ease;
+}
+
 /* Skeleton shimmer habilitado apenas quando o usuário não prefere movimento reduzido */
 .jp-skeleton {
   background-color: var(--color-subtle);

@@ -1,11 +1,14 @@
 "use client";
 
-import { Download, Mail } from "lucide-react";
+import { Download, ExternalLink, FilterX, Mail } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { formatAdminShortDate } from "@/components/admin/commercial/format";
 import {
+  AdminActionButton,
+  AdminActionLink,
   AdminListToolbar,
+  AdminLoadingStatus,
   AdminPagination,
   EmptyStateCard,
   buildPagedListUrl,
@@ -141,6 +144,12 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
   const rows: readonly NewsletterSubscriberRecord[] = data.items;
   const hasFilters = debouncedSearch.trim().length > 0 || statusFilter !== "";
 
+  function clearFilters(): void {
+    setSearch("");
+    setStatusFilter("");
+    setPage(1);
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -204,6 +213,11 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
           </p>
         ) : null}
 
+        <AdminLoadingStatus
+          loading={loading}
+          label={t("adminStudio.newsletter.loadingLabel")}
+        />
+
         {rows.length === 0 ? (
           <EmptyStateCard
             icon={<Mail className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
@@ -216,6 +230,25 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
               hasFilters
                 ? t("adminStudio.newsletter.emptyFilteredDescription")
                 : t("adminStudio.newsletter.emptyDescription")
+            }
+            action={
+              hasFilters ? (
+                <AdminActionButton
+                  icon={<FilterX className="h-3.5 w-3.5" aria-hidden="true" />}
+                  label={t("adminStudio.newsletter.clearFilters")}
+                  tooltip={t("adminStudio.newsletter.clearFilters")}
+                  variant="outline"
+                  onClick={clearFilters}
+                />
+              ) : (
+                <AdminActionLink
+                  href="/newsletter"
+                  icon={<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />}
+                  label={t("adminStudio.newsletter.emptyCta")}
+                  tooltip={t("adminStudio.newsletter.emptyCta")}
+                  variant="primary"
+                />
+              )
             }
           />
         ) : (

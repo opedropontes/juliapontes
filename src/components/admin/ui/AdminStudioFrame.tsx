@@ -33,6 +33,7 @@ import {
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
 import { AdminLogoutButton } from "./AdminLogoutButton";
+import { AdminNavPendingIndicator } from "./AdminNavPendingIndicator";
 import { AdminProfileMenu, type AdminProfileValues } from "./AdminProfileMenu";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
@@ -350,6 +351,7 @@ function NavList({
             </span>
           )
         ) : null}
+        <AdminNavPendingIndicator />
       </Link>
     );
   };
@@ -404,6 +406,7 @@ function NavList({
                               }`}
                             >
                               {child.label}
+                              <AdminNavPendingIndicator />
                             </Link>
                           </li>
                         ))}

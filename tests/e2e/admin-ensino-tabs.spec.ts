@@ -133,7 +133,7 @@ test.describe("Abas do Ensino — tour (Formação, Curso, Módulo, Aula)", () =
       await page.goto("/pt/admin/ensino/formacoes");
       await waitForStreamedPage(page);
       await expect(page.getByRole("heading", { name: "Formações", level: 1 })).toBeVisible();
-      await page.getByRole("button", { name: "Nova formação" }).click();
+      await page.getByRole("button", { name: "Nova formação" }).first().click();
       await page.locator("#formation-slug").fill(formationSlug);
       await page.locator("#formation-pt-title").fill(formationTitle);
       await page.locator("#formation-pt-summary").fill("Formação criada no E2E das abas do Ensino.");

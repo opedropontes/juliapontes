@@ -1,6 +1,11 @@
+// Spec: docs/specs/ux-21-entity-detail-tabs-aria.md
+// FR-005 (UX-21): painel das abas de detalhe como região nomeada (<section aria-label>),
+// teclado (ArrowRight/End/Home) e axe verdes com as abas abertas; zero role="tabpanel".
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { blockingAxeViolations } from "./a11y-themes";
 import { cleanupE2eTestUser } from "./db-cleanup";
 
 /**
@@ -145,7 +150,10 @@ test.describe("Abas do Ensino — tour (Formação, Curso, Módulo, Aula)", () =
 
       const formationTabs = page.getByRole("radiogroup", { name: "Abas do item" });
       await expect(formationTabs).toBeVisible();
-      await expect(page.getByRole("tabpanel")).toHaveCount(1);
+      // UX-21: nenhum `role="tabpanel"` em cena — o painel é uma região nomeada pela aba ativa.
+      await expect(page.getByRole("tabpanel")).toHaveCount(0);
+      const dataPanel = page.getByRole("region", { name: "Dados", exact: true });
+      await expect(dataPanel).toBeVisible();
       for (const label of [
         "Dados",
         "Pré-requisitos",
@@ -157,34 +165,57 @@ test.describe("Abas do Ensino — tour (Formação, Curso, Módulo, Aula)", () =
         await expect(formationTabs.getByRole("radio", { name: label, exact: true })).toBeEnabled();
       }
 
+      // UX-21: teclado continua funcionando (ArrowRight/End/Home) e a região nomeada acompanha a aba.
+      await formationTabs.getByRole("radio", { name: "Dados", exact: true }).focus();
+      await page.keyboard.press("ArrowRight");
+      const prerequisitesRadio = formationTabs.getByRole("radio", {
+        name: "Pré-requisitos",
+        exact: true,
+      });
+      await expect(prerequisitesRadio).toBeChecked();
+      await expect(prerequisitesRadio).toBeFocused();
+      await expect(page.getByRole("region", { name: "Pré-requisitos", exact: true })).toBeVisible();
+      await page.keyboard.press("End");
+      await expect(formationTabs.getByRole("radio", { name: "Quizzes", exact: true })).toBeChecked();
+      await expect(page.getByRole("region", { name: "Quizzes", exact: true })).toBeVisible();
+      await page.keyboard.press("Home");
+      await expect(formationTabs.getByRole("radio", { name: "Dados", exact: true })).toBeChecked();
+      await expect(dataPanel).toBeVisible();
+
+      // UX-21: axe verde com o painel de abas aberto (radiogroup + região nomeada "Dados").
+      // Espera a transição de cor das pílulas (`transition-colors`) assentar antes do scan.
+      await expect(dataPanel.locator("#formation-slug")).toHaveValue(formationSlug);
+      await page.waitForTimeout(300);
+      const tabsAudit = await new AxeBuilder({ page }).analyze();
+      expect(blockingAxeViolations(tabsAudit.violations)).toEqual([]);
+
       // Pré-requisitos: editor monta e o formulário de Dados sai de cena.
-      await formationTabs.getByRole("radio", { name: "Pré-requisitos", exact: true }).click();
-      await expect(
-        formationTabs.getByRole("radio", { name: "Pré-requisitos", exact: true }),
-      ).toBeChecked();
-      await expect(page.getByRole("tabpanel").getByText("Pré-requisitos configurados")).toBeVisible();
+      await prerequisitesRadio.click();
+      await expect(prerequisitesRadio).toBeChecked();
+      const prerequisitesPanel = page.getByRole("region", { name: "Pré-requisitos", exact: true });
+      await expect(prerequisitesPanel.getByText("Pré-requisitos configurados")).toBeVisible();
       await expect(page.locator("#formation-slug")).toHaveCount(0);
 
       // Cursos: editor de vínculos da formação.
       await formationTabs.getByRole("radio", { name: "Cursos", exact: true }).click();
-      await expect(
-        page.getByRole("tabpanel").getByRole("heading", { name: "Cursos da formação" }),
-      ).toBeVisible();
-      await expect(page.getByRole("tabpanel").getByText("Cursos vinculados: 0")).toBeVisible();
+      const coursesPanel = page.getByRole("region", { name: "Cursos", exact: true });
+      await expect(coursesPanel.getByRole("heading", { name: "Cursos da formação" })).toBeVisible();
+      await expect(coursesPanel.getByText("Cursos vinculados: 0")).toBeVisible();
 
       // Materiais / Listas / Quizzes: cada aba monta o ContentLinksEditor do seu kind.
       for (const label of ["Materiais de Apoio", "Listas de Exercícios", "Quizzes"]) {
         await formationTabs.getByRole("radio", { name: label, exact: true }).click();
         await expect(formationTabs.getByRole("radio", { name: label, exact: true })).toBeChecked();
-        await expect(page.getByRole("tabpanel").getByText("Nenhum item vinculado.")).toBeVisible();
+        await expect(
+          page.getByRole("region", { name: label, exact: true }).getByText("Nenhum item vinculado."),
+        ).toBeVisible();
       }
 
       // Volta para Dados: o formulário reaparece com os valores salvos; Cancelar fecha o painel.
       await formationTabs.getByRole("radio", { name: "Dados", exact: true }).click();
-      await expect(page.getByRole("tabpanel").locator("#formation-slug")).toHaveValue(
-        formationSlug,
-      );
-      await page.getByRole("tabpanel").getByRole("button", { name: "Cancelar", exact: true }).click();
+      await expect(dataPanel.locator("#formation-slug")).toHaveValue(formationSlug);
+      await dataPanel.getByRole("button", { name: "Cancelar", exact: true }).click();
+      await expect(dataPanel).toHaveCount(0);
       await expect(page.getByRole("tabpanel")).toHaveCount(0);
 
       // 2. Curso: edição com 6 abas; a aba Módulos monta o CourseModulesEditor.
@@ -207,11 +238,11 @@ test.describe("Abas do Ensino — tour (Formação, Curso, Módulo, Aula)", () =
         await expect(courseTabs.getByRole("radio", { name: label, exact: true })).toBeEnabled();
       }
       await courseTabs.getByRole("radio", { name: "Módulos", exact: true }).click();
-      await expect(
-        page.getByRole("tabpanel").getByText("Módulos do curso", { exact: true }),
-      ).toBeVisible();
-      await expect(page.getByRole("tabpanel").getByText("Módulos vinculados: 0")).toBeVisible();
+      const modulesPanel = page.getByRole("region", { name: "Módulos", exact: true });
+      await expect(modulesPanel.getByText("Módulos do curso", { exact: true })).toBeVisible();
+      await expect(modulesPanel.getByText("Módulos vinculados: 0")).toBeVisible();
       await page.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(modulesPanel).toHaveCount(0);
       await expect(page.getByRole("tabpanel")).toHaveCount(0);
 
       // 3. Módulo: edição com 6 abas; a aba Aulas monta o ModuleLessonsEditor.
@@ -234,11 +265,11 @@ test.describe("Abas do Ensino — tour (Formação, Curso, Módulo, Aula)", () =
         await expect(moduleTabs.getByRole("radio", { name: label, exact: true })).toBeEnabled();
       }
       await moduleTabs.getByRole("radio", { name: "Aulas", exact: true }).click();
-      await expect(
-        page.getByRole("tabpanel").getByText("Aulas do módulo", { exact: true }),
-      ).toBeVisible();
-      await expect(page.getByRole("tabpanel").getByText("Aulas vinculadas: 0")).toBeVisible();
+      const lessonsPanel = page.getByRole("region", { name: "Aulas", exact: true });
+      await expect(lessonsPanel.getByText("Aulas do módulo", { exact: true })).toBeVisible();
+      await expect(lessonsPanel.getByText("Aulas vinculadas: 0")).toBeVisible();
       await page.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(lessonsPanel).toHaveCount(0);
       await expect(page.getByRole("tabpanel")).toHaveCount(0);
 
       // 4. Aula: biblioteca reutilizável; edição com 5 abas (Pré-requisitos/Materiais).
@@ -262,11 +293,17 @@ test.describe("Abas do Ensino — tour (Formação, Curso, Módulo, Aula)", () =
         await expect(lessonTabs.getByRole("radio", { name: label, exact: true })).toBeEnabled();
       }
       await lessonTabs.getByRole("radio", { name: "Pré-requisitos", exact: true }).click();
-      await expect(page.getByRole("tabpanel").getByText("Pré-requisitos configurados")).toBeVisible();
+      await expect(
+        page
+          .getByRole("region", { name: "Pré-requisitos", exact: true })
+          .getByText("Pré-requisitos configurados"),
+      ).toBeVisible();
       await lessonTabs.getByRole("radio", { name: "Materiais de Apoio", exact: true }).click();
       await expect(lessonTabs.getByRole("radio", { name: "Materiais de Apoio", exact: true })).toBeChecked();
-      await expect(page.getByRole("tabpanel").getByText("Nenhum item vinculado.")).toBeVisible();
+      const materialsPanel = page.getByRole("region", { name: "Materiais de Apoio", exact: true });
+      await expect(materialsPanel.getByText("Nenhum item vinculado.")).toBeVisible();
       await page.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(materialsPanel).toHaveCount(0);
       await expect(page.getByRole("tabpanel")).toHaveCount(0);
 
       expect(consoleErrors).toEqual([]);

@@ -274,7 +274,7 @@ describe("EntityDetailTabs (Fase E1, #125)", () => {
     { id: "quizzes", label: "Quizzes" },
   ] as const;
 
-  it("renderiza as abas no SegmentedControl com a ativa marcada e o conteúdo em role=tabpanel", () => {
+  it("renderiza as abas no SegmentedControl com a ativa marcada e o conteúdo em <section aria-label> (UX-21)", () => {
     const html = renderToStaticMarkup(
       createElement(
         EntityDetailTabs,
@@ -288,8 +288,10 @@ describe("EntityDetailTabs (Fase E1, #125)", () => {
     expect(html).toContain(">Pré-requisitos<");
     expect(html).toContain(">Quizzes<");
     expect(html).toMatch(/<button[^>]*aria-checked="true"[^>]*>[\s\S]*?Pré-requisitos/u);
-    expect(html).toContain('role="tabpanel"');
-    expect(html).toContain("Conteúdo da aba");
+    expect(html).toMatch(
+      /<section[^>]*aria-label="Pré-requisitos"[^>]*>[\s\S]*?Conteúdo da aba[\s\S]*?<\/section>/u,
+    );
+    expect(html).not.toContain('role="tabpanel"');
   });
 });
 

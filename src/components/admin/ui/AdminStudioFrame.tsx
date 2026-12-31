@@ -596,8 +596,10 @@ function AdminStudioFrameInner({
             )}
           </aside>
 
-          {/* Coluna Principal */}
-          <div className={`flex min-w-0 flex-1 flex-col ${focusMode ? "gap-0" : "gap-5"}`}>
+          {/* Coluna Principal — largura máxima do DS §5 (1480px), centralizada ao lado do rail (UX-08) */}
+          <div
+            className={`mx-auto flex w-full min-w-0 max-w-[1480px] flex-1 flex-col ${focusMode ? "gap-0" : "gap-5"}`}
+          >
             {/* Cabeçalho em 2 linhas limpas — oculto em Modo Estúdio Expandido */}
             {!focusMode ? (
               <header className="flex flex-col gap-3 px-1 pt-0.5">

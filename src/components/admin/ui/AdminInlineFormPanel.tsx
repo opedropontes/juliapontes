@@ -55,7 +55,7 @@ export function AdminInlineFormPanel({
       ref={formRef}
       noValidate={noValidate}
       onSubmit={onSubmit}
-      className="space-y-5 border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/35 p-5 sm:p-6"
+      className="jp-inline-form space-y-5 border-b border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/35 p-5 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--admin-border)] pb-3">
         <div>

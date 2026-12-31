@@ -564,6 +564,13 @@ dialog.jp-mobile-drawer::backdrop {
     color: var(--admin-text);
   }
 
+  /* UX-18 (auditoria v3): campo de formulário inline do Estúdio com largura máxima de leitura
+     — 480px (~57ch em text-body 14px; 50–75ch, benchmark §8b), nunca 100% em telas largas.
+     Utilitários de largura própria (w-auto, max-w-[…]) vencem esta regra. */
+  .jp-admin-studio .jp-inline-form .jp-input {
+    max-width: 480px;
+  }
+
   .jp-admin-studio .jp-input:focus {
     border-color: var(--admin-accent);
   }

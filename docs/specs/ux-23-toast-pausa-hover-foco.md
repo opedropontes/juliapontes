@@ -1,7 +1,7 @@
 ---
 feature: "UX-23: toast do Estúdio com auto-dismiss pausável em hover/foco e persistente com reduced motion"
 issue: "#150"
-status: approved
+status: implemented
 risco: baixo
 ---
 

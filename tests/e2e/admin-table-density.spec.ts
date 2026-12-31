@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-05-densidade-tabela.md
+// Spec: docs/specs/0008-ux-05-densidade-tabela.md
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";

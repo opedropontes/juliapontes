@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-03-contraste-borda-hover.md
+// Spec: docs/specs/0003-ux-03-contraste-borda-hover.md
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";

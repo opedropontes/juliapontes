@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-08-ux-18-largura-main-campos.md
+// Spec: docs/specs/0004-ux-08-ux-18-largura-main-campos.md
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { cleanupE2eTestUser } from "./db-cleanup";

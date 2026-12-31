@@ -1,4 +1,4 @@
-// Spec: docs/specs/estudio-v3-fase-f-aparencia-menu.md
+// Spec: docs/specs/0001-estudio-v3-fase-f-aparencia-menu.md
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";

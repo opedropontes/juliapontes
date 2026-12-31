@@ -90,7 +90,7 @@ compacta.
 | FR-002 | unit | `tests/unit/admin-uiux-guard.test.ts` |
 | FR-003 | unit | `tests/unit/admin-uiux-guard.test.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-04-alturas-controle.md`; cada teste
+> Cada arquivo de teste começa com `// Spec: docs/specs/0007-ux-04-alturas-controle.md`; cada teste
 > cita `// FR-###` e descreve comportamento.
 
 ## Clarifications (Gate 1)

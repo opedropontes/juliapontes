@@ -1,4 +1,4 @@
-// Spec: docs/specs/estudio-v3-fase-f-aparencia-menu.md
+// Spec: docs/specs/0001-estudio-v3-fase-f-aparencia-menu.md
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { cleanupE2eTestUser } from "./db-cleanup";

@@ -1,4 +1,4 @@
-// Spec: docs/specs/ux-06-ux-09-ux-20-copy-enums.md
+// Spec: docs/specs/0005-ux-06-ux-09-ux-20-copy-enums.md
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";

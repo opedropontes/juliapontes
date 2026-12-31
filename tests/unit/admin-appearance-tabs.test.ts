@@ -1,4 +1,4 @@
-// Spec: docs/specs/estudio-v3-fase-f-aparencia-menu.md (FR-004/FR-005 — abas da Aparência)
+// Spec: docs/specs/0001-estudio-v3-fase-f-aparencia-menu.md (FR-004/FR-005 — abas da Aparência)
 import { describe, expect, it } from "vitest";
 import {
   APPEARANCE_TAB_IDS,

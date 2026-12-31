@@ -284,7 +284,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                       <button
                         type="button"
                         onClick={() => setShowNewApiKey((prev) => !prev)}
-                        className="min-h-[42px] rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)]"
+                        className="min-h-control-md rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)]"
                       >
                         {showNewApiKey ? t("integrations.hideKey") : t("integrations.showKey")}
                       </button>
@@ -324,7 +324,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                     </div>
                   ) : null}
 
-                  <Button type="submit" disabled={isAdding} className="min-h-[44px] w-full">
+                  <Button type="submit" disabled={isAdding} className="min-h-control-lg w-full">
                     {isAdding
                       ? t("integrations.savingCta")
                       : selectedEntry?.configured
@@ -385,7 +385,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="min-h-[36px]"
+                                className="min-h-control-md"
                                 disabled={isRowBusy}
                                 onClick={() => void handleTestProvider(item)}
                               >
@@ -397,7 +397,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="min-h-[36px]"
+                                className="min-h-control-md"
                                 disabled={isRowBusy}
                                 onClick={() => handleSelectProviderForReplace(item)}
                               >
@@ -606,7 +606,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                   </EditorialCallout>
                 ) : null}
 
-                <Button type="submit" disabled={savingSettings} className="min-h-[44px] w-full">
+                <Button type="submit" disabled={savingSettings} className="min-h-control-lg w-full">
                   {savingSettings ? t("integrations.savingCta") : t("integrations.saveSettingsCta")}
                 </Button>
               </form>
@@ -734,7 +734,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                     onChange={(e) => setDocContent(e.target.value)}
                     className="jp-input"
                   />
-                  <Button type="submit" disabled={creatingDoc} className="min-h-[42px]">
+                  <Button type="submit" disabled={creatingDoc} className="min-h-control-md">
                     {creatingDoc ? t("integrations.savingCta") : t("integrations.addDocumentCta")}
                   </Button>
                 </form>

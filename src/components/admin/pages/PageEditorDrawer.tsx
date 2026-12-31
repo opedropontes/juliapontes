@@ -176,7 +176,7 @@ export function PageEditorDrawer({
             type="button"
             aria-pressed={activeLocale === "pt"}
             onClick={() => setActiveLocale("pt")}
-            className={`inline-flex min-h-[34px] cursor-pointer items-center rounded-pill border px-3 text-meta font-medium transition-colors ${
+            className={`inline-flex min-h-control-sm cursor-pointer items-center rounded-pill border px-3 text-meta font-medium transition-colors ${
               activeLocale === "pt"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -188,7 +188,7 @@ export function PageEditorDrawer({
             type="button"
             aria-pressed={activeLocale === "it"}
             onClick={() => setActiveLocale("it")}
-            className={`inline-flex min-h-[34px] cursor-pointer items-center rounded-pill border px-3 text-meta font-medium transition-colors ${
+            className={`inline-flex min-h-control-sm cursor-pointer items-center rounded-pill border px-3 text-meta font-medium transition-colors ${
               activeLocale === "it"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -310,13 +310,13 @@ export function PageEditorDrawer({
             type="button"
             variant="outline"
             size="sm"
-            className="min-h-[40px]"
+            className="min-h-control-md"
             disabled={saving}
             onClick={onClose}
           >
             {tStudio("cancelCta")}
           </Button>
-          <Button type="submit" size="sm" className="min-h-[40px]" disabled={saving}>
+          <Button type="submit" size="sm" className="min-h-control-md" disabled={saving}>
             {saving ? t("savingCta") : t("saveCta")}
           </Button>
         </div>

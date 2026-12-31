@@ -299,7 +299,7 @@ export function MediaLibraryModal({
             title={t("adminStudio.mediaTabLibrary")}
             aria-selected={activeTab === "library"}
             onClick={() => setActiveTab("library")}
-            className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
+            className={`inline-flex min-h-control-md cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               activeTab === "library"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
@@ -316,7 +316,7 @@ export function MediaLibraryModal({
             title={t("adminStudio.mediaTabStock")}
             aria-selected={activeTab === "stock"}
             onClick={() => setActiveTab("stock")}
-            className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
+            className={`inline-flex min-h-control-md cursor-pointer items-center gap-1.5 rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               activeTab === "stock"
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
@@ -476,7 +476,7 @@ export function MediaLibraryModal({
                   href="/admin/integracoes"
                   title={t("adminStudio.configureStockProvidersCta")}
                   onClick={onClose}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-control border border-[var(--admin-accent)] bg-[var(--admin-accent)] px-3.5 py-1.5 text-meta font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
+                  className="inline-flex min-h-control-md items-center gap-1.5 rounded-control border border-[var(--admin-accent)] bg-[var(--admin-accent)] px-3.5 py-1.5 text-meta font-medium text-[var(--admin-on-accent)] hover:bg-[var(--admin-accent-hover)]"
                 >
                   <Settings className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t("adminStudio.configureStockProvidersCta")}</span>

@@ -59,7 +59,7 @@ export function ConfirmInlineAction({
         type="button"
         title={tooltipText}
         onClick={() => setConfirming(true)}
-        className={`inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-alert)]/40 bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-alert)] transition-colors hover:bg-[var(--admin-alert-soft)] ${className}`}
+        className={`inline-flex min-h-control-md cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-alert)]/40 bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-alert)] transition-colors hover:bg-[var(--admin-alert-soft)] ${className}`}
       >
         <span className="inline-flex shrink-0 items-center" aria-hidden="true">
           {triggerIcon ?? <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} />}
@@ -95,7 +95,7 @@ export function ConfirmInlineAction({
           size="sm"
           title={confirmLabel}
           disabled={loading}
-          className="min-h-[38px] gap-1.5 rounded-control"
+          className="min-h-control-md gap-1.5 rounded-control"
           onClick={() => {
             void Promise.resolve(onConfirm()).then(
               () => setConfirming(false),
@@ -117,7 +117,7 @@ export function ConfirmInlineAction({
           title={cancelLabel}
           disabled={loading}
           onClick={handleCancel}
-          className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-control-md cursor-pointer items-center justify-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)] disabled:cursor-not-allowed disabled:opacity-60"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
           <span>{cancelLabel}</span>

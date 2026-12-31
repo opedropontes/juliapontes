@@ -230,7 +230,7 @@ export function ExercisesQuestionForm({
                   <button
                     type="button"
                     onClick={() => setQLocale("pt")}
-                    className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-medium ${
+                    className={`min-h-control-sm cursor-pointer rounded-pill border px-3 text-meta font-medium ${
                       qLocale === "pt"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                         : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
@@ -241,7 +241,7 @@ export function ExercisesQuestionForm({
                   <button
                     type="button"
                     onClick={() => setQLocale("it")}
-                    className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-medium ${
+                    className={`min-h-control-sm cursor-pointer rounded-pill border px-3 text-meta font-medium ${
                       qLocale === "it"
                         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                         : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)]"
@@ -338,7 +338,7 @@ export function ExercisesQuestionForm({
                         tooltip={tEx("addOptionCta")}
                         disabled={qOptions.length >= 26}
                         onClick={handleAddOption}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                     </div>
                     {qOptions.map((opt, idx) => (
@@ -448,7 +448,7 @@ export function ExercisesQuestionForm({
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="min-h-[34px]"
+                      className="min-h-control-sm"
                       onClick={() => setMediaModalOpen(true)}
                     >
                       <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />

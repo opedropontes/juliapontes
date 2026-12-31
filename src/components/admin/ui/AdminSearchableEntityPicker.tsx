@@ -144,7 +144,7 @@ export function AdminSearchableEntityPicker({
 
               <div className="shrink-0">
                 {item.alreadyLinked ? (
-                  <span className="inline-flex min-h-[32px] items-center gap-1 rounded-pill bg-[var(--admin-positive-soft)] px-2.5 py-1 text-meta font-semibold text-[var(--admin-positive)]">
+                  <span className="inline-flex min-h-control-sm items-center gap-1 rounded-pill bg-[var(--admin-positive-soft)] px-2.5 py-1 text-meta font-semibold text-[var(--admin-positive)]">
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{alreadyLinkedLabel}</span>
                   </span>
@@ -156,7 +156,7 @@ export function AdminSearchableEntityPicker({
                     variant="primary"
                     disabled={busyId === item.id}
                     onClick={() => onSelect(item.id)}
-                    className="min-h-[34px] px-2.5 text-meta"
+                    className="min-h-control-sm px-2.5 text-meta"
                   />
                 )}
               </div>

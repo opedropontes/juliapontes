@@ -348,7 +348,7 @@ export function ModulesPanel({
                         tooltip={`${t("adminStudio.editCta")}: ${title}`}
                         disabled={busy}
                         onClick={() => openEditForm(module.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={t("adminStudio.deleteCta")}
@@ -358,7 +358,7 @@ export function ModulesPanel({
                         cancelLabel={t("adminStudio.cancelCta")}
                         loading={busy}
                         onConfirm={() => handleDelete(module.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                     </div>
                   </div>

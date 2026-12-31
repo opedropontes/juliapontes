@@ -255,7 +255,7 @@ export function AgendaClient({ events, view, anchorIso }: AgendaClientProps): Re
       : formatMonthLabel(anchorIso, intlLocale);
 
   const navButtonClass =
-    "inline-flex min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:border-[var(--admin-accent)] hover:bg-[var(--admin-surface-muted)]";
+    "inline-flex min-h-control-md min-w-control-md cursor-pointer items-center justify-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] transition-colors hover:border-[var(--admin-accent)] hover:bg-[var(--admin-surface-muted)]";
 
   return (
     <div data-view={view} className="flex flex-col gap-4">

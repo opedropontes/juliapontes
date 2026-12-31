@@ -74,7 +74,7 @@ export function MediaProvidersManager({
               className="jp-input"
             />
           </div>
-          <Button type="submit" disabled={saving} className="min-h-[44px]">
+          <Button type="submit" disabled={saving} className="min-h-control-lg">
             {t("adminStudio.saveCta")}
           </Button>
         </form>
@@ -155,7 +155,7 @@ export function MediaProvidersManager({
             className="jp-input"
           />
         </div>
-        <Button type="submit" disabled={saving} className="min-h-[44px]">
+        <Button type="submit" disabled={saving} className="min-h-control-lg">
           {t("adminStudio.saveCta")}
         </Button>
       </form>

@@ -128,7 +128,7 @@ export function SegmentedControl<T extends string>({
               if (option.disabled !== true) onChange(option.value);
             }}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
+            className={`inline-flex min-h-control-md items-center justify-center gap-1.5 whitespace-nowrap rounded-pill border px-3.5 py-1.5 text-meta font-medium transition-colors ${
               option.disabled === true
                 ? "cursor-not-allowed border-[var(--admin-border)] bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)] opacity-60"
                 : selected

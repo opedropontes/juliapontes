@@ -266,7 +266,7 @@ export function ModuleForm({
               variant="outline"
               disabled={saving}
               onClick={onCancel}
-              className="min-h-[32px] px-2.5 text-meta"
+              className="min-h-control-sm px-2.5 text-meta"
             />
           </div>
           {activeTab === "prerequisites" ? (

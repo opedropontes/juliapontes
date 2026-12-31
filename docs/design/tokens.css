@@ -55,6 +55,13 @@
   --radius-bento: 16px;
   --radius-pill: 999px;
 
+  /* Altura de controles do Estúdio (DS §5, UX-04) — 3 alturas: sm 32 · md 40 · lg 44.
+     Viram utilitários `min-h-control-*` / `h-control-*` (nenhuma altura literal em
+     src/components/admin/** — guarda em tests/unit/admin-uiux-guard.test.ts). */
+  --spacing-control-sm: 32px;
+  --spacing-control-md: 40px;
+  --spacing-control-lg: 44px;
+
   /* Elevação e overlays (DS §5) */
   --shadow-dialog: 0 12px 36px rgba(28, 25, 23, 0.22);
   --shadow-toast: 0 8px 24px rgba(28, 25, 23, 0.14);

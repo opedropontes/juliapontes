@@ -723,7 +723,7 @@ export function IntegrationsClient({
                   e.stopPropagation();
                   setOpenModule(mod.id);
                 }}
-                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 text-meta font-semibold text-[var(--admin-accent)] group-hover:underline group-hover:underline-offset-4"
+                className="inline-flex min-h-control-md cursor-pointer items-center gap-1 text-meta font-semibold text-[var(--admin-accent)] group-hover:underline group-hover:underline-offset-4"
               >
                 <span>{t("adminStudio.hub.configureCta")}</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />

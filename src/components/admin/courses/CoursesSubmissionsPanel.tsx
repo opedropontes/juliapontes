@@ -199,7 +199,7 @@ export function CoursesSubmissionsPanel({
                     <Button
                       type="button"
                       size="sm"
-                      className="min-h-[44px]"
+                      className="min-h-control-lg"
                       onClick={() => void handleGradeSubmission(sub.id, "GRADED")}
                     >
                       {t("adminStudio.submissionApproveCta")}
@@ -208,7 +208,7 @@ export function CoursesSubmissionsPanel({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="min-h-[44px]"
+                      className="min-h-control-lg"
                       onClick={() => void handleGradeSubmission(sub.id, "RESUBMISSION_REQUESTED")}
                     >
                       {t("adminStudio.submissionResubmitCta")}
@@ -281,7 +281,7 @@ export function CoursesSubmissionsPanel({
                       <Button
                         type="button"
                         size="sm"
-                        className="min-h-[40px]"
+                        className="min-h-control-md"
                         onClick={() => void handleGradeEssay(item.id)}
                       >
                         {t("adminStudio.submissionApproveCta")}

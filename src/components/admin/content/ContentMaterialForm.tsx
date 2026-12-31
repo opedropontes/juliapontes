@@ -395,7 +395,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                             icon={<ImageIcon className="h-3.5 w-3.5" />}
                             label={t("adminStudio.chooseMediaCta")}
                             tooltip={t("adminStudio.chooseMediaCta")}
-                            className="min-h-[30px] px-2.5 text-meta"
+                            className="min-h-control-sm px-2.5 text-meta"
                             onClick={() => openMediaPicker((asset) => setResCoverImagePath(asset.publicUrl))}
                           />
                         </div>
@@ -451,7 +451,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                       title={t("adminStudio.versionPtTab")}
                       aria-pressed={resLocale === "pt"}
                       onClick={() => setResLocale("pt")}
-                      className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
+                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         resLocale === "pt"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                           : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -469,7 +469,7 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                       title={t("adminStudio.versionItTab")}
                       aria-pressed={resLocale === "it"}
                       onClick={() => setResLocale("it")}
-                      className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
+                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         resLocale === "it"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                           : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"

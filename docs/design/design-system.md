@@ -141,6 +141,14 @@ O Estúdio Administrativo (`/admin/**`, escopado em `.jp-admin-studio`) tem iden
 | `--radius-bento` | `rounded-bento` | `16px` | Cards-bento do dashboard e do hub do Estúdio Admin (`.jp-bento-card`) |
 | `--radius-pill` | `rounded-pill` | `999px` | Tags de idioma `PT | IT`, níveis `A1–C1`, badges e avatares |
 
+- **Altura de controles (`--spacing-control-*`, UX-04):** o Estúdio Administrativo tem **3 alturas** de controle — nenhuma altura literal `h-[NNpx]`/`min-h-[NNpx]` em `src/components/admin/**` (guarda `tests/unit/admin-uiux-guard.test.ts`; alvo WCAG 2.5.8 ≥ 24px):
+
+| Token (`docs/design/tokens.css`) | Utilitário | Valor | Uso |
+| :--- | :--- | :---: | :--- |
+| `--spacing-control-sm` | `min-h-control-sm` / `h-control-sm` | `32px` | Controles compactos: pills, toggles, ações de linha, paginação, breadcrumbs e inputs pequenos |
+| `--spacing-control-md` | `min-h-control-md` / `h-control-md` | `40px` | Padrão do Estúdio: botões, inputs, selects (`.jp-toolbar-select`), segmented control e toolbar |
+| `--spacing-control-lg` | `min-h-control-lg` / `h-control-lg` | `44px` | Toque e navegação: itens do rail, submit de formulário, switch e botões de ícone (fechar) |
+
 - **Elevação tokenizada:** padrão **flat com `1px solid border.hairline`**; sombras vivem em `tokens.css` e são reservadas a elementos flutuantes reais — `--shadow-dialog` (modais `<dialog>`), `--shadow-toast` (toasts), `--shadow-banner` (banner de cookies); overlays `--overlay-backdrop` (modais) e `--overlay-drawer` (drawer mobile). No Estúdio Admin: `--admin-shadow` (cards `.jp-bento-card`) e `--admin-shadow-elevated` (drawers, toasts, tooltips), com overlay `--admin-overlay`.
 
 ---

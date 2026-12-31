@@ -126,7 +126,7 @@ export function FormationCoursesEditor({
                     tooltip={`${t("adminStudio.moveUpCta")}: ${label}`}
                     disabled={rowBusy || index === 0}
                     onClick={() => onMove(course.courseId, -1)}
-                    className="min-h-[32px] px-2.5 text-meta"
+                    className="min-h-control-sm px-2.5 text-meta"
                   />
                   <AdminActionButton
                     icon={<ChevronDown className="h-3.5 w-3.5" />}
@@ -134,7 +134,7 @@ export function FormationCoursesEditor({
                     tooltip={`${t("adminStudio.moveDownCta")}: ${label}`}
                     disabled={rowBusy || index === formation.courses.length - 1}
                     onClick={() => onMove(course.courseId, 1)}
-                    className="min-h-[32px] px-2.5 text-meta"
+                    className="min-h-control-sm px-2.5 text-meta"
                   />
                   <AdminActionButton
                     icon={<Trash2 className="h-3.5 w-3.5" />}
@@ -143,7 +143,7 @@ export function FormationCoursesEditor({
                     variant="danger"
                     disabled={rowBusy}
                     onClick={() => onRemove(course.courseId)}
-                    className="min-h-[32px] px-2.5 text-meta"
+                    className="min-h-control-sm px-2.5 text-meta"
                   />
                 </span>
               </li>

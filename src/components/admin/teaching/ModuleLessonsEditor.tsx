@@ -106,7 +106,7 @@ export function ModuleLessonsEditor({
                   variant="danger"
                   disabled={rowBusy}
                   onClick={() => onRemove(lesson.lessonId)}
-                  className="min-h-[32px] px-2.5 text-meta"
+                  className="min-h-control-sm px-2.5 text-meta"
                 />
               </li>
             );

@@ -17,7 +17,7 @@ export interface ReportsAbcTableProps {
 }
 
 const EXPORT_LINK_CLASSES =
-  "inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
+  "inline-flex min-h-control-md items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
 
 function classBadgeClasses(abcClass: AbcClass): string {
   if (abcClass === "A") return "bg-[var(--admin-positive-soft)] text-[var(--admin-positive)]";

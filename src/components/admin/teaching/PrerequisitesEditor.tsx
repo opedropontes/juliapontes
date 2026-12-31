@@ -264,7 +264,7 @@ export function PrerequisitesEditor({
                         variant="outline"
                         disabled={disabled || removingId === record.id}
                         onClick={() => void handleRemove(record.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                     </li>
                   );

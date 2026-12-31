@@ -414,7 +414,7 @@ export function TaxonomyPanel({
                         label={tStudio("editCta")}
                         tooltip={`${tStudio("editCta")}: ${d.namePt}`}
                         onClick={() => openEditDiscipline(d)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                       {!d.legacyCode ? (
                         <ConfirmInlineAction
@@ -423,7 +423,7 @@ export function TaxonomyPanel({
                           confirmLabel={tStudio("confirmDeleteCta")}
                           cancelLabel={tStudio("cancelCta")}
                           onConfirm={() => handleDeleteDiscipline(d.id)}
-                          className="min-h-[32px] px-2.5 text-meta"
+                          className="min-h-control-sm px-2.5 text-meta"
                         />
                       ) : (
                         <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-0.5 text-meta font-medium text-[var(--admin-text-muted)]">
@@ -565,7 +565,7 @@ export function TaxonomyPanel({
                         label={tStudio("editCta")}
                         tooltip={`${tStudio("editCta")}: ${cat.namePt}`}
                         onClick={() => openEditCategory(cat)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={tStudio("deleteCta")}
@@ -573,7 +573,7 @@ export function TaxonomyPanel({
                         confirmLabel={tStudio("confirmDeleteCta")}
                         cancelLabel={tStudio("cancelCta")}
                         onConfirm={() => handleDeleteCategory(cat.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                     </div>
                   )}
@@ -674,7 +674,7 @@ export function TaxonomyPanel({
                         label={tStudio("editCta")}
                         tooltip={`${tStudio("editCta")}: #${tag.namePt}`}
                         onClick={() => openEditTag(tag)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={tStudio("deleteCta")}
@@ -682,7 +682,7 @@ export function TaxonomyPanel({
                         confirmLabel={tStudio("confirmDeleteCta")}
                         cancelLabel={tStudio("cancelCta")}
                         onConfirm={() => handleDeleteTag(tag.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                     </div>
                   )}

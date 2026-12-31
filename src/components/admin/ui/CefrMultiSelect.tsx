@@ -65,7 +65,7 @@ export function CefrMultiSelect({
             aria-pressed={isAll}
             title={allLabel}
             onClick={() => onChange([])}
-            className={`min-h-[34px] cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
+            className={`min-h-control-sm cursor-pointer rounded-pill border px-3 text-meta font-semibold transition-colors ${
               isAll
                 ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                 : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:border-[var(--admin-accent)]/40 hover:text-[var(--admin-text)]"
@@ -84,7 +84,7 @@ export function CefrMultiSelect({
               aria-pressed={active}
               title={`CEFR ${lvl}`}
               onClick={() => toggleLevel(lvl)}
-              className={`min-h-[34px] min-w-[42px] cursor-pointer rounded-pill border px-2.5 text-meta font-semibold transition-colors ${
+              className={`min-h-control-sm min-w-control-md cursor-pointer rounded-pill border px-2.5 text-meta font-semibold transition-colors ${
                 active
                   ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                   : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:border-[var(--admin-accent)]/40 hover:text-[var(--admin-text)]"

@@ -216,7 +216,7 @@ function persistCollapsedGroups(next: CollapsedNavGroups): void {
 
 function NavIcon({
   iconKey,
-  className = "h-[18px] w-[18px] shrink-0",
+  className = "h-5 w-5 shrink-0",
 }: {
   readonly iconKey: AdminNavIconKey;
   readonly className?: string;
@@ -322,7 +322,7 @@ function NavList({
         aria-label={collapsed ? item.label : undefined}
         title={item.label}
         onClick={onNavigate}
-        className={`relative flex min-h-[44px] items-center rounded-control text-body transition-colors ${
+        className={`relative flex min-h-control-lg items-center rounded-control text-body transition-colors ${
           collapsed ? "w-full justify-center px-0" : "gap-2.5 px-3"
         } ${
           active
@@ -372,7 +372,7 @@ function NavList({
                   aria-expanded={!groupCollapsed}
                   aria-controls={listId}
                   onClick={() => onToggleGroup(group.id)}
-                  className="mb-1.5 flex min-h-[32px] w-full cursor-pointer items-center justify-between gap-2 rounded-control px-3 text-left text-meta font-semibold uppercase tracking-[0.07em] text-[var(--admin-text-muted)]/85 transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                  className="mb-1.5 flex min-h-control-sm w-full cursor-pointer items-center justify-between gap-2 rounded-control px-3 text-left text-meta font-semibold uppercase tracking-[0.07em] text-[var(--admin-text-muted)]/85 transition-colors hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
                 >
                   <span className="min-w-0 truncate">{group.heading}</span>
                   <ChevronDown
@@ -397,7 +397,7 @@ function NavList({
                               prefetch={false}
                               aria-current={currentSection === child.key ? "page" : undefined}
                               onClick={onNavigate}
-                              className={`flex min-h-[36px] items-center rounded-control px-3 text-meta transition-colors ${
+                              className={`flex min-h-control-md items-center rounded-control px-3 text-meta transition-colors ${
                                 currentSection === child.key
                                   ? "bg-[var(--admin-surface-muted)] font-semibold text-[var(--admin-text)]"
                                   : "text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
@@ -590,7 +590,7 @@ function AdminStudioFrameInner({
               <div className="mt-3">
                 <AdminLogoutButton
                   label={logoutLabel}
-                  className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
+                  className="inline-flex min-h-control-md w-full cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)] disabled:opacity-60"
                 />
               </div>
             )}
@@ -608,7 +608,7 @@ function AdminStudioFrameInner({
                     type="button"
                     aria-label={menuButtonLabel}
                     onClick={() => drawerRef.current?.showModal()}
-                    className="inline-flex min-h-[40px] min-w-[40px] shrink-0 cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)] lg:hidden"
+                    className="inline-flex min-h-control-md min-w-control-md shrink-0 cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)] lg:hidden"
                   >
                     <Menu className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                   </button>
@@ -634,7 +634,7 @@ function AdminStudioFrameInner({
                     target="_blank"
                     rel="noopener noreferrer"
                     title={viewSiteLabel}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-control-md items-center gap-1.5 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     <span>{viewSiteLabel}</span>
                     <ExternalLink className="h-3.5 w-3.5 text-[var(--admin-text-muted)]" strokeWidth={1.75} aria-hidden="true" />
@@ -642,7 +642,7 @@ function AdminStudioFrameInner({
                   <Link
                     href="/aluno"
                     title={studentAreaLabel}
-                    className="inline-flex min-h-[40px] items-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-control-md items-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     {studentAreaLabel}
                   </Link>
@@ -651,7 +651,7 @@ function AdminStudioFrameInner({
                     locale={otherLocale}
                     title={switchLanguageAriaLabel}
                     aria-label={switchLanguageAriaLabel}
-                    className="inline-flex min-h-[40px] items-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
+                    className="inline-flex min-h-control-md items-center rounded-pill border border-[var(--admin-border)] bg-[var(--admin-surface)] px-3 text-meta font-semibold text-[var(--admin-text)] shadow-[var(--admin-shadow)] hover:bg-[var(--admin-surface-muted)]"
                   >
                     {switchLanguageText}
                   </Link>
@@ -708,7 +708,7 @@ function AdminStudioFrameInner({
                 type="button"
                 onClick={() => drawerRef.current?.close()}
                 aria-label={closeMenuLabel}
-                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
+                className="inline-flex min-h-control-lg min-w-control-lg cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
               >
                 <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </button>

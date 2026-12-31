@@ -261,7 +261,7 @@ export function AdminSettingsClient({
                         type="button"
                         aria-current={active ? "page" : undefined}
                         onClick={() => setSection(item.id)}
-                        className={`flex min-h-[44px] w-full cursor-pointer items-center justify-between border-l-[3px] px-3 text-left text-body transition-colors ${
+                        className={`flex min-h-control-lg w-full cursor-pointer items-center justify-between border-l-[3px] px-3 text-left text-body transition-colors ${
                           active
                             ? "border-[var(--color-brand-primary)] bg-[var(--color-surface)] font-semibold text-[var(--color-brand-primary)]"
                             : "border-transparent text-[var(--color-primary)] hover:bg-[var(--color-subtle)]"
@@ -408,14 +408,14 @@ export function AdminSettingsClient({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="min-h-[44px]"
+                    className="min-h-control-lg"
                     disabled={saving}
                     onClick={handleDiscard}
                   >
                     {t("adminStudio.discardChangesCta")}
                   </Button>
                 ) : null}
-                <Button type="submit" disabled={saving || !isDirty} className="min-h-[44px]">
+                <Button type="submit" disabled={saving || !isDirty} className="min-h-control-lg">
                   {saving ? t("adminStudio.savingCta") : `${t("adminStudio.saveSettingsCta")} →`}
                 </Button>
               </div>

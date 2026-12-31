@@ -358,7 +358,7 @@ export function FormationsPanel({
                           onClick={() => {
                             void handlePublish(formation.id);
                           }}
-                          className="min-h-[32px] px-2.5 text-meta"
+                          className="min-h-control-sm px-2.5 text-meta"
                         />
                       ) : null}
                       <AdminActionButton
@@ -367,7 +367,7 @@ export function FormationsPanel({
                         tooltip={`${t("adminStudio.editCta")}: ${title}`}
                         disabled={busy}
                         onClick={() => openEditForm(formation.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                       <ConfirmInlineAction
                         triggerLabel={t("adminStudio.deleteCta")}
@@ -377,7 +377,7 @@ export function FormationsPanel({
                         cancelLabel={t("adminStudio.cancelCta")}
                         loading={busy}
                         onConfirm={() => handleDelete(formation.id)}
-                        className="min-h-[32px] px-2.5 text-meta"
+                        className="min-h-control-sm px-2.5 text-meta"
                       />
                     </div>
                   </div>

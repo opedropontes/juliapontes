@@ -122,7 +122,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-[40px]"
+                  className="min-h-control-md"
                   disabled={savingPost}
                   onClick={() => setDraft(null)}
                 >
@@ -138,7 +138,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-[40px]"
+                  className="min-h-control-md"
                   aria-pressed={inspectorOpen}
                   onClick={() => setInspectorOpen((prev) => !prev)}
                 >
@@ -149,7 +149,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="min-h-[40px]"
+                  className="min-h-control-md"
                   disabled={savingPost}
                   onClick={() => void persistPost("DRAFT")}
                 >
@@ -159,7 +159,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                 <Button
                   type="button"
                   size="sm"
-                  className="min-h-[40px]"
+                  className="min-h-control-md"
                   disabled={savingPost}
                   onClick={() => void persistPost("PUBLISHED")}
                 >
@@ -313,7 +313,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                       type="button"
                       aria-pressed={editorLocale === "pt"}
                       onClick={() => setEditorLocale("pt")}
-                      className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
+                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         editorLocale === "pt"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                           : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -330,7 +330,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                       type="button"
                       aria-pressed={editorLocale === "it"}
                       onClick={() => setEditorLocale("it")}
-                      className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
+                      className={`inline-flex min-h-control-sm cursor-pointer items-center gap-1.5 rounded-pill border px-3 text-meta font-medium transition-colors ${
                         editorLocale === "it"
                           ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
                           : "border-[var(--admin-border)] bg-[var(--admin-surface)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
@@ -572,7 +572,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="min-h-[40px] flex-1"
+                        className="min-h-control-md flex-1"
                         onClick={() =>
                           openMediaPicker((asset) =>
                             setDraft((prev) => (prev ? { ...prev, postCover: asset.publicUrl } : prev)),
@@ -586,7 +586,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                           type="button"
                           variant="quiet"
                           size="sm"
-                          className="min-h-[40px] text-[var(--color-danger-text)]"
+                          className="min-h-control-md text-[var(--color-danger-text)]"
                           onClick={() =>
                             setDraft((prev) => (prev ? { ...prev, postCover: "" } : prev))
                           }

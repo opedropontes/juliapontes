@@ -524,7 +524,7 @@ export function CourseBuilderCurriculumTab({
                 onChange={(e) => setNewModIt(e.target.value)}
                 className="jp-input py-1.5 text-meta"
               />
-              <Button type="submit" size="sm" disabled={creatingMod} className="min-h-[34px] w-full">
+              <Button type="submit" size="sm" disabled={creatingMod} className="min-h-control-sm w-full">
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t("addModuleCta")}</span>
               </Button>

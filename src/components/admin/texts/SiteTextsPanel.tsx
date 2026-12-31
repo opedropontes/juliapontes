@@ -139,7 +139,7 @@ export function SiteTextsPanel({
               id="site-texts-namespace"
               value={namespace}
               onChange={(event) => onNamespaceChange(event.target.value)}
-              className="jp-input h-[38px] py-0 text-meta"
+              className="jp-input h-control-md py-0 text-meta"
             >
               {data.namespaces.map((ns) => (
                 <option key={ns} value={ns}>

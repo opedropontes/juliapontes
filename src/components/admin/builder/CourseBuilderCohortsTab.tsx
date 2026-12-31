@@ -107,7 +107,7 @@ export function CourseBuilderCohortsTab({ product, onRefreshCourses }: CourseBui
               onChange={(e) => setCohortEnd(e.target.value)}
               className="jp-input text-meta"
             />
-            <Button type="submit" disabled={savingCohort} size="sm" className="min-h-[38px]">
+            <Button type="submit" disabled={savingCohort} size="sm" className="min-h-control-md">
               {t("addCohortCta")}
             </Button>
           </form>

@@ -350,7 +350,7 @@ export function ExercisesQuestionForm({
                           onChange={() => setQCorrect(opt.key)}
                           aria-label={`${opt.key}`}
                           title={`${tEx("markCorrectOptionTooltip")}: ${opt.key}`}
-                          className="h-4 w-4 accent-[var(--admin-positive)]"
+                          className="h-6 w-6 accent-[var(--admin-positive)]"
                         />
                         <span className="w-6 text-meta font-semibold">{opt.key}</span>
                         <input
@@ -393,7 +393,7 @@ export function ExercisesQuestionForm({
                         name="q-tf"
                         checked={qCorrect === "TRUE"}
                         onChange={() => setQCorrect("TRUE")}
-                        className="accent-[var(--admin-accent)]"
+                        className="h-6 w-6 accent-[var(--admin-accent)]"
                       />
                       {tEx("trueLabel")}
                     </label>
@@ -403,7 +403,7 @@ export function ExercisesQuestionForm({
                         name="q-tf"
                         checked={qCorrect === "FALSE"}
                         onChange={() => setQCorrect("FALSE")}
-                        className="accent-[var(--admin-accent)]"
+                        className="h-6 w-6 accent-[var(--admin-accent)]"
                       />
                       {tEx("falseLabel")}
                     </label>

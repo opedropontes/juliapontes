@@ -495,7 +495,7 @@ export function CommercialCouponsPanel({
                     type="checkbox"
                     checked={stackableWithCampaign}
                     onChange={(e) => setStackableWithCampaign(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[var(--admin-accent)]"
+                    className="mt-0.5 h-6 w-6 accent-[var(--admin-accent)]"
                   />
                   <span>
                     <span className="font-medium">{t("adminStudio.couponStackableLabel")}</span>
@@ -511,7 +511,7 @@ export function CommercialCouponsPanel({
                     type="checkbox"
                     checked={singleUsePerPerson}
                     onChange={(e) => setSingleUsePerPerson(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 accent-[var(--admin-accent)]"
+                    className="mt-0.5 h-6 w-6 accent-[var(--admin-accent)]"
                   />
                   <span>
                     <span className="font-medium">{t("adminStudio.couponSingleUseLabel")}</span>

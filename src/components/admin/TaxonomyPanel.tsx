@@ -397,7 +397,6 @@ export function TaxonomyPanel({
                       editTooltipPrefix={tStudio("editCta")}
                       disabled={showTrash}
                       onClick={() => openEditDiscipline(d)}
-                      className="block truncate"
                     />
                     <p className="truncate text-[var(--admin-text-muted)]">{d.nameIt}</p>
                   </div>
@@ -545,7 +544,6 @@ export function TaxonomyPanel({
                         editTooltipPrefix={tStudio("editCta")}
                         disabled={showTrash}
                         onClick={() => openEditCategory(cat)}
-                        className="block truncate"
                       />
                     </div>
                     <p className="truncate text-[var(--admin-text-muted)]">
@@ -657,7 +655,6 @@ export function TaxonomyPanel({
                       editTooltipPrefix={tStudio("editCta")}
                       disabled={showTrash}
                       onClick={() => openEditTag(tag)}
-                      className="block truncate"
                     />
                     <p className="truncate text-[var(--admin-text-muted)]">{tag.nameIt}</p>
                   </div>

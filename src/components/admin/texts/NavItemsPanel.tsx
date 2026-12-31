@@ -221,7 +221,7 @@ export function NavItemsPanel({ items, busyId, onSave, onDelete }: NavItemsPanel
                         type="checkbox"
                         checked={row.isVisible}
                         onChange={(event) => updateRow(uid, { isVisible: event.target.checked })}
-                        className="h-4 w-4"
+                        className="h-6 w-6"
                       />
                       {t("menu.visible")}
                     </label>
@@ -238,7 +238,7 @@ export function NavItemsPanel({ items, busyId, onSave, onDelete }: NavItemsPanel
                         onChange={(event) =>
                           updateRow(uid, { showInHeader: event.target.checked })
                         }
-                        className="h-4 w-4"
+                        className="h-6 w-6"
                       />
                       {t("menu.showInHeader")}
                     </label>
@@ -253,7 +253,7 @@ export function NavItemsPanel({ items, busyId, onSave, onDelete }: NavItemsPanel
                         onChange={(event) =>
                           updateRow(uid, { showInFooter: event.target.checked })
                         }
-                        className="h-4 w-4"
+                        className="h-6 w-6"
                       />
                       {t("menu.showInFooter")}
                     </label>

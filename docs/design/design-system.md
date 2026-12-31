@@ -142,6 +142,8 @@ O Estúdio Administrativo (`/admin/**`, escopado em `.jp-admin-studio`) tem iden
 | `--radius-bento` | `rounded-bento` | `16px` | Cards-bento do dashboard e do hub do Estúdio Admin (`.jp-bento-card`) |
 | `--radius-pill` | `rounded-pill` | `999px` | Tags de idioma `PT | IT`, níveis `A1–C1`, badges e avatares |
 
+- **Alvo de toque ≥ 24×24 (`UX-11` — WCAG 2.2 SC 2.5.8):** todo controle clicável do Estúdio tem alvo mínimo de **24×24px** — `h-6 w-6` (24px) nos `<input type="checkbox">` e `<input type="radio">` nativos (mantém o visual nativo com `accent-[var(--admin-accent)]`), `inline-flex min-h-6 min-w-6 items-center` nos títulos clicáveis (`AdminTitleEditButton`) e `min-h-6` em links/pills compactos. A guarda `tests/unit/admin-target-size-guard.test.ts` reprova checkbox/radio do Estúdio sem `h-6 w-6`/`min-h-6 min-w-6` e `AdminTitleEditButton` sem `min-h-6`/`min-w-6`; a evidência de runtime é a auditoria opt-in `UIUX_SHOTS=1` (`metrics.json` com `smallTargets` vazio nas 34 rotas).
+
 - **Elevação tokenizada:** padrão **flat com `1px solid border.hairline`**; sombras vivem em `tokens.css` e são reservadas a elementos flutuantes reais — `--shadow-dialog` (modais `<dialog>`), `--shadow-toast` (toasts), `--shadow-banner` (banner de cookies); overlays `--overlay-backdrop` (modais) e `--overlay-drawer` (drawer mobile). No Estúdio Admin: `--admin-shadow` (cards `.jp-bento-card`) e `--admin-shadow-elevated` (drawers, toasts, tooltips), com overlay `--admin-overlay`.
 
 ---

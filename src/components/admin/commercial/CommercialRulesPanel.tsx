@@ -359,7 +359,7 @@ export function CommercialRulesPanel({ rules, setRules, locale }: CommercialRule
                           type="checkbox"
                           checked={ruleMethods.includes(method)}
                           onChange={() => toggleRuleMethod(method)}
-                          className="h-4 w-4 accent-[var(--admin-accent)]"
+                          className="h-6 w-6 accent-[var(--admin-accent)]"
                         />
                         <span>{paymentMethodLabel(method)}</span>
                       </label>
@@ -482,7 +482,7 @@ export function CommercialRulesPanel({ rules, setRules, locale }: CommercialRule
                       disabled={editingRuleIsDefault}
                       aria-describedby={editingRuleIsDefault ? "rule-is-default-hint" : undefined}
                       onChange={(e) => setRuleIsDefault(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--admin-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="h-6 w-6 accent-[var(--admin-accent)] disabled:cursor-not-allowed disabled:opacity-60"
                     />
                     <span>{t("adminStudio.commercialRules.isDefaultLabel")}</span>
                   </label>

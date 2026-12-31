@@ -317,7 +317,7 @@ export function AdminSettingsClient({
                   onChange={(e) =>
                     setChannels((prev) => ({ ...prev, whatsappEnabled: e.target.checked }))
                   }
-                  className="h-4 w-4 accent-[var(--admin-accent)]"
+                  className="h-6 w-6 accent-[var(--admin-accent)]"
                 />
                 <span>{t("adminStudio.whatsappEnabledLabel")}</span>
                 <HelpTooltip

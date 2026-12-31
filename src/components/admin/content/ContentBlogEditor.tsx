@@ -538,7 +538,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                             prev ? { ...prev, postIndexInTutor: e.target.checked } : prev,
                           )
                         }
-                        className="mt-0.5 h-4 w-4 accent-[var(--admin-accent)]"
+                        className="mt-0.5 h-6 w-6 accent-[var(--admin-accent)]"
                       />
                       <span className="flex-1">{t("adminStudio.indexInTutorLabel")}</span>
                       <HelpTooltip

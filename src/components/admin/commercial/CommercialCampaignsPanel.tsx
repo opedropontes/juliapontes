@@ -586,7 +586,7 @@ export function CommercialCampaignsPanel({
                             setCampScopeAll(true);
                             setCampErrors((p) => ({ ...p, products: undefined }));
                           }}
-                          className="h-4 w-4 accent-[var(--admin-accent)]"
+                          className="h-6 w-6 accent-[var(--admin-accent)]"
                         />
                         <span>{t("adminStudio.campaigns.scopeAll")}</span>
                       </label>
@@ -596,7 +596,7 @@ export function CommercialCampaignsPanel({
                           name="camp-scope"
                           checked={!campScopeAll}
                           onChange={() => setCampScopeAll(false)}
-                          className="h-4 w-4 accent-[var(--admin-accent)]"
+                          className="h-6 w-6 accent-[var(--admin-accent)]"
                         />
                         <span>{t("adminStudio.campaigns.scopeSelected")}</span>
                       </label>
@@ -618,7 +618,7 @@ export function CommercialCampaignsPanel({
                                   setCampErrors((p) => ({ ...p, products: undefined }));
                                 }
                               }}
-                              className="h-3.5 w-3.5 accent-[var(--admin-accent)]"
+                              className="h-6 w-6 accent-[var(--admin-accent)]"
                             />
                             <span className="truncate">{prod.titlePt}</span>
                           </label>

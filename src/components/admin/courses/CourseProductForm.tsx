@@ -606,7 +606,7 @@ export function CourseProductForm({
                       type="checkbox"
                       checked={prodTutor}
                       onChange={(e) => setProdTutor(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--admin-accent)]"
+                      className="h-6 w-6 accent-[var(--admin-accent)]"
                     />
                     <span>{t("adminStudio.includesTutorLabel")}</span>
                     <HelpTooltip
@@ -619,7 +619,7 @@ export function CourseProductForm({
                       type="checkbox"
                       checked={prodCert}
                       onChange={(e) => setProdCert(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--admin-accent)]"
+                      className="h-6 w-6 accent-[var(--admin-accent)]"
                     />
                     <span>{t("adminStudio.certificateEnabledLabel")}</span>
                     <HelpTooltip

@@ -446,7 +446,7 @@ export function TutorAiDrawer({ open, onClose, model }: TutorAiDrawerProps) {
                     type="checkbox"
                     checked={enabled}
                     onChange={(e) => setEnabled(e.target.checked)}
-                    className="h-4 w-4 rounded-sm accent-[var(--admin-accent)]"
+                    className="h-6 w-6 rounded-sm accent-[var(--admin-accent)]"
                   />
                   <span>{t("integrations.enabledLabel")}</span>
                 </label>

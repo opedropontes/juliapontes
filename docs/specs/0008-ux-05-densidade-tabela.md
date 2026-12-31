@@ -104,7 +104,7 @@ listas rapidamente sem o ritmo mudar de tela para tela.
 | FR-003 | unit + e2e | `tests/unit/admin-table-density-guard.test.ts` · `tests/e2e/admin-table-density.spec.ts` |
 | FR-004 | unit + e2e | `tests/unit/admin-table-density-guard.test.ts` · `tests/e2e/admin-table-density.spec.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-05-densidade-tabela.md`; cada teste
+> Cada arquivo de teste começa com `// Spec: docs/specs/0008-ux-05-densidade-tabela.md`; cada teste
 > cita `// FR-###` e descreve comportamento.
 
 ## Clarifications (Gate 1)

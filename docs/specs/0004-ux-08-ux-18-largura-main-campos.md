@@ -97,7 +97,7 @@ Como admin, quero preencher campos de texto de formulários inline com largura c
 | FR-002 | unit | `tests/unit/admin-width-guard.test.ts` |
 | FR-003 | e2e | `tests/e2e/admin-width.spec.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-08-ux-18-largura-main-campos.md`;
+> Cada arquivo de teste começa com `// Spec: docs/specs/0004-ux-08-ux-18-largura-main-campos.md`;
 > cada teste cita `// FR-###` e descreve comportamento.
 
 ## Clarifications (Gate 1)

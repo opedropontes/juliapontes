@@ -67,7 +67,7 @@ estoure horizontalmente em nenhuma largura de tela.
 | FR-002 | e2e | `tests/e2e/admin-studio.spec.ts` |
 | FR-003 | unit | `tests/unit/leads-board-overflow.test.ts` |
 
-> Cada arquivo de teste começa com `// Spec: docs/specs/ux-01-kanban-leads-overflow.md`; cada teste
+> Cada arquivo de teste começa com `// Spec: docs/specs/0002-ux-01-kanban-leads-overflow.md`; cada teste
 > cita `// FR-###` e descreve comportamento.
 
 ## Clarifications (Gate 1)

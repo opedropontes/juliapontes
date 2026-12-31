@@ -615,7 +615,7 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.getByRole("heading", { name: "Leads", level: 1 })).toBeVisible();
       // Issue #143 (UX-01): o kanban rola dentro do próprio quadro — a página não pode estourar
       // horizontalmente em 1280 nem em 1600.
-      // Spec: docs/specs/ux-01-kanban-leads-overflow.md — FR-001 / FR-002
+      // Spec: docs/specs/0002-ux-01-kanban-leads-overflow.md — FR-001 / FR-002
       for (const width of [1280, 1600] as const) {
         await page.setViewportSize({ width, height: 900 });
         await page.waitForTimeout(250);

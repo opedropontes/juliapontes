@@ -71,8 +71,9 @@ tenham área de acerto de ao menos 24×24px para não errar o clique em telas de
   `npx vitest run`, `npm run lint`, `npm run typecheck`, `npm run build`, a integração e os e2e
   `admin-studio` (+ axe nos 3 temas) e `admin-messages-bulk` verdes.
 - **SC-002**: `UIUX_SHOTS=1` (`tests/e2e/admin-uiux-screens.spec.ts`) regenera `metrics.json` com
-  `smallTargets` **vazio** nas 34 rotas × 2 viewports (18 → 0), sem regressão de `tableRows`
-  (44/48), `hasPageOverflowX` (0) e com os 102 scans axe em 0 violações moderate+.
+  `smallTargets` **vazio** nas 34 rotas × 2 viewports (18 → 0), `hasPageOverflowX` 0, `h1Count` 1
+  em 34/34 e os 102 scans axe em 0 violações moderate+; `tableRows` ficam na linha de base do
+  `main` (a densidade única 44/48px é do PR #156 de UX-05, ainda aberto — não deste card).
 
 ## Edge Cases & Errors
 - **Checkbox/radio nativo 24px**: `h-6 w-6` mantém a aparência nativa (`accent-[var(--admin-accent)]`,

@@ -156,6 +156,23 @@ test.describe("Comercial — relatórios comparados, Curva ABC e assinaturas (it
       );
       expect(smallReportHeadings, "h2/h3 abaixo de 14px em /admin/relatorios").toEqual([]);
 
+      // UX-16 (issue #150): raios do Estúdio tokenizados — todo elemento de <main> em
+      // /admin/relatorios tem border-top-left-radius computado na escala {0, 10, 12, 16, 999}px
+      // (rounded-none/control/card/bento/pill). Spec: docs/specs/ux-16-raios-estudio.md — FR-005
+      const STUDIO_RADII_PX: readonly number[] = [0, 10, 12, 16, 999];
+      const offScaleRadii = await page.evaluate((allowedRadii) => {
+        const main = document.querySelector("main");
+        if (!main) return [{ tag: "main", radius: -1, className: "main ausente" }];
+        return Array.from(main.querySelectorAll<HTMLElement>("*"))
+          .map((el) => ({
+            tag: el.tagName.toLowerCase(),
+            radius: Math.round(Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0),
+            className: (el.getAttribute("class") ?? "").slice(0, 120),
+          }))
+          .filter((item) => !allowedRadii.includes(item.radius));
+      }, STUDIO_RADII_PX);
+      expect(offScaleRadii, "raios fora da escala do Estúdio em /admin/relatorios").toEqual([]);
+
       // 4. Troca o preset para "Mês anterior" (refaz as consultas com o novo período)
       const previousMonthResponse = page.waitForResponse(
         (res) =>

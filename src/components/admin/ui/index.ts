@@ -20,6 +20,7 @@ export {
 } from "./AdminInlineFormPanel";
 export { AdminLoadingStatus, type AdminLoadingStatusProps } from "./AdminLoadingStatus";
 export { AdminListToolbar, type AdminListToolbarProps } from "./AdminListToolbar";
+export { AdminNavIcon, type AdminNavIconKey } from "./AdminNavIcon";
 export { AdminNavPendingIndicator } from "./AdminNavPendingIndicator";
 export { AdminPagination, type AdminPaginationProps } from "./AdminPagination";
 export {
@@ -27,6 +28,11 @@ export {
   type AdminProfileMenuProps,
   type AdminProfileValues,
 } from "./AdminProfileMenu";
+export {
+  AdminRailTooltip,
+  type AdminRailTooltipAnchor,
+  type AdminRailTooltipProps,
+} from "./AdminRailTooltip";
 export {
   AdminSearchableEntityPicker,
   type AdminPickerItem,
@@ -51,7 +57,6 @@ export {
 export {
   AdminStudioFrame,
   type AdminNavGroup,
-  type AdminNavIconKey,
   type AdminNavItem,
   type AdminNavSubItem,
   type AdminStudioFrameProps,

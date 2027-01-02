@@ -1,40 +1,14 @@
 "use client";
 
-import {
-  BarChart3,
-  BookOpen,
-  Calendar,
-  ChevronDown,
-  ClipboardCheck,
-  ClipboardList,
-  ExternalLink,
-  FileText,
-  GraduationCap,
-  HelpCircle,
-  Kanban,
-  Layers,
-  LayoutDashboard,
-  ListChecks,
-  Mail,
-  Menu,
-  MessageSquareText,
-  Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PlayCircle,
-  Puzzle,
-  Send,
-  Settings,
-  Type,
-  UserCog,
-  Users,
-  X,
-} from "lucide-react";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronDown, ExternalLink, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
 import { AdminLogoutButton } from "./AdminLogoutButton";
+import { AdminNavIcon, type AdminNavIconKey } from "./AdminNavIcon";
 import { AdminNavPendingIndicator } from "./AdminNavPendingIndicator";
 import { AdminProfileMenu, type AdminProfileValues } from "./AdminProfileMenu";
+import { AdminRailTooltip, type AdminRailTooltipAnchor } from "./AdminRailTooltip";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
 import { AdminBreadcrumb, type AdminBreadcrumbItem } from "./AdminBreadcrumb";
@@ -51,40 +25,7 @@ import {
 import { AdminStudioFocusProvider, useAdminStudioFocus } from "./AdminStudioFocusContext";
 import { AdminToastProvider } from "./AdminToast";
 
-export type AdminNavIconKey =
-  | "overview"
-  | "content"
-  | "courses"
-  | "exercises"
-  | "schedule"
-  | "commercial"
-  | "integrations"
-  | "settings"
-  | "pages"
-  | "texts"
-  | "appearance"
-  | "clients"
-  | "adminUsers"
-  | "messages"
-  | "reports"
-  | "materials"
-  | "lessons"
-  | "questions"
-  | "lists"
-  | "quiz"
-  | "modules"
-  | "formations"
-  | "newsletter"
-  | "leads"
-  | "media"
-  | "freeArea"
-  | "products"
-  | "orders"
-  | "taxonomy"
-  | "comments"
-  | "corrections"
-  | "day101"
-  | "liveClasses";
+export type { AdminNavIconKey } from "./AdminNavIcon";
 
 /** Subitem hierárquico da navegação (ex.: Menus/Textos dentro de Aparência). */
 export interface AdminNavSubItem {
@@ -220,81 +161,11 @@ function persistNavGroupPreferences(next: NavGroupPreferences): void {
   navGroupPreferencesListeners.forEach((listener) => listener());
 }
 
-function NavIcon({
-  iconKey,
-  className = "h-5 w-5 shrink-0",
-}: {
-  readonly iconKey: AdminNavIconKey;
-  readonly className?: string;
-}) {
-  switch (iconKey) {
-    case "overview":
-      return <LayoutDashboard className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "content":
-      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "courses":
-      return <GraduationCap className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "exercises":
-      return <ClipboardList className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "schedule":
-      return <Calendar className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "commercial":
-      return <Users className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "integrations":
-      return <Puzzle className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "settings":
-      return <Settings className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "pages":
-      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "texts":
-      return <Type className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "appearance":
-      return <Palette className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "clients":
-      return <Users className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "adminUsers":
-      return <UserCog className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "messages":
-      return <Mail className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "reports":
-      return <BarChart3 className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "materials":
-      return <BookOpen className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "lessons":
-      return <PlayCircle className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "questions":
-      return <HelpCircle className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "lists":
-      return <ListChecks className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "quiz":
-      return <ClipboardCheck className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "modules":
-      return <Layers className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "formations":
-      return <GraduationCap className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "newsletter":
-      return <Send className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "leads":
-      return <Kanban className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "media":
-      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "freeArea":
-      return <BookOpen className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "products":
-      return <ClipboardList className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "orders":
-      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "taxonomy":
-      return <Layers className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "comments":
-      return <MessageSquareText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "corrections":
-      return <ClipboardList className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "day101":
-      return <Calendar className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "liveClasses":
-      return <PlayCircle className={className} strokeWidth={1.75} aria-hidden="true" />;
-  }
+/** Estado do tooltip único do rail colapsado (âncora em coordenadas da viewport). */
+interface RailTooltipState {
+  readonly itemKey: string;
+  readonly text: string;
+  readonly anchor: AdminRailTooltipAnchor;
 }
 
 function NavList({
@@ -316,17 +187,68 @@ function NavList({
   readonly idPrefix?: string;
   readonly onNavigate?: () => void;
 }) {
+  const t = useTranslations("adminStudio");
+  const tooltipId = useId();
+  const [railTooltip, setRailTooltip] = useState<RailTooltipState | null>(null);
+
+  // Com o tooltip aberto: rolar qualquer contêiner (inclusive o do rail) ou pressionar Esc fecha.
+  useEffect(() => {
+    if (!railTooltip) return;
+    const closeTooltip = () => setRailTooltip(null);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeTooltip();
+    };
+    window.addEventListener("scroll", closeTooltip, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("scroll", closeTooltip, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [railTooltip]);
+
+  function showRailTooltip(itemKey: string, text: string, target: HTMLElement) {
+    if (!collapsed) return;
+    const rect = target.getBoundingClientRect();
+    setRailTooltip({
+      itemKey,
+      text,
+      anchor: { right: rect.right, top: rect.top, height: rect.height },
+    });
+  }
+
+  function hideRailTooltip(itemKey?: string) {
+    setRailTooltip((current) =>
+      current === null || (itemKey !== undefined && current.itemKey !== itemKey) ? current : null,
+    );
+  }
+
   const renderLink = (item: AdminNavItem) => {
     const active = currentSection === item.key;
     const hasBadge = typeof item.badge === "number" && item.badge > 0;
+    // FR-009: no rail o nome acessível e o tooltip anunciam a contagem de badge.
+    const badgeCountText = hasBadge ? t("shell.navBadgeCount", { count: item.badge }) : null;
+    const railLabel = badgeCountText ? `${item.label} — ${badgeCountText}` : item.label;
+    const tooltipVisible = collapsed && railTooltip?.itemKey === item.key;
 
     return (
       <Link
         href={item.href}
         prefetch={false}
         aria-current={active ? "page" : undefined}
-        aria-label={collapsed ? item.label : undefined}
-        title={item.label}
+        aria-label={collapsed ? railLabel : undefined}
+        aria-describedby={tooltipVisible ? tooltipId : undefined}
+        onMouseEnter={
+          collapsed
+            ? (event) => showRailTooltip(item.key, railLabel, event.currentTarget)
+            : undefined
+        }
+        onMouseLeave={collapsed ? () => hideRailTooltip(item.key) : undefined}
+        onFocus={
+          collapsed
+            ? (event) => showRailTooltip(item.key, railLabel, event.currentTarget)
+            : undefined
+        }
+        onBlur={collapsed ? () => hideRailTooltip(item.key) : undefined}
         onClick={onNavigate}
         className={`relative flex min-h-control-lg items-center rounded-control text-body transition-colors ${
           collapsed ? "w-full justify-center px-0" : "gap-2.5 px-3"
@@ -336,7 +258,7 @@ function NavList({
             : "text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
         }`}
       >
-        <NavIcon iconKey={item.iconKey} />
+        <AdminNavIcon iconKey={item.iconKey} />
         {!collapsed ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : null}
         {hasBadge ? (
           collapsed ? (
@@ -368,11 +290,10 @@ function NavList({
           // Em modo ícone (rail recolhido) não há accordion: todos os grupos ficam visíveis.
           const groupCollapsed = !collapsed && !isGroupExpanded(group.id);
           const listId = `${idPrefix}-${group.id}`;
-          return (
-            <div
-              key={group.id}
-              className={groupIdx > 0 ? "border-t border-[var(--admin-border)]/70 pt-3" : ""}
-            >
+          const groupClassName =
+            groupIdx > 0 ? "border-t border-[var(--admin-border)]/70 pt-3" : "";
+          const groupBody = (
+            <>
               {!collapsed ? (
                 <button
                   type="button"
@@ -420,10 +341,28 @@ function NavList({
                   </li>
                 ))}
               </ul>
+            </>
+          );
+          // FR-008: no rail colapsado cada grupo é uma região nomeada pelo heading, com separador.
+          return collapsed ? (
+            <div
+              key={group.id}
+              role="group"
+              aria-label={group.heading}
+              className={groupClassName}
+            >
+              {groupBody}
+            </div>
+          ) : (
+            <div key={group.id} className={groupClassName}>
+              {groupBody}
             </div>
           );
         })}
       </nav>
+      {collapsed && railTooltip ? (
+        <AdminRailTooltip id={tooltipId} text={railTooltip.text} anchor={railTooltip.anchor} />
+      ) : null}
     </div>
   );
 }
@@ -597,7 +536,7 @@ function AdminStudioFrameInner({
             aria-label={navAriaLabel}
             className={`sticky hidden shrink-0 flex-col rounded-bento border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3 shadow-[var(--admin-shadow)] transition-[width] duration-200 lg:flex ${
               focusMode ? "top-3 h-[calc(100dvh-1.5rem)]" : "top-5 h-[calc(100dvh-2.5rem)]"
-            } ${collapsed ? "w-[76px]" : "w-[240px]"}`}
+            } ${collapsed ? "w-[72px]" : "w-[240px]"}`}
           >
             {/* Topo do Rail: monograma + título + botão de colapsar */}
             <div

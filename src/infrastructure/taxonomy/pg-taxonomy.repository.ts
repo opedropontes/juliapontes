@@ -1,5 +1,6 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { and, asc, desc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { resolveFreeAreaUntil } from "@/domain/content/free-area";
 import type { RichTextDoc } from "@/domain/content/rich-doc";
 import { getDb } from "@/infrastructure/db/client";
 import { writeAuditLog } from "@/infrastructure/db/audit-log";
@@ -923,6 +924,7 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
         levelLabel: row.levelLabel,
         resourceType: row.resourceType,
         isFreeArea: row.isFreeArea,
+        freeAreaUntil: row.freeAreaUntil,
         freeAccessGate: row.freeAccessGate,
         status: row.status,
         coverImagePath: row.coverImagePath,
@@ -953,6 +955,7 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
   ): Promise<Result<SupportMaterialRecord, AppError>> {
     const id = input.id ?? generateUuidV7(now.getTime());
     const publishedAt = input.status === "PUBLISHED" ? now : null;
+    const freeAreaUntil = resolveFreeAreaUntil(input);
 
     try {
       const failure = await this.db.transaction(async (tx): Promise<AppError | null> => {
@@ -973,6 +976,7 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
               levelLabel: input.levelLabel,
               resourceType: input.resourceType,
               isFreeArea: input.isFreeArea,
+              freeAreaUntil,
               freeAccessGate: input.freeAccessGate,
               status: input.status,
               coverImagePath: input.coverImagePath || null,
@@ -994,6 +998,7 @@ export class PgTaxonomyRepository implements TaxonomyRepositoryPort {
             levelLabel: input.levelLabel,
             resourceType: input.resourceType,
             isFreeArea: input.isFreeArea,
+            freeAreaUntil,
             freeAccessGate: input.freeAccessGate,
             status: input.status,
             coverImagePath: input.coverImagePath || null,

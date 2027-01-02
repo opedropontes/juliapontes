@@ -88,6 +88,8 @@ export interface SupportMaterialRecord {
   readonly levelLabel: string;
   readonly resourceType: FreeResourceType;
   readonly isFreeArea: boolean;
+  /** Validade civil `YYYY-MM-DD` (inclusiva) da Área Gratuita; `null` = sem prazo (Fase G, `#127`). */
+  readonly freeAreaUntil: string | null;
   readonly freeAccessGate: AccessGate;
   readonly status: ContentStatus;
   readonly coverImagePath: string | null;

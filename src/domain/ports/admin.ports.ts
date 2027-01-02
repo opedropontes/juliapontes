@@ -223,6 +223,9 @@ export interface UpsertProductRepoInput {
   readonly categoryIds?: readonly string[];
   readonly disciplineIds?: readonly string[];
   readonly tagIds?: readonly string[];
+  /** Área Gratuita do CURSO (`courses.is_free_area`/`free_area_until` — Fase G, `#127`). */
+  readonly isFreeArea?: boolean;
+  readonly freeAreaUntil?: string | null;
   readonly now: Date;
 }
 
@@ -367,6 +370,9 @@ export interface AdminRepositoryPort {
     readonly videoExternalId: string | null;
     readonly durationSeconds: number;
     readonly isFreePreview: boolean;
+    /** Área Gratuita da aula (`lessons.is_free_area`/`free_area_until` — Fase G, `#127`). */
+    readonly isFreeArea?: boolean;
+    readonly freeAreaUntil?: string | null;
     readonly titlePt: string;
     readonly titleIt: string;
     readonly summaryPt: string;

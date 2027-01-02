@@ -54,6 +54,7 @@ import { buildDashboardMonthlyRevenue } from "@/domain/admin/dashboard-kpi";
 import { resolveReportPeriods } from "@/domain/admin/report-period";
 import type { CouponDiscountType, ProductSellableType } from "@/domain/catalog/types";
 import { GENERAL_SETTINGS_KEY, type GeneralSettings } from "@/domain/admin/general-settings";
+import { resolveFreeAreaFlags } from "@/domain/content/free-area";
 import { UI_THEME_SETTING_KEY } from "@/domain/content/theme";
 import type {
   ContentStatus,
@@ -1817,6 +1818,8 @@ export class PgAdminRepository implements AdminRepositoryPort {
                     videoExternalId: l.videoExternalId,
                     durationSeconds: l.durationSeconds,
                     isFreePreview: l.isFreePreview,
+                    isFreeArea: l.isFreeArea,
+                    freeAreaUntil: l.freeAreaUntil,
                     titlePt: lPt?.title ?? "",
                     titleIt: lIt?.title ?? "",
                     summaryPt: lPt?.summary ?? "",
@@ -1880,6 +1883,8 @@ export class PgAdminRepository implements AdminRepositoryPort {
         courseId: course?.id ?? null,
         workloadHours: course?.workloadHours ?? 0,
         certificateEnabled: course?.certificateEnabled ?? false,
+        isFreeArea: course?.isFreeArea ?? false,
+        freeAreaUntil: course?.freeAreaUntil ?? null,
         modules: courseModules,
         cohorts: prodCohorts,
         categoryIds: linksFor(catLinksByKey, courseTaxonomyKeys),
@@ -2004,6 +2009,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
         // Casca comercial (M3): com entidade vendável definida o produto NÃO cria/atualiza a
         // linha legada de `courses` (o alvo é a própria entidade: curso existente, material, aula…).
         if ((input.sellableType ?? null) === null && input.productType !== "PRIVATE_LESSON_PACK") {
+          const freeAreaFlags = resolveFreeAreaFlags(input);
           const exCourse = await tx
             .select({ id: courses.id })
             .from(courses)
@@ -2015,6 +2021,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
               productId: input.id,
               workloadHours: input.workloadHours,
               certificateEnabled: input.certificateEnabled,
+              ...(freeAreaFlags ?? { isFreeArea: false, freeAreaUntil: null }),
               createdAt: input.now,
               updatedAt: input.now,
             });
@@ -2024,9 +2031,22 @@ export class PgAdminRepository implements AdminRepositoryPort {
               .set({
                 workloadHours: input.workloadHours,
                 certificateEnabled: input.certificateEnabled,
+                ...(freeAreaFlags ?? {}),
                 updatedAt: input.now,
               })
               .where(eq(courses.id, exCourse[0]!.id));
+          }
+        }
+
+        // Produto-casca de um curso existente (`sellableType = COURSE`): as flags de grátis valem
+        // no curso alvo (`courses.is_free_area`/`free_area_until`) — Fase G, `#127`.
+        if ((input.sellableType ?? null) === "COURSE" && input.sellableId) {
+          const wrapperFlags = resolveFreeAreaFlags(input);
+          if (wrapperFlags) {
+            await tx
+              .update(courses)
+              .set({ ...wrapperFlags, updatedAt: input.now })
+              .where(eq(courses.id, input.sellableId));
           }
         }
 
@@ -2365,6 +2385,9 @@ export class PgAdminRepository implements AdminRepositoryPort {
     readonly videoExternalId: string | null;
     readonly durationSeconds: number;
     readonly isFreePreview: boolean;
+    /** Área Gratuita da aula (`lessons.is_free_area`/`free_area_until` — Fase G, `#127`). */
+    readonly isFreeArea?: boolean;
+    readonly freeAreaUntil?: string | null;
     readonly titlePt: string;
     readonly titleIt: string;
     readonly summaryPt: string;
@@ -2398,6 +2421,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
     }
 
     const failure = await this.db().transaction(async (tx): Promise<AppError | null> => {
+      const freeAreaFlags = resolveFreeAreaFlags(input);
       const exLesson = await tx
         .select({ id: lessons.id })
         .from(lessons)
@@ -2414,6 +2438,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
           videoExternalId: input.videoExternalId,
           durationSeconds: input.durationSeconds,
           isFreePreview: input.isFreePreview,
+          ...(freeAreaFlags ?? { isFreeArea: false, freeAreaUntil: null }),
           createdAt: input.now,
         });
       } else {
@@ -2424,6 +2449,7 @@ export class PgAdminRepository implements AdminRepositoryPort {
             videoExternalId: input.videoExternalId,
             durationSeconds: input.durationSeconds,
             isFreePreview: input.isFreePreview,
+            ...(freeAreaFlags ?? {}),
           })
           .where(eq(lessons.id, input.id));
       }
@@ -2812,6 +2838,8 @@ export class PgAdminRepository implements AdminRepositoryPort {
         videoExternalId: row.videoExternalId,
         durationSeconds: row.durationSeconds,
         isFreePreview: row.isFreePreview,
+        isFreeArea: row.isFreeArea,
+        freeAreaUntil: row.freeAreaUntil,
         indexInTutor: ragEnabled.has(row.id),
         usageCount: usageByLesson.get(row.id) ?? 0,
         courses: Object.freeze(coursesByLesson.get(row.id) ?? []),

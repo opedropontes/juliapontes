@@ -1,27 +1,58 @@
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { selectTranslationWithFallback } from "@/domain/content/locale-fallback";
 import type { AccessGate, FreeResourceType, VideoProvider } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type { CefrLevel } from "@/domain/taxonomy/types";
 import { getDb } from "@/infrastructure/db/client";
+import { freeAreaActiveSql } from "@/infrastructure/db/free-area-filter";
 import {
   assessments,
   blogPosts,
   blogPostTranslations,
+  courses,
   disciplines,
+  formationTranslations,
+  formations,
   freeResources,
   freeResourceTranslations,
+  lessonTranslations,
+  lessons,
+  modules,
   products,
   productTranslations,
   supportMaterials,
   supportMaterialTranslations,
 } from "@/infrastructure/db/schema";
 
+/** Filtro público `?tipo=` (`ALL` = todos). */
 export type FreeCatalogKind = "ALL" | "MATERIAL" | "ARTICLE" | "COURSE" | "EXERCISE";
+
+/** Tipos exibidos na listagem unificada (4 filtros públicos + os 3 itens de Ensino da Fase G). */
+export type UnifiedFreeAreaKind =
+  | "MATERIAL"
+  | "ARTICLE"
+  | "COURSE"
+  | "FORMATION"
+  | "MODULE"
+  | "LESSON"
+  | "EXERCISE";
+
+/**
+ * Membros de cada filtro público: o filtro "Cursos" agrupa todo o Ensino
+ * (Formação/Curso/Módulo/Aula) — Fase G, `juliapontes#127`.
+ */
+const KIND_FILTER_MEMBERS: Readonly<
+  Record<Exclude<FreeCatalogKind, "ALL">, readonly UnifiedFreeAreaKind[]>
+> = {
+  MATERIAL: ["MATERIAL"],
+  ARTICLE: ["ARTICLE"],
+  COURSE: ["COURSE", "FORMATION", "MODULE", "LESSON"],
+  EXERCISE: ["EXERCISE"],
+};
 
 export interface UnifiedFreeAreaItem {
   readonly id: string;
-  readonly kind: Exclude<FreeCatalogKind, "ALL">;
+  readonly kind: UnifiedFreeAreaKind;
   readonly resourceType?: FreeResourceType;
   readonly disciplineId: string | null;
   readonly disciplineLabel: string;
@@ -47,9 +78,18 @@ export interface UnifiedFreeAreaResult {
 
 /**
  * Agregador automático da Área Gratuita (`/gratis`):
- * Reúne tudo que estiver publicado e marcado com `is_free_area = true`
- * (Materiais de Apoio, Artigos do Blog, Cursos/Produtos e Listas/Quizzes),
- * evitando qualquer cadastro manual duplicado.
+ * Reúne tudo que estiver publicado e vigente na Área Gratuita — flag ligada e validade
+ * `free_area_until` nula ou ≥ hoje (`isFreeToday`/`freeAreaActiveSql`) — nos Materiais de Apoio,
+ * Artigos do Blog, Cursos (flag legada do produto ou `courses.is_free_area`), Formações, Módulos,
+ * Aulas e Listas/Quizzes, evitando qualquer cadastro manual duplicado.
+ *
+ * @param databaseUrl URL do PostgreSQL.
+ * @param locale Idioma das traduções (com fallback para o idioma original).
+ * @param filters Filtros públicos opcionais (`kind` = `?tipo=`, `disciplineId`, `cefrLevel`).
+ * @returns Itens vigentes filtrados + disciplinas ativas para o filtro.
+ * @throws Propaga erros de banco (a página `/gratis` trata com fallback vazio).
+ * @example
+ * const { items } = await listUnifiedFreeAreaItems(process.env.DATABASE_URL!, "pt", { kind: "COURSE" });
  */
 export async function listUnifiedFreeAreaItems(
   databaseUrl: string,
@@ -62,7 +102,17 @@ export async function listUnifiedFreeAreaItems(
 ): Promise<UnifiedFreeAreaResult> {
   const db = getDb(databaseUrl).db;
 
-  const [discRows, matRows, legacyRows, postRows, prodRows, assRows] = await Promise.all([
+  const [
+    discRows,
+    matRows,
+    legacyRows,
+    postRows,
+    joinedProdRows,
+    assRows,
+    formationRows,
+    moduleRows,
+    lessonRows,
+  ] = await Promise.all([
     db.select().from(disciplines).where(and(eq(disciplines.isActive, true), isNull(disciplines.deletedAt))),
     db
       .select()
@@ -70,7 +120,7 @@ export async function listUnifiedFreeAreaItems(
       .where(
         and(
           eq(supportMaterials.status, "PUBLISHED"),
-          eq(supportMaterials.isFreeArea, true),
+          freeAreaActiveSql(supportMaterials),
           isNull(supportMaterials.deletedAt),
         ),
       )
@@ -91,14 +141,19 @@ export async function listUnifiedFreeAreaItems(
         ),
       )
       .orderBy(desc(blogPosts.publishedAt)),
+    // Cursos: flag legada do produto OU flag canônica do curso (`courses.is_free_area` + validade).
     db
-      .select()
+      .select({ product: products })
       .from(products)
+      .leftJoin(courses, eq(courses.productId, products.id))
       .where(
         and(
           eq(products.status, "PUBLISHED"),
-          eq(products.isFreeArea, true),
           isNull(products.deletedAt),
+          or(
+            eq(products.isFreeArea, true),
+            and(isNotNull(courses.id), freeAreaActiveSql(courses)),
+          ),
         ),
       ),
     db
@@ -107,12 +162,41 @@ export async function listUnifiedFreeAreaItems(
       .where(
         and(
           eq(assessments.status, "PUBLISHED"),
-          eq(assessments.isFreeArea, true),
+          freeAreaActiveSql(assessments),
           isNull(assessments.deletedAt),
         ),
       )
       .orderBy(desc(assessments.updatedAt)),
+    // Fase G (`juliapontes#127`): itens de Ensino flagrados/vigentes na Área Gratuita.
+    db
+      .select()
+      .from(formations)
+      .where(
+        and(
+          eq(formations.status, "PUBLISHED"),
+          freeAreaActiveSql(formations),
+          isNull(formations.deletedAt),
+        ),
+      )
+      .orderBy(asc(formations.position), asc(formations.createdAt)),
+    db
+      .select()
+      .from(modules)
+      .where(
+        and(
+          eq(modules.status, "PUBLISHED"),
+          freeAreaActiveSql(modules),
+          isNull(modules.deletedAt),
+        ),
+      )
+      .orderBy(asc(modules.position), asc(modules.createdAt)),
+    db
+      .select()
+      .from(lessons)
+      .where(freeAreaActiveSql(lessons))
+      .orderBy(desc(lessons.createdAt)),
   ]);
+  const prodRows = joinedProdRows.map((row) => row.product);
 
   const discMap = new Map(
     discRows.map((d) => [d.id, locale === "it" ? d.nameIt : d.namePt]),
@@ -292,8 +376,92 @@ export async function listUnifiedFreeAreaItems(
     });
   }
 
+  // 5. Ensino (Fase G, `juliapontes#127`): Formações, Módulos e Aulas flagrados/vigentes
+  if (formationRows.length > 0 || lessonRows.length > 0) {
+    const [formationTrs, lessonTrs] = await Promise.all([
+      formationRows.length > 0
+        ? db
+            .select()
+            .from(formationTranslations)
+            .where(inArray(formationTranslations.formationId, formationRows.map((f) => f.id)))
+        : Promise.resolve([]),
+      lessonRows.length > 0
+        ? db
+            .select()
+            .from(lessonTranslations)
+            .where(inArray(lessonTranslations.lessonId, lessonRows.map((l) => l.id)))
+        : Promise.resolve([]),
+    ]);
+
+    const byFormation = new Map<string, (typeof formationTrs)[number][]>();
+    for (const tr of formationTrs) {
+      const list = byFormation.get(tr.formationId) ?? [];
+      list.push(tr);
+      byFormation.set(tr.formationId, list);
+    }
+    for (const f of formationRows) {
+      const picked = selectTranslationWithFallback(byFormation.get(f.id) ?? [], locale);
+      if (!picked) continue;
+      items.push({
+        id: f.id,
+        kind: "FORMATION",
+        disciplineId: null,
+        disciplineLabel: discLabel(null),
+        cefrLevel: null,
+        levelLabel: "",
+        accessGate: "PUBLIC",
+        title: picked.translation.title,
+        summary: picked.translation.summary,
+        coverImagePath: null,
+        href: "/cursos",
+      });
+    }
+
+    const byLesson = new Map<string, (typeof lessonTrs)[number][]>();
+    for (const tr of lessonTrs) {
+      const list = byLesson.get(tr.lessonId) ?? [];
+      list.push(tr);
+      byLesson.set(tr.lessonId, list);
+    }
+    for (const l of lessonRows) {
+      const picked = selectTranslationWithFallback(byLesson.get(l.id) ?? [], locale);
+      if (!picked) continue;
+      items.push({
+        id: l.id,
+        kind: "LESSON",
+        disciplineId: null,
+        disciplineLabel: discLabel(null),
+        cefrLevel: null,
+        levelLabel: "",
+        accessGate: "PUBLIC",
+        title: picked.translation.title,
+        summary: picked.translation.summary,
+        coverImagePath: null,
+        href: "/cursos",
+      });
+    }
+  }
+
+  for (const m of moduleRows) {
+    items.push({
+      id: m.id,
+      kind: "MODULE",
+      disciplineId: null,
+      disciplineLabel: discLabel(null),
+      cefrLevel: null,
+      levelLabel: "",
+      accessGate: "PUBLIC",
+      title: locale === "it" ? m.titleIt : m.titlePt,
+      summary: "",
+      coverImagePath: null,
+      href: "/cursos",
+    });
+  }
+
   const filtered = items.filter((item) => {
-    if (filters.kind && filters.kind !== "ALL" && item.kind !== filters.kind) return false;
+    if (filters.kind && filters.kind !== "ALL") {
+      if (!KIND_FILTER_MEMBERS[filters.kind].includes(item.kind)) return false;
+    }
     if (filters.disciplineId && item.disciplineId !== filters.disciplineId) return false;
     if (filters.cefrLevel && item.cefrLevel !== filters.cefrLevel) return false;
     return true;

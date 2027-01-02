@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { freeAreaFlagsShape } from "@/domain/content/free-area-contract";
 import { taxonomySlugSchema } from "@/domain/taxonomy/contracts";
 
 /**
@@ -48,6 +49,7 @@ export const upsertFormationSchema = z
     position: z.coerce.number().int().min(0).max(999).default(0),
     pt: formationTranslationSchema.optional(),
     it: formationTranslationSchema.optional(),
+    ...freeAreaFlagsShape,
   })
   .strict()
   .refine((data) => Boolean(data.pt || data.it), {
@@ -93,6 +95,7 @@ export const upsertModuleSchema = z
     slug: taxonomySlugSchema.optional().nullable(),
     status: teachingContentStatusSchema.default("DRAFT"),
     position: z.coerce.number().int().min(1).max(200).default(1),
+    ...freeAreaFlagsShape,
   })
   .strict();
 

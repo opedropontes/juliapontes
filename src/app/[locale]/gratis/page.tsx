@@ -122,6 +122,12 @@ export default async function FreeAreaPage({
         return t("kindCourse");
       case "EXERCISE":
         return t("kindExercise");
+      case "FORMATION":
+        return t("kindFormation");
+      case "MODULE":
+        return t("kindModule");
+      case "LESSON":
+        return t("kindLesson");
       default:
         return t("kindMaterial");
     }
@@ -272,9 +278,11 @@ export default async function FreeAreaPage({
                       <span className="rounded-pill border border-[var(--color-hairline)] px-3 py-0.5 font-medium text-[var(--color-secondary)]">
                         {item.disciplineLabel}
                       </span>
-                      <span className="rounded-pill border border-[var(--color-hairline)] px-3 py-0.5 font-medium text-[var(--color-secondary)]">
-                        {item.levelLabel}
-                      </span>
+                      {item.levelLabel ? (
+                        <span className="rounded-pill border border-[var(--color-hairline)] px-3 py-0.5 font-medium text-[var(--color-secondary)]">
+                          {item.levelLabel}
+                        </span>
+                      ) : null}
                       <span
                         className={
                           item.accessGate === "PUBLIC"
@@ -289,7 +297,9 @@ export default async function FreeAreaPage({
                     <h2 className="font-serif text-section font-medium leading-snug text-[var(--color-primary)]">
                       {item.title}
                     </h2>
-                    <p className="text-body leading-6 text-[var(--color-secondary)]">{item.summary}</p>
+                    {item.summary ? (
+                      <p className="text-body leading-6 text-[var(--color-secondary)]">{item.summary}</p>
+                    ) : null}
 
                     <div className="mt-2 flex flex-wrap items-center gap-4">
                       {requiresSignIn ? (
@@ -315,7 +325,12 @@ export default async function FreeAreaPage({
                         >
                           {t("externalLinkCta")}
                         </a>
-                      ) : item.kind === "ARTICLE" || item.kind === "COURSE" || item.kind === "EXERCISE" ? (
+                      ) : item.kind === "ARTICLE" ||
+                        item.kind === "COURSE" ||
+                        item.kind === "FORMATION" ||
+                        item.kind === "MODULE" ||
+                        item.kind === "LESSON" ||
+                        item.kind === "EXERCISE" ? (
                         <Link
                           href={item.href}
                           className="inline-flex rounded-sm bg-[var(--color-brand-primary)] px-4 py-2.5 text-body font-medium text-[var(--color-onbrand)] hover:bg-[var(--color-brand-primary-hover)]"

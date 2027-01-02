@@ -75,7 +75,7 @@ export class FormationsService {
    * Cria (sem `id`) ou atualiza uma Formação com traduções PT/IT. O status inicial é `DRAFT`.
    *
    * @param actor Ator autenticado (`lms:manage_curriculum`).
-   * @param input Payload validado por `upsertFormationSchema`.
+   * @param input Payload validado por `upsertFormationSchema` (inclui `isFreeArea`/`freeAreaUntil`).
    * @returns Formação salva; `409 VALIDATION_ERROR` (`adminStudio.errors.slugAlreadyExists`) se o slug já existe.
    * @throws Nunca lança — erros viram `Result`.
    * @example
@@ -109,7 +109,17 @@ export class FormationsService {
     }
 
     return this.deps.repo.upsertFormation(
-      { id, slug: input.slug, position: input.position, translations, now },
+      {
+        id,
+        slug: input.slug,
+        position: input.position,
+        translations,
+        // Flags da Área Gratuita (Fase G, `#127`): ausência = não alterar no update.
+        ...(input.isFreeArea !== undefined
+          ? { isFreeArea: input.isFreeArea, freeAreaUntil: input.freeAreaUntil }
+          : {}),
+        now,
+      },
       auth.data.user.id,
     );
   }

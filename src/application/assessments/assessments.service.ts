@@ -15,6 +15,7 @@ import type {
   QuestionBankItemRecord,
 } from "@/domain/assessments/types";
 import { assertPermission } from "@/domain/identity/rbac";
+import { freeAreaTodayIso, isFreeToday } from "@/domain/content/free-area";
 import type { AuthenticatedActor } from "@/domain/identity/types";
 import type { AssessmentsRepositoryPort } from "@/domain/ports/assessments.ports";
 import type { ClockPort } from "@/domain/ports/health-check.port";
@@ -218,21 +219,24 @@ export class AssessmentsService {
   }
 
   /**
-   * Valida o acesso à Área Gratuita: avaliação marcada `isFreeArea` e gate de conta respeitado.
+   * Valida o acesso à Área Gratuita: avaliação vigente pela regra única `isFreeToday`
+   * (flag `isFreeArea` + validade `freeAreaUntil`, inclusiva) e gate de conta respeitado.
    *
    * @param assessment Avaliação publicada.
    * @param actor Ator autenticado (ou `null`).
-   * @returns `ok` quando liberado; `403` se não for da Área Gratuita; `401` se exigir conta e não houver ator.
+   * @param now Instante da checagem (vira o dia civil em São Paulo para `isFreeToday`).
+   * @returns `ok` quando liberado; `403` se não for da Área Gratuita/estiver vencida; `401` se exigir conta e não houver ator.
    *
    * @example
-   * const access = this.ensureFreeAreaAccess(assessment, actor);
+   * const access = this.ensureFreeAreaAccess(assessment, actor, now);
    * if (!access.ok) return access;
    */
   private ensureFreeAreaAccess(
     assessment: AssessmentRecord,
     actor: AuthenticatedActor | null,
+    now: Date,
   ): Result<void, AppError> {
-    if (!assessment.isFreeArea) {
+    if (!isFreeToday(assessment, freeAreaTodayIso(now))) {
       return err(createAppError("FORBIDDEN", 403, "auth.errors.forbidden"));
     }
     if (assessment.freeAccessGate === "FREE_ACCOUNT" && !actor) {
@@ -273,7 +277,7 @@ export class AssessmentsService {
       if (!access.ok) return access;
       contextMode = "ENROLLED";
     } else {
-      const freeAccess = this.ensureFreeAreaAccess(assessment, actor);
+      const freeAccess = this.ensureFreeAreaAccess(assessment, actor, now);
       if (!freeAccess.ok) return freeAccess;
     }
 
@@ -392,7 +396,7 @@ export class AssessmentsService {
         if (!access.ok) return access;
         contextMode = "ENROLLED";
       } else {
-        const freeAccess = this.ensureFreeAreaAccess(assessment, actor);
+        const freeAccess = this.ensureFreeAreaAccess(assessment, actor, now);
         if (!freeAccess.ok) return freeAccess;
       }
 
@@ -415,7 +419,7 @@ export class AssessmentsService {
       if (!access.ok) return access;
       contextMode = "ENROLLED";
     } else {
-      const freeAccess = this.ensureFreeAreaAccess(assessment, actor);
+      const freeAccess = this.ensureFreeAreaAccess(assessment, actor, now);
       if (!freeAccess.ok) return freeAccess;
     }
 

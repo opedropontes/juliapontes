@@ -26,6 +26,9 @@ export interface FormationUpsertRepoInput {
   readonly slug: string;
   readonly position: number;
   readonly translations: readonly FormationTranslationRepoInput[];
+  /** Flags da Área Gratuita (Fase G, `#127`): `isFreeArea` ausente = não alterar no update. */
+  readonly isFreeArea?: boolean;
+  readonly freeAreaUntil?: string | null;
   readonly now: Date;
 }
 
@@ -37,6 +40,9 @@ export interface ModuleUpsertRepoInput {
   readonly slug: string | null;
   readonly status: TeachingContentStatus;
   readonly position: number;
+  /** Flags da Área Gratuita (Fase G, `#127`): `isFreeArea` ausente = não alterar no update. */
+  readonly isFreeArea?: boolean;
+  readonly freeAreaUntil?: string | null;
   readonly now: Date;
 }
 

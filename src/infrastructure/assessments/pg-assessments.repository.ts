@@ -3,6 +3,7 @@ import type {
   UpsertAssessmentInput,
   UpsertQuestionInput,
 } from "@/domain/assessments/contracts";
+import { resolveFreeAreaUntil } from "@/domain/content/free-area";
 import type {
   AdminEssayQueueItem,
   AssessmentItemRecord,
@@ -571,6 +572,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
       passingScorePct: row.passingScorePct,
       showModelAnswerImmediately: row.showModelAnswerImmediately,
       isFreeArea: row.isFreeArea,
+      freeAreaUntil: row.freeAreaUntil,
       freeAccessGate: row.freeAccessGate,
       status: row.status,
       items: itemsByA.get(row.id) ?? [],
@@ -632,6 +634,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
     const id = input.id ?? generateUuidV7(now.getTime());
     const baseTitle = input.titlePt?.trim() || input.titleIt?.trim() || "lista";
     const slug = input.slug || slugifyEditorialText(baseTitle) || `lista-${id.slice(-6)}`;
+    const freeAreaUntil = resolveFreeAreaUntil(input);
 
     try {
       const failure = await this.db.transaction(async (tx): Promise<AppError | null> => {
@@ -659,6 +662,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
               passingScorePct: input.passingScorePct,
               showModelAnswerImmediately: input.showModelAnswerImmediately,
               isFreeArea: input.isFreeArea,
+              freeAreaUntil,
               freeAccessGate: input.freeAccessGate,
               status: input.status,
               updatedAt: now,
@@ -680,6 +684,7 @@ export class PgAssessmentsRepository implements AssessmentsRepositoryPort {
             passingScorePct: input.passingScorePct,
             showModelAnswerImmediately: input.showModelAnswerImmediately,
             isFreeArea: input.isFreeArea,
+            freeAreaUntil,
             freeAccessGate: input.freeAccessGate,
             status: input.status,
             createdAt: now,

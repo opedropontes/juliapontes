@@ -47,6 +47,10 @@ export interface FormationRecord {
   readonly slug: string;
   readonly status: TeachingContentStatus;
   readonly position: number;
+  /** Disponível na Área Gratuita (`is_free_area` — Fase G, `#127`). */
+  readonly isFreeArea: boolean;
+  /** Validade civil `YYYY-MM-DD` (inclusiva) da Área Gratuita; `null` = sem prazo. */
+  readonly freeAreaUntil: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
   readonly deletedAt: Date | null;
@@ -76,6 +80,10 @@ export interface ModuleRecord {
   readonly position: number;
   readonly titlePt: string;
   readonly titleIt: string;
+  /** Disponível na Área Gratuita (`is_free_area` — Fase G, `#127`). */
+  readonly isFreeArea: boolean;
+  /** Validade civil `YYYY-MM-DD` (inclusiva) da Área Gratuita; `null` = sem prazo. */
+  readonly freeAreaUntil: string | null;
   readonly createdAt: Date;
   readonly deletedAt: Date | null;
   readonly lessons: readonly ModuleLessonLink[];

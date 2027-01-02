@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/editorial/SiteFooter";
 import { SiteHeader } from "@/components/editorial/SiteHeader";
 import { AssessmentRunner } from "@/components/lms/AssessmentRunner";
 import { EditorialCallout } from "@/components/ui/EditorialCallout";
+import { freeAreaTodayIso, isFreeToday } from "@/domain/content/free-area";
 import type { PublicSiteSettings } from "@/domain/content/types";
 import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 import { Link } from "@/i18n/navigation";
@@ -27,7 +28,8 @@ export default async function FreeExercisePage({
   if (!container.ok) notFound();
 
   const assessment = await container.data.assessmentsRepo.findAssessmentBySlug(slug);
-  if (!assessment || !assessment.isFreeArea) notFound();
+  // Área Gratuita vigente: flag ligada e validade não vencida (regra única `isFreeToday`).
+  if (!assessment || !isFreeToday(assessment, freeAreaTodayIso())) notFound();
 
   const { actor } = await getServerSessionActor();
   const contentContainer = createContentContainer();

@@ -20,6 +20,7 @@ import type {
   StoredFreeResourceDownload,
 } from "@/domain/ports/content.ports";
 import { getDb } from "@/infrastructure/db/client";
+import { freeAreaActiveSql } from "@/infrastructure/db/free-area-filter";
 import {
   blogPosts,
   blogPostTranslations,
@@ -359,7 +360,8 @@ export class PgContentRepository implements ContentRepositoryPort {
           and(
             eq(supportMaterials.id, resourceId),
             eq(supportMaterials.status, "PUBLISHED"),
-            eq(supportMaterials.isFreeArea, true),
+            // Área Gratuita vigente: flag ligada e `free_area_until` nula ou ≥ hoje (Fase G, #127).
+            freeAreaActiveSql(supportMaterials),
             isNull(supportMaterials.deletedAt),
           ),
         )

@@ -6,7 +6,7 @@ import {
   AdminActionButton,
   AdminInlineFormPanel,
   CefrMultiSelect,
-  ModuleSwitch,
+  FreeAreaFields,
   SegmentedControl,
 } from "@/components/admin/ui";
 import { FileText, FolderOpen, Headphones, Image as ImageIcon, Link2, Sparkles, Trash2, Video } from "lucide-react";
@@ -24,8 +24,9 @@ export interface ContentMaterialFormProps {
 
 /**
  * Formulário inline de criação/edição de material de apoio / recurso da área gratuita
- * (`/admin/ensino/materiais` e `/admin/site/area-gratuita`): tipo de mídia, campos PT/IT, CEFR,
- * classificação N-N (categorias em árvore, disciplinas e palavras-chave), pré-requisitos, capa e mídia.
+ * (`/admin/ensino/materiais`): tipo de mídia, campos PT/IT, CEFR,
+ * classificação N-N (categorias em árvore, disciplinas e palavras-chave), Área Gratuita
+ * (`FreeAreaFields`: flag + validade), pré-requisitos, capa e mídia.
  *
  * @param props Controlador do formulário (`useContentMaterialForm`).
  * @returns `AdminInlineFormPanel` com os campos do material.
@@ -52,6 +53,8 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
     setResAudioSource,
     resIsFreeArea,
     setResIsFreeArea,
+    resFreeAreaUntil,
+    setResFreeAreaUntil,
     resGate,
     setResGate,
     resStatus,
@@ -650,21 +653,14 @@ export function ContentMaterialForm({ form }: ContentMaterialFormProps) {
                     </div>
 
                     <div className="space-y-3 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/50 p-3.5">
-                      <div className="flex items-center justify-between gap-3">
-                        <div>
-                          <p className="text-meta font-medium text-[var(--admin-text)]">
-                            {t("adminStudio.freeAreaToggleLabel")}
-                          </p>
-                          <p className="text-meta text-[var(--admin-text-muted)]">
-                            {t("adminStudio.freeAreaToggleHint")}
-                          </p>
-                        </div>
-                        <ModuleSwitch
-                          checked={resIsFreeArea}
-                          label={t("adminStudio.freeAreaToggleLabel")}
-                          onChange={setResIsFreeArea}
-                        />
-                      </div>
+                      <FreeAreaFields
+                        idPrefix="material"
+                        isFreeArea={resIsFreeArea}
+                        freeAreaUntil={resFreeAreaUntil}
+                        onIsFreeAreaChange={setResIsFreeArea}
+                        onFreeAreaUntilChange={setResFreeAreaUntil}
+                        disabled={savingResource}
+                      />
 
                       {resIsFreeArea ? (
                         <div className="flex flex-col gap-1">

@@ -7,6 +7,7 @@ import {
   AdminActionButton,
   ConfirmInlineAction,
   EmptyStateCard,
+  FreeAreaBadge,
   useAdminApi,
   useAdminToast,
 } from "@/components/admin/ui";
@@ -352,6 +353,10 @@ export function FormationsPanel({
                         >
                           {t(formationStatusLabelKey(formation.status))}
                         </span>
+                        <FreeAreaBadge
+                          isFreeArea={formation.isFreeArea}
+                          freeAreaUntil={formation.freeAreaUntil}
+                        />
                       </div>
                       <p className="mt-0.5 truncate text-meta text-[var(--admin-text-muted)]">
                         {t("adminStudio.slugLabel")}: <span className="font-mono">{formation.slug}</span>

@@ -5,6 +5,10 @@ import {
   type FormationRecord,
   type TeachingContentStatus,
 } from "@/domain/teaching/types";
+import {
+  freeAreaFormFieldsFrom,
+  freeAreaUpsertFields,
+} from "@/components/admin/ui/free-area-fields";
 import type { EntityDetailTab } from "./EntityDetailTabs";
 
 /**
@@ -17,7 +21,7 @@ import type { EntityDetailTab } from "./EntityDetailTabs";
  */
 export type FormationPanelRecord = Pick<
   FormationRecord,
-  "id" | "slug" | "status" | "position" | "translations" | "courses"
+  "id" | "slug" | "status" | "position" | "translations" | "courses" | "isFreeArea" | "freeAreaUntil"
 >;
 
 /**
@@ -35,6 +39,8 @@ export interface FormationFormValues {
   readonly titleIt: string;
   readonly summaryIt: string;
   readonly descriptionIt: string;
+  readonly isFreeArea: boolean;
+  readonly freeAreaUntil: string;
 }
 
 /**
@@ -66,6 +72,8 @@ export interface FormationUpsertPayload {
   readonly position: number;
   readonly pt?: FormationTranslationPayload;
   readonly it?: FormationTranslationPayload;
+  readonly isFreeArea: boolean;
+  readonly freeAreaUntil: string | null;
 }
 
 /** Resultado da validação do formulário: payload pronto ou mapa de erros por campo. */
@@ -83,6 +91,8 @@ export const EMPTY_FORMATION_FORM: FormationFormValues = Object.freeze({
   titleIt: "",
   summaryIt: "",
   descriptionIt: "",
+  isFreeArea: false,
+  freeAreaUntil: "",
 });
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
@@ -115,6 +125,7 @@ export function formationFormValuesFrom(
     titleIt: it?.title ?? "",
     summaryIt: it?.summary ?? "",
     descriptionIt: it?.description ?? "",
+    ...freeAreaFormFieldsFrom(formation),
   };
 }
 
@@ -193,6 +204,10 @@ export function buildFormationUpsertPayload(input: {
       position,
       ...(pt.block ? { pt: pt.block } : {}),
       ...(it.block ? { it: it.block } : {}),
+      ...freeAreaUpsertFields({
+        isFreeArea: values.isFreeArea,
+        freeAreaUntil: values.freeAreaUntil,
+      }),
     },
   };
 }

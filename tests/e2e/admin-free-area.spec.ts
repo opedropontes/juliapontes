@@ -195,13 +195,14 @@ test.describe("Área Gratuita — formulário e badge (Fase G3)", () => {
       await expect(expiredCard).toBeVisible();
       await expect(expiredCard.getByText(/expirado/u)).toBeVisible();
 
+      // Percurso do Estúdio sem erros de console/página (o 404 proposital abaixo é fora daqui).
+      expect(consoleErrors).toEqual([]);
+      expect(pageErrors).toEqual([]);
+
       // 4. Rota legada removida: não redireciona mais para /admin/ensino/materiais.
       await page.goto("/pt/admin/site/area-gratuita");
       await expect(page).not.toHaveURL(/\/admin\/ensino\/materiais/u);
       await expect(page.getByRole("heading", { name: "Página não encontrada" })).toBeVisible();
-
-      expect(consoleErrors).toEqual([]);
-      expect(pageErrors).toEqual([]);
     } finally {
       if (pool) {
         await pool.query("DELETE FROM formations WHERE slug = ANY($1::text[])", [[slug, expiredSlug]]);

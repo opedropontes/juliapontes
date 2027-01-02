@@ -11,6 +11,7 @@ import {
   type SetStateAction,
 } from "react";
 import { resolveInitialCommercialRuleId, useAdminToast } from "@/components/admin/ui";
+import { freeAreaFormFieldsFrom, freeAreaUpsertFields } from "@/components/admin/ui/free-area-fields";
 import type { AdminCommercialRuleRecord, AdminProductCourseSummary } from "@/domain/admin/types";
 import { formatCentsForBrlInput, parseBrlReaisToCents } from "@/domain/billing/pricing";
 import type { PaymentMethod, ProductDiscipline, ProductType } from "@/domain/catalog/types";
@@ -87,6 +88,8 @@ export function useCourseProductForm({
   }>({});
   const [prodTutor, setProdTutor] = useState(true);
   const [prodCert, setProdCert] = useState(true);
+  const [prodIsFreeArea, setProdIsFreeArea] = useState(false);
+  const [prodFreeAreaUntil, setProdFreeAreaUntil] = useState("");
   const [savingProd, setSavingProd] = useState(false);
   const [busyProductId, setBusyProductId] = useState<string | null>(null);
   const [coverModalOpen, setCoverModalOpen] = useState(false);
@@ -131,6 +134,8 @@ export function useCourseProductForm({
         prodCoverImagePath,
         prodTutor,
         prodCert,
+        prodIsFreeArea,
+        prodFreeAreaUntil,
         prodCategoryIds,
         prodDisciplineIds,
         prodTagIds,
@@ -153,6 +158,8 @@ export function useCourseProductForm({
       prodCoverImagePath,
       prodTutor,
       prodCert,
+      prodIsFreeArea,
+      prodFreeAreaUntil,
       prodCategoryIds,
       prodDisciplineIds,
       prodTagIds,
@@ -210,6 +217,8 @@ export function useCourseProductForm({
     setProdCoverImagePath("");
     setProdTutor(true);
     setProdCert(true);
+    setProdIsFreeArea(false);
+    setProdFreeAreaUntil("");
     setProdCategoryIds([]);
     setProdDisciplineIds([]);
     setProdTagIds([]);
@@ -233,6 +242,8 @@ export function useCourseProductForm({
         prodCoverImagePath: "",
         prodTutor: true,
         prodCert: true,
+        prodIsFreeArea: false,
+        prodFreeAreaUntil: "",
         prodCategoryIds: [],
         prodDisciplineIds: [],
         prodTagIds: [],
@@ -253,6 +264,7 @@ export function useCourseProductForm({
     const categoryIds = [...p.categoryIds];
     const disciplineIds = [...p.disciplineIds];
     const tagIds = [...p.tagIds];
+    const freeArea = freeAreaFormFieldsFrom(p);
 
     setEditingProductId(p.id);
     setProdLocale("pt");
@@ -273,6 +285,8 @@ export function useCourseProductForm({
     setProdCoverImagePath(cover);
     setProdTutor(p.includesAiTutor);
     setProdCert(p.certificateEnabled);
+    setProdIsFreeArea(freeArea.isFreeArea);
+    setProdFreeAreaUntil(freeArea.freeAreaUntil);
     setProdCategoryIds(categoryIds);
     setProdDisciplineIds(disciplineIds);
     setProdTagIds(tagIds);
@@ -296,6 +310,8 @@ export function useCourseProductForm({
         prodCoverImagePath: cover,
         prodTutor: p.includesAiTutor,
         prodCert: p.certificateEnabled,
+        prodIsFreeArea: freeArea.isFreeArea,
+        prodFreeAreaUntil: freeArea.freeAreaUntil,
         prodCategoryIds: categoryIds,
         prodDisciplineIds: disciplineIds,
         prodTagIds: tagIds,
@@ -443,6 +459,10 @@ export function useCourseProductForm({
           subtitleIt: subtitleItFinal,
           workloadHours: workloadNum,
           certificateEnabled: prodCert,
+          ...freeAreaUpsertFields({
+            isFreeArea: prodIsFreeArea,
+            freeAreaUntil: prodFreeAreaUntil,
+          }),
           categoryIds: prodCategoryIds,
           disciplineIds: prodDisciplineIds,
           tagIds: prodTagIds,
@@ -586,6 +606,10 @@ export function useCourseProductForm({
     setProdTutor,
     prodCert,
     setProdCert,
+    prodIsFreeArea,
+    setProdIsFreeArea,
+    prodFreeAreaUntil,
+    setProdFreeAreaUntil,
     savingProd,
     setSavingProd,
     busyProductId,

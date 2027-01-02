@@ -187,6 +187,8 @@ describe("Modules helpers — payload e validação (issue #117)", () => {
         slug: "Módulo 1!",
         status: "DRAFT",
         position: "0",
+        isFreeArea: false,
+        freeAreaUntil: "",
       },
     });
     expect(res.ok).toBe(false);

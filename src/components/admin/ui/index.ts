@@ -85,6 +85,18 @@ export {
 } from "./CommercialRuleSelectField";
 export { ConfirmInlineAction, type ConfirmInlineActionProps } from "./ConfirmInlineAction";
 export { EmptyStateCard, type EmptyStateCardProps } from "./EmptyStateCard";
+export { FreeAreaBadge, type FreeAreaBadgeProps } from "./FreeAreaBadge";
+export { FreeAreaFields, type FreeAreaFieldsProps } from "./FreeAreaFields";
+export {
+  EMPTY_FREE_AREA_FORM,
+  formatFreeAreaShortDate,
+  freeAreaBadgeModel,
+  freeAreaFormFieldsFrom,
+  freeAreaUpsertFields,
+  type FreeAreaBadgeModel,
+  type FreeAreaFormFields,
+  type FreeAreaRecordInput,
+} from "./free-area-fields";
 export { HelpTooltip, type HelpTooltipProps } from "./HelpTooltip";
 export { ModuleSwitch, type ModuleSwitchProps } from "./ModuleSwitch";
 export { SegmentedControl, type SegmentedOption, type SegmentedControlProps } from "./SegmentedControl";

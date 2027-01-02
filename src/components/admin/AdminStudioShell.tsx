@@ -12,7 +12,7 @@ import { getServerSessionActor } from "@/infrastructure/http/auth-http";
 
 /**
  * Seções canônicas do Estúdio (chaves de itens e subitens da árvore de navegação v3).
- * As seções legadas (`menus`, `uiTexts`, `freeArea`, `disciplines`, `categories`, `keywords`,
+ * As seções legadas (`menus`, `uiTexts`, `disciplines`, `categories`, `keywords`,
  * `exerciseLists`, `quizzes`, `settingsGeneral`) permanecem para os redirects não quebrarem.
  */
 export type AdminStudioSection =
@@ -40,7 +40,6 @@ export type AdminStudioSection =
   | "menus"
   | "uiTexts"
   | "media"
-  | "freeArea"
   | "clients"
   | "products"
   | "commercialRules"
@@ -135,7 +134,6 @@ export async function AdminStudioShell({
     menus: "/admin/site/aparencia/menus",
     uiTexts: "/admin/site/aparencia/textos",
     media: "/admin/site/midia",
-    freeArea: "/admin/site/area-gratuita",
     clients: "/admin/comercial/clientes",
     products: "/admin/comercial/produtos",
     commercialRules: "/admin/comercial/condicoes",
@@ -229,7 +227,6 @@ export async function AdminStudioShell({
     menus: tStudio("navMenus"),
     uiTexts: tStudio("navUiTexts"),
     media: navLabels.media,
-    freeArea: tStudio("navFreeArea"),
     clients: navLabels.clients,
     products: navLabels.products,
     commercialRules: navLabels.commercialRules,

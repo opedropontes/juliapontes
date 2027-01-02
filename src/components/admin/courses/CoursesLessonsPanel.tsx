@@ -10,6 +10,7 @@ import {
   AdminPagination,
   ConfirmInlineAction,
   EmptyStateCard,
+  FreeAreaBadge,
   buildPagedListUrl,
   useAdminPagedList,
   useAdminToast,
@@ -223,6 +224,10 @@ export function CoursesLessonsPanel({
                               {t("freePreviewBadge")}
                             </span>
                           ) : null}
+                          <FreeAreaBadge
+                            isFreeArea={lesson.isFreeArea}
+                            freeAreaUntil={lesson.freeAreaUntil}
+                          />
                           {lesson.indexInTutor ? (
                             <span className="inline-flex items-center whitespace-nowrap rounded-pill border border-[var(--admin-accent)]/40 bg-[var(--admin-accent-soft)] px-2 py-1 text-meta font-medium text-[var(--admin-accent)]">
                               {t("tutorBadge")}

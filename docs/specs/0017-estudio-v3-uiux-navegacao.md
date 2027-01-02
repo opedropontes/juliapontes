@@ -1,7 +1,7 @@
 ---
 feature: "Estúdio IA v3 — T-B: navegação (grupos ≤7, estado default e rail colapsado)"
 issue: "#144"
-status: draft
+status: approved
 risco: medio
 ---
 

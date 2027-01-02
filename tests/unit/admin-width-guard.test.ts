@@ -1,6 +1,7 @@
+// Spec: docs/specs/0017-estudio-v3-uiux-navegacao.md
 // Spec: docs/specs/0004-ux-08-ux-18-largura-main-campos.md
-import { readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -115,18 +116,41 @@ describe("UX-08 — largura máxima de 1480px na coluna de conteúdo do Estúdio
     expect(header).toBeLessThan(mainIndex);
   });
 
-  it("FR-001: o rail lateral preserva as larguras 240px/76px (sem regressão no colapso)", () => {
+  it("FR-006 (spec 0017): o rail lateral preserva as larguras 240px/72px (sem regressão no colapso)", () => {
     const markup = renderToStaticMarkup(createElement(AdminStudioFrame, FRAME_PROPS));
     const frame = readFileSync(
       join(REPO_ROOT, "src/components/admin/ui/AdminStudioFrame.tsx"),
       "utf8",
     );
-    // Expandido no SSR: 240px no markup; colapsado (localStorage/focusMode): 76px no frame.
+    // Expandido no SSR: 240px no markup; colapsado (localStorage/focusMode): 72px no frame.
     expect(markup).toContain("w-[240px]");
-    expect(frame).toContain('collapsed ? "w-[76px]" : "w-[240px]"');
+    expect(frame).toContain('collapsed ? "w-[72px]" : "w-[240px]"');
     // O contêiner externo do Estúdio continua ocupando 100% da viewport (o teto é só na coluna).
     expect(markup).toMatch(/<div class="flex w-full min-w-0 gap-4 p-3 sm:p-4 lg:gap-5 lg:p-5"/u);
     expect(frame).toContain("max-w-[1480px]");
+  });
+});
+
+describe("UX-14 (spec 0017 · FR-006) — rail de 72px sem resquício de 76px", () => {
+  it("FR-006: o rail colapsado tem 72px (w-[72px]) e nenhum arquivo de src/ cita 76px (comentários inclusos)", () => {
+    const frame = readFileSync(
+      join(REPO_ROOT, "src/components/admin/ui/AdminStudioFrame.tsx"),
+      "utf8",
+    );
+    expect(frame).toContain("w-[72px]");
+    expect(frame).not.toContain("76px");
+
+    const srcDir = join(REPO_ROOT, "src");
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory()) return walk(full);
+        return /\.(?:ts|tsx|css|svg)$/u.test(entry.name) ? [full] : [];
+      });
+    const offenders = walk(srcDir)
+      .filter((file) => readFileSync(file, "utf8").includes("76px"))
+      .map((file) => relative(REPO_ROOT, file).replaceAll("\\", "/"));
+    expect(offenders).toEqual([]);
   });
 });
 

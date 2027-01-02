@@ -1,3 +1,4 @@
+// Spec: docs/specs/0017-estudio-v3-uiux-navegacao.md
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -195,69 +196,144 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       const messagesLink = page.locator("aside").getByRole("link", { name: /Mensagens/ });
       await expect(messagesLink).toHaveText(/^Mensagens\s*[1-9]\d*$/u);
 
-      // Fase B4 (#122): navegação v3 — grupos na ordem do plano e rotas canônicas
+      // Spec 0017 (T-B) — menu novo: 8 grupos (FR-001), ≤7 itens por grupo (FR-002) e default
+      // "só o grupo ativo aberto" na sidebar e no drawer mobile (FR-003/FR-004).
       const sidebar = page.locator("aside");
-      for (const groupName of [
+      const groupNames = [
         "Visão geral",
-        "Ensino",
+        "Conteúdo",
+        "Avaliações",
+        "Ao Vivo",
         "Site",
         "Comercial",
         "Marketing",
         "Configurações",
-      ]) {
+      ] as const;
+      for (const groupName of groupNames) {
         await expect(
           sidebar.getByRole("button", { name: groupName, exact: true }),
         ).toBeVisible();
       }
-      await expect(sidebar.getByRole("link", { name: "WhatsApp e Contato" })).toHaveAttribute(
-        "href",
-        /\/admin\/whatsapp-contato$/u,
-      );
-      await expect(sidebar.getByRole("link", { name: "Registro de Atividades" })).toHaveAttribute(
-        "href",
-        /\/admin\/registro-atividades$/u,
-      );
+      await expect(sidebar.getByRole("button", { name: "Ensino", exact: true })).toHaveCount(0);
+
+      // FR-003: 1º acesso (localStorage vazio) — exatamente 1 grupo aria-expanded="true"
+      const groupToggles = sidebar.locator('button[aria-controls^="nav-group-"]');
+      await expect(groupToggles).toHaveCount(8);
       await expect(
-        sidebar.getByRole("link", { name: "Gerais", exact: true }),
+        sidebar.locator('button[aria-controls^="nav-group-"][aria-expanded="true"]'),
+      ).toHaveCount(1);
+      await expect(
+        sidebar.getByRole("button", { name: "Visão geral", exact: true }),
+      ).toHaveAttribute("aria-expanded", "true");
+      for (const groupName of groupNames.slice(1)) {
+        await expect(
+          sidebar.getByRole("button", { name: groupName, exact: true }),
+        ).toHaveAttribute("aria-expanded", "false");
+      }
+      // FR-002: no máximo 7 links visíveis na sidebar (antes: 34)
+      expect(await sidebar.locator("ul:not([hidden]) > li > a").count()).toBeLessThanOrEqual(7);
+
+      // FR-011: itens de grupos colapsados só são assertados com includeHidden
+      await expect(
+        sidebar.getByRole("link", { name: "WhatsApp e Contato", includeHidden: true }),
+      ).toHaveAttribute("href", /\/admin\/whatsapp-contato$/u);
+      await expect(
+        sidebar.getByRole("link", { name: "Registro de Atividades", includeHidden: true }),
+      ).toHaveAttribute("href", /\/admin\/registro-atividades$/u);
+      await expect(
+        sidebar.getByRole("link", { name: "Gerais", exact: true, includeHidden: true }),
       ).toHaveAttribute("href", /\/admin\/gerais$/u);
       await expect(
-        sidebar.getByRole("link", { name: "Quiz / Lista de Exercícios" }),
+        sidebar.getByRole("link", { name: "Quiz / Lista de Exercícios", includeHidden: true }),
       ).toHaveAttribute("href", /\/admin\/ensino\/quizzes$/u);
       // Itens legados saíram do menu (Fase B1)
-      await expect(sidebar.getByRole("link", { name: "Área Gratuita" })).toHaveCount(0);
-      await expect(sidebar.getByRole("link", { name: "Listas de Exercício" })).toHaveCount(0);
+      await expect(
+        sidebar.getByRole("link", { name: "Área Gratuita", includeHidden: true }),
+      ).toHaveCount(0);
+      await expect(
+        sidebar.getByRole("link", { name: "Listas de Exercício", includeHidden: true }),
+      ).toHaveCount(0);
 
-      // Fase B2 (#122): accordion dos grupos — cabeçalho é botão com aria-expanded/aria-controls
-      const ensinoToggle = page
-        .locator("aside")
-        .getByRole("button", { name: "Ensino", exact: true });
-      await expect(ensinoToggle).toHaveAttribute("aria-expanded", "true");
-      await expect(ensinoToggle).toHaveAttribute("aria-controls", "nav-group-teaching");
-      await ensinoToggle.click();
-      await expect(ensinoToggle).toHaveAttribute("aria-expanded", "false");
-      await expect(page.locator("aside #nav-group-teaching")).toBeHidden();
+      // FR-003: drawer mobile usa o mesmo default (só o grupo ativo aberto), ids nav-group-mobile-*
+      const drawerGroupState = await page.evaluate(() =>
+        Array.from(document.querySelectorAll("dialog ul[id^='nav-group-mobile-']")).map((el) => ({
+          id: el.id,
+          hidden: el.hasAttribute("hidden"),
+        })),
+      );
+      expect(drawerGroupState).toHaveLength(8);
+      expect(drawerGroupState.filter((group) => !group.hidden).map((group) => group.id)).toEqual([
+        "nav-group-mobile-overview",
+      ]);
 
-      // Persistência em localStorage (`jp_admin_nav_groups_v1`): reload mantém colapsado
+      // Fase B2 (#122) + FR-004: accordion — cabeçalho é botão com aria-expanded/aria-controls
+      const contentToggle = sidebar.getByRole("button", { name: "Conteúdo", exact: true });
+      await expect(contentToggle).toHaveAttribute("aria-controls", "nav-group-teachingContent");
+      await contentToggle.click();
+      await expect(contentToggle).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator("aside #nav-group-teachingContent")).toBeVisible();
+      await expect(
+        page
+          .locator("aside #nav-group-teachingContent")
+          .getByRole("link", { name: "Cursos", exact: true }),
+      ).toBeVisible();
+      // FR-004: preferência explícita v2 grava só o grupo clicado (true aberto); múltiplos abertos
+      expect(
+        JSON.parse(
+          (await page.evaluate(() => window.localStorage.getItem("jp_admin_nav_groups_v2"))) ?? "{}",
+        ),
+      ).toEqual({ teachingContent: true });
+      await expect(
+        sidebar.getByRole("button", { name: "Visão geral", exact: true }),
+      ).toHaveAttribute("aria-expanded", "true");
+
+      // FR-004: reload mantém os dois grupos abertos
       await page.reload();
       await waitForStreamedPage(page);
-      const ensinoToggleReloaded = page
-        .locator("aside")
-        .getByRole("button", { name: "Ensino", exact: true });
-      await expect(ensinoToggleReloaded).toHaveAttribute("aria-expanded", "false");
-      await expect(page.locator("aside #nav-group-teaching")).toBeHidden();
+      await expect(
+        sidebar.getByRole("button", { name: "Conteúdo", exact: true }),
+      ).toHaveAttribute("aria-expanded", "true");
+      await expect(
+        sidebar.getByRole("button", { name: "Visão geral", exact: true }),
+      ).toHaveAttribute("aria-expanded", "true");
 
-      // O grupo da rota ativa nasce aberto mesmo com estado colapsado salvo
+      // FR-004: recolher Conteúdo grava false explícito e persiste no reload
+      await sidebar.getByRole("button", { name: "Conteúdo", exact: true }).click();
+      await expect(
+        sidebar.getByRole("button", { name: "Conteúdo", exact: true }),
+      ).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator("aside #nav-group-teachingContent")).toBeHidden();
+      expect(
+        JSON.parse(
+          (await page.evaluate(() => window.localStorage.getItem("jp_admin_nav_groups_v2"))) ?? "{}",
+        ),
+      ).toEqual({ teachingContent: false });
+      await page.reload();
+      await waitForStreamedPage(page);
+      await expect(
+        sidebar.getByRole("button", { name: "Conteúdo", exact: true }),
+      ).toHaveAttribute("aria-expanded", "false");
+
+      // FR-004: o grupo da rota ativa nasce aberto mesmo com preferência false salva
       await page.goto("/pt/admin/ensino/materiais");
       await waitForStreamedPage(page);
-      const ensinoToggleActive = page
-        .locator("aside")
-        .getByRole("button", { name: "Ensino", exact: true });
-      await expect(ensinoToggleActive).toHaveAttribute("aria-expanded", "true");
-      // Recolhe o grupo ativo e reabre (estado padrão para as próximas páginas)
-      await ensinoToggleActive.click();
-      await expect(ensinoToggleActive).toHaveAttribute("aria-expanded", "false");
-      await ensinoToggleActive.click();
-      await expect(ensinoToggleActive).toHaveAttribute("aria-expanded", "true");
+      const contentToggleActive = sidebar.getByRole("button", { name: "Conteúdo", exact: true });
+      await expect(contentToggleActive).toHaveAttribute("aria-expanded", "true");
+      await expect(page.locator("aside #nav-group-teachingContent")).toBeVisible();
+      // Recolhe o grupo ativo (override em memória); ao sair e voltar à rota, reabre
+      await contentToggleActive.click();
+      await expect(contentToggleActive).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator("aside #nav-group-teachingContent")).toBeHidden();
+      await page.goto("/pt/admin");
+      await waitForStreamedPage(page);
+      await page.goto("/pt/admin/ensino/materiais");
+      await waitForStreamedPage(page);
+      await expect(contentToggleActive).toHaveAttribute("aria-expanded", "true");
+      // Recolhe e reabre (estado padrão para as próximas páginas)
+      await contentToggleActive.click();
+      await expect(contentToggleActive).toHaveAttribute("aria-expanded", "false");
+      await contentToggleActive.click();
+      await expect(contentToggleActive).toHaveAttribute("aria-expanded", "true");
 
       // Fase B4 (#122): perfil em drawer — abre pelo nome do ator, edita contato e salva via PATCH
       const profileContactEmail = `admin-profile-e2e-${Date.now()}@juliapontes.test`;

@@ -204,6 +204,13 @@
       "when": 1798650000000,
       "tag": "0028_navigation_items_display_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798910571862,
+      "tag": "0029_ensino_free_area_flags",
+      "breakpoints": true
     }
   ]
 }

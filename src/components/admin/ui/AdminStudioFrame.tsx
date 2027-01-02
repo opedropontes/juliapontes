@@ -1,87 +1,31 @@
 "use client";
 
-import {
-  BarChart3,
-  BookOpen,
-  Calendar,
-  ChevronDown,
-  ClipboardCheck,
-  ClipboardList,
-  ExternalLink,
-  FileText,
-  GraduationCap,
-  HelpCircle,
-  Kanban,
-  Layers,
-  LayoutDashboard,
-  ListChecks,
-  Mail,
-  Menu,
-  MessageSquareText,
-  Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PlayCircle,
-  Puzzle,
-  Send,
-  Settings,
-  Type,
-  UserCog,
-  Users,
-  X,
-} from "lucide-react";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronDown, ExternalLink, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useTranslations } from "next-intl";
 import { ReadingThemeControl } from "@/components/ui/ReadingThemeControl";
 import { AdminLogoutButton } from "./AdminLogoutButton";
+import { AdminNavIcon, type AdminNavIconKey } from "./AdminNavIcon";
 import { AdminNavPendingIndicator } from "./AdminNavPendingIndicator";
 import { AdminProfileMenu, type AdminProfileValues } from "./AdminProfileMenu";
+import { AdminRailTooltip, type AdminRailTooltipAnchor } from "./AdminRailTooltip";
 import type { SupportedLocale } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
 import { AdminBreadcrumb, type AdminBreadcrumbItem } from "./AdminBreadcrumb";
 import {
   NAV_GROUPS_STORAGE_KEY,
   activeNavGroupId,
-  parseCollapsedGroups,
-  setNavGroupCollapsed,
-  type CollapsedNavGroups,
+  isNavGroupExpanded,
+  readNavGroupPreferences,
+  reconcileActiveCollapseOverride,
+  toggleNavGroup,
+  type ActiveGroupCollapseOverride,
+  type NavGroupPreferences,
 } from "./admin-nav-accordion";
 import { AdminStudioFocusProvider, useAdminStudioFocus } from "./AdminStudioFocusContext";
 import { AdminToastProvider } from "./AdminToast";
 
-export type AdminNavIconKey =
-  | "overview"
-  | "content"
-  | "courses"
-  | "exercises"
-  | "schedule"
-  | "commercial"
-  | "integrations"
-  | "settings"
-  | "pages"
-  | "texts"
-  | "appearance"
-  | "clients"
-  | "adminUsers"
-  | "messages"
-  | "reports"
-  | "materials"
-  | "lessons"
-  | "questions"
-  | "lists"
-  | "quiz"
-  | "modules"
-  | "formations"
-  | "newsletter"
-  | "leads"
-  | "media"
-  | "freeArea"
-  | "products"
-  | "orders"
-  | "taxonomy"
-  | "comments"
-  | "corrections"
-  | "day101"
-  | "liveClasses";
+export type { AdminNavIconKey } from "./AdminNavIcon";
 
 /** Subitem hierárquico da navegação (ex.: Menus/Textos dentro de Aparência). */
 export interface AdminNavSubItem {
@@ -169,127 +113,59 @@ function getSidebarServerSnapshot(): boolean {
   return false;
 }
 
-/** Estado vazio (todos os grupos abertos) usado no SSR e na hidratação. */
-const EMPTY_COLLAPSED_GROUPS: CollapsedNavGroups = {};
-let navGroupsSnapshot: CollapsedNavGroups | null = null;
-const navGroupsListeners = new Set<() => void>();
+/** Sem preferências salvas (estado default: só o grupo ativo aberto) usado no SSR/hidratação. */
+const EMPTY_NAV_GROUP_PREFERENCES: NavGroupPreferences = {};
+let navGroupPreferencesSnapshot: NavGroupPreferences | null = null;
+const navGroupPreferencesListeners = new Set<() => void>();
 
-function readStoredCollapsedGroups(): CollapsedNavGroups {
+function readStoredNavGroupPreferences(): NavGroupPreferences {
   try {
-    return parseCollapsedGroups(window.localStorage.getItem(NAV_GROUPS_STORAGE_KEY));
+    return readNavGroupPreferences(window.localStorage);
   } catch {
-    return EMPTY_COLLAPSED_GROUPS;
+    return EMPTY_NAV_GROUP_PREFERENCES;
   }
 }
 
-function subscribeNavGroups(onStoreChange: () => void) {
-  navGroupsListeners.add(onStoreChange);
+function subscribeNavGroupPreferences(onStoreChange: () => void): () => void {
+  navGroupPreferencesListeners.add(onStoreChange);
   const onStorage = (event: StorageEvent) => {
     if (event.key !== NAV_GROUPS_STORAGE_KEY) return;
-    navGroupsSnapshot = null;
+    navGroupPreferencesSnapshot = null;
     onStoreChange();
   };
   window.addEventListener("storage", onStorage);
   return () => {
-    navGroupsListeners.delete(onStoreChange);
+    navGroupPreferencesListeners.delete(onStoreChange);
     window.removeEventListener("storage", onStorage);
   };
 }
 
-function getNavGroupsSnapshot(): CollapsedNavGroups {
-  if (navGroupsSnapshot === null) navGroupsSnapshot = readStoredCollapsedGroups();
-  return navGroupsSnapshot;
+function getNavGroupPreferencesSnapshot(): NavGroupPreferences {
+  if (navGroupPreferencesSnapshot === null) {
+    navGroupPreferencesSnapshot = readStoredNavGroupPreferences();
+  }
+  return navGroupPreferencesSnapshot;
 }
 
-function getNavGroupsServerSnapshot(): CollapsedNavGroups {
-  return EMPTY_COLLAPSED_GROUPS;
+function getNavGroupPreferencesServerSnapshot(): NavGroupPreferences {
+  return EMPTY_NAV_GROUP_PREFERENCES;
 }
 
-function persistCollapsedGroups(next: CollapsedNavGroups): void {
-  navGroupsSnapshot = next;
+function persistNavGroupPreferences(next: NavGroupPreferences): void {
+  navGroupPreferencesSnapshot = next;
   try {
     window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify(next));
   } catch {
-    // Ignorar indisponibilidade de storage
+    // Ignorar indisponibilidade de storage: o toggle segue em memória na sessão.
   }
-  navGroupsListeners.forEach((listener) => listener());
+  navGroupPreferencesListeners.forEach((listener) => listener());
 }
 
-function NavIcon({
-  iconKey,
-  className = "h-5 w-5 shrink-0",
-}: {
-  readonly iconKey: AdminNavIconKey;
-  readonly className?: string;
-}) {
-  switch (iconKey) {
-    case "overview":
-      return <LayoutDashboard className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "content":
-      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "courses":
-      return <GraduationCap className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "exercises":
-      return <ClipboardList className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "schedule":
-      return <Calendar className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "commercial":
-      return <Users className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "integrations":
-      return <Puzzle className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "settings":
-      return <Settings className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "pages":
-      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "texts":
-      return <Type className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "appearance":
-      return <Palette className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "clients":
-      return <Users className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "adminUsers":
-      return <UserCog className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "messages":
-      return <Mail className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "reports":
-      return <BarChart3 className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "materials":
-      return <BookOpen className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "lessons":
-      return <PlayCircle className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "questions":
-      return <HelpCircle className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "lists":
-      return <ListChecks className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "quiz":
-      return <ClipboardCheck className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "modules":
-      return <Layers className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "formations":
-      return <GraduationCap className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "newsletter":
-      return <Send className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "leads":
-      return <Kanban className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "media":
-      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "freeArea":
-      return <BookOpen className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "products":
-      return <ClipboardList className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "orders":
-      return <FileText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "taxonomy":
-      return <Layers className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "comments":
-      return <MessageSquareText className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "corrections":
-      return <ClipboardList className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "day101":
-      return <Calendar className={className} strokeWidth={1.75} aria-hidden="true" />;
-    case "liveClasses":
-      return <PlayCircle className={className} strokeWidth={1.75} aria-hidden="true" />;
-  }
+/** Estado do tooltip único do rail colapsado (âncora em coordenadas da viewport). */
+interface RailTooltipState {
+  readonly itemKey: string;
+  readonly text: string;
+  readonly anchor: AdminRailTooltipAnchor;
 }
 
 function NavList({
@@ -297,7 +173,7 @@ function NavList({
   navGroups,
   currentSection,
   collapsed,
-  isGroupCollapsed,
+  isGroupExpanded,
   onToggleGroup,
   idPrefix = "nav-group",
   onNavigate,
@@ -306,22 +182,73 @@ function NavList({
   readonly navGroups: readonly AdminNavGroup[];
   readonly currentSection: string;
   readonly collapsed: boolean;
-  readonly isGroupCollapsed: (groupId: string) => boolean;
+  readonly isGroupExpanded: (groupId: string) => boolean;
   readonly onToggleGroup: (groupId: string) => void;
   readonly idPrefix?: string;
   readonly onNavigate?: () => void;
 }) {
+  const t = useTranslations("adminStudio");
+  const tooltipId = useId();
+  const [railTooltip, setRailTooltip] = useState<RailTooltipState | null>(null);
+
+  // Com o tooltip aberto: rolar qualquer contêiner (inclusive o do rail) ou pressionar Esc fecha.
+  useEffect(() => {
+    if (!railTooltip) return;
+    const closeTooltip = () => setRailTooltip(null);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeTooltip();
+    };
+    window.addEventListener("scroll", closeTooltip, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("scroll", closeTooltip, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [railTooltip]);
+
+  function showRailTooltip(itemKey: string, text: string, target: HTMLElement) {
+    if (!collapsed) return;
+    const rect = target.getBoundingClientRect();
+    setRailTooltip({
+      itemKey,
+      text,
+      anchor: { right: rect.right, top: rect.top, height: rect.height },
+    });
+  }
+
+  function hideRailTooltip(itemKey?: string) {
+    setRailTooltip((current) =>
+      current === null || (itemKey !== undefined && current.itemKey !== itemKey) ? current : null,
+    );
+  }
+
   const renderLink = (item: AdminNavItem) => {
     const active = currentSection === item.key;
     const hasBadge = typeof item.badge === "number" && item.badge > 0;
+    // FR-009: no rail o nome acessível e o tooltip anunciam a contagem de badge.
+    const badgeCountText = hasBadge ? t("shell.navBadgeCount", { count: item.badge }) : null;
+    const railLabel = badgeCountText ? `${item.label} — ${badgeCountText}` : item.label;
+    const tooltipVisible = collapsed && railTooltip?.itemKey === item.key;
 
     return (
       <Link
         href={item.href}
         prefetch={false}
         aria-current={active ? "page" : undefined}
-        aria-label={collapsed ? item.label : undefined}
-        title={item.label}
+        aria-label={collapsed ? railLabel : undefined}
+        aria-describedby={tooltipVisible ? tooltipId : undefined}
+        onMouseEnter={
+          collapsed
+            ? (event) => showRailTooltip(item.key, railLabel, event.currentTarget)
+            : undefined
+        }
+        onMouseLeave={collapsed ? () => hideRailTooltip(item.key) : undefined}
+        onFocus={
+          collapsed
+            ? (event) => showRailTooltip(item.key, railLabel, event.currentTarget)
+            : undefined
+        }
+        onBlur={collapsed ? () => hideRailTooltip(item.key) : undefined}
         onClick={onNavigate}
         className={`relative flex min-h-control-lg items-center rounded-control text-body transition-colors ${
           collapsed ? "w-full justify-center px-0" : "gap-2.5 px-3"
@@ -331,7 +258,7 @@ function NavList({
             : "text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
         }`}
       >
-        <NavIcon iconKey={item.iconKey} />
+        <AdminNavIcon iconKey={item.iconKey} />
         {!collapsed ? <span className="min-w-0 flex-1 truncate">{item.label}</span> : null}
         {hasBadge ? (
           collapsed ? (
@@ -360,14 +287,13 @@ function NavList({
     <div className="flex h-full flex-col justify-between gap-4">
       <nav aria-label={navAriaLabel} className="flex flex-col gap-3">
         {navGroups.map((group, groupIdx) => {
-          // Em modo ícone (rail 76px) não há accordion: todos os grupos ficam visíveis.
-          const groupCollapsed = !collapsed && isGroupCollapsed(group.id);
+          // Em modo ícone (rail recolhido) não há accordion: todos os grupos ficam visíveis.
+          const groupCollapsed = !collapsed && !isGroupExpanded(group.id);
           const listId = `${idPrefix}-${group.id}`;
-          return (
-            <div
-              key={group.id}
-              className={groupIdx > 0 ? "border-t border-[var(--admin-border)]/70 pt-3" : ""}
-            >
+          const groupClassName =
+            groupIdx > 0 ? "border-t border-[var(--admin-border)]/70 pt-3" : "";
+          const groupBody = (
+            <>
               {!collapsed ? (
                 <button
                   type="button"
@@ -415,10 +341,28 @@ function NavList({
                   </li>
                 ))}
               </ul>
+            </>
+          );
+          // FR-008: no rail colapsado cada grupo é uma região nomeada pelo heading, com separador.
+          return collapsed ? (
+            <div
+              key={group.id}
+              role="group"
+              aria-label={group.heading}
+              className={groupClassName}
+            >
+              {groupBody}
+            </div>
+          ) : (
+            <div key={group.id} className={groupClassName}>
+              {groupBody}
             </div>
           );
         })}
       </nav>
+      {collapsed && railTooltip ? (
+        <AdminRailTooltip id={tooltipId} text={railTooltip.text} anchor={railTooltip.anchor} />
+      ) : null}
     </div>
   );
 }
@@ -468,32 +412,35 @@ function AdminStudioFrameInner({
   // Em Modo Estúdio Expandido a barra lateral permanece visível apenas com ícones
   const collapsed = focusMode ? true : userCollapsed;
 
-  const storedCollapsedGroups = useSyncExternalStore(
-    subscribeNavGroups,
-    getNavGroupsSnapshot,
-    getNavGroupsServerSnapshot,
+  const navGroupPreferences = useSyncExternalStore(
+    subscribeNavGroupPreferences,
+    getNavGroupPreferencesSnapshot,
+    getNavGroupPreferencesServerSnapshot,
   );
   const activeGroupId = activeNavGroupId(navGroups, currentSection, currentPath);
-  // Grupo ativo nasce aberto; só colapsa se o usuário clicar no cabeçalho dele nesta rota.
-  const [collapsedActiveOverride, setCollapsedActiveOverride] = useState<{
-    readonly groupId: string;
-    readonly activeGroupId: string | null;
-  } | null>(null);
+  // Grupo ativo nasce aberto; recolhê-lo por clique vale só enquanto a rota ativa não muda.
+  const [collapseOverride, setCollapseOverride] = useState<ActiveGroupCollapseOverride | null>(
+    null,
+  );
+  if (collapseOverride !== null && collapseOverride.activeGroupId !== activeGroupId) {
+    setCollapseOverride(null);
+  }
+  const activeCollapseOverride = reconcileActiveCollapseOverride(collapseOverride, activeGroupId);
 
-  function isGroupCollapsed(groupId: string): boolean {
-    if (storedCollapsedGroups[groupId] !== true) return false;
-    if (groupId !== activeGroupId) return true;
-    return (
-      collapsedActiveOverride?.groupId === groupId &&
-      collapsedActiveOverride.activeGroupId === activeGroupId
-    );
+  function isGroupExpanded(groupId: string): boolean {
+    return isNavGroupExpanded({
+      groupId,
+      activeGroupId,
+      preferences: navGroupPreferences,
+      collapseOverride: activeCollapseOverride,
+    });
   }
 
   function toggleGroup(groupId: string) {
-    const nextCollapsed = !isGroupCollapsed(groupId);
-    persistCollapsedGroups(setNavGroupCollapsed(storedCollapsedGroups, groupId, nextCollapsed));
+    const expanded = isGroupExpanded(groupId);
+    persistNavGroupPreferences(toggleNavGroup(navGroupPreferences, groupId, expanded));
     if (groupId === activeGroupId) {
-      setCollapsedActiveOverride(nextCollapsed ? { groupId, activeGroupId } : null);
+      setCollapseOverride(expanded ? { groupId, activeGroupId } : null);
     }
   }
 
@@ -507,9 +454,78 @@ function AdminStudioFrameInner({
     sidebarListeners.forEach((listener) => listener());
   }
 
+  // O drawer mobile vem primeiro no DOM para ser o primeiro <dialog> do markup SSR (o
+  // AdminProfileMenu também monta um SideDrawer <dialog> dentro do rail).
+  const mobileDrawer = (
+    <dialog
+      ref={drawerRef}
+      aria-label={navAriaLabel}
+      className="jp-mobile-drawer"
+      onClick={(event) => {
+        if (event.target === drawerRef.current) {
+          drawerRef.current?.close();
+        }
+      }}
+    >
+      <div className="jp-mobile-drawer-sheet flex flex-col p-4">
+        <div className="mb-4 flex items-center justify-between border-b border-[var(--admin-border)] pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-[var(--admin-accent)] text-meta font-semibold text-[var(--admin-on-accent)]">
+              {actorInitials}
+            </span>
+            <div>
+              <p className="text-body font-semibold text-[var(--admin-text)]">{brandName}</p>
+              <p className="text-meta text-[var(--admin-text-muted)]">{brandSubtitle}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => drawerRef.current?.close()}
+            aria-label={closeMenuLabel}
+            className="inline-flex min-h-control-lg min-w-control-lg cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
+          >
+            <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          <NavList
+            navAriaLabel={navAriaLabel}
+            navGroups={navGroups}
+            currentSection={currentSection}
+            collapsed={false}
+            isGroupExpanded={isGroupExpanded}
+            onToggleGroup={toggleGroup}
+            idPrefix="nav-group-mobile"
+            onNavigate={() => drawerRef.current?.close()}
+          />
+        </div>
+        <div className="mt-4 border-t border-[var(--admin-border)] pt-3">
+          <ReadingThemeControl
+            variant="studio"
+            label={themeLabels.label}
+            lightLabel={themeLabels.light}
+            sepiaLabel={themeLabels.sepia}
+            darkLabel={themeLabels.dark}
+            systemLabel={themeLabels.system}
+          />
+        </div>
+        <div className="mt-3">
+          <AdminProfileMenu
+            initials={actorInitials}
+            name={actorLabel}
+            email={actorEmail}
+            profile={actorProfile}
+            roleBadge={roleBadge}
+          />
+        </div>
+      </div>
+    </dialog>
+  );
+
   return (
     <div className="jp-admin-studio min-h-screen bg-[var(--admin-bg)] text-[var(--admin-text)]">
       <AdminToastProvider>
+        {mobileDrawer}
         <div
           className={`flex w-full min-w-0 gap-4 p-3 sm:p-4 lg:gap-5 ${
             focusMode ? "lg:p-3" : "lg:p-5"
@@ -520,7 +536,7 @@ function AdminStudioFrameInner({
             aria-label={navAriaLabel}
             className={`sticky hidden shrink-0 flex-col rounded-bento border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3 shadow-[var(--admin-shadow)] transition-[width] duration-200 lg:flex ${
               focusMode ? "top-3 h-[calc(100dvh-1.5rem)]" : "top-5 h-[calc(100dvh-2.5rem)]"
-            } ${collapsed ? "w-[76px]" : "w-[240px]"}`}
+            } ${collapsed ? "w-[72px]" : "w-[240px]"}`}
           >
             {/* Topo do Rail: monograma + título + botão de colapsar */}
             <div
@@ -573,7 +589,7 @@ function AdminStudioFrameInner({
                 navGroups={navGroups}
                 currentSection={currentSection}
                 collapsed={collapsed}
-                isGroupCollapsed={isGroupCollapsed}
+                isGroupExpanded={isGroupExpanded}
                 onToggleGroup={toggleGroup}
               />
             </div>
@@ -686,71 +702,6 @@ function AdminStudioFrameInner({
             </main>
           </div>
         </div>
-
-        {/* Drawer lateral mobile nativo (<dialog>) */}
-        <dialog
-          ref={drawerRef}
-          aria-label={navAriaLabel}
-          className="jp-mobile-drawer"
-          onClick={(event) => {
-            if (event.target === drawerRef.current) {
-              drawerRef.current?.close();
-            }
-          }}
-        >
-          <div className="jp-mobile-drawer-sheet flex flex-col p-4">
-            <div className="mb-4 flex items-center justify-between border-b border-[var(--admin-border)] pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-[var(--admin-accent)] text-meta font-semibold text-[var(--admin-on-accent)]">
-                  {actorInitials}
-                </span>
-                <div>
-                  <p className="text-body font-semibold text-[var(--admin-text)]">{brandName}</p>
-                  <p className="text-meta text-[var(--admin-text-muted)]">{brandSubtitle}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => drawerRef.current?.close()}
-                aria-label={closeMenuLabel}
-                className="inline-flex min-h-control-lg min-w-control-lg cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
-              >
-                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              <NavList
-                navAriaLabel={navAriaLabel}
-                navGroups={navGroups}
-                currentSection={currentSection}
-                collapsed={false}
-                isGroupCollapsed={isGroupCollapsed}
-                onToggleGroup={toggleGroup}
-                idPrefix="nav-group-mobile"
-                onNavigate={() => drawerRef.current?.close()}
-              />
-            </div>
-            <div className="mt-4 border-t border-[var(--admin-border)] pt-3">
-              <ReadingThemeControl
-                variant="studio"
-                label={themeLabels.label}
-                lightLabel={themeLabels.light}
-                sepiaLabel={themeLabels.sepia}
-                darkLabel={themeLabels.dark}
-                systemLabel={themeLabels.system}
-              />
-            </div>
-            <div className="mt-3">
-              <AdminProfileMenu
-                initials={actorInitials}
-                name={actorLabel}
-                email={actorEmail}
-                profile={actorProfile}
-                roleBadge={roleBadge}
-              />
-            </div>
-          </div>
-        </dialog>
       </AdminToastProvider>
     </div>
   );

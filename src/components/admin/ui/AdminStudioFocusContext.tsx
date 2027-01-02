@@ -16,7 +16,7 @@ const AdminStudioFocusContext = createContext<AdminStudioFocusContextValue>({
  * Controla o Modo Estúdio Expandido dentro do `AdminStudioFrame`:
  * ao abrir o editor de conteúdo ou construtor de cursos, oculta o cabeçalho
  * da página (título, subtítulo e utilidades) e recolhe a barra lateral para
- * apenas ícones (`76px`), devolvendo todo o espaço vertical e horizontal ao editor.
+ * apenas ícones (`72px`), devolvendo todo o espaço vertical e horizontal ao editor.
  */
 export function AdminStudioFocusProvider({ children }: { readonly children: ReactNode }) {
   const [focusMode, setFocusMode] = useState(false);

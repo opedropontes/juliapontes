@@ -1517,7 +1517,9 @@
       "navDashboard": "Painel do Dia",
       "brandSubtitle": "Italiano e Português",
       "groupOverview": "Visão geral",
-      "groupTeaching": "Ensino",
+      "groupContent": "Conteúdo",
+      "groupAssessments": "Avaliações",
+      "groupLive": "Ao Vivo",
       "groupCommercial": "Comercial",
       "groupMarketing": "Marketing",
       "groupSettings": "Configurações",
@@ -1535,6 +1537,7 @@
       "draftNoticeTitle": "Rascunhos locais",
       "draftNoticeBody": "Alterações do editor de artigos ficam salvas neste navegador até você publicar ou descartar.",
       "groupSite": "Site",
+      "navBadgeCount": "{count, plural, one {# pendência} other {# pendências}}",
       "logout": "Sair"
     },
     "profile": {

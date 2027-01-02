@@ -99,6 +99,8 @@ vi.mock("@/components/admin/ui", async () => {
       return React.createElement("div", null, props.title ?? null, " ", props.description ?? null);
     },
     HelpTooltip: () => null,
+    FreeAreaBadge: () => null,
+    FreeAreaFields: () => null,
     handleBrlDecimalKeyDown: () => undefined,
     handleIntegerKeyDown: () => undefined,
     sanitizeBrlDecimalInput: (value: string) => value,

@@ -65,7 +65,18 @@ function makeModule(
   courses: readonly ModuleCourseLink[] = [],
   position = 1,
 ): ModulePanelRecord {
-  return { id, slug: null, status: "DRAFT", position, titlePt, titleIt, lessons: [], courses };
+  return {
+    id,
+    slug: null,
+    status: "DRAFT",
+    position,
+    titlePt,
+    titleIt,
+    isFreeArea: false,
+    freeAreaUntil: null,
+    lessons: [],
+    courses,
+  };
 }
 
 const modules: readonly ModulePanelRecord[] = [

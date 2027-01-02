@@ -80,6 +80,8 @@ const formation: FormationPanelRecord = {
   slug: "formacao-a1",
   status: "DRAFT",
   position: 0,
+  isFreeArea: false,
+  freeAreaUntil: null,
   translations: {
     pt: { locale: "pt", title: "Formação A1", summary: "Do zero ao A1.", description: "" },
     it: { locale: "it", title: "Formazione A1", summary: "Da zero ad A1.", description: "" },

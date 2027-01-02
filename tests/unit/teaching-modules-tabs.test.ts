@@ -57,6 +57,8 @@ vi.mock("@/components/admin/ui", async () => {
       return React.createElement("div", null, props.title ?? null, " ", props.description ?? null);
     },
     AdminSearchableEntityPicker: () => null,
+    FreeAreaBadge: () => null,
+    FreeAreaFields: () => null,
     adminApiFetch: vi.fn(),
     useAdminApi: () => ({
       request: vi.fn(),
@@ -144,6 +146,8 @@ const moduleRecord: ModulePanelRecord = {
   position: 1,
   titlePt: "Módulo 1",
   titleIt: "Modulo 1",
+  isFreeArea: false,
+  freeAreaUntil: null,
   lessons: [{ lessonId: "l-1", position: 1, title: "Aula 1" }],
   courses: [{ courseId: "c-1", position: 1, title: "Curso A1" }],
 };

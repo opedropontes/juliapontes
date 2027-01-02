@@ -161,6 +161,10 @@ vi.mock("@/components/admin/ui", async () => {
     ModuleSwitch: function StubSwitch(props: { readonly label?: string }) {
       return React.createElement("span", null, props.label ?? "");
     },
+    FreeAreaBadge: () => null,
+    FreeAreaFields: function StubFreeAreaFields(props: { readonly idPrefix?: string }) {
+      return React.createElement("span", { "data-free-area-fields": props.idPrefix ?? "" });
+    },
     SegmentedControl: function StubSegmented() {
       return null;
     },

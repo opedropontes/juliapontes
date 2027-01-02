@@ -67,6 +67,8 @@ vi.mock("@/components/admin/ui", async () => {
       return React.createElement("div", null, props.title ?? null, " ", props.description ?? null);
     },
     AdminSearchableEntityPicker: () => null,
+    FreeAreaBadge: () => null,
+    FreeAreaFields: () => null,
     buildPagedListUrl: () => "/api/admin/lessons",
     useAdminPagedList: (initialData: unknown) => ({
       data: initialData,

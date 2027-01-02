@@ -41,6 +41,7 @@ vi.mock("@/components/admin/ui", async () => {
     AdminTrashToggle: () => null,
     ConfirmInlineAction: () => null,
     EmptyStateCard: () => null,
+    FreeAreaBadge: () => null,
     useAdminToast: () => ({ pushToast: vi.fn() }),
   };
 });

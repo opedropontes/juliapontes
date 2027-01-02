@@ -641,7 +641,7 @@ export function CourseBuilderCurriculumTab({
                               className="flex items-center justify-between gap-2 px-3 py-2 text-meta"
                             >
                               <div className="min-w-0 flex-1">
-                                <span className="inline-block rounded-sm bg-[var(--admin-accent-soft)] px-1.5 py-1 text-meta font-semibold text-[var(--admin-accent)]">
+                                <span className="inline-block rounded-pill bg-[var(--admin-accent-soft)] px-1.5 py-1 text-meta font-semibold text-[var(--admin-accent)]">
                                   {badgeLabel(item.itemType)}
                                 </span>
                                 <p className="mt-0.5 truncate font-medium text-[var(--admin-text)]">
@@ -654,7 +654,7 @@ export function CourseBuilderCurriculumTab({
                                   title={t("moveUpCta")}
                                   aria-label={t("moveUpCta")}
                                   onClick={() => void handleReorder(mod.id, item.id, "UP")}
-                                  className="cursor-pointer rounded-sm p-1 hover:bg-[var(--admin-surface-muted)]"
+                                  className="cursor-pointer rounded-control p-1 hover:bg-[var(--admin-surface-muted)]"
                                 >
                                   <ArrowUp className="h-3 w-3" aria-hidden="true" />
                                 </button>
@@ -663,7 +663,7 @@ export function CourseBuilderCurriculumTab({
                                   title={t("moveDownCta")}
                                   aria-label={t("moveDownCta")}
                                   onClick={() => void handleReorder(mod.id, item.id, "DOWN")}
-                                  className="cursor-pointer rounded-sm p-1 hover:bg-[var(--admin-surface-muted)]"
+                                  className="cursor-pointer rounded-control p-1 hover:bg-[var(--admin-surface-muted)]"
                                 >
                                   <ArrowDown className="h-3 w-3" aria-hidden="true" />
                                 </button>
@@ -672,7 +672,7 @@ export function CourseBuilderCurriculumTab({
                                   title={`${t("deleteCta")}: ${item.titlePt}`}
                                   aria-label={t("deleteCta")}
                                   onClick={() => void handleRemoveItem(item.id)}
-                                  className="cursor-pointer rounded-sm p-1 text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
+                                  className="cursor-pointer rounded-control p-1 text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
                                 >
                                   <Trash2 className="h-3 w-3" aria-hidden="true" />
                                 </button>

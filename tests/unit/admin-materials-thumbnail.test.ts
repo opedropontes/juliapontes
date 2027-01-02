@@ -147,7 +147,8 @@ describe("ContentMaterialsPanel — miniatura 40×40 do material na listagem (Fa
     expect(html).toContain('src="/api/media/cover-material-1.jpg"');
     expect(html).toContain('alt=""');
     expect(html).toContain('loading="lazy"');
-    expect(html).toContain('class="h-10 w-10 rounded-sm object-cover"');
+    // UX-16 (issue #150): miniatura do Estúdio usa o raio do Caderno Modular (rounded-card).
+    expect(html).toContain('class="h-10 w-10 rounded-card object-cover"');
     expect(html).not.toContain("lucide-file-text");
   });
 

@@ -100,7 +100,7 @@ function LeadDrawerDetails({
   return (
     <div className="space-y-6">
       <section aria-label={t("adminStudio.leads.drawerPersonalTitle")} className="space-y-2">
-        <h3 className="text-meta font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+        <h3 className="text-body font-semibold text-[var(--admin-text)]">
           {t("adminStudio.leads.drawerPersonalTitle")}
         </h3>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
@@ -122,14 +122,14 @@ function LeadDrawerDetails({
       </section>
 
       <section aria-label={t("adminStudio.leads.drawerSourceTitle")} className="space-y-2">
-        <h3 className="text-meta font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+        <h3 className="text-body font-semibold text-[var(--admin-text)]">
           {t("adminStudio.leads.drawerSourceTitle")}
         </h3>
         <p className="text-meta text-[var(--admin-text)]">{detail.source ?? "—"}</p>
       </section>
 
       <section aria-label={t("adminStudio.leads.drawerStatusTitle")} className="space-y-2">
-        <h3 className="text-meta font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+        <h3 className="text-body font-semibold text-[var(--admin-text)]">
           {t("adminStudio.leads.drawerStatusTitle")}
         </h3>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-meta">
@@ -153,7 +153,7 @@ function LeadDrawerDetails({
       </section>
 
       <section aria-label={t("adminStudio.leads.drawerHistoryTitle")} className="space-y-3">
-        <h3 className="text-meta font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+        <h3 className="text-body font-semibold text-[var(--admin-text)]">
           {t("adminStudio.leads.drawerHistoryTitle")}
         </h3>
         {detail.notes.length === 0 ? (
@@ -204,7 +204,7 @@ function LeadDrawerDetails({
       </section>
 
       <section aria-label={t("adminStudio.leads.convertTitle")} className="space-y-2">
-        <h3 className="text-meta font-semibold uppercase tracking-wide text-[var(--admin-text-muted)]">
+        <h3 className="text-body font-semibold text-[var(--admin-text)]">
           {t("adminStudio.leads.convertTitle")}
         </h3>
         {detail.convertedUserId ? (

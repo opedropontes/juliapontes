@@ -71,7 +71,7 @@ export function ModuleLessonsEditor({
       className="border-t border-[var(--admin-border)] px-4 py-4 sm:px-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-meta font-semibold tracking-[-0.01em] text-[var(--admin-text)]">
+        <h3 className="text-body font-semibold tracking-[-0.01em] text-[var(--admin-text)]">
           {t("adminStudio.modules.lessonsTitle")}
         </h3>
         <span className="text-meta tabular-nums text-[var(--admin-text-muted)]">

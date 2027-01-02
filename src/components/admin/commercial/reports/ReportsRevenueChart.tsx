@@ -36,7 +36,7 @@ export function ReportsRevenueChart({
 
   return (
     <section className="jp-bento-card flex flex-col gap-3 p-4 sm:p-5" aria-label={title}>
-      <h3 className="text-meta font-semibold text-[var(--admin-text)]">{title}</h3>
+      <h3 className="text-body font-semibold text-[var(--admin-text)]">{title}</h3>
       {bars.length === 0 ? (
         <p className="text-meta text-[var(--admin-text-muted)]">
           {t("adminStudio.reports.emptySection")}
@@ -55,7 +55,7 @@ export function ReportsRevenueChart({
               >
                 <div
                   aria-hidden="true"
-                  className="w-full rounded-sm bg-[var(--admin-accent)]"
+                  className="w-full rounded-control bg-[var(--admin-accent)]"
                   style={{ height: `${Math.max(bar.heightPct, bar.revenueCents > 0 ? 2 : 0)}%` }}
                 />
                 <span aria-hidden="true" className="whitespace-nowrap text-meta tabular-nums text-[var(--admin-text-muted)]">

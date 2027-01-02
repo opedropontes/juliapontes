@@ -89,6 +89,10 @@ interface LayoutMetrics {
   readonly tableCount: number;
   readonly stickyHeader: boolean;
   readonly h1Count: number;
+  /** Landmarks `complementary` do banner de cookies (0 esperado nas 34 rotas — UX-13, issue #150). */
+  readonly cookieBannerLandmarks: number;
+  /** Títulos `h2`/`h3` com fonte < 14px (vazio esperado nas 34 rotas — UX-15, issue #150). */
+  readonly metaHeadings: readonly { tag: string; text: string; fontSize: number }[];
 }
 
 async function collectMetrics(page: Page, route: string, viewport: number): Promise<LayoutMetrics> {
@@ -131,6 +135,22 @@ async function collectMetrics(page: Page, route: string, viewport: number): Prom
         (th) => getComputedStyle(th).position === "sticky",
       );
 
+      // UX-13 (issue #150): o banner de cookies é `<aside aria-label="…cookie…">` (complementary).
+      // Spec: docs/specs/0011-ux-13-banner-cookies-admin.md — FR-003
+      const cookieBannerLandmarks = Array.from(
+        document.querySelectorAll<HTMLElement>("aside[aria-label]"),
+      ).filter((el) => /cookie/i.test(el.getAttribute("aria-label") ?? "")).length;
+
+      // UX-15 (issue #150): títulos de seção (h2/h3) não podem estar em text-meta 12px.
+      // Spec: docs/specs/0012-ux-15-hierarquia-titulos.md — FR-006
+      const metaHeadings = Array.from(document.querySelectorAll<HTMLElement>("main h2, main h3"))
+        .map((el) => ({
+          tag: el.tagName.toLowerCase(),
+          text: (el.textContent ?? "").trim().slice(0, 60),
+          fontSize: Math.round(Number.parseFloat(getComputedStyle(el).fontSize) * 10) / 10,
+        }))
+        .filter((heading) => heading.text !== "" && heading.fontSize < 14);
+
       return {
         route: routeName,
         viewport: vw,
@@ -146,6 +166,8 @@ async function collectMetrics(page: Page, route: string, viewport: number): Prom
         tableCount: tables.length,
         stickyHeader,
         h1Count: document.querySelectorAll("h1").length,
+        cookieBannerLandmarks,
+        metaHeadings,
       };
     },
     { routeName: route, vw: viewport },

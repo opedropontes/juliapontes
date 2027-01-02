@@ -67,6 +67,22 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
             "UPDATE sessions SET two_factor_verified_at = NOW() WHERE user_id = $1",
             [userId],
           );
+          // UX-19 (issue #150): receita no mês corrente + no 1º dia 00:00 UTC do mês anterior
+          // (início da janela de comparação) para o KPI "Resumo do Mês" exibir Δ% e período.
+          // Spec: docs/specs/0014-ux-19-kpi-dashboard-delta-periodo.md — FR-005
+          const orderBase = `idem-e2e-dash-${Date.now()}`;
+          await pool.query(
+            `INSERT INTO orders (id, user_id, status, subtotal_cents, discount_cents, total_cents, payment_method, idempotency_key, paid_at, created_at, updated_at)
+             VALUES ($1, $2, 'PAID', 30000, 0, 30000, 'PIX', $3, NOW(), NOW(), NOW())`,
+            [randomUUID(), userId, `${orderBase}-atual`],
+          );
+          await pool.query(
+            `INSERT INTO orders (id, user_id, status, subtotal_cents, discount_cents, total_cents, payment_method, idempotency_key, paid_at, created_at, updated_at)
+             VALUES ($1, $2, 'PAID', 10000, 0, 10000, 'PIX', $3,
+               (date_trunc('month', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') - INTERVAL '1 month',
+               NOW(), NOW())`,
+            [randomUUID(), userId, `${orderBase}-anterior`],
+          );
         }
         // Mensagem de contato não lida para validar o chip numérico do item Mensagens (B2).
         await pool.query(
@@ -89,6 +105,41 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.getByRole("heading", { name: "Agenda de Hoje" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Fila de Atenção" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Resumo do Mês" })).toBeVisible();
+
+      // UX-19 (issue #150): o card "Resumo do Mês" mostra Δ% (seta + percentual) e o período
+      // explícito, e o snapshot da API carrega receita comparada + janelas resolvidas.
+      // Spec: docs/specs/0014-ux-19-kpi-dashboard-delta-periodo.md — FR-005
+      const summaryCard = page.locator("section", {
+        has: page.getByRole("heading", { name: "Resumo do Mês" }),
+      });
+      await expect(summaryCard).toContainText(/Período: \d{2}\/\d{2}\/\d{4} – \d{2}\/\d{2}\/\d{4}/u);
+      await expect(summaryCard).toContainText(/(?:▲\s?\+\d|▼\s?-\d|•\s?(?:\d|—))/u);
+      await expect(summaryCard).toContainText("Período anterior: R$");
+      const dashboardApi = await page.request.get("/api/admin/dashboard");
+      expect(dashboardApi.status()).toBe(200);
+      const dashboardSnapshot = (await dashboardApi.json()) as {
+        revenueMonthCents: number;
+        revenuePreviousMonthCents: number;
+        revenueMonthDeltaPct: number | null;
+        period: { from: string; to: string; labelKey: string };
+        comparison: { from: string; to: string; labelKey: string };
+      };
+      expect(dashboardSnapshot.revenueMonthCents).toBeGreaterThanOrEqual(30000);
+      expect(dashboardSnapshot.revenuePreviousMonthCents).toBeGreaterThanOrEqual(10000);
+      expect(dashboardSnapshot.revenueMonthDeltaPct).toBe(
+        Math.round(
+          ((dashboardSnapshot.revenueMonthCents - dashboardSnapshot.revenuePreviousMonthCents) /
+            dashboardSnapshot.revenuePreviousMonthCents) *
+            10000,
+        ) / 100,
+      );
+      expect(dashboardSnapshot.period.labelKey).toBe("adminStudio.reports.period.currentMonth");
+      expect(dashboardSnapshot.comparison.labelKey).toBe(
+        "adminStudio.reports.period.previousMonth",
+      );
+      expect(dashboardSnapshot.period.from).toMatch(/^\d{4}-\d{2}-01T00:00:00\.000Z$/u);
+      expect(dashboardSnapshot.comparison.from).toMatch(/^\d{4}-\d{2}-01T00:00:00\.000Z$/u);
+      expect(dashboardSnapshot.comparison.to < dashboardSnapshot.period.from).toBe(true);
 
       // Estúdio em largura total (100vw): em viewport largo, o container do Estúdio ocupa toda a largura (sem max-w centralizado)
       await page.setViewportSize({ width: 1600, height: 900 });
@@ -119,6 +170,18 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       expect(collapsedOverflow).toBe(false);
       await page.getByRole("button", { name: "Expandir barra lateral" }).click();
       await expect(page.getByRole("button", { name: "Recolher barra lateral" })).toBeVisible();
+
+      // Issue #150 (UX-13): o Estúdio é ferramenta interna (só cookies essenciais) — o banner de
+      // consentimento não é renderizado em /admin/**, mesmo sem `jp_consent` (o cadastro acima não
+      // aceitou cookies). A hidratação já aconteceu (cliques no tooltip e na barra lateral).
+      // Spec: docs/specs/0011-ux-13-banner-cookies-admin.md — FR-001 / FR-003
+      await expect(
+        page.getByRole("complementary", { name: /Aviso de privacidade/ }),
+      ).toHaveCount(0);
+      const adminBannerReserve = await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue("--jp-cookie-banner-h"),
+      );
+      expect(adminBannerReserve).toBe("");
 
       const dashAudit = await new AxeBuilder({ page }).analyze();
       expect(
@@ -260,6 +323,13 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await expect(page.locator("footer").getByText(/palavras/)).toBeVisible();
       await expect(page.locator("footer").getByText(/caracteres/)).toBeVisible();
       await expect(page.locator("footer").getByText(/Leitura estimada/)).toBeVisible();
+
+      // Issue #150 (UX-13): subrota do Estúdio (/admin/site/artigos) — o banner de consentimento
+      // segue ausente mesmo com o editor aberto (cliente hidratado).
+      // Spec: docs/specs/0011-ux-13-banner-cookies-admin.md — FR-001 / FR-003
+      await expect(
+        page.getByRole("complementary", { name: /Aviso de privacidade/ }),
+      ).toHaveCount(0);
 
       // Editor ocupa toda a largura e não desenha caixa de foco interna
       const prose = page.locator(".jp-tiptap-editor .ProseMirror");
@@ -759,6 +829,12 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
 
       // 9. Área Gratuita unificada (/pt/gratis)
       await page.goto("/pt/gratis");
+      // Issue #150 (UX-13): no site público (mesmo fluxo, ainda sem `jp_consent`) o banner de
+      // consentimento continua visível — a supressão vale só para /admin/**.
+      // Spec: docs/specs/0011-ux-13-banner-cookies-admin.md — FR-001 / FR-003
+      await expect(
+        page.getByRole("complementary", { name: /Aviso de privacidade/ }),
+      ).toBeVisible();
       await expect(page.getByRole("link", { name: "Materiais", exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: "Artigos", exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: "Cursos", exact: true })).toBeVisible();

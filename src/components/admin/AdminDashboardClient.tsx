@@ -21,6 +21,12 @@ import {
   HelpTooltip,
   SegmentedControl,
 } from "@/components/admin/ui";
+import {
+  formatReportDateRange,
+  formatReportDeltaView,
+  reportDeltaToneArrow,
+  reportDeltaToneClass,
+} from "@/components/admin/commercial/reports/report-ui";
 import type { AdminDashboardSnapshot } from "@/domain/admin/types";
 import type { SupportedLocale, UserRole } from "@/domain/identity/types";
 import { Link } from "@/i18n/navigation";
@@ -94,6 +100,7 @@ export function AdminDashboardClient({
   }, [moduleFilter, modules]);
 
   const activeModulesCount = modules.filter((m) => m.active).length;
+  const revenueDelta = formatReportDeltaView(snapshot.revenueMonthDeltaPct, locale);
 
   return (
     <div className="flex flex-col gap-5">
@@ -257,9 +264,27 @@ export function AdminDashboardClient({
                 />
               </div>
 
-              <div className="my-4">
+              <div className="my-4 flex flex-col gap-2">
                 <p className="text-section font-semibold tracking-[-0.02em] text-[var(--admin-text)] tabular-nums">
                   {formatBrl(snapshot.revenueMonthCents, locale)}
+                </p>
+                <p className="flex flex-wrap items-center gap-2 text-meta">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-pill px-2 py-1 font-semibold tabular-nums ${reportDeltaToneClass(revenueDelta.tone)}`}
+                  >
+                    <span aria-hidden="true">{reportDeltaToneArrow(revenueDelta.tone)}</span>
+                    <span>{revenueDelta.label}</span>
+                  </span>
+                  <span className="text-[var(--admin-text-muted)] tabular-nums">
+                    {t("reports.previousValue", {
+                      value: formatBrl(snapshot.revenuePreviousMonthCents, locale),
+                    })}
+                  </span>
+                </p>
+                <p className="text-meta text-[var(--admin-text-muted)] tabular-nums">
+                  {t("dashboard.summaryPeriod", {
+                    period: formatReportDateRange(snapshot.period.from, snapshot.period.to, locale),
+                  })}
                 </p>
               </div>
 

@@ -617,7 +617,7 @@ export function ContentBlogPanel({
                       >
                         <div className="flex min-w-0 flex-1 items-start gap-4">
                           {post.coverImagePath ? (
-                            <div className="hidden h-16 w-24 shrink-0 overflow-hidden rounded-sm border border-[var(--color-hairline)] bg-[var(--color-subtle)] sm:block">
+                            <div className="hidden h-16 w-24 shrink-0 overflow-hidden rounded-card border border-[var(--color-hairline)] bg-[var(--color-subtle)] sm:block">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
                                 src={post.coverImagePath}
@@ -651,7 +651,7 @@ export function ContentBlogPanel({
                                   Tutor
                                 </span>
                               ) : null}
-                              <span className="rounded-sm border border-[var(--color-hairline)] px-1.5 py-1 text-meta">
+                              <span className="rounded-pill border border-[var(--color-hairline)] px-1.5 py-1 text-meta">
                                 {post.translations.pt ? "PT" : "—"} / {post.translations.it ? "IT" : "—"}
                               </span>
                             </div>

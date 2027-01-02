@@ -1708,6 +1708,7 @@
       "summaryTooltipLabel": "Informazioni sul riepilogo mensile",
       "summaryTooltipText": "Totale di iscrizioni e pacchetti con pagamento già confermato questo mese.",
       "summaryMeta": "{orders} ordini pagati · {students} studenti · {posts} articoli",
+      "summaryPeriod": "Periodo: {period}",
       "editorSummaryTitle": "Riepilogo Editoriale",
       "editorSummaryMeta": "{posts} articoli · {resources} gratuiti · {media} file",
       "modulesTitle": "Moduli e Integrazioni",

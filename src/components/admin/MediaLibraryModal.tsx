@@ -343,7 +343,7 @@ export function MediaLibraryModal({
             <form
               key="upload-form"
               onSubmit={(e) => void handleUploadSubmit(e)}
-              className="grid grid-cols-1 gap-3 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 sm:grid-cols-2"
+              className="grid grid-cols-1 gap-3 rounded-card border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-4 sm:grid-cols-2"
             >
               <div className="flex flex-col gap-1 sm:col-span-2">
                 <label htmlFor="modal-upload-file" className="text-meta font-medium text-[var(--color-primary)]">
@@ -398,9 +398,9 @@ export function MediaLibraryModal({
 
             {loadingAssets ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div className="jp-skeleton h-32 rounded-sm" />
-                <div className="jp-skeleton h-32 rounded-sm" />
-                <div className="jp-skeleton h-32 rounded-sm" />
+                <div className="jp-skeleton h-32 rounded-card" />
+                <div className="jp-skeleton h-32 rounded-card" />
+                <div className="jp-skeleton h-32 rounded-card" />
               </div>
             ) : loadError ? (
               loadErrorCallout
@@ -413,9 +413,9 @@ export function MediaLibraryModal({
                 {assets.map((asset) => (
                   <div
                     key={asset.id}
-                    className="flex flex-col justify-between gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-2"
+                    className="flex flex-col justify-between gap-2 rounded-card border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-2"
                   >
-                    <div className="aspect-[16/10] overflow-hidden rounded-sm bg-[var(--color-subtle)]">
+                    <div className="aspect-[16/10] overflow-hidden rounded-card bg-[var(--color-subtle)]">
                       {asset.kind === "AUDIO_CLIP" ? (
                         <div className="flex h-full flex-col items-center justify-center gap-2 p-2">
                           <span className="text-meta font-semibold uppercase tracking-wide text-[var(--admin-accent)]">
@@ -553,9 +553,9 @@ export function MediaLibraryModal({
                     return (
                       <div
                         key={itemKey}
-                        className="flex flex-col justify-between gap-2 rounded-sm border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-2"
+                        className="flex flex-col justify-between gap-2 rounded-card border border-[var(--color-hairline)] bg-[var(--color-canvas)] p-2"
                       >
-                        <div className="aspect-[16/10] overflow-hidden rounded-sm bg-[var(--color-subtle)]">
+                        <div className="aspect-[16/10] overflow-hidden rounded-card bg-[var(--color-subtle)]">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img src={previewSrc} alt={item.altSuggestion} className="h-full w-full object-cover" />
                         </div>

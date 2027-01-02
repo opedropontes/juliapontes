@@ -236,7 +236,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                         };
                       });
                     }}
-                    className={`w-full rounded-sm border px-4 py-3 font-serif text-section font-medium text-[var(--color-primary)] ${
+                    className={`w-full rounded-control border px-4 py-3 font-serif text-section font-medium text-[var(--color-primary)] ${
                       postErrors[activeTitleKey]
                         ? "border-[var(--admin-alert)] bg-[var(--admin-alert-soft)]/50 focus:border-[var(--admin-alert)]"
                         : "border-[var(--admin-border-strong)] bg-[var(--color-surface)] focus:border-[var(--color-brand-primary)]"
@@ -270,7 +270,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                             : { ...prev, itSlug: val };
                         });
                       }}
-                      className={`min-w-[180px] flex-1 rounded-md border px-2 py-1 text-meta text-[var(--admin-text)] transition-colors ${
+                      className={`min-w-[180px] flex-1 rounded-control border px-2 py-1 text-meta text-[var(--admin-text)] transition-colors ${
                         postErrors[activeSlugKey]
                           ? "border-[var(--admin-alert)] bg-[var(--admin-alert-soft)]/60"
                           : "border-transparent bg-[var(--admin-surface-muted)]/70 hover:border-[var(--admin-border-strong)] focus:border-[var(--admin-accent)] focus:bg-[var(--admin-surface)]"
@@ -288,7 +288,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                             : { ...prev, itSlug: generated };
                         });
                       }}
-                      className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                      className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
                     >
                       <Sparkles className="h-3 w-3" aria-hidden="true" />
                       <span>{t("adminStudio.generateSlugAutoCta")}</span>
@@ -538,7 +538,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                             prev ? { ...prev, postIndexInTutor: e.target.checked } : prev,
                           )
                         }
-                        className="mt-0.5 h-4 w-4 accent-[var(--admin-accent)]"
+                        className="mt-0.5 h-6 w-6 accent-[var(--admin-accent)]"
                       />
                       <span className="flex-1">{t("adminStudio.indexInTutorLabel")}</span>
                       <HelpTooltip
@@ -553,7 +553,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                     <p className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--color-brand-primary)]">
                       {t("adminStudio.inspectorBlockCover")}
                     </p>
-                    <div className="flex aspect-[16/9] items-center justify-center overflow-hidden rounded-sm border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
+                    <div className="flex aspect-[16/9] items-center justify-center overflow-hidden rounded-card border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
                       {draft.postCover.trim() ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -648,7 +648,7 @@ export function ContentBlogEditor({ editor }: ContentBlogEditorProps) {
                                 : { ...prev, itExcerpt: suggestion };
                             });
                           }}
-                          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
+                          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:bg-[var(--admin-surface-muted)] hover:text-[var(--admin-text)]"
                         >
                           <Sparkles className="h-3 w-3" aria-hidden="true" />
                           <span>{t("adminStudio.validation.fillExcerptFromBody")}</span>

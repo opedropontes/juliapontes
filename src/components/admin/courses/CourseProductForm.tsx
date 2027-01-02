@@ -467,7 +467,7 @@ export function CourseProductForm({
                             if (prodErrors.slugIt) setProdErrors((prev) => ({ ...prev, slugIt: undefined }));
                           }
                         }}
-                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
+                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)] px-2 text-meta font-medium text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]"
                       >
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
                         <span>{t("adminStudio.generateSlugAutoCta")}</span>
@@ -564,10 +564,10 @@ export function CourseProductForm({
                         width={96}
                         height={56}
                         unoptimized
-                        className="h-14 w-24 rounded-md border border-[var(--admin-border)] object-cover"
+                        className="h-14 w-24 rounded-card border border-[var(--admin-border)] object-cover"
                       />
                     ) : (
-                      <div className="flex h-14 w-24 items-center justify-center rounded-md border border-dashed border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/50 text-[var(--admin-text-muted)]">
+                      <div className="flex h-14 w-24 items-center justify-center rounded-card border border-dashed border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/50 text-[var(--admin-text-muted)]">
                         <ImageIcon className="h-4 w-4" aria-hidden="true" />
                       </div>
                     )}
@@ -606,7 +606,7 @@ export function CourseProductForm({
                       type="checkbox"
                       checked={prodTutor}
                       onChange={(e) => setProdTutor(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--admin-accent)]"
+                      className="h-6 w-6 accent-[var(--admin-accent)]"
                     />
                     <span>{t("adminStudio.includesTutorLabel")}</span>
                     <HelpTooltip
@@ -619,7 +619,7 @@ export function CourseProductForm({
                       type="checkbox"
                       checked={prodCert}
                       onChange={(e) => setProdCert(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--admin-accent)]"
+                      className="h-6 w-6 accent-[var(--admin-accent)]"
                     />
                     <span>{t("adminStudio.certificateEnabledLabel")}</span>
                     <HelpTooltip

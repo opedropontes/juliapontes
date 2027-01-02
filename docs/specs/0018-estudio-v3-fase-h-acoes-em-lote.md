@@ -1,7 +1,7 @@
 ---
 feature: "Estúdio IA v3 — Fase H: ações em lote nas listagens"
 issue: "#128"
-status: approved
+status: implemented
 risco: medio
 ---
 

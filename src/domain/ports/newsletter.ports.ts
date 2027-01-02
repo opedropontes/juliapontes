@@ -44,9 +44,34 @@ export interface NewsletterRepositoryPort {
   markConfirmed(email: string, now: Date): Promise<NewsletterSubscriberRecord | null>;
   /** CAS `≠ UNSUBSCRIBED → UNSUBSCRIBED` (grava `unsubscribed_at`); `null` quando já estava descadastrado. */
   markUnsubscribed(email: string, now: Date): Promise<NewsletterSubscriberRecord | null>;
+  /**
+   * CAS por id `≠ UNSUBSCRIBED → UNSUBSCRIBED` (grava `unsubscribed_at`; preserva o valor
+   * quando já estava descadastrado); `null` quando o id não existe.
+   */
+  markUnsubscribedById(id: string, now: Date): Promise<NewsletterSubscriberRecord | null>;
+  /** Remove definitivamente o inscrito (a Newsletter não tem Lixeira); `false` quando o id não existe. */
+  deleteById(id: string): Promise<boolean>;
   list(query: NewsletterListQuery): Promise<AdminPagedResult<NewsletterSubscriberRecord>>;
   countByStatus(): Promise<NewsletterStatusCounts>;
   listAll(filters: NewsletterAdminFilters): Promise<readonly NewsletterSubscriberRecord[]>;
+}
+
+/**
+ * Entrada append-only do registro de auditoria (subconjunto estrutural de `AdminRepositoryPort`).
+ */
+export interface NewsletterAuditEntry {
+  readonly id: string;
+  readonly actorUserId: string;
+  readonly action: string;
+  readonly resourceType: string;
+  readonly resourceId: string | null;
+  readonly metadataSafe: Readonly<Record<string, unknown>>;
+  readonly ipHash: string | null;
+}
+
+/** Porta de auditoria usada pelas ações administrativas da Newsletter. */
+export interface NewsletterAuditPort {
+  appendAuditLog(entry: NewsletterAuditEntry): Promise<void>;
 }
 
 /**

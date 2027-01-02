@@ -19,9 +19,14 @@ import type {
   NewsletterSubscriberRecord,
 } from "@/domain/newsletter/types";
 import type { ClockPort } from "@/domain/ports/health-check.port";
-import type { NewsletterEmailPort, NewsletterRepositoryPort } from "@/domain/ports/newsletter.ports";
+import type {
+  NewsletterAuditEntry,
+  NewsletterAuditPort,
+  NewsletterEmailPort,
+  NewsletterRepositoryPort,
+} from "@/domain/ports/newsletter.ports";
 import { createAppError, err, ok, type AppError, type Result } from "@/domain/shared/result";
-import { generateUuidV7 } from "@/domain/shared/uuid";
+import { generateUuidV7, isValidUuid } from "@/domain/shared/uuid";
 
 /** Dependências do `NewsletterService` (repositório, relógio, provedor de e-mail, segredo e URL pública). */
 export interface NewsletterServiceDeps {
@@ -32,6 +37,8 @@ export interface NewsletterServiceDeps {
   readonly tokenSecret: string;
   /** URL pública canônica (`APP_URL`) para montar o link de confirmação do e-mail. */
   readonly appUrl: string;
+  /** Porta de auditoria das ações administrativas (opcional em testes; sempre ligada no container). */
+  readonly audit?: NewsletterAuditPort;
 }
 
 /** Resultado da inscrição: status atual e se um e-mail de confirmação foi disparado. */
@@ -230,6 +237,98 @@ export class NewsletterService {
       }
     }
     return ok(Object.freeze({ status: "UNSUBSCRIBED" as const }));
+  }
+
+  /**
+   * Descadastra um inscrito por id (ação administrativa em lote): `PENDING|CONFIRMED →
+   * UNSUBSCRIBED` com `unsubscribed_at`, idempotente quando já está descadastrado. Exige
+   * `content:manage_newsletter` (ADMIN com 2FA) e audita `NEWSLETTER_SUBSCRIBER_UNSUBSCRIBED`.
+   *
+   * @param actor Ator autenticado; exige `content:manage_newsletter`.
+   * @param subscriberId Id do inscrito (UUID); id inválido/inexistente retorna 404 `NOT_FOUND`.
+   * @param _reqCtx Contexto da requisição (reservado para auditoria; esta camada não tem o hash de IP).
+   * @returns `ok(undefined)` quando o inscrito ficou `UNSUBSCRIBED`.
+   * @throws Nunca lança — RBAC/2FA/inexistente retornam `err`.
+   * @example
+   * const res = await newsletterService.unsubscribeAdmin(admin2fa, subscriberId);
+   */
+  async unsubscribeAdmin(
+    actor: AuthenticatedActor | null,
+    subscriberId: string,
+    _reqCtx?: unknown,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_newsletter");
+    if (!auth.ok) return auth;
+    if (!isValidUuid(subscriberId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const updated = await this.deps.repo.markUnsubscribedById(subscriberId, this.deps.clock.now());
+    if (!updated) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "NEWSLETTER_SUBSCRIBER_UNSUBSCRIBED", subscriberId);
+    return ok(undefined);
+  }
+
+  /**
+   * Remove definitivamente um inscrito (ação administrativa em lote) — a Newsletter não tem
+   * Lixeira. Exige `content:manage_newsletter` (ADMIN com 2FA) e audita
+   * `NEWSLETTER_SUBSCRIBER_DELETED`.
+   *
+   * @param actor Ator autenticado; exige `content:manage_newsletter`.
+   * @param subscriberId Id do inscrito (UUID); id inválido/inexistente retorna 404 `NOT_FOUND`.
+   * @param _reqCtx Contexto da requisição (reservado para auditoria; esta camada não tem o hash de IP).
+   * @returns `ok(undefined)` quando o registro foi removido.
+   * @throws Nunca lança — RBAC/2FA/inexistente retornam `err`.
+   * @example
+   * const res = await newsletterService.deleteAdmin(admin2fa, subscriberId);
+   */
+  async deleteAdmin(
+    actor: AuthenticatedActor | null,
+    subscriberId: string,
+    _reqCtx?: unknown,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_newsletter");
+    if (!auth.ok) return auth;
+    if (!isValidUuid(subscriberId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const deleted = await this.deps.repo.deleteById(subscriberId);
+    if (!deleted) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "NEWSLETTER_SUBSCRIBER_DELETED", subscriberId);
+    return ok(undefined);
+  }
+
+  /**
+   * Grava a auditoria de uma ação administrativa da Newsletter (sem PII; `ipHash` fica nulo
+   * porque o serviço não recebe o cipher da sessão).
+   *
+   * @param actor Ator autenticado responsável pela ação.
+   * @param action Nome canônico da ação (`NEWSLETTER_SUBSCRIBER_*`).
+   * @param subscriberId Id do inscrito afetado.
+   * @returns Promessa resolvida após o append (ou imediatamente sem porta de auditoria).
+   * @throws Propaga erro do repositório de auditoria.
+   * @example
+   * await this.logAudit(actor, "NEWSLETTER_SUBSCRIBER_DELETED", subscriberId);
+   */
+  private async logAudit(
+    actor: AuthenticatedActor,
+    action: string,
+    subscriberId: string,
+  ): Promise<void> {
+    if (!this.deps.audit) return;
+    const entry: NewsletterAuditEntry = {
+      id: generateUuidV7(this.deps.clock.now().getTime()),
+      actorUserId: actor.user.id,
+      action,
+      resourceType: "newsletter_subscriber",
+      resourceId: subscriberId,
+      metadataSafe: {},
+      ipHash: null,
+    };
+    await this.deps.audit.appendAuditLog(entry);
   }
 
   /**

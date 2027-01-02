@@ -2028,6 +2028,25 @@
       "selectAll": "Selecionar todos da página",
       "selectRow": "Selecionar item"
     },
+    "bulkActions": {
+      "publish": "Publicar",
+      "unpublish": "Despublicar",
+      "trash": "Mover para a Lixeira",
+      "restore": "Restaurar",
+      "delete": "Excluir",
+      "unsubscribe": "Desinscrever",
+      "confirmTrash": "Mover os itens selecionados para a Lixeira?",
+      "confirmDelete": "Excluir os itens selecionados?",
+      "confirmLabel": "Confirmar",
+      "selectColumn": "Seleção",
+      "publishedCount": "{count} itens publicados.",
+      "unpublishedCount": "{count} itens despublicados.",
+      "trashedCount": "{count} itens movidos para a Lixeira.",
+      "restoredCount": "{count} itens restaurados.",
+      "deletedCount": "{count} itens excluídos.",
+      "unsubscribedCount": "{count} inscritos desinscritos.",
+      "partial": "{count} itens atualizados; {failed} não puderam ser atualizados."
+    },
     "newsletter": {
       "subtitle": "Inscritos na newsletter do site — confirme a base, acompanhe os status e exporte em CSV.",
       "searchPlaceholder": "Buscar por e-mail",

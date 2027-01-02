@@ -8,9 +8,11 @@ import {
   AdminRestoreButton,
   AdminTitleEditButton,
   AdminTrashToggle,
+  BulkCheckbox,
   ConfirmInlineAction,
   EmptyStateCard,
   useAdminToast,
+  useBulkSelection,
 } from "@/components/admin/ui";
 import { ExternalLink, FileText, History, Pencil, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -21,6 +23,7 @@ import type { TaxonomySnapshot } from "@/domain/taxonomy/types";
 import { slugifyEditorialText } from "@/domain/media/media-security";
 import { useTranslateKey } from "@/i18n/translate-key";
 import { ContentBlogEditor } from "./ContentBlogEditor";
+import { ContentBlogBulkBar } from "./ContentBlogBulkBar";
 import {
   BLOG_DRAFT_STORAGE_KEY,
   EMPTY_BLOCK,
@@ -121,6 +124,8 @@ export function ContentBlogPanel({
     return filteredPosts.slice((safePage - 1) * blogPageSize, safePage * blogPageSize);
   }, [filteredPosts, blogPage, blogPageSize]);
 
+  const visibleIds = useMemo(() => pagedPosts.map((p) => p.id), [pagedPosts]);
+  const sel = useBulkSelection(visibleIds);
 
   function statusLabel(status: ContentStatus): string {
     if (status === "PUBLISHED") return t("adminStudio.statusPublished");
@@ -133,7 +138,6 @@ export function ContentBlogPanel({
     if (discipline === "CULTURE") return t("adminStudio.enums.cultureDiscipline");
     return t("catalog.disciplineItalian");
   }
-
 
   function openNewPostEditor() {
     setDraft(emptyDraft(taxonomy.disciplines[0]?.id ?? null));
@@ -168,7 +172,6 @@ export function ContentBlogPanel({
     }
   }
 
-
   function clearPostError(key: BlogPostFieldKey) {
     setPostErrors((prev) => {
       if (!(key in prev)) return prev;
@@ -177,7 +180,6 @@ export function ContentBlogPanel({
       return next;
     });
   }
-
 
   function blogFieldLabel(key: BlogPostFieldKey): string {
     const langTag = key.startsWith("pt") ? " (PT)" : key.startsWith("it") ? " (IT)" : "";
@@ -321,7 +323,6 @@ export function ContentBlogPanel({
     if (first) focusBlogField(first);
   }
 
-
   async function refreshPosts(includeDeleted = showTrashPosts) {
     const res = await fetch(
       includeDeleted ? "/api/admin/blog?includeDeleted=1" : "/api/admin/blog",
@@ -332,7 +333,6 @@ export function ContentBlogPanel({
       setPosts(data.posts ?? []);
     }
   }
-
 
   async function handleTogglePostsTrash() {
     const next = !showTrashPosts;
@@ -364,7 +364,6 @@ export function ContentBlogPanel({
       setDeletingPostId(null);
     }
   }
-
 
   async function persistPost(overrideStatus?: ContentStatus) {
     if (!draft) return;
@@ -488,7 +487,6 @@ export function ContentBlogPanel({
     }
   }
 
-
   const activeTitle = draft ? (editorLocale === "pt" ? draft.ptTitle : draft.itTitle) : "";
   const activeSlug = draft ? (editorLocale === "pt" ? draft.ptSlug : draft.itSlug) : "";
   const activeExcerpt = draft ? (editorLocale === "pt" ? draft.ptExcerpt : draft.itExcerpt) : "";
@@ -517,6 +515,14 @@ export function ContentBlogPanel({
               totalCount={filteredPosts.length}
               filters={
                 <>
+                  {!showTrashPosts && pagedPosts.length > 0 ? (
+                    <BulkCheckbox
+                      checked={sel.allSelected}
+                      indeterminate={sel.count > 0 && !sel.allSelected}
+                      label={t("adminStudio.bulk.selectAll")}
+                      onChange={sel.toggleAll}
+                    />
+                  ) : null}
                   <select
                     aria-label={t("adminStudio.postStatusLabel")}
                     title={t("adminStudio.postStatusLabel")}
@@ -588,6 +594,15 @@ export function ContentBlogPanel({
               }
             />
 
+            {!showTrashPosts ? (
+              <ContentBlogBulkBar
+                count={sel.count}
+                selectedIds={sel.selectedIds}
+                onClear={sel.clear}
+                onReload={() => refreshPosts()}
+              />
+            ) : null}
+
             {filteredPosts.length === 0 ? (
               <EmptyStateCard
                 icon={<FileText className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
@@ -616,6 +631,15 @@ export function ContentBlogPanel({
                         className="flex flex-col justify-between gap-4 p-5 md:flex-row md:items-center"
                       >
                         <div className="flex min-w-0 flex-1 items-start gap-4">
+                          {!showTrashPosts ? (
+                            <div className="pt-1">
+                              <BulkCheckbox
+                                checked={sel.isSelected(post.id)}
+                                label={`${t("adminStudio.bulk.selectRow")}: ${displayTitle}`}
+                                onChange={() => sel.toggle(post.id)}
+                              />
+                            </div>
+                          ) : null}
                           {post.coverImagePath ? (
                             <div className="hidden h-16 w-24 shrink-0 overflow-hidden rounded-card border border-[var(--color-hairline)] bg-[var(--color-subtle)] sm:block">
                               {/* eslint-disable-next-line @next/next/no-img-element */}

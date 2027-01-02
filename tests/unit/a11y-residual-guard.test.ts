@@ -251,11 +251,12 @@ describe("A11y residual (issue #52)", () => {
     //   `ReportsSubscriptionsSummary` coortes 4, `CommercialSubscriptionsPanel` 7) = 28 <th scope="col">.
     // − `CommercialStudentsPanel` (1 tabela, 4 <th>), removido na Fase 2 do Estúdio IA v2 (#107).
     // + Fase 5 (Estúdio IA v2, #113): `NewsletterPanel` (1 tabela, 6 <th scope="col">).
-    it("todo <th> declara scope=\"col\" (79 células em 16 tabelas)", () => {
+    // + Fase H bloco 1 (#128): coluna "Seleção" em `PagesListPanel` e `NewsletterPanel` (+2 <th>).
+    it("todo <th> declara scope=\"col\" (81 células em 16 tabelas)", () => {
       const ths = parsedFiles.flatMap((file) =>
         file.elements.filter((el) => el.tag === "th").map((el) => ({ file: file.relative, el })),
       );
-      expect(ths.length).toBe(79);
+      expect(ths.length).toBe(81);
       for (const { file, el } of ths) {
         expect(el.attrs.get("scope"), `${file}: <th> sem scope="col"`).toBe("col");
       }

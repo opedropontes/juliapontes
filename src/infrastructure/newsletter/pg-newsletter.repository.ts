@@ -153,6 +153,37 @@ export class PgNewsletterRepository implements NewsletterRepositoryPort {
   }
 
   /** @inheritdoc */
+  async markUnsubscribedById(id: string, now: Date): Promise<NewsletterSubscriberRecord | null> {
+    return this.db().transaction(async (tx) => {
+      const rows = await tx
+        .select()
+        .from(newsletterSubscribers)
+        .where(eq(newsletterSubscribers.id, id))
+        .limit(1)
+        .for("update");
+      const existing = rows[0];
+      if (!existing) return null;
+      if (existing.status === "UNSUBSCRIBED") return mapSubscriber(existing);
+
+      const updated = await tx
+        .update(newsletterSubscribers)
+        .set({ status: "UNSUBSCRIBED", unsubscribedAt: now })
+        .where(eq(newsletterSubscribers.id, id))
+        .returning();
+      return updated[0] ? mapSubscriber(updated[0]) : mapSubscriber(existing);
+    });
+  }
+
+  /** @inheritdoc */
+  async deleteById(id: string): Promise<boolean> {
+    const rows = await this.db()
+      .delete(newsletterSubscribers)
+      .where(eq(newsletterSubscribers.id, id))
+      .returning({ id: newsletterSubscribers.id });
+    return rows.length > 0;
+  }
+
+  /** @inheritdoc */
   async list(query: NewsletterListQuery): Promise<AdminPagedResult<NewsletterSubscriberRecord>> {
     const pagination = normalizeAdminPagination(query);
     const where = this.buildWhere(query);

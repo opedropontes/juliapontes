@@ -6,6 +6,7 @@ import { SystemClockAdapter } from "@/infrastructure/clock/system-clock.adapter"
 import { ResendEmailAdapter } from "@/infrastructure/email/resend-email.adapter";
 import { PgRateLimiterAdapter } from "@/infrastructure/identity/pg-rate-limiter.adapter";
 import { PgNewsletterRepository } from "@/infrastructure/newsletter/pg-newsletter.repository";
+import { PgAdminRepository } from "@/infrastructure/admin/pg-admin.repository";
 import { AesSecretCipherAdapter } from "@/infrastructure/security/aes-secret-cipher.adapter";
 
 /** Container de composição da newsletter (serviço + repositório + rate limiter público). */
@@ -54,6 +55,7 @@ export function createNewsletterContainer(
     emailProvider,
     tokenSecret: secretsRes.data.sessionSecret,
     appUrl: env.APP_URL,
+    audit: new PgAdminRepository(env.DATABASE_URL),
   });
 
   return ok(Object.freeze({ newsletterService, rateLimiter }));

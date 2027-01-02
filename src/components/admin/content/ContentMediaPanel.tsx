@@ -9,12 +9,16 @@ import {
   AdminPagination,
   AdminRestoreButton,
   AdminTrashToggle,
+  BulkActionsBar,
+  BulkCheckbox,
   ConfirmInlineAction,
   EmptyStateCard,
+  adminApiFetch,
   useAdminToast,
+  useBulkSelection,
 } from "@/components/admin/ui";
 
-import type { MediaAssetRecord } from "@/domain/admin/types";
+import type { AdminBulkResult, MediaAssetRecord } from "@/domain/admin/types";
 
 export interface ContentMediaPanelProps {
   readonly media: readonly MediaAssetRecord[];
@@ -45,6 +49,7 @@ export function ContentMediaPanel({ media, setMedia, openMediaPicker }: ContentM
   const [loadingTrashMedia, setLoadingTrashMedia] = useState(false);
 
   const [deletingAssetId, setDeletingAssetId] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const filteredMedia = useMemo(() => {
     const q = mediaSearch.trim().toLowerCase();
@@ -63,6 +68,12 @@ export function ContentMediaPanel({ media, setMedia, openMediaPicker }: ContentM
     const safePage = Math.min(mediaPage, Math.max(1, Math.ceil(filteredMedia.length / mediaPageSize)));
     return filteredMedia.slice((safePage - 1) * mediaPageSize, safePage * mediaPageSize);
   }, [filteredMedia, mediaPage, mediaPageSize]);
+
+  const visibleIds = useMemo(
+    () => (showTrashMedia ? [] : pagedMedia.map((asset) => asset.id)),
+    [pagedMedia, showTrashMedia],
+  );
+  const sel = useBulkSelection(visibleIds);
 
 
   function mediaSourceLabel(source: string): string {
@@ -147,6 +158,46 @@ export function ContentMediaPanel({ media, setMedia, openMediaPicker }: ContentM
     }
   }
 
+  /**
+   * Exclui em lote (soft delete) os arquivos de mídia selecionados (`POST /api/admin/media/bulk`)
+   * e recarrega a biblioteca atual.
+   *
+   * @returns Promessa resolvida ao fim do request (sucesso ou erro já sinalizado por toast).
+   * @throws Nunca lança — falhas de rede/HTTP viram toast de erro.
+   * @example
+   * await handleBulkDeleteSelected(); // POST /api/admin/media/bulk { ids: sel.selectedIds, action: "delete" }
+   */
+  async function handleBulkDeleteSelected(): Promise<void> {
+    if (sel.count === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const res = await adminApiFetch<AdminBulkResult>("/api/admin/media/bulk", {
+        method: "POST",
+        body: { ids: sel.selectedIds, action: "delete" },
+      });
+      if (!res.ok || res.data === null) {
+        pushToast({ tone: "error", title: t(res.messageKey ?? "errors.generic") });
+        return;
+      }
+      const { updated, failed } = res.data;
+      if (failed.length > 0) {
+        pushToast({
+          tone: updated === 0 ? "error" : "info",
+          title: t("adminStudio.bulkActions.partial", { count: updated, failed: failed.length }),
+        });
+      } else {
+        pushToast({
+          tone: "success",
+          title: t("adminStudio.bulkActions.deletedCount", { count: updated }),
+        });
+      }
+      sel.clear();
+      await refreshMediaList(showTrashMedia);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   return (
         <section className="jp-bento-card overflow-hidden">
           <AdminListToolbar
@@ -158,21 +209,32 @@ export function ContentMediaPanel({ media, setMedia, openMediaPicker }: ContentM
             searchPlaceholder={t("adminStudio.toolbar.searchPlaceholder")}
             totalCount={filteredMedia.length}
             filters={
-              <select
-                aria-label={t("adminStudio.table.type")}
-                title={t("adminStudio.table.type")}
-                value={mediaKindFilter}
-                onChange={(e) => {
-                  setMediaKindFilter(e.target.value as "ALL" | "IMAGE" | "AUDIO_CLIP" | "VIDEO_CLIP");
-                  setMediaPage(1);
-                }}
-                className="jp-input jp-toolbar-select"
-              >
-                <option value="ALL">{t("adminStudio.exercises.allTypes")}</option>
-                <option value="IMAGE">{t("adminStudio.stockKindPhoto")}</option>
-                <option value="AUDIO_CLIP">{t("adminStudio.materials.typeAudio")}</option>
-                <option value="VIDEO_CLIP">{t("adminStudio.materials.typeVideo")}</option>
-              </select>
+              <>
+                {!showTrashMedia && pagedMedia.length > 0 ? (
+                  <BulkCheckbox
+                    checked={sel.allSelected}
+                    indeterminate={sel.count > 0 && !sel.allSelected}
+                    label={t("adminStudio.bulk.selectAll")}
+                    onChange={sel.toggleAll}
+                    disabled={bulkBusy}
+                  />
+                ) : null}
+                <select
+                  aria-label={t("adminStudio.table.type")}
+                  title={t("adminStudio.table.type")}
+                  value={mediaKindFilter}
+                  onChange={(e) => {
+                    setMediaKindFilter(e.target.value as "ALL" | "IMAGE" | "AUDIO_CLIP" | "VIDEO_CLIP");
+                    setMediaPage(1);
+                  }}
+                  className="jp-input jp-toolbar-select"
+                >
+                  <option value="ALL">{t("adminStudio.exercises.allTypes")}</option>
+                  <option value="IMAGE">{t("adminStudio.stockKindPhoto")}</option>
+                  <option value="AUDIO_CLIP">{t("adminStudio.materials.typeAudio")}</option>
+                  <option value="VIDEO_CLIP">{t("adminStudio.materials.typeVideo")}</option>
+                </select>
+              </>
             }
             actions={
               <div className="flex flex-wrap items-center gap-2">
@@ -193,6 +255,20 @@ export function ContentMediaPanel({ media, setMedia, openMediaPicker }: ContentM
               </div>
             }
           />
+
+          {!showTrashMedia ? (
+            <BulkActionsBar count={sel.count} onClear={sel.clear}>
+              <ConfirmInlineAction
+                triggerLabel={t("adminStudio.bulkActions.delete")}
+                triggerTooltip={t("adminStudio.bulkActions.delete")}
+                confirmMessage={t("adminStudio.bulkActions.confirmDelete")}
+                confirmLabel={t("adminStudio.bulkActions.confirmLabel")}
+                cancelLabel={t("adminStudio.cancelCta")}
+                loading={bulkBusy}
+                onConfirm={handleBulkDeleteSelected}
+              />
+            </BulkActionsBar>
+          ) : null}
 
           {filteredMedia.length === 0 ? (
             <EmptyStateCard
@@ -247,9 +323,19 @@ export function ContentMediaPanel({ media, setMedia, openMediaPicker }: ContentM
                           />
                         )}
                       </div>
-                      <p className="text-body font-medium text-[var(--color-primary)]">
-                        {asset.altPt}
-                      </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-body font-medium text-[var(--color-primary)]">
+                          {asset.altPt}
+                        </p>
+                        {!showTrashMedia ? (
+                          <BulkCheckbox
+                            checked={sel.isSelected(asset.id)}
+                            label={`${t("adminStudio.bulk.selectRow")}: ${asset.altPt}`}
+                            onChange={() => sel.toggle(asset.id)}
+                            disabled={bulkBusy}
+                          />
+                        ) : null}
+                      </div>
                       <p className="text-meta text-[var(--admin-text-muted)] tabular-nums">
                         {mediaSourceLabel(asset.sourceProvider)} ·{" "}
                         {Math.max(1, Math.round(asset.fileSizeBytes / 1024))} KB

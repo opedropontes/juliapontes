@@ -130,6 +130,26 @@ class FakeNewsletterRepo implements NewsletterRepositoryPort {
     return next;
   }
 
+  async markUnsubscribedById(id: string, now: Date): Promise<NewsletterSubscriberRecord | null> {
+    const existing = [...this.rows.values()].find((row) => row.id === id);
+    if (!existing) return null;
+    if (existing.status === "UNSUBSCRIBED") return existing;
+    const next: NewsletterSubscriberRecord = Object.freeze({
+      ...existing,
+      status: "UNSUBSCRIBED",
+      unsubscribedAt: now.toISOString(),
+    });
+    this.rows.set(this.key(existing.email), next);
+    return next;
+  }
+
+  async deleteById(id: string): Promise<boolean> {
+    const existing = [...this.rows.values()].find((row) => row.id === id);
+    if (!existing) return false;
+    this.rows.delete(this.key(existing.email));
+    return true;
+  }
+
   async list(query: NewsletterListQuery): Promise<AdminPagedResult<NewsletterSubscriberRecord>> {
     const filtered = this.filter(query);
     const page = query.page ?? 1;

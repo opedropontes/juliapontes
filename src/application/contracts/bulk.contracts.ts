@@ -41,3 +41,61 @@ export const bulkContactsSchema = bulkIdsSchema.extend({
 
 /** Entrada validada do lote de mensagens de contato. */
 export type BulkContactsInput = z.infer<typeof bulkContactsSchema>;
+
+/** Ações aceitas no lote de artigos do blog (`POST /api/admin/blog/bulk`). */
+export const bulkBlogActionSchema = z.enum(["publish", "unpublish", "trash"]);
+
+/**
+ * Contrato do lote de artigos: `publish` (PUBLISHED), `unpublish` (DRAFT) ou `trash` (Lixeira).
+ *
+ * @example
+ * bulkBlogSchema.parse({ ids: ["01950000-0000-7000-8000-000000000001"], action: "publish" });
+ */
+export const bulkBlogSchema = bulkIdsSchema.extend({ action: bulkBlogActionSchema });
+
+/** Entrada validada do lote de artigos do blog. */
+export type BulkBlogInput = z.infer<typeof bulkBlogSchema>;
+
+/** Ações aceitas no lote de páginas institucionais (`POST /api/admin/pages/bulk`). */
+export const bulkPagesActionSchema = z.enum(["publish", "unpublish", "trash", "restore"]);
+
+/**
+ * Contrato do lote de páginas institucionais: `publish`/`unpublish` (status editorial),
+ * `trash` (soft delete) ou `restore` (Lixeira → ativa).
+ *
+ * @example
+ * bulkPagesSchema.parse({ ids: ["01950000-0000-7000-8000-000000000001"], action: "restore" });
+ */
+export const bulkPagesSchema = bulkIdsSchema.extend({ action: bulkPagesActionSchema });
+
+/** Entrada validada do lote de páginas institucionais. */
+export type BulkPagesInput = z.infer<typeof bulkPagesSchema>;
+
+/** Ações aceitas no lote da Biblioteca de Mídias (`POST /api/admin/media/bulk`). */
+export const bulkMediaActionSchema = z.enum(["delete"]);
+
+/**
+ * Contrato do lote da Biblioteca de Mídias: `delete` (soft delete preservando o objeto no R2).
+ *
+ * @example
+ * bulkMediaSchema.parse({ ids: ["01950000-0000-7000-8000-000000000001"], action: "delete" });
+ */
+export const bulkMediaSchema = bulkIdsSchema.extend({ action: bulkMediaActionSchema });
+
+/** Entrada validada do lote da Biblioteca de Mídias. */
+export type BulkMediaInput = z.infer<typeof bulkMediaSchema>;
+
+/** Ações aceitas no lote da Newsletter (`POST /api/admin/newsletter/bulk`). */
+export const bulkNewsletterActionSchema = z.enum(["unsubscribe", "delete"]);
+
+/**
+ * Contrato do lote da Newsletter: `unsubscribe` (status UNSUBSCRIBED) ou `delete` (remoção
+ * definitiva — a Newsletter não tem Lixeira).
+ *
+ * @example
+ * bulkNewsletterSchema.parse({ ids: ["01950000-0000-7000-8000-000000000001"], action: "unsubscribe" });
+ */
+export const bulkNewsletterSchema = bulkIdsSchema.extend({ action: bulkNewsletterActionSchema });
+
+/** Entrada validada do lote da Newsletter. */
+export type BulkNewsletterInput = z.infer<typeof bulkNewsletterSchema>;

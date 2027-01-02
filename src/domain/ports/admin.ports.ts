@@ -260,6 +260,13 @@ export interface AdminRepositoryPort {
   // Blog
   listBlogPosts(includeDeleted?: boolean): Promise<readonly AdminBlogPostRecord[]>;
   upsertBlogPost(input: UpsertBlogPostRepoInput): Promise<Result<AdminBlogPostRecord, AppError>>;
+  /**
+   * Troca o status editorial de um artigo ativo (`deleted_at IS NULL`): `PUBLISHED` define
+   * `published_at` na primeira publicação (preserva depois) e mantém o documento RAG existente
+   * habilitado; `DRAFT` preserva `published_at` e desabilita o documento RAG. `false` = id
+   * inexistente ou na Lixeira.
+   */
+  updateBlogPostStatus(postId: string, status: "PUBLISHED" | "DRAFT", now: Date): Promise<boolean>;
   deleteBlogPost(postId: string, now?: Date): Promise<boolean>;
   restoreBlogPost(postId: string, now: Date): Promise<boolean>;
 
@@ -270,6 +277,15 @@ export interface AdminRepositoryPort {
   upsertInstitutionalPage(
     input: UpsertInstitutionalPageRepoInput,
   ): Promise<Result<AdminInstitutionalPageRecord, AppError>>;
+  /**
+   * Troca o status editorial de uma página institucional ativa (`deleted_at IS NULL`).
+   * `false` = id inexistente ou na Lixeira.
+   */
+  updateInstitutionalPageStatus(
+    pageId: string,
+    status: "PUBLISHED" | "DRAFT",
+    now: Date,
+  ): Promise<boolean>;
   deleteInstitutionalPage(pageId: string, now?: Date): Promise<boolean>;
   restoreInstitutionalPage(pageId: string, now: Date): Promise<boolean>;
 

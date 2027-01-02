@@ -730,6 +730,56 @@ export class PgAdminRepository implements AdminRepositoryPort {
     }
   }
 
+  /**
+   * Troca o status editorial de um artigo ativo e mantém o documento RAG coerente
+   * (`is_enabled` = publicado). `published_at` é definido na primeira publicação e preservado
+   * nas seguintes; artigo na Lixeira ou inexistente devolve `false`.
+   *
+   * @param postId Id do artigo.
+   * @param status `PUBLISHED` ou `DRAFT`.
+   * @param now Instante da alteração.
+   * @returns `true` quando o artigo ativo existia e foi atualizado.
+   * @throws Propaga erro de banco.
+   * @example
+   * await repo.updateBlogPostStatus(postId, "PUBLISHED", new Date());
+   */
+  async updateBlogPostStatus(
+    postId: string,
+    status: "PUBLISHED" | "DRAFT",
+    now: Date,
+  ): Promise<boolean> {
+    return this.db().transaction(async (tx) => {
+      const rows = await tx
+        .select({ id: blogPosts.id, publishedAt: blogPosts.publishedAt })
+        .from(blogPosts)
+        .where(and(eq(blogPosts.id, postId), isNull(blogPosts.deletedAt)))
+        .limit(1);
+      const row = rows[0];
+      if (!row) return false;
+
+      const published = status === "PUBLISHED";
+      await tx
+        .update(blogPosts)
+        .set({
+          status,
+          publishedAt: published ? (row.publishedAt ?? now) : row.publishedAt,
+          updatedAt: now,
+        })
+        .where(eq(blogPosts.id, postId));
+
+      await tx
+        .update(ragDocuments)
+        .set({ isEnabled: published, updatedAt: now })
+        .where(
+          and(
+            eq(ragDocuments.sourceType, "MANUAL_NOTE"),
+            eq(ragDocuments.sourceRefId, postId),
+          ),
+        );
+      return true;
+    });
+  }
+
   async deleteBlogPost(postId: string, now = new Date()): Promise<boolean> {
     return this.db().transaction(async (tx) => {
       const existing = await tx
@@ -1019,6 +1069,30 @@ export class PgAdminRepository implements AdminRepositoryPort {
       }
       throw error;
     }
+  }
+
+  /**
+   * Troca o status editorial de uma página institucional ativa (`deleted_at IS NULL`).
+   *
+   * @param pageId Id da página.
+   * @param status `PUBLISHED` ou `DRAFT`.
+   * @param now Instante da alteração.
+   * @returns `true` quando a página ativa existia e foi atualizada.
+   * @throws Propaga erro de banco.
+   * @example
+   * await repo.updateInstitutionalPageStatus(pageId, "PUBLISHED", new Date());
+   */
+  async updateInstitutionalPageStatus(
+    pageId: string,
+    status: "PUBLISHED" | "DRAFT",
+    now: Date,
+  ): Promise<boolean> {
+    const rows = await this.db()
+      .update(institutionalPages)
+      .set({ status, updatedAt: now })
+      .where(and(eq(institutionalPages.id, pageId), isNull(institutionalPages.deletedAt)))
+      .returning({ id: institutionalPages.id });
+    return rows.length > 0;
   }
 
   /**

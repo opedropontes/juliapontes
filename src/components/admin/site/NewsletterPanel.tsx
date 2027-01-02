@@ -1,8 +1,8 @@
 "use client";
 
-import { Download, ExternalLink, FilterX, Mail } from "lucide-react";
+import { Download, ExternalLink, FilterX, Mail, UserMinus } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatAdminShortDate } from "@/components/admin/commercial/format";
 import {
   AdminActionButton,
@@ -10,11 +10,18 @@ import {
   AdminListToolbar,
   AdminLoadingStatus,
   AdminPagination,
+  BulkActionsBar,
+  BulkCheckbox,
+  ConfirmInlineAction,
   EmptyStateCard,
+  adminApiFetch,
   buildPagedListUrl,
   useAdminApi,
+  useAdminToast,
+  useBulkSelection,
   useDebouncedValue,
 } from "@/components/admin/ui";
+import type { AdminBulkResult } from "@/domain/admin/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type {
   NewsletterAdminListResult,
@@ -35,6 +42,21 @@ const DEFAULT_PAGE_SIZE = 20;
 
 const EXPORT_LINK_CLASSES =
   "inline-flex min-h-control-md items-center justify-center gap-2 whitespace-nowrap rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 py-1.5 text-meta font-medium text-[var(--admin-text)] transition-colors hover:bg-[var(--admin-surface-muted)]";
+
+/**
+ * Chave i18n da mensagem de sucesso (com `{count}`) de cada ação do lote da Newsletter.
+ *
+ * @param action `unsubscribe` ou `delete`.
+ * @returns Chave em `adminStudio.bulkActions`.
+ * @throws Nunca lança.
+ * @example
+ * newsletterBulkSuccessKey("delete"); // => "adminStudio.bulkActions.deletedCount"
+ */
+function newsletterBulkSuccessKey(action: "unsubscribe" | "delete"): string {
+  return action === "unsubscribe"
+    ? "adminStudio.bulkActions.unsubscribedCount"
+    : "adminStudio.bulkActions.deletedCount";
+}
 
 /**
  * Classes do badge de status conforme o estado da inscrição (cores tokenizadas do Estúdio).
@@ -67,6 +89,7 @@ function statusBadgeClasses(status: NewsletterStatus): string {
 export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
   const t = useTranslations();
   const api = useAdminApi();
+  const { pushToast } = useAdminToast();
 
   const [data, setData] = useState<NewsletterAdminListResult>(initialData);
   const [search, setSearch] = useState("");
@@ -75,7 +98,12 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const debouncedSearch = useDebouncedValue(search, 300);
+
+  const visibleIds = useMemo(() => data.items.map((row) => row.id), [data.items]);
+  const sel = useBulkSelection(visibleIds);
 
   const initialUrl = buildPagedListUrl(API_PATH, {
     page: 1,
@@ -112,7 +140,7 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [api, debouncedSearch, statusFilter, page, pageSize]);
+  }, [api, debouncedSearch, statusFilter, page, pageSize, reloadKey]);
 
   const exportUrl = buildPagedListUrl(EXPORT_PATH, {
     search: debouncedSearch,
@@ -150,6 +178,47 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
     setPage(1);
   }
 
+  /**
+   * Executa a ação em lote nos inscritos selecionados (`POST /api/admin/newsletter/bulk`) e
+   * recarrega a página atual para atualizar os contadores por status.
+   *
+   * @param action `unsubscribe` (UNSUBSCRIBED) ou `delete` (remoção definitiva).
+   * @returns Promessa resolvida ao fim do request (sucesso ou erro já sinalizado por toast).
+   * @throws Nunca lança — falhas de rede/HTTP viram toast de erro.
+   * @example
+   * await runBulkAction("unsubscribe"); // POST /api/admin/newsletter/bulk { ids: sel.selectedIds, action: "unsubscribe" }
+   */
+  async function runBulkAction(action: "unsubscribe" | "delete"): Promise<void> {
+    if (sel.count === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const res = await adminApiFetch<AdminBulkResult>("/api/admin/newsletter/bulk", {
+        method: "POST",
+        body: { ids: sel.selectedIds, action },
+      });
+      if (!res.ok || res.data === null) {
+        pushToast({ tone: "error", title: t(res.messageKey ?? "errors.generic") });
+        return;
+      }
+      const { updated, failed } = res.data;
+      if (failed.length > 0) {
+        pushToast({
+          tone: updated === 0 ? "error" : "info",
+          title: t("adminStudio.bulkActions.partial", { count: updated, failed: failed.length }),
+        });
+      } else {
+        pushToast({
+          tone: "success",
+          title: t(newsletterBulkSuccessKey(action), { count: updated }),
+        });
+      }
+      sel.clear();
+      setReloadKey((key) => key + 1);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -177,24 +246,35 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
           searchAriaLabel={t("adminStudio.newsletter.searchPlaceholder")}
           totalCount={data.total}
           filters={
-            <label className="inline-flex items-center gap-2 text-meta text-[var(--admin-text-muted)]">
-              <span className="visually-hidden">{t("adminStudio.newsletter.filterStatusLabel")}</span>
-              <select
-                aria-label={t("adminStudio.newsletter.filterStatusLabel")}
-                title={t("adminStudio.newsletter.filterStatusLabel")}
-                value={statusFilter}
-                onChange={(event) => {
-                  setStatusFilter(event.target.value as "" | NewsletterStatus);
-                  setPage(1);
-                }}
-                className="rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1.5 text-meta text-[var(--admin-text)]"
-              >
-                <option value="">{t("adminStudio.newsletter.filterAll")}</option>
-                <option value="PENDING">{t("adminStudio.newsletter.statusPending")}</option>
-                <option value="CONFIRMED">{t("adminStudio.newsletter.statusConfirmed")}</option>
-                <option value="UNSUBSCRIBED">{t("adminStudio.newsletter.statusUnsubscribed")}</option>
-              </select>
-            </label>
+            <>
+              {data.items.length > 0 ? (
+                <BulkCheckbox
+                  checked={sel.allSelected}
+                  indeterminate={sel.count > 0 && !sel.allSelected}
+                  label={t("adminStudio.bulk.selectAll")}
+                  onChange={sel.toggleAll}
+                  disabled={bulkBusy}
+                />
+              ) : null}
+              <label className="inline-flex items-center gap-2 text-meta text-[var(--admin-text-muted)]">
+                <span className="visually-hidden">{t("adminStudio.newsletter.filterStatusLabel")}</span>
+                <select
+                  aria-label={t("adminStudio.newsletter.filterStatusLabel")}
+                  title={t("adminStudio.newsletter.filterStatusLabel")}
+                  value={statusFilter}
+                  onChange={(event) => {
+                    setStatusFilter(event.target.value as "" | NewsletterStatus);
+                    setPage(1);
+                  }}
+                  className="rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-2 py-1.5 text-meta text-[var(--admin-text)]"
+                >
+                  <option value="">{t("adminStudio.newsletter.filterAll")}</option>
+                  <option value="PENDING">{t("adminStudio.newsletter.statusPending")}</option>
+                  <option value="CONFIRMED">{t("adminStudio.newsletter.statusConfirmed")}</option>
+                  <option value="UNSUBSCRIBED">{t("adminStudio.newsletter.statusUnsubscribed")}</option>
+                </select>
+              </label>
+            </>
           }
           actions={
             <a href={exportUrl} download className={EXPORT_LINK_CLASSES} title={t("adminStudio.newsletter.exportTooltip")}>
@@ -212,6 +292,27 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
             {t("errors.generic")}
           </p>
         ) : null}
+
+        <BulkActionsBar count={sel.count} onClear={sel.clear}>
+          <AdminActionButton
+            icon={<UserMinus className="h-3.5 w-3.5" aria-hidden="true" />}
+            label={t("adminStudio.bulkActions.unsubscribe")}
+            tooltip={t("adminStudio.bulkActions.unsubscribe")}
+            onClick={() => {
+              void runBulkAction("unsubscribe");
+            }}
+            disabled={bulkBusy}
+          />
+          <ConfirmInlineAction
+            triggerLabel={t("adminStudio.bulkActions.delete")}
+            triggerTooltip={t("adminStudio.bulkActions.delete")}
+            confirmMessage={t("adminStudio.bulkActions.confirmDelete")}
+            confirmLabel={t("adminStudio.bulkActions.confirmLabel")}
+            cancelLabel={t("adminStudio.cancelCta")}
+            loading={bulkBusy}
+            onConfirm={() => runBulkAction("delete")}
+          />
+        </BulkActionsBar>
 
         <AdminLoadingStatus
           loading={loading}
@@ -266,6 +367,9 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
               <thead className="text-[var(--color-secondary)]">
                 <tr>
                   <th scope="col" className="px-4 font-semibold">
+                    {t("adminStudio.bulkActions.selectColumn")}
+                  </th>
+                  <th scope="col" className="px-4 font-semibold">
                     {t("adminStudio.newsletter.columns.email")}
                   </th>
                   <th scope="col" className="px-4 font-semibold">
@@ -288,6 +392,14 @@ export function NewsletterPanel({ initialData, locale }: NewsletterPanelProps) {
               <tbody className="divide-y divide-[var(--color-hairline)]">
                 {rows.map((row) => (
                   <tr key={row.id}>
+                    <td className="px-4">
+                      <BulkCheckbox
+                        checked={sel.isSelected(row.id)}
+                        label={`${t("adminStudio.bulk.selectRow")}: ${row.email}`}
+                        onChange={() => sel.toggle(row.id)}
+                        disabled={bulkBusy}
+                      />
+                    </td>
                     <td className="px-4 font-medium text-[var(--admin-text)]">{row.email}</td>
                     <td className="px-4">
                       <span

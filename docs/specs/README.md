@@ -9,7 +9,7 @@ Template: [`_TEMPLATE.md`](./_TEMPLATE.md) · Constituição: [`../process/const
 
 ## Convenção
 - Nome: `NNNN-<slug-kebab>.md` — `NNNN` é o número sequencial de 4 dígitos pela ordem de criação
-  (nunca reutilizado; próximo livre: `0018`) — uma spec por issue/fase (ex.: `0001-estudio-v3-fase-f-aparencia-menu.md`).
+  (nunca reutilizado; próximo livre: `0019`) — uma spec por issue/fase (ex.: `0001-estudio-v3-fase-f-aparencia-menu.md`).
 - `frontmatter.status`: `draft` → `approved` (Gate 1 do PO aprova spec + Test Plan) → `implemented` (merge).
 - Cenários em `Given/When/Then`; requisitos **`FR-###`** (MUST); critérios **`SC-###`**; dúvidas como
   **`NEEDS CLARIFICATION`**, resolvidas no Gate 1 antes de escrever testes.

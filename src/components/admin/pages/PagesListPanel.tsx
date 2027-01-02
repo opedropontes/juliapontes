@@ -6,6 +6,7 @@ import {
   AdminLoadingStatus,
   AdminPagination,
   AdminRestoreButton,
+  BulkCheckbox,
   ConfirmInlineAction,
   EmptyStateCard,
 } from "@/components/admin/ui";
@@ -13,6 +14,15 @@ import { FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { AdminInstitutionalPageRecord } from "@/domain/admin/types";
 import type { ContentStatus } from "@/domain/content/types";
+
+export interface PagesSelectionProps {
+  /** Indica se a linha está marcada. */
+  readonly isSelected: (id: string) => boolean;
+  /** Alterna a marcação da linha. */
+  readonly onToggle: (id: string) => void;
+  /** Desabilita os checkboxes durante uma requisição em lote. */
+  readonly disabled?: boolean;
+}
 
 export interface PagesListPanelProps {
   readonly items: readonly AdminInstitutionalPageRecord[];
@@ -22,6 +32,8 @@ export interface PagesListPanelProps {
   readonly loading: boolean;
   readonly showingTrash: boolean;
   readonly busyId: string | null;
+  /** Seleção múltipla opcional (quando ausente, a tabela não mostra checkboxes). */
+  readonly selection?: PagesSelectionProps;
   readonly onPageChange: (nextPage: number) => void;
   readonly onPageSizeChange: (nextPageSize: number) => void;
   readonly onEdit: (record: AdminInstitutionalPageRecord) => void;
@@ -48,6 +60,7 @@ export function PagesListPanel({
   loading,
   showingTrash,
   busyId,
+  selection,
   onPageChange,
   onPageSizeChange,
   onEdit,
@@ -57,6 +70,7 @@ export function PagesListPanel({
 }: PagesListPanelProps) {
   const t = useTranslations("adminStudio.pages");
   const tStudio = useTranslations("adminStudio");
+  const tRoot = useTranslations();
   const locale = useLocale();
   const resolvedLocale = locale === "it" ? "it" : "pt";
 
@@ -101,6 +115,11 @@ export function PagesListPanel({
           <caption className="visually-hidden">{t("title")}</caption>
           <thead className="text-[var(--color-secondary)]">
             <tr>
+              {selection ? (
+                <th scope="col" className="px-4 font-semibold">
+                  {tRoot("adminStudio.bulkActions.selectColumn")}
+                </th>
+              ) : null}
               <th scope="col" className="px-4 font-semibold">
                 {t("columns.slug")}
               </th>
@@ -124,6 +143,16 @@ export function PagesListPanel({
               const title = record.translations.pt?.title ?? record.translations.it?.title ?? "";
               return (
                 <tr key={record.id}>
+                  {selection ? (
+                    <td className="px-4">
+                      <BulkCheckbox
+                        checked={selection.isSelected(record.id)}
+                        label={`${tRoot("adminStudio.bulk.selectRow")}: ${title}`}
+                        onChange={() => selection.onToggle(record.id)}
+                        disabled={selection.disabled}
+                      />
+                    </td>
+                  ) : null}
                   <td className="px-4 font-medium text-[var(--color-primary)]">
                     /{record.slug}
                   </td>

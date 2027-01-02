@@ -387,6 +387,38 @@ export class AdminService {
     return ok(undefined);
   }
 
+  /**
+   * Publica (`PUBLISHED`) ou despublica (`DRAFT`) um artigo ativo em lote, mantendo o
+   * documento do Tutor IA coerente e auditando `BLOG_POST_UPDATED` com o status aplicado.
+   *
+   * @param actor Ator autenticado; exige `content:manage_blog`.
+   * @param postId Id do artigo (UUID); id inválido/inexistente ou na Lixeira retorna 404 `NOT_FOUND`.
+   * @param status Status editorial alvo (`PUBLISHED` ou `DRAFT`).
+   * @param reqCtx Contexto da requisição para auditoria.
+   * @returns `ok(undefined)` quando o status foi aplicado (idempotente no mesmo status).
+   * @throws Nunca lança — erros retornam `err`.
+   * @example
+   * const res = await adminService.setBlogPostStatus(editor, postId, "PUBLISHED", ctx);
+   */
+  async setBlogPostStatus(
+    actor: AuthenticatedActor | null,
+    postId: string,
+    status: "PUBLISHED" | "DRAFT",
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_blog");
+    if (!auth.ok) return auth;
+    if (!isValidUuid(postId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const updated = await this.deps.repo.updateBlogPostStatus(postId, status, this.deps.clock.now());
+    if (!updated) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(auth.data, "BLOG_POST_UPDATED", "blog_post", postId, { status }, reqCtx);
+    return ok(undefined);
+  }
+
   // ==========================================================================
   // Páginas institucionais (ADR-0011 — item 2 do PO)
   // ==========================================================================
@@ -540,6 +572,49 @@ export class AdminService {
       "institutional_page",
       pageId,
       {},
+      reqCtx,
+    );
+    return ok(undefined);
+  }
+
+  /**
+   * Publica (`PUBLISHED`) ou despublica (`DRAFT`) uma página institucional ativa em lote,
+   * auditando `INSTITUTIONAL_PAGE_UPDATED` com o status aplicado.
+   *
+   * @param actor Ator autenticado; exige `content:manage_pages`.
+   * @param pageId Id da página (UUID); id inválido/inexistente ou na Lixeira retorna 404 `NOT_FOUND`.
+   * @param status Status editorial alvo (`PUBLISHED` ou `DRAFT`).
+   * @param reqCtx Contexto da requisição para auditoria.
+   * @returns `ok(undefined)` quando o status foi aplicado (idempotente no mesmo status).
+   * @throws Nunca lança — erros retornam `err`.
+   * @example
+   * const res = await adminService.setInstitutionalPageStatus(editor, pageId, "PUBLISHED", ctx);
+   */
+  async setInstitutionalPageStatus(
+    actor: AuthenticatedActor | null,
+    pageId: string,
+    status: "PUBLISHED" | "DRAFT",
+    reqCtx?: RequestContext,
+  ): Promise<Result<void, AppError>> {
+    const auth = assertPermission(actor, "content:manage_pages");
+    if (!auth.ok) return auth;
+    if (!isValidUuid(pageId)) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    const updated = await this.deps.repo.updateInstitutionalPageStatus(
+      pageId,
+      status,
+      this.deps.clock.now(),
+    );
+    if (!updated) {
+      return err(createAppError("NOT_FOUND", 404, "adminStudio.errors.notFound"));
+    }
+    await this.logAudit(
+      auth.data,
+      "INSTITUTIONAL_PAGE_UPDATED",
+      "institutional_page",
+      pageId,
+      { status },
       reqCtx,
     );
     return ok(undefined);

@@ -2028,6 +2028,25 @@
       "selectAll": "Seleziona tutti della pagina",
       "selectRow": "Seleziona elemento"
     },
+    "bulkActions": {
+      "publish": "Pubblica",
+      "unpublish": "Rimuovi pubblicazione",
+      "trash": "Sposta nel cestino",
+      "restore": "Ripristina",
+      "delete": "Elimina",
+      "unsubscribe": "Disiscrivi",
+      "confirmTrash": "Spostare gli elementi selezionati nel cestino?",
+      "confirmDelete": "Eliminare gli elementi selezionati?",
+      "confirmLabel": "Conferma",
+      "selectColumn": "Selezione",
+      "publishedCount": "{count} elementi pubblicati.",
+      "unpublishedCount": "{count} elementi rimossi dalla pubblicazione.",
+      "trashedCount": "{count} elementi spostati nel cestino.",
+      "restoredCount": "{count} elementi ripristinati.",
+      "deletedCount": "{count} elementi eliminati.",
+      "unsubscribedCount": "{count} iscritti disiscritti.",
+      "partial": "{count} elementi aggiornati; {failed} non aggiornati."
+    },
     "newsletter": {
       "subtitle": "Iscritti alla newsletter del sito — conferma la base, segui gli stati ed esporta in CSV.",
       "searchPlaceholder": "Cerca per e-mail",

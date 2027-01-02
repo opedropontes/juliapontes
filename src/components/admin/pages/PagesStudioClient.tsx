@@ -4,16 +4,25 @@ import {
   AdminActionButton,
   AdminListToolbar,
   AdminTrashToggle,
+  BulkActionsBar,
+  BulkCheckbox,
+  ConfirmInlineAction,
+  adminApiFetch,
   buildPagedListUrl,
   useAdminPagedList,
   useAdminToast,
+  useBulkSelection,
   useDebouncedValue,
 } from "@/components/admin/ui";
-import type { AdminInstitutionalPageRecord, AdminPagedResult } from "@/domain/admin/types";
+import type {
+  AdminBulkResult,
+  AdminInstitutionalPageRecord,
+  AdminPagedResult,
+} from "@/domain/admin/types";
 import { useTranslateKey } from "@/i18n/translate-key";
-import { Plus } from "lucide-react";
+import { EyeOff, Globe, Plus, RotateCcw } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { PageEditorDrawer } from "./PageEditorDrawer";
 import { PagesListPanel } from "./PagesListPanel";
 import {
@@ -29,6 +38,25 @@ export interface PagesStudioClientProps {
 
 type ApiErrorPayload = { readonly error?: { readonly messageKey?: string } };
 
+/** Ações disponíveis no lote de páginas institucionais. */
+type PagesBulkAction = "publish" | "unpublish" | "trash" | "restore";
+
+/**
+ * Chave i18n da mensagem de sucesso (com `{count}`) de cada ação do lote de páginas.
+ *
+ * @param action Ação aplicada.
+ * @returns Chave em `adminStudio.bulkActions`.
+ * @throws Nunca lança.
+ * @example
+ * pagesBulkSuccessKey("restore"); // => "adminStudio.bulkActions.restoredCount"
+ */
+function pagesBulkSuccessKey(action: PagesBulkAction): string {
+  if (action === "publish") return "adminStudio.bulkActions.publishedCount";
+  if (action === "unpublish") return "adminStudio.bulkActions.unpublishedCount";
+  if (action === "trash") return "adminStudio.bulkActions.trashedCount";
+  return "adminStudio.bulkActions.restoredCount";
+}
+
 /**
  * Orquestrador de `/admin/paginas`: busca paginada no servidor, alternador de Lixeira,
  * abertura do editor (criar/editar) e ações de salvar, excluir (soft) e restaurar.
@@ -41,6 +69,7 @@ type ApiErrorPayload = { readonly error?: { readonly messageKey?: string } };
  */
 export function PagesStudioClient({ initialData }: PagesStudioClientProps) {
   const t = useTranslations("adminStudio.pages");
+  const tStudio = useTranslations();
   const translateKey = useTranslateKey();
   const { pushToast } = useAdminToast();
 
@@ -56,6 +85,10 @@ export function PagesStudioClient({ initialData }: PagesStudioClientProps) {
     deletedOnly: showTrash ? "1" : undefined,
   });
   const list = useAdminPagedList<AdminInstitutionalPageRecord>(initialData, url);
+
+  const visibleIds = useMemo(() => list.data.items.map((record) => record.id), [list.data.items]);
+  const sel = useBulkSelection(visibleIds);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const [draft, setDraft] = useState<PageDraft | null>(null);
   const [draftKey, setDraftKey] = useState(0);
@@ -133,6 +166,53 @@ export function PagesStudioClient({ initialData }: PagesStudioClientProps) {
     }
   }
 
+  /**
+   * Executa a ação em lote nas páginas selecionadas (`POST /api/admin/pages/bulk`) e recarrega
+   * a listagem (ativa ou Lixeira) ao fim.
+   *
+   * @param action `publish`, `unpublish`, `trash` ou `restore`.
+   * @returns Promessa resolvida ao fim do request (sucesso ou erro já sinalizado por toast).
+   * @throws Nunca lança — falhas de rede/HTTP viram toast de erro.
+   * @example
+   * await runBulk("publish"); // POST /api/admin/pages/bulk { ids: sel.selectedIds, action: "publish" }
+   */
+  async function runBulk(action: PagesBulkAction): Promise<void> {
+    if (sel.count === 0 || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const res = await adminApiFetch<AdminBulkResult>("/api/admin/pages/bulk", {
+        method: "POST",
+        body: { ids: sel.selectedIds, action },
+      });
+      if (!res.ok || res.data === null) {
+        pushToast({
+          tone: "error",
+          title: translateKey(res.messageKey ?? "adminStudio.pages.errors.saveFailed"),
+        });
+        return;
+      }
+      const { updated, failed } = res.data;
+      if (failed.length > 0) {
+        pushToast({
+          tone: updated === 0 ? "error" : "info",
+          title: tStudio("adminStudio.bulkActions.partial", {
+            count: updated,
+            failed: failed.length,
+          }),
+        });
+      } else {
+        pushToast({
+          tone: "success",
+          title: tStudio(pagesBulkSuccessKey(action), { count: updated }),
+        });
+      }
+      sel.clear();
+      list.reload();
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   return (
     <section className="flex flex-col gap-4">
       <AdminListToolbar
@@ -144,6 +224,17 @@ export function PagesStudioClient({ initialData }: PagesStudioClientProps) {
         searchPlaceholder={t("searchPlaceholder")}
         searchAriaLabel={t("searchPlaceholder")}
         totalCount={list.data.total}
+        filters={
+          list.data.items.length > 0 ? (
+            <BulkCheckbox
+              checked={sel.allSelected}
+              indeterminate={sel.count > 0 && !sel.allSelected}
+              label={tStudio("adminStudio.bulk.selectAll")}
+              onChange={sel.toggleAll}
+              disabled={bulkBusy}
+            />
+          ) : undefined
+        }
         actions={
           <>
             <AdminTrashToggle
@@ -165,6 +256,50 @@ export function PagesStudioClient({ initialData }: PagesStudioClientProps) {
         }
       />
 
+      <BulkActionsBar count={sel.count} onClear={sel.clear}>
+        {showTrash ? (
+          <AdminActionButton
+            icon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}
+            label={tStudio("adminStudio.bulkActions.restore")}
+            tooltip={tStudio("adminStudio.bulkActions.restore")}
+            onClick={() => {
+              void runBulk("restore");
+            }}
+            disabled={bulkBusy}
+          />
+        ) : (
+          <>
+            <AdminActionButton
+              icon={<Globe className="h-3.5 w-3.5" aria-hidden="true" />}
+              label={tStudio("adminStudio.bulkActions.publish")}
+              tooltip={tStudio("adminStudio.bulkActions.publish")}
+              onClick={() => {
+                void runBulk("publish");
+              }}
+              disabled={bulkBusy}
+            />
+            <AdminActionButton
+              icon={<EyeOff className="h-3.5 w-3.5" aria-hidden="true" />}
+              label={tStudio("adminStudio.bulkActions.unpublish")}
+              tooltip={tStudio("adminStudio.bulkActions.unpublish")}
+              onClick={() => {
+                void runBulk("unpublish");
+              }}
+              disabled={bulkBusy}
+            />
+            <ConfirmInlineAction
+              triggerLabel={tStudio("adminStudio.bulkActions.trash")}
+              triggerTooltip={tStudio("adminStudio.bulkActions.trash")}
+              confirmMessage={tStudio("adminStudio.bulkActions.confirmTrash")}
+              confirmLabel={tStudio("adminStudio.bulkActions.confirmLabel")}
+              cancelLabel={tStudio("adminStudio.cancelCta")}
+              loading={bulkBusy}
+              onConfirm={() => runBulk("trash")}
+            />
+          </>
+        )}
+      </BulkActionsBar>
+
       <PagesListPanel
         items={list.data.items}
         total={list.data.total}
@@ -173,6 +308,11 @@ export function PagesStudioClient({ initialData }: PagesStudioClientProps) {
         loading={list.loading}
         showingTrash={showTrash}
         busyId={busyId}
+        selection={{
+          isSelected: sel.isSelected,
+          onToggle: sel.toggle,
+          disabled: bulkBusy,
+        }}
         onPageChange={setPage}
         onPageSizeChange={(next) => {
           setPageSize(next);

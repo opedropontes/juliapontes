@@ -211,6 +211,8 @@ const baseProduct: AdminProductCourseSummary = {
   courseId: "01950000-0000-7000-8000-000000000901",
   workloadHours: 10,
   certificateEnabled: true,
+  isFreeArea: false,
+  freeAreaUntil: null,
   modules: [],
   cohorts: [],
   categoryIds: [CAT_CHILD],

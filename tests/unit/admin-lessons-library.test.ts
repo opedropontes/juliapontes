@@ -54,6 +54,8 @@ function lessonRecord(overrides: Partial<AdminLibraryLessonRecord> = {}): AdminL
     videoExternalId: "M7lc1UVf-VE",
     durationSeconds: 840,
     isFreePreview: true,
+    isFreeArea: false,
+    freeAreaUntil: null,
     indexInTutor: false,
     usageCount: 2,
     courses: [

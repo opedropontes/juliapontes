@@ -168,6 +168,8 @@ const product: AdminProductCourseSummary = {
   courseId: COURSE_ID,
   workloadHours: 12,
   certificateEnabled: true,
+  isFreeArea: false,
+  freeAreaUntil: null,
   modules: [],
   cohorts: [],
   categoryIds: [],

@@ -74,6 +74,7 @@ function makeAssessment(overrides: Partial<AssessmentRecord> = {}): AssessmentRe
     passingScorePct: 70,
     showModelAnswerImmediately: true,
     isFreeArea: false,
+    freeAreaUntil: null,
     freeAccessGate: "PUBLIC",
     status: "PUBLISHED",
     items: [

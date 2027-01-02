@@ -149,6 +149,8 @@ const lessonRecord: AdminLibraryLessonRecord = {
   videoExternalId: "M7lc1UVf-VE",
   durationSeconds: 840,
   isFreePreview: false,
+  isFreeArea: false,
+  freeAreaUntil: null,
   indexInTutor: false,
   usageCount: 0,
   courses: [],

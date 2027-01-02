@@ -197,6 +197,8 @@ describe("ProductForm — casca comercial do produto (issue #111)", () => {
     courseId: "course-1",
     workloadHours: 10,
     certificateEnabled: true,
+    isFreeArea: false,
+    freeAreaUntil: null,
     modules: [],
     cohorts: [],
     categoryIds: [],

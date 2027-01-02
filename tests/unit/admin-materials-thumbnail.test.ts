@@ -70,6 +70,7 @@ function materialRecord(overrides: Partial<SupportMaterialRecord> = {}): Support
     levelLabel: "A1",
     resourceType: "PDF_GUIDE",
     isFreeArea: true,
+    freeAreaUntil: null,
     freeAccessGate: "PUBLIC",
     status: "PUBLISHED",
     coverImagePath: null,

@@ -54,6 +54,7 @@ function makeAssessment(): AssessmentRecord {
     passingScorePct: 70,
     showModelAnswerImmediately: true,
     isFreeArea: true,
+    freeAreaUntil: null,
     freeAccessGate: "PUBLIC",
     status: "PUBLISHED",
     items: [],

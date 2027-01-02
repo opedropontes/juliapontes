@@ -99,6 +99,8 @@ vi.mock("@/components/admin/ui", async () => {
       return React.createElement("div", null, props.title ?? null, " ", props.description ?? null);
     },
     HelpTooltip: () => null,
+    FreeAreaBadge: () => null,
+    FreeAreaFields: () => null,
     handleBrlDecimalKeyDown: () => undefined,
     handleIntegerKeyDown: () => undefined,
     sanitizeBrlDecimalInput: (value: string) => value,
@@ -211,6 +213,8 @@ const baseProduct: AdminProductCourseSummary = {
   courseId: "01950000-0000-7000-8000-000000000901",
   workloadHours: 10,
   certificateEnabled: true,
+  isFreeArea: false,
+  freeAreaUntil: null,
   modules: [],
   cohorts: [],
   categoryIds: [CAT_CHILD],

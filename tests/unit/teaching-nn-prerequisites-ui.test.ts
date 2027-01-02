@@ -161,6 +161,10 @@ vi.mock("@/components/admin/ui", async () => {
     ModuleSwitch: function StubSwitch(props: { readonly label?: string }) {
       return React.createElement("span", null, props.label ?? "");
     },
+    FreeAreaBadge: () => null,
+    FreeAreaFields: function StubFreeAreaFields(props: { readonly idPrefix?: string }) {
+      return React.createElement("span", { "data-free-area-fields": props.idPrefix ?? "" });
+    },
     SegmentedControl: function StubSegmented() {
       return null;
     },
@@ -250,6 +254,8 @@ const baseLesson: AdminLibraryLessonRecord = {
   videoExternalId: "M7lc1UVf-VE",
   durationSeconds: 600,
   isFreePreview: false,
+  isFreeArea: false,
+  freeAreaUntil: null,
   indexInTutor: false,
   usageCount: 0,
   courses: [],
@@ -273,6 +279,7 @@ const baseAssessment: AssessmentRecord = {
   passingScorePct: 70,
   showModelAnswerImmediately: true,
   isFreeArea: false,
+  freeAreaUntil: null,
   freeAccessGate: "PUBLIC",
   status: "PUBLISHED",
   items: [],
@@ -337,6 +344,8 @@ describe("Prerequisites helpers — catálogo, filtro e payload (issue #117)", (
           position: 1,
           titlePt: "Módulo 1",
           titleIt: "Modulo 1",
+          isFreeArea: false,
+          freeAreaUntil: null,
           createdAt: new Date("2026-12-29T00:00:00.000Z"),
           deletedAt: null,
           lessons: [],
@@ -373,6 +382,8 @@ describe("Prerequisites helpers — catálogo, filtro e payload (issue #117)", (
       courseId,
       workloadHours: 10,
       certificateEnabled: true,
+      isFreeArea: false,
+      freeAreaUntil: null,
       modules: [],
       cohorts: [],
       categoryIds: [],
@@ -392,6 +403,8 @@ describe("Prerequisites helpers — catálogo, filtro e payload (issue #117)", (
           slug: "formacao-a1",
           status: "DRAFT",
           position: 0,
+          isFreeArea: false,
+          freeAreaUntil: null,
           createdAt: new Date("2026-12-29T00:00:00.000Z"),
           updatedAt: new Date("2026-12-29T00:00:00.000Z"),
           deletedAt: null,

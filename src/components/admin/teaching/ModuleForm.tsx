@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent } from "react";
-import { AdminActionButton, AdminInlineFormPanel } from "@/components/admin/ui";
+import { AdminActionButton, AdminInlineFormPanel, FreeAreaFields } from "@/components/admin/ui";
 import type { AdminSellableOption } from "@/domain/admin/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type { TeachingContentStatus } from "@/domain/teaching/types";
@@ -249,6 +249,24 @@ export function ModuleForm({
               ) : null}
             </div>
           </div>
+
+          <fieldset className="rounded-card border border-[var(--admin-border)] p-4">
+            <legend className="px-1 text-meta font-semibold text-[var(--admin-text)]">
+              {t("adminStudio.freeAreaLegend")}
+            </legend>
+            <FreeAreaFields
+              idPrefix="module"
+              isFreeArea={values.isFreeArea}
+              freeAreaUntil={values.freeAreaUntil}
+              onIsFreeAreaChange={(checked) =>
+                setValues((prev) => ({ ...prev, isFreeArea: checked }))
+              }
+              onFreeAreaUntilChange={(value) =>
+                setValues((prev) => ({ ...prev, freeAreaUntil: value }))
+              }
+              disabled={saving}
+            />
+          </fieldset>
         </AdminInlineFormPanel>
       ) : editingExisting ? (
         <>

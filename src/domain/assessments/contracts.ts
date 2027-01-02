@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { freeAreaUntilSchema } from "@/domain/content/free-area-contract";
 import { cefrLevelSchema, questionDifficultySchema, taxonomySlugSchema } from "@/domain/taxonomy/contracts";
 
 export const bankQuestionTypeSchema = z.enum([
@@ -162,6 +163,8 @@ export const upsertAssessmentSchema = z
     passingScorePct: z.coerce.number().int().min(0).max(100).default(70),
     showModelAnswerImmediately: z.boolean().default(true),
     isFreeArea: z.boolean().default(false),
+    /** Validade da Área Gratuita (`YYYY-MM-DD`, inclusiva) — Fase G, `#127`. */
+    freeAreaUntil: freeAreaUntilSchema,
     freeAccessGate: z.enum(["PUBLIC", "FREE_ACCOUNT"]).default("PUBLIC"),
     status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("PUBLISHED"),
     categoryIds: z.array(z.string().uuid()).max(20).default([]),

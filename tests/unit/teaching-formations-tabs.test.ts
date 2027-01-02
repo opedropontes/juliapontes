@@ -80,6 +80,8 @@ const formation: FormationPanelRecord = {
   slug: "formacao-a1",
   status: "DRAFT",
   position: 0,
+  isFreeArea: false,
+  freeAreaUntil: null,
   translations: {
     pt: { locale: "pt", title: "Formação A1", summary: "Do zero ao A1.", description: "" },
     it: { locale: "it", title: "Formazione A1", summary: "Da zero ad A1.", description: "" },
@@ -225,7 +227,7 @@ describe("FormationForm — abas de detalhe da Formação (Fase E2, #125)", () =
     for (const key of Object.values(TAB_LABEL_KEYS)) {
       expect(html).toContain(key);
     }
-    expect(html).not.toContain('disabled=""');
+    expect(html).not.toMatch(/<button[^>]*role="radio"[^>]*disabled=""/u);
     expect(html).toMatch(/aria-checked="true"[^>]*>[\s\S]*?adminStudio\.entityTabs\.data/u);
     expect(html).toContain("adminStudio.formations.editTitle");
     expect(html).toContain('id="formation-slug"');
@@ -242,7 +244,7 @@ describe("FormationForm — abas de detalhe da Formação (Fase E2, #125)", () =
       initialValues: EMPTY_FORMATION_FORM,
     });
     expect(html.match(/role="radio"/g)?.length).toBe(6);
-    expect(html.match(/disabled=""/g)?.length).toBe(5);
+    expect(html.match(/<button[^>]*role="radio"[^>]*disabled=""/gu)?.length).toBe(5);
     expect(html).toContain('role="note"');
     expect(html).toContain("adminStudio.entityTabs.saveFirstHint");
     expect(html).toMatch(/aria-checked="true"[^>]*>[\s\S]*?adminStudio\.entityTabs\.data/u);

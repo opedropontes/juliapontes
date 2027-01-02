@@ -13,6 +13,7 @@ import {
   AdminTrashToggle,
   ConfirmInlineAction,
   EmptyStateCard,
+  FreeAreaBadge,
   useAdminToast,
 } from "@/components/admin/ui";
 import {
@@ -396,6 +397,7 @@ export function CoursesCatalogPanel({
                           <span className={`rounded-pill px-2 py-1 text-meta font-semibold normal-case tracking-normal ${statusBadgeClass}`}>
                             {statusBadgeLabel}
                           </span>
+                          <FreeAreaBadge isFreeArea={prod.isFreeArea} freeAreaUntil={prod.freeAreaUntil} />
                         </p>
                         <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
                           <AdminTitleEditButton

@@ -8,6 +8,7 @@ import {
   AdminInlineFormPanel,
   CefrMultiSelect,
   CommercialRuleSelectField,
+  FreeAreaFields,
   handleBrlDecimalKeyDown,
   handleIntegerKeyDown,
   HelpTooltip,
@@ -120,6 +121,10 @@ export function CourseProductForm({
     setProdTutor,
     prodCert,
     setProdCert,
+    prodIsFreeArea,
+    setProdIsFreeArea,
+    prodFreeAreaUntil,
+    setProdFreeAreaUntil,
     savingProd,
     courseFormRef,
     activeCommercialRules,
@@ -549,7 +554,22 @@ export function CourseProductForm({
                 />
               </fieldset>
 
-              {/* 04 · Capa e recursos inclusos */}
+              {/* 04 · Área Gratuita (flag + validade) */}
+              <fieldset className="space-y-4 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4">
+                <legend className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-accent)]">
+                  {t("adminStudio.freeAreaLegend")}
+                </legend>
+                <FreeAreaFields
+                  idPrefix="course"
+                  isFreeArea={prodIsFreeArea}
+                  freeAreaUntil={prodFreeAreaUntil}
+                  onIsFreeAreaChange={setProdIsFreeArea}
+                  onFreeAreaUntilChange={setProdFreeAreaUntil}
+                  disabled={savingProd}
+                />
+              </fieldset>
+
+              {/* 05 · Capa e recursos inclusos */}
               <fieldset className="space-y-4 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4">
                 <legend className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-accent)]">
                   {t("adminStudio.coursesLifecycle.sectionMediaFeatures")}

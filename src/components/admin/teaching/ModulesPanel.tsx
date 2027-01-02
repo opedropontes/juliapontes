@@ -7,6 +7,7 @@ import {
   AdminActionButton,
   ConfirmInlineAction,
   EmptyStateCard,
+  FreeAreaBadge,
   useAdminApi,
   useAdminToast,
 } from "@/components/admin/ui";
@@ -330,6 +331,10 @@ export function ModulesPanel({
                         >
                           {t(moduleStatusLabelKey(module.status))}
                         </span>
+                        <FreeAreaBadge
+                          isFreeArea={module.isFreeArea}
+                          freeAreaUntil={module.freeAreaUntil}
+                        />
                       </div>
                       {module.slug ? (
                         <p className="mt-0.5 truncate text-meta text-[var(--admin-text-muted)]">

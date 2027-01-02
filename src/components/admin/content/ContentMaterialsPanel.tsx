@@ -10,6 +10,7 @@ import {
   AdminTrashToggle,
   ConfirmInlineAction,
   EmptyStateCard,
+  FreeAreaBadge,
   useAdminToast,
 } from "@/components/admin/ui";
 import { AlertCircle, ExternalLink, FileText, FolderOpen, Pencil, Plus, Save, Trash2, X } from "lucide-react";
@@ -114,6 +115,7 @@ export function ContentMaterialsPanel({
             levelLabel: m.levelLabel,
             downloadCount: m.downloadCount,
             isFreeArea: m.isFreeArea,
+            freeAreaUntil: m.freeAreaUntil ?? null,
             accessGate: m.freeAccessGate,
             mediaAssetId: m.mediaAssetId,
             r2ObjectKey: m.r2ObjectKey,
@@ -143,6 +145,7 @@ export function ContentMaterialsPanel({
             levelLabel: r.levelLabel,
             downloadCount: r.downloadCount,
             isFreeArea: true,
+            freeAreaUntil: null as string | null,
             accessGate: r.accessGate,
             mediaAssetId: null as string | null,
             r2ObjectKey: r.r2ObjectKey,
@@ -405,11 +408,10 @@ export function ContentMaterialsPanel({
                             <span className="rounded-pill border border-[var(--admin-border)] px-1.5 py-1 text-meta">
                               {item.hasPt ? "PT" : "—"} / {item.hasIt ? "IT" : "—"}
                             </span>
-                            {item.isFreeArea ? (
-                              <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-1 text-meta font-semibold text-[var(--admin-positive)]">
-                                {t("adminStudio.freeAreaToggleLabel")}
-                              </span>
-                            ) : null}
+                            <FreeAreaBadge
+                              isFreeArea={item.isFreeArea}
+                              freeAreaUntil={item.freeAreaUntil}
+                            />
                           </p>
                           <h2 className="text-block font-semibold tracking-[-0.015em] text-[var(--admin-text)]">
                             <AdminTitleEditButton

@@ -65,6 +65,8 @@ vi.mock("@/components/admin/ui", async () => {
       return React.createElement("div", null, props.title ?? null, " ", props.description ?? null);
     },
     AdminSearchableEntityPicker: () => null,
+    FreeAreaBadge: () => null,
+    FreeAreaFields: () => null,
     adminApiFetch: vi.fn(),
     useAdminApi: () => ({
       request: vi.fn(),
@@ -83,6 +85,8 @@ const baseFormation: FormationPanelRecord = {
   slug: "formacao-a1",
   status: "DRAFT",
   position: 0,
+  isFreeArea: false,
+  freeAreaUntil: null,
   translations: {
     pt: { locale: "pt", title: "Formação A1", summary: "Do zero ao A1.", description: "Descrição PT" },
     it: { locale: "it", title: "Formazione A1", summary: "Da zero ad A1.", description: "Descrizione IT" },
@@ -95,6 +99,8 @@ const formationPublished: FormationPanelRecord = {
   slug: "formacao-b1",
   status: "PUBLISHED",
   position: 1,
+  isFreeArea: false,
+  freeAreaUntil: null,
   translations: {
     pt: { locale: "pt", title: "Formação B1", summary: "Intermediário.", description: "" },
   },
@@ -132,6 +138,8 @@ describe("Formations helpers — payload e validação (issue #117)", () => {
         titleIt: "Formazione B1",
         summaryIt: "Intermedio",
         descriptionIt: "Testo IT",
+        isFreeArea: false,
+        freeAreaUntil: "",
       },
     });
     expect(res).toEqual({
@@ -141,6 +149,8 @@ describe("Formations helpers — payload e validação (issue #117)", () => {
         position: 2,
         pt: { title: "Formação B1", summary: "Intermediário", description: "" },
         it: { title: "Formazione B1", summary: "Intermedio", description: "Testo IT" },
+        isFreeArea: false,
+        freeAreaUntil: null,
       },
     });
   });
@@ -169,6 +179,8 @@ describe("Formations helpers — payload e validação (issue #117)", () => {
         titleIt: "",
         summaryIt: "",
         descriptionIt: "",
+        isFreeArea: false,
+        freeAreaUntil: "",
       },
     });
     expect(res.ok).toBe(false);
@@ -209,6 +221,8 @@ describe("Formations helpers — título, status e cursos (issue #117)", () => {
       titleIt: "Formazione A1",
       summaryIt: "Da zero ad A1.",
       descriptionIt: "Descrizione IT",
+      isFreeArea: false,
+      freeAreaUntil: "",
     });
     expect(formationFormValuesFrom(null)).toEqual(EMPTY_FORMATION_FORM);
   });

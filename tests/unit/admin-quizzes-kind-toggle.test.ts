@@ -89,6 +89,7 @@ function assessment(
     passingScorePct: 60,
     showModelAnswerImmediately: false,
     isFreeArea: false,
+    freeAreaUntil: null,
     freeAccessGate: "FREE_ACCOUNT",
     status: "DRAFT",
     items: [],

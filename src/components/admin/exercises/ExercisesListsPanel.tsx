@@ -13,6 +13,7 @@ import {
   AdminTrashToggle,
   ConfirmInlineAction,
   EmptyStateCard,
+  FreeAreaBadge,
   useAdminToast,
 } from "@/components/admin/ui";
 import type {
@@ -241,11 +242,7 @@ export function ExercisesListsPanel({
                         <span className="rounded-pill bg-[var(--admin-surface-muted)] px-2 py-1 text-[var(--admin-text-muted)]">
                           {modeLabel(a.selectionMode)}
                         </span>
-                        {a.isFreeArea ? (
-                          <span className="rounded-pill bg-[var(--admin-positive-soft)] px-2 py-1 text-[var(--admin-positive)]">
-                            {t("freeAreaToggleLabel")}
-                          </span>
-                        ) : null}
+                        <FreeAreaBadge isFreeArea={a.isFreeArea} freeAreaUntil={a.freeAreaUntil} />
                       </div>
                       <h2 className="text-block font-semibold text-[var(--admin-text)]">
                         <AdminTitleEditButton

@@ -1,6 +1,10 @@
 import type { AdminSellableOption } from "@/domain/admin/types";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type { ModuleRecord, TeachingContentStatus } from "@/domain/teaching/types";
+import {
+  freeAreaFormFieldsFrom,
+  freeAreaUpsertFields,
+} from "@/components/admin/ui/free-area-fields";
 import type { EntityDetailTab } from "./EntityDetailTabs";
 import { courseOptionLabel } from "./formations-helpers";
 
@@ -17,7 +21,16 @@ import { courseOptionLabel } from "./formations-helpers";
  */
 export type ModulePanelRecord = Pick<
   ModuleRecord,
-  "id" | "slug" | "status" | "position" | "titlePt" | "titleIt" | "lessons" | "courses"
+  | "id"
+  | "slug"
+  | "status"
+  | "position"
+  | "titlePt"
+  | "titleIt"
+  | "lessons"
+  | "courses"
+  | "isFreeArea"
+  | "freeAreaUntil"
 >;
 
 /**
@@ -32,6 +45,8 @@ export interface ModuleFormValues {
   readonly slug: string;
   readonly status: TeachingContentStatus;
   readonly position: string;
+  readonly isFreeArea: boolean;
+  readonly freeAreaUntil: string;
 }
 
 /**
@@ -57,6 +72,8 @@ export interface ModuleUpsertPayload {
   readonly slug: string | null;
   readonly status: TeachingContentStatus;
   readonly position: number;
+  readonly isFreeArea: boolean;
+  readonly freeAreaUntil: string | null;
 }
 
 /** Resultado da validação do formulário: payload pronto ou mapa de erros por campo. */
@@ -71,6 +88,8 @@ export const EMPTY_MODULE_FORM: ModuleFormValues = Object.freeze({
   slug: "",
   status: "DRAFT",
   position: "1",
+  isFreeArea: false,
+  freeAreaUntil: "",
 });
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
@@ -96,6 +115,7 @@ export function moduleFormValuesFrom(module: ModulePanelRecord | null): ModuleFo
     slug: module.slug ?? "",
     status: module.status,
     position: String(module.position),
+    ...freeAreaFormFieldsFrom(module),
   };
 }
 
@@ -150,6 +170,10 @@ export function buildModuleUpsertPayload(input: {
       slug: slug.length > 0 ? slug : null,
       status: values.status,
       position,
+      ...freeAreaUpsertFields({
+        isFreeArea: values.isFreeArea,
+        freeAreaUntil: values.freeAreaUntil,
+      }),
     },
   };
 }

@@ -14,9 +14,9 @@ export interface ContentMaterialsClientProps {
 }
 
 /**
- * Cliente das páginas de Materiais de Apoio (`/admin/ensino/materiais`) e Área Gratuita
- * (`/admin/site/area-gratuita`): mantém materiais, recursos legados, taxonomia inline e o
- * picker de mídia compartilhado ao redor do `ContentMaterialsPanel`.
+ * Cliente da página de Materiais de Apoio (`/admin/ensino/materiais`): mantém materiais,
+ * recursos legados, taxonomia inline e o picker de mídia compartilhado ao redor do
+ * `ContentMaterialsPanel`.
  *
  * @param props Listas iniciais (materiais, recursos, taxonomia e mídia) pré-carregadas no servidor.
  * @returns Painel de materiais + `MediaLibraryModal` compartilhado.

@@ -72,7 +72,7 @@ export class ModulesService {
    * Cria (sem `id`) ou atualiza um Módulo standalone.
    *
    * @param actor Ator autenticado (`lms:manage_curriculum`).
-   * @param input Payload validado por `upsertModuleSchema`.
+   * @param input Payload validado por `upsertModuleSchema` (inclui `isFreeArea`/`freeAreaUntil`).
    * @returns Módulo salvo; `409 VALIDATION_ERROR` (`adminStudio.errors.slugAlreadyExists`) se o slug já existe.
    * @throws Nunca lança — erros viram `Result`.
    * @example
@@ -94,6 +94,10 @@ export class ModulesService {
         slug: input.slug ?? null,
         status: input.status,
         position: input.position,
+        // Flags da Área Gratuita (Fase G, `#127`): ausência = não alterar no update.
+        ...(input.isFreeArea !== undefined
+          ? { isFreeArea: input.isFreeArea, freeAreaUntil: input.freeAreaUntil }
+          : {}),
         now,
       },
       auth.data.user.id,

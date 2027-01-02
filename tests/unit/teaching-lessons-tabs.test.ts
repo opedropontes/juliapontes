@@ -67,6 +67,8 @@ vi.mock("@/components/admin/ui", async () => {
       return React.createElement("div", null, props.title ?? null, " ", props.description ?? null);
     },
     AdminSearchableEntityPicker: () => null,
+    FreeAreaBadge: () => null,
+    FreeAreaFields: () => null,
     buildPagedListUrl: () => "/api/admin/lessons",
     useAdminPagedList: (initialData: unknown) => ({
       data: initialData,
@@ -149,6 +151,8 @@ const lessonRecord: AdminLibraryLessonRecord = {
   videoExternalId: "M7lc1UVf-VE",
   durationSeconds: 840,
   isFreePreview: false,
+  isFreeArea: false,
+  freeAreaUntil: null,
   indexInTutor: false,
   usageCount: 0,
   courses: [],

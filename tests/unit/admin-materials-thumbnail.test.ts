@@ -41,6 +41,7 @@ vi.mock("@/components/admin/ui", async () => {
     AdminTrashToggle: () => null,
     ConfirmInlineAction: () => null,
     EmptyStateCard: () => null,
+    FreeAreaBadge: () => null,
     useAdminToast: () => ({ pushToast: vi.fn() }),
   };
 });
@@ -70,6 +71,7 @@ function materialRecord(overrides: Partial<SupportMaterialRecord> = {}): Support
     levelLabel: "A1",
     resourceType: "PDF_GUIDE",
     isFreeArea: true,
+    freeAreaUntil: null,
     freeAccessGate: "PUBLIC",
     status: "PUBLISHED",
     coverImagePath: null,

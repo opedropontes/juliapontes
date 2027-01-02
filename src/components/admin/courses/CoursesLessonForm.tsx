@@ -13,10 +13,12 @@ import { PrerequisitesEditor } from "@/components/admin/teaching/PrerequisitesEd
 import {
   AdminActionButton,
   AdminInlineFormPanel,
+  FreeAreaFields,
   handleIntegerKeyDown,
   sanitizeIntegerInput,
   useAdminToast,
 } from "@/components/admin/ui";
+import { freeAreaUpsertFields } from "@/components/admin/ui/free-area-fields";
 import type { AdminLibraryLessonRecord } from "@/domain/admin/types";
 import type { VideoProvider } from "@/domain/content/types";
 import type { SupportedLocale } from "@/domain/identity/types";
@@ -96,6 +98,8 @@ export function CoursesLessonForm({
   const [videoExternalId, setVideoExternalId] = useState(lesson?.videoExternalId ?? "");
   const [durationSeconds, setDurationSeconds] = useState(String(lesson?.durationSeconds ?? 600));
   const [isFreePreview, setIsFreePreview] = useState(lesson?.isFreePreview ?? false);
+  const [isFreeArea, setIsFreeArea] = useState(lesson?.isFreeArea ?? false);
+  const [freeAreaUntil, setFreeAreaUntil] = useState(lesson?.freeAreaUntil ?? "");
   const [indexInTutor, setIndexInTutor] = useState(lesson?.indexInTutor ?? false);
   const [categoryIds, setCategoryIds] = useState<readonly string[]>(lesson?.categoryIds ?? []);
   const [disciplineIds, setDisciplineIds] = useState<readonly string[]>(
@@ -125,6 +129,7 @@ export function CoursesLessonForm({
         videoExternalId: videoExternalId.trim() || null,
         durationSeconds: parsedDuration,
         isFreePreview,
+        ...freeAreaUpsertFields({ isFreeArea, freeAreaUntil }),
         indexInTutor,
         categoryIds,
         disciplineIds,
@@ -359,6 +364,20 @@ export function CoursesLessonForm({
               onCategoryIdsChange={setCategoryIds}
               onDisciplineIdsChange={setDisciplineIds}
               onTagIdsChange={setTagIds}
+              disabled={saving}
+            />
+          </fieldset>
+
+          <fieldset className="space-y-3 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface)] p-4">
+            <legend className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-accent)]">
+              {tStudio("adminStudio.freeAreaLegend")}
+            </legend>
+            <FreeAreaFields
+              idPrefix="lesson"
+              isFreeArea={isFreeArea}
+              freeAreaUntil={freeAreaUntil}
+              onIsFreeAreaChange={setIsFreeArea}
+              onFreeAreaUntilChange={setFreeAreaUntil}
               disabled={saving}
             />
           </fieldset>

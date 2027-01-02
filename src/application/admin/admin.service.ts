@@ -1487,7 +1487,13 @@ export class AdminService {
       ...(input.disciplineIds !== undefined
         ? { disciplineIds: [...new Set(input.disciplineIds)] }
         : {}),
-      ...(input.tagIds !== undefined ? { tagIds: [...new Set(input.tagIds)] } : {}),
+      ...(input.tagIds !== undefined
+        ? { tagIds: [...new Set(input.tagIds)] }
+        : {}),
+      // Área Gratuita do CURSO (Fase G, `#127`): ausência = não alterar no update.
+      ...(input.isFreeArea !== undefined
+        ? { isFreeArea: input.isFreeArea, freeAreaUntil: input.freeAreaUntil }
+        : {}),
       now,
     });
     if (!saved.ok) return saved;
@@ -1632,6 +1638,10 @@ export class AdminService {
       videoExternalId: input.videoExternalId || null,
       durationSeconds: input.durationSeconds,
       isFreePreview: input.isFreePreview,
+      // Área Gratuita da aula (Fase G, `#127`): ausência = não alterar no update.
+      ...(input.isFreeArea !== undefined
+        ? { isFreeArea: input.isFreeArea, freeAreaUntil: input.freeAreaUntil }
+        : {}),
       titlePt: input.titlePt,
       titleIt: input.titleIt,
       summaryPt: input.summaryPt,

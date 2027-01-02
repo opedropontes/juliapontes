@@ -7,11 +7,12 @@ import { TaxonomyMultiPicker } from "@/components/admin/TaxonomyMultiPicker";
 import { PrerequisitesEditor } from "@/components/admin/teaching/PrerequisitesEditor";
 import {
   AdminInlineFormPanel,
+  FreeAreaFields,
   handleIntegerKeyDown,
-  ModuleSwitch,
   sanitizeIntegerInput,
   useAdminToast,
 } from "@/components/admin/ui";
+import { freeAreaUpsertFields } from "@/components/admin/ui/free-area-fields";
 import { Button } from "@/components/ui/Button";
 import type {
   AssessmentKind,
@@ -115,6 +116,7 @@ export function ExercisesAssessmentForm({
     editingAssessment ? String(editingAssessment.passingScorePct) : "70",
   );
   const [aIsFree, setAIsFree] = useState(() => editingAssessment?.isFreeArea ?? false);
+  const [aFreeUntil, setAFreeUntil] = useState(() => editingAssessment?.freeAreaUntil ?? "");
   const [aGate, setAGate] = useState<AccessGate>(
     () => editingAssessment?.freeAccessGate ?? "PUBLIC",
   );
@@ -216,7 +218,7 @@ export function ExercisesAssessmentForm({
         descriptionIt: aDescIt.trim() || null,
         passingScorePct: Number(aPassing) || 70,
         showModelAnswerImmediately: true,
-        isFreeArea: aIsFree,
+        ...freeAreaUpsertFields({ isFreeArea: aIsFree, freeAreaUntil: aFreeUntil }),
         freeAccessGate: aGate,
         status: aStatus,
         categoryIds: aCatIds,
@@ -592,14 +594,14 @@ export function ExercisesAssessmentForm({
                 ) : null}
 
                 <div className="space-y-2 rounded-control border border-[var(--admin-border)] bg-[var(--admin-surface)] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-meta font-medium">{t("freeAreaToggleLabel")}</span>
-                    <ModuleSwitch
-                      checked={aIsFree}
-                      label={t("freeAreaToggleLabel")}
-                      onChange={setAIsFree}
-                    />
-                  </div>
+                  <FreeAreaFields
+                    idPrefix="assessment"
+                    isFreeArea={aIsFree}
+                    freeAreaUntil={aFreeUntil}
+                    onIsFreeAreaChange={setAIsFree}
+                    onFreeAreaUntilChange={setAFreeUntil}
+                    disabled={savingA}
+                  />
                   {aIsFree ? (
                     <select
                       aria-label={t("freeAreaToggleLabel")}

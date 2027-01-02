@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { resolveFreeAreaFlags } from "@/domain/content/free-area";
 import type { SupportedLocale } from "@/domain/identity/types";
 import type {
   ContentLinkRepoInput,
@@ -69,6 +70,8 @@ function toFormationRecord(
     slug: row.slug,
     status: row.status,
     position: row.position,
+    isFreeArea: row.isFreeArea,
+    freeAreaUntil: row.freeAreaUntil,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     deletedAt: row.deletedAt,
@@ -89,6 +92,8 @@ function toModuleRecord(
     position: row.position,
     titlePt: row.titlePt,
     titleIt: row.titleIt,
+    isFreeArea: row.isFreeArea,
+    freeAreaUntil: row.freeAreaUntil,
     createdAt: row.createdAt,
     deletedAt: row.deletedAt,
     lessons: Object.freeze(lessonLinks),
@@ -221,11 +226,17 @@ export class PgTeachingRepository implements TeachingRepositoryPort, Prerequisit
           .where(eq(formations.id, input.id))
           .limit(1);
         const isUpdate = Boolean(existing);
+        const freeAreaFlags = resolveFreeAreaFlags(input);
 
         if (existing) {
           await tx
             .update(formations)
-            .set({ slug: input.slug, position: input.position, updatedAt: input.now })
+            .set({
+              slug: input.slug,
+              position: input.position,
+              updatedAt: input.now,
+              ...(freeAreaFlags ?? {}),
+            })
             .where(eq(formations.id, input.id));
         } else {
           await tx.insert(formations).values({
@@ -233,6 +244,7 @@ export class PgTeachingRepository implements TeachingRepositoryPort, Prerequisit
             slug: input.slug,
             status: "DRAFT",
             position: input.position,
+            ...(freeAreaFlags ?? { isFreeArea: false, freeAreaUntil: null }),
             createdAt: input.now,
             updatedAt: input.now,
           });
@@ -676,6 +688,7 @@ export class PgTeachingRepository implements TeachingRepositoryPort, Prerequisit
           .where(eq(modules.id, input.id))
           .limit(1);
         const isUpdate = Boolean(existing);
+        const freeAreaFlags = resolveFreeAreaFlags(input);
 
         if (existing) {
           await tx
@@ -686,6 +699,7 @@ export class PgTeachingRepository implements TeachingRepositoryPort, Prerequisit
               slug: input.slug,
               status: input.status,
               position: input.position,
+              ...(freeAreaFlags ?? {}),
             })
             .where(eq(modules.id, input.id));
         } else {
@@ -697,6 +711,7 @@ export class PgTeachingRepository implements TeachingRepositoryPort, Prerequisit
             slug: input.slug,
             status: input.status,
             position: input.position,
+            ...(freeAreaFlags ?? { isFreeArea: false, freeAreaUntil: null }),
             createdAt: input.now,
           });
         }

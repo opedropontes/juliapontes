@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { freeAreaUntilSchema } from "@/domain/content/free-area-contract";
 import { richTextDocSchema } from "@/domain/content/rich-doc";
 import {
   isSafeExternalResourceUrl,
@@ -106,6 +107,8 @@ export const upsertSupportMaterialSchema = z
     levelLabel: z.string().trim().min(2).max(40).default("A1–A2"),
     resourceType: z.enum(["VIDEO_LESSON", "PDF_GUIDE", "AUDIO", "EXERCISE_SHEET", "EXTERNAL_LINK"]),
     isFreeArea: z.boolean().default(false),
+    /** Validade da Área Gratuita (`YYYY-MM-DD`, inclusiva) — Fase G, `#127`. */
+    freeAreaUntil: freeAreaUntilSchema,
     freeAccessGate: z.enum(["PUBLIC", "FREE_ACCOUNT"]).default("PUBLIC"),
     status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("PUBLISHED"),
     coverImagePath: safeCoverPathSchema,

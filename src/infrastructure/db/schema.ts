@@ -1010,6 +1010,10 @@ export const courses = pgTable(
       .references(() => products.id, { onDelete: "cascade" }),
     workloadHours: integer("workload_hours").notNull().default(10),
     certificateEnabled: boolean("certificate_enabled").notNull().default(true),
+    /** Disponível na Área Gratuita (`isFreeToday` decide com `freeAreaUntil`). */
+    isFreeArea: boolean("is_free_area").notNull().default(false),
+    /** Validade (YYYY-MM-DD, inclusiva) da Área Gratuita; `null` = sem prazo. */
+    freeAreaUntil: date("free_area_until"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -1038,6 +1042,10 @@ export const modules = pgTable(
     titleIt: text("title_it").notNull(),
     slug: text("slug"),
     status: contentStatusEnum("status").notNull().default("DRAFT"),
+    /** Disponível na Área Gratuita (`isFreeToday` decide com `freeAreaUntil`). */
+    isFreeArea: boolean("is_free_area").notNull().default(false),
+    /** Validade (YYYY-MM-DD, inclusiva) da Área Gratuita; `null` = sem prazo. */
+    freeAreaUntil: date("free_area_until"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
@@ -1067,6 +1075,10 @@ export const lessons = pgTable(
     durationSeconds: integer("duration_seconds").notNull().default(0),
     isFreePreview: boolean("is_free_preview").notNull().default(false),
     freeAccessGate: accessGateEnum("free_access_gate").notNull().default("PUBLIC"),
+    /** Disponível na Área Gratuita (`isFreeToday` decide com `freeAreaUntil`). */
+    isFreeArea: boolean("is_free_area").notNull().default(false),
+    /** Validade (YYYY-MM-DD, inclusiva) da Área Gratuita; `null` = sem prazo. */
+    freeAreaUntil: date("free_area_until"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("lessons_module_pos_idx").on(table.moduleId, table.position)],
@@ -1865,6 +1877,8 @@ export const supportMaterials = pgTable(
     levelLabel: text("level_label").notNull().default("A1–A2"),
     resourceType: freeResourceTypeEnum("resource_type").notNull(),
     isFreeArea: boolean("is_free_area").notNull().default(false),
+    /** Validade (YYYY-MM-DD, inclusiva) da Área Gratuita; `null` = sem prazo. */
+    freeAreaUntil: date("free_area_until"),
     freeAccessGate: accessGateEnum("free_access_gate").notNull().default("PUBLIC"),
     status: contentStatusEnum("status").notNull().default("PUBLISHED"),
     coverImagePath: text("cover_image_path"),
@@ -1985,6 +1999,8 @@ export const assessments = pgTable(
     passingScorePct: integer("passing_score_pct").notNull().default(70),
     showModelAnswerImmediately: boolean("show_model_answer_immediately").notNull().default(true),
     isFreeArea: boolean("is_free_area").notNull().default(false),
+    /** Validade (YYYY-MM-DD, inclusiva) da Área Gratuita; `null` = sem prazo. */
+    freeAreaUntil: date("free_area_until"),
     freeAccessGate: accessGateEnum("free_access_gate").notNull().default("PUBLIC"),
     status: contentStatusEnum("status").notNull().default("PUBLISHED"),
     legacyQuizId: uuid("legacy_quiz_id"),
@@ -2351,6 +2367,10 @@ export const formations = pgTable(
     slug: text("slug").notNull(),
     status: contentStatusEnum("status").notNull().default("DRAFT"),
     position: integer("position").notNull().default(0),
+    /** Disponível na Área Gratuita (`isFreeToday` decide com `freeAreaUntil`). */
+    isFreeArea: boolean("is_free_area").notNull().default(false),
+    /** Validade (YYYY-MM-DD, inclusiva) da Área Gratuita; `null` = sem prazo. */
+    freeAreaUntil: date("free_area_until"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

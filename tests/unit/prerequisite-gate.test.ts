@@ -305,6 +305,7 @@ function assessment(): AssessmentRecord {
     passingScorePct: 70,
     showModelAnswerImmediately: true,
     isFreeArea: true,
+    freeAreaUntil: null,
     freeAccessGate: "PUBLIC",
     status: "PUBLISHED",
     items: [{ id: "item-1", questionId: question.id, position: 1, points: 1, question }],

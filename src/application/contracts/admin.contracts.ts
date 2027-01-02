@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isValidCpfOrCnpj } from "@/domain/billing/cpf-cnpj";
 import { isConfigOnlySellableType } from "@/domain/catalog/sellable";
+import { freeAreaFlagsShape } from "@/domain/content/free-area-contract";
 import { isSafeNavigationHref } from "@/domain/content/navigation";
 import { richTextDocSchema } from "@/domain/content/rich-doc";
 
@@ -329,6 +330,8 @@ export const upsertProductContractSchema = z
     categoryIds: z.array(z.string().uuid()).max(20).optional(),
     disciplineIds: z.array(z.string().uuid()).max(30).optional(),
     tagIds: z.array(z.string().uuid()).max(30).optional(),
+    /** Área Gratuita do CURSO (`courses.is_free_area`/`free_area_until` — Fase G, `#127`). */
+    ...freeAreaFlagsShape,
   })
   .strict()
   .superRefine((data, ctx) => {
@@ -394,6 +397,8 @@ const lessonContentShape = {
   categoryIds: z.array(z.string().uuid()).max(20).default([]),
   tagIds: z.array(z.string().uuid()).max(30).default([]),
   disciplineIds: z.array(z.string().uuid()).max(30).default([]),
+  /** Área Gratuita da aula (`lessons.is_free_area`/`free_area_until` — Fase G, `#127`). */
+  ...freeAreaFlagsShape,
 };
 
 /**

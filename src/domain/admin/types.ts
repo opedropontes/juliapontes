@@ -170,6 +170,10 @@ export interface AdminLessonSummary {
   readonly contentNotesPt: string;
   readonly contentNotesIt: string;
   readonly indexInTutor: boolean;
+  /** Disponível na Área Gratuita (`lessons.is_free_area` — Fase G, `#127`). */
+  readonly isFreeArea: boolean;
+  /** Validade civil `YYYY-MM-DD` (inclusiva) da Área Gratuita; `null` = sem prazo. */
+  readonly freeAreaUntil: string | null;
 }
 
 export interface AdminModuleSummary {
@@ -206,6 +210,10 @@ export interface AdminLibraryLessonRecord {
   readonly videoExternalId: string | null;
   readonly durationSeconds: number;
   readonly isFreePreview: boolean;
+  /** Disponível na Área Gratuita (`lessons.is_free_area` — Fase G, `#127`). */
+  readonly isFreeArea: boolean;
+  /** Validade civil `YYYY-MM-DD` (inclusiva) da Área Gratuita; `null` = sem prazo. */
+  readonly freeAreaUntil: string | null;
   /** `true` quando a aula está habilitada na base do Tutor de Idiomas (`rag_documents`). */
   readonly indexInTutor: boolean;
   /** Nº de vínculos em `module_items` (`item_type = 'LESSON'`). */
@@ -297,6 +305,12 @@ export interface AdminProductCourseSummary {
   readonly courseId: string | null;
   readonly workloadHours: number;
   readonly certificateEnabled: boolean;
+  /**
+   * Área Gratuita do CURSO (`courses.is_free_area`/`free_area_until` — Fase G, `#127`);
+   * `false`/`null` quando o produto não tem linha em `courses`.
+   */
+  readonly isFreeArea: boolean;
+  readonly freeAreaUntil: string | null;
   readonly modules: readonly AdminModuleSummary[];
   readonly cohorts: readonly AdminCohortSummary[];
   /**

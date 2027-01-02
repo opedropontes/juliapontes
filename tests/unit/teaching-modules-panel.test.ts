@@ -64,6 +64,8 @@ vi.mock("@/components/admin/ui", async () => {
     }) {
       return React.createElement("div", null, props.title ?? null, " ", props.description ?? null);
     },
+    FreeAreaBadge: () => null,
+    FreeAreaFields: () => null,
     useAdminApi: () => ({
       request: vi.fn(),
       errorTitle: (key?: string | null) => key ?? "errors.generic",
@@ -83,6 +85,8 @@ const baseModule: ModulePanelRecord = {
   position: 1,
   titlePt: "Módulo 1",
   titleIt: "Modulo 1",
+  isFreeArea: false,
+  freeAreaUntil: null,
   lessons: [{ lessonId: "l-1", position: 1, title: "Aula 1" }],
   courses: [{ courseId: "c-1", position: 1, title: "Curso A1" }],
 };
@@ -94,6 +98,8 @@ const publishedModule: ModulePanelRecord = {
   position: 2,
   titlePt: "Módulo 2",
   titleIt: "Modulo 2",
+  isFreeArea: false,
+  freeAreaUntil: null,
   lessons: [],
   courses: [],
 };
@@ -129,6 +135,8 @@ describe("Modules helpers — payload e validação (issue #117)", () => {
         slug: "  modulo-3  ",
         status: "DRAFT",
         position: "3",
+        isFreeArea: false,
+        freeAreaUntil: "",
       },
     });
     expect(res).toEqual({
@@ -139,6 +147,8 @@ describe("Modules helpers — payload e validação (issue #117)", () => {
         slug: "modulo-3",
         status: "DRAFT",
         position: 3,
+        isFreeArea: false,
+        freeAreaUntil: null,
       },
     });
   });
@@ -163,6 +173,8 @@ describe("Modules helpers — payload e validação (issue #117)", () => {
       slug: null,
       status: "PUBLISHED",
       position: 1,
+      isFreeArea: false,
+      freeAreaUntil: null,
     });
   });
 
@@ -175,6 +187,8 @@ describe("Modules helpers — payload e validação (issue #117)", () => {
         slug: "Módulo 1!",
         status: "DRAFT",
         position: "0",
+        isFreeArea: false,
+        freeAreaUntil: "",
       },
     });
     expect(res.ok).toBe(false);
@@ -224,6 +238,8 @@ describe("Modules helpers — título, status e vínculos (issue #117)", () => {
       slug: "modulo-1",
       status: "DRAFT",
       position: "1",
+      isFreeArea: false,
+      freeAreaUntil: "",
     });
     expect(moduleFormValuesFrom(publishedModule)).toEqual({
       titlePt: "Módulo 2",
@@ -231,6 +247,8 @@ describe("Modules helpers — título, status e vínculos (issue #117)", () => {
       slug: "",
       status: "PUBLISHED",
       position: "2",
+      isFreeArea: false,
+      freeAreaUntil: "",
     });
     expect(moduleFormValuesFrom(null)).toEqual(EMPTY_MODULE_FORM);
   });

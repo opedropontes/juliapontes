@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import { useAdminToast } from "@/components/admin/ui";
+import { freeAreaFormFieldsFrom, freeAreaUpsertFields } from "@/components/admin/ui/free-area-fields";
 import type { MediaAssetRecord } from "@/domain/admin/types";
 import type { AccessGate, ContentDiscipline, ContentStatus } from "@/domain/content/types";
 import { formatYouTubeWatchUrl, isSafeExternalResourceUrl, parseAudioEmbedUrl, parseYouTubeVideoInput } from "@/domain/media/media-embed";
@@ -85,6 +86,7 @@ export function useContentMaterialForm({
   const [resType, setResType] = useState<MaterialUiType>("PDF_GUIDE");
   const [resAudioSource, setResAudioSource] = useState<"LIBRARY" | "EMBED">("LIBRARY");
   const [resIsFreeArea, setResIsFreeArea] = useState(true);
+  const [resFreeAreaUntil, setResFreeAreaUntil] = useState("");
   const [resGate, setResGate] = useState<AccessGate>("PUBLIC");
   const [resStatus, setResStatus] = useState<ContentStatus>("PUBLISHED");
   const [resCategoryIds, setResCategoryIds] = useState<readonly string[]>([]);
@@ -115,6 +117,7 @@ export function useContentMaterialForm({
         resType,
         resAudioSource,
         resIsFreeArea,
+        resFreeAreaUntil,
         resGate,
         resStatus,
         resCategoryIds,
@@ -138,6 +141,7 @@ export function useContentMaterialForm({
       resType,
       resAudioSource,
       resIsFreeArea,
+      resFreeAreaUntil,
       resGate,
       resStatus,
       resCategoryIds,
@@ -194,6 +198,7 @@ export function useContentMaterialForm({
     setResType("PDF_GUIDE");
     setResAudioSource("LIBRARY");
     setResIsFreeArea(true);
+    setResFreeAreaUntil("");
     setResGate("PUBLIC");
     setResStatus("PUBLISHED");
     setResCategoryIds([]);
@@ -217,6 +222,7 @@ export function useContentMaterialForm({
         resType: "PDF_GUIDE",
         resAudioSource: "LIBRARY",
         resIsFreeArea: true,
+        resFreeAreaUntil: "",
         resGate: "PUBLIC",
         resStatus: "PUBLISHED",
         resCategoryIds: [],
@@ -252,6 +258,7 @@ export function useContentMaterialForm({
     const externalUrl = m.externalUrl ?? "";
     const coverPath = m.coverImagePath ?? "";
     const duration = m.durationLabel ?? "";
+    const freeArea = freeAreaFormFieldsFrom(m);
 
     setEditingMaterialId(m.id);
     setResLocale(m.translations.pt ? "pt" : "it");
@@ -261,7 +268,8 @@ export function useContentMaterialForm({
     setResCefrLevels(cefrLevels);
     setResType(uiType);
     setResAudioSource(audioSource);
-    setResIsFreeArea(m.isFreeArea);
+    setResIsFreeArea(freeArea.isFreeArea);
+    setResFreeAreaUntil(freeArea.freeAreaUntil);
     setResGate(m.freeAccessGate);
     setResStatus(m.status);
     setResCategoryIds(m.categoryIds);
@@ -284,7 +292,8 @@ export function useContentMaterialForm({
         resCefrLevels: cefrLevels,
         resType: uiType,
         resAudioSource: audioSource,
-        resIsFreeArea: m.isFreeArea,
+        resIsFreeArea: freeArea.isFreeArea,
+        resFreeAreaUntil: freeArea.freeAreaUntil,
         resGate: m.freeAccessGate,
         resStatus: m.status,
         resCategoryIds: m.categoryIds,
@@ -465,7 +474,7 @@ export function useContentMaterialForm({
           cefrLevel: primaryCefr,
           levelLabel: formattedLevel,
           resourceType: resType,
-          isFreeArea: resIsFreeArea,
+          ...freeAreaUpsertFields({ isFreeArea: resIsFreeArea, freeAreaUntil: resFreeAreaUntil }),
           freeAccessGate: resGate,
           status: resStatus,
           coverImagePath: isVideo || isLink ? resCoverImagePath.trim() || null : null,
@@ -586,6 +595,8 @@ export function useContentMaterialForm({
     setResAudioSource,
     resIsFreeArea,
     setResIsFreeArea,
+    resFreeAreaUntil,
+    setResFreeAreaUntil,
     resGate,
     setResGate,
     resStatus,

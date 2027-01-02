@@ -932,7 +932,8 @@ test.describe("Estúdio Administrativo & Moderação (Fase 9 — Issues #10 e #2
       await page.goto("/pt/admin/usuarios");
       await expect(page.getByRole("heading", { name: "Usuários do admin" }).first()).toBeVisible();
       await expect(page.getByRole("row", { name: /Júlia Admin Teste/ })).toBeVisible();
-      await expect(page.getByText("Júlia Admin Teste").first()).toBeVisible();
+      // O drawer mobile (fechado) vem antes do rail no DOM (spec 0017) → escopa o nome visível ao aside.
+      await expect(page.locator("aside").getByText("Júlia Admin Teste").first()).toBeVisible();
 
       // 10. Logout do Estúdio (item 1 do PO + Fase B4): "Sair" mora no drawer de perfil
       await page.goto("/pt/admin");

@@ -41,9 +41,12 @@ import { AdminBreadcrumb, type AdminBreadcrumbItem } from "./AdminBreadcrumb";
 import {
   NAV_GROUPS_STORAGE_KEY,
   activeNavGroupId,
-  parseCollapsedGroups,
-  setNavGroupCollapsed,
-  type CollapsedNavGroups,
+  isNavGroupExpanded,
+  readNavGroupPreferences,
+  reconcileActiveCollapseOverride,
+  toggleNavGroup,
+  type ActiveGroupCollapseOverride,
+  type NavGroupPreferences,
 } from "./admin-nav-accordion";
 import { AdminStudioFocusProvider, useAdminStudioFocus } from "./AdminStudioFocusContext";
 import { AdminToastProvider } from "./AdminToast";
@@ -169,50 +172,52 @@ function getSidebarServerSnapshot(): boolean {
   return false;
 }
 
-/** Estado vazio (todos os grupos abertos) usado no SSR e na hidratação. */
-const EMPTY_COLLAPSED_GROUPS: CollapsedNavGroups = {};
-let navGroupsSnapshot: CollapsedNavGroups | null = null;
-const navGroupsListeners = new Set<() => void>();
+/** Sem preferências salvas (estado default: só o grupo ativo aberto) usado no SSR/hidratação. */
+const EMPTY_NAV_GROUP_PREFERENCES: NavGroupPreferences = {};
+let navGroupPreferencesSnapshot: NavGroupPreferences | null = null;
+const navGroupPreferencesListeners = new Set<() => void>();
 
-function readStoredCollapsedGroups(): CollapsedNavGroups {
+function readStoredNavGroupPreferences(): NavGroupPreferences {
   try {
-    return parseCollapsedGroups(window.localStorage.getItem(NAV_GROUPS_STORAGE_KEY));
+    return readNavGroupPreferences(window.localStorage);
   } catch {
-    return EMPTY_COLLAPSED_GROUPS;
+    return EMPTY_NAV_GROUP_PREFERENCES;
   }
 }
 
-function subscribeNavGroups(onStoreChange: () => void) {
-  navGroupsListeners.add(onStoreChange);
+function subscribeNavGroupPreferences(onStoreChange: () => void): () => void {
+  navGroupPreferencesListeners.add(onStoreChange);
   const onStorage = (event: StorageEvent) => {
     if (event.key !== NAV_GROUPS_STORAGE_KEY) return;
-    navGroupsSnapshot = null;
+    navGroupPreferencesSnapshot = null;
     onStoreChange();
   };
   window.addEventListener("storage", onStorage);
   return () => {
-    navGroupsListeners.delete(onStoreChange);
+    navGroupPreferencesListeners.delete(onStoreChange);
     window.removeEventListener("storage", onStorage);
   };
 }
 
-function getNavGroupsSnapshot(): CollapsedNavGroups {
-  if (navGroupsSnapshot === null) navGroupsSnapshot = readStoredCollapsedGroups();
-  return navGroupsSnapshot;
+function getNavGroupPreferencesSnapshot(): NavGroupPreferences {
+  if (navGroupPreferencesSnapshot === null) {
+    navGroupPreferencesSnapshot = readStoredNavGroupPreferences();
+  }
+  return navGroupPreferencesSnapshot;
 }
 
-function getNavGroupsServerSnapshot(): CollapsedNavGroups {
-  return EMPTY_COLLAPSED_GROUPS;
+function getNavGroupPreferencesServerSnapshot(): NavGroupPreferences {
+  return EMPTY_NAV_GROUP_PREFERENCES;
 }
 
-function persistCollapsedGroups(next: CollapsedNavGroups): void {
-  navGroupsSnapshot = next;
+function persistNavGroupPreferences(next: NavGroupPreferences): void {
+  navGroupPreferencesSnapshot = next;
   try {
     window.localStorage.setItem(NAV_GROUPS_STORAGE_KEY, JSON.stringify(next));
   } catch {
-    // Ignorar indisponibilidade de storage
+    // Ignorar indisponibilidade de storage: o toggle segue em memória na sessão.
   }
-  navGroupsListeners.forEach((listener) => listener());
+  navGroupPreferencesListeners.forEach((listener) => listener());
 }
 
 function NavIcon({
@@ -297,7 +302,7 @@ function NavList({
   navGroups,
   currentSection,
   collapsed,
-  isGroupCollapsed,
+  isGroupExpanded,
   onToggleGroup,
   idPrefix = "nav-group",
   onNavigate,
@@ -306,7 +311,7 @@ function NavList({
   readonly navGroups: readonly AdminNavGroup[];
   readonly currentSection: string;
   readonly collapsed: boolean;
-  readonly isGroupCollapsed: (groupId: string) => boolean;
+  readonly isGroupExpanded: (groupId: string) => boolean;
   readonly onToggleGroup: (groupId: string) => void;
   readonly idPrefix?: string;
   readonly onNavigate?: () => void;
@@ -360,8 +365,8 @@ function NavList({
     <div className="flex h-full flex-col justify-between gap-4">
       <nav aria-label={navAriaLabel} className="flex flex-col gap-3">
         {navGroups.map((group, groupIdx) => {
-          // Em modo ícone (rail 76px) não há accordion: todos os grupos ficam visíveis.
-          const groupCollapsed = !collapsed && isGroupCollapsed(group.id);
+          // Em modo ícone (rail recolhido) não há accordion: todos os grupos ficam visíveis.
+          const groupCollapsed = !collapsed && !isGroupExpanded(group.id);
           const listId = `${idPrefix}-${group.id}`;
           return (
             <div
@@ -468,32 +473,35 @@ function AdminStudioFrameInner({
   // Em Modo Estúdio Expandido a barra lateral permanece visível apenas com ícones
   const collapsed = focusMode ? true : userCollapsed;
 
-  const storedCollapsedGroups = useSyncExternalStore(
-    subscribeNavGroups,
-    getNavGroupsSnapshot,
-    getNavGroupsServerSnapshot,
+  const navGroupPreferences = useSyncExternalStore(
+    subscribeNavGroupPreferences,
+    getNavGroupPreferencesSnapshot,
+    getNavGroupPreferencesServerSnapshot,
   );
   const activeGroupId = activeNavGroupId(navGroups, currentSection, currentPath);
-  // Grupo ativo nasce aberto; só colapsa se o usuário clicar no cabeçalho dele nesta rota.
-  const [collapsedActiveOverride, setCollapsedActiveOverride] = useState<{
-    readonly groupId: string;
-    readonly activeGroupId: string | null;
-  } | null>(null);
+  // Grupo ativo nasce aberto; recolhê-lo por clique vale só enquanto a rota ativa não muda.
+  const [collapseOverride, setCollapseOverride] = useState<ActiveGroupCollapseOverride | null>(
+    null,
+  );
+  if (collapseOverride !== null && collapseOverride.activeGroupId !== activeGroupId) {
+    setCollapseOverride(null);
+  }
+  const activeCollapseOverride = reconcileActiveCollapseOverride(collapseOverride, activeGroupId);
 
-  function isGroupCollapsed(groupId: string): boolean {
-    if (storedCollapsedGroups[groupId] !== true) return false;
-    if (groupId !== activeGroupId) return true;
-    return (
-      collapsedActiveOverride?.groupId === groupId &&
-      collapsedActiveOverride.activeGroupId === activeGroupId
-    );
+  function isGroupExpanded(groupId: string): boolean {
+    return isNavGroupExpanded({
+      groupId,
+      activeGroupId,
+      preferences: navGroupPreferences,
+      collapseOverride: activeCollapseOverride,
+    });
   }
 
   function toggleGroup(groupId: string) {
-    const nextCollapsed = !isGroupCollapsed(groupId);
-    persistCollapsedGroups(setNavGroupCollapsed(storedCollapsedGroups, groupId, nextCollapsed));
+    const expanded = isGroupExpanded(groupId);
+    persistNavGroupPreferences(toggleNavGroup(navGroupPreferences, groupId, expanded));
     if (groupId === activeGroupId) {
-      setCollapsedActiveOverride(nextCollapsed ? { groupId, activeGroupId } : null);
+      setCollapseOverride(expanded ? { groupId, activeGroupId } : null);
     }
   }
 
@@ -507,9 +515,78 @@ function AdminStudioFrameInner({
     sidebarListeners.forEach((listener) => listener());
   }
 
+  // O drawer mobile vem primeiro no DOM para ser o primeiro <dialog> do markup SSR (o
+  // AdminProfileMenu também monta um SideDrawer <dialog> dentro do rail).
+  const mobileDrawer = (
+    <dialog
+      ref={drawerRef}
+      aria-label={navAriaLabel}
+      className="jp-mobile-drawer"
+      onClick={(event) => {
+        if (event.target === drawerRef.current) {
+          drawerRef.current?.close();
+        }
+      }}
+    >
+      <div className="jp-mobile-drawer-sheet flex flex-col p-4">
+        <div className="mb-4 flex items-center justify-between border-b border-[var(--admin-border)] pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-[var(--admin-accent)] text-meta font-semibold text-[var(--admin-on-accent)]">
+              {actorInitials}
+            </span>
+            <div>
+              <p className="text-body font-semibold text-[var(--admin-text)]">{brandName}</p>
+              <p className="text-meta text-[var(--admin-text-muted)]">{brandSubtitle}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => drawerRef.current?.close()}
+            aria-label={closeMenuLabel}
+            className="inline-flex min-h-control-lg min-w-control-lg cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
+          >
+            <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          <NavList
+            navAriaLabel={navAriaLabel}
+            navGroups={navGroups}
+            currentSection={currentSection}
+            collapsed={false}
+            isGroupExpanded={isGroupExpanded}
+            onToggleGroup={toggleGroup}
+            idPrefix="nav-group-mobile"
+            onNavigate={() => drawerRef.current?.close()}
+          />
+        </div>
+        <div className="mt-4 border-t border-[var(--admin-border)] pt-3">
+          <ReadingThemeControl
+            variant="studio"
+            label={themeLabels.label}
+            lightLabel={themeLabels.light}
+            sepiaLabel={themeLabels.sepia}
+            darkLabel={themeLabels.dark}
+            systemLabel={themeLabels.system}
+          />
+        </div>
+        <div className="mt-3">
+          <AdminProfileMenu
+            initials={actorInitials}
+            name={actorLabel}
+            email={actorEmail}
+            profile={actorProfile}
+            roleBadge={roleBadge}
+          />
+        </div>
+      </div>
+    </dialog>
+  );
+
   return (
     <div className="jp-admin-studio min-h-screen bg-[var(--admin-bg)] text-[var(--admin-text)]">
       <AdminToastProvider>
+        {mobileDrawer}
         <div
           className={`flex w-full min-w-0 gap-4 p-3 sm:p-4 lg:gap-5 ${
             focusMode ? "lg:p-3" : "lg:p-5"
@@ -573,7 +650,7 @@ function AdminStudioFrameInner({
                 navGroups={navGroups}
                 currentSection={currentSection}
                 collapsed={collapsed}
-                isGroupCollapsed={isGroupCollapsed}
+                isGroupExpanded={isGroupExpanded}
                 onToggleGroup={toggleGroup}
               />
             </div>
@@ -686,71 +763,6 @@ function AdminStudioFrameInner({
             </main>
           </div>
         </div>
-
-        {/* Drawer lateral mobile nativo (<dialog>) */}
-        <dialog
-          ref={drawerRef}
-          aria-label={navAriaLabel}
-          className="jp-mobile-drawer"
-          onClick={(event) => {
-            if (event.target === drawerRef.current) {
-              drawerRef.current?.close();
-            }
-          }}
-        >
-          <div className="jp-mobile-drawer-sheet flex flex-col p-4">
-            <div className="mb-4 flex items-center justify-between border-b border-[var(--admin-border)] pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-8 w-8 items-center justify-center rounded-pill bg-[var(--admin-accent)] text-meta font-semibold text-[var(--admin-on-accent)]">
-                  {actorInitials}
-                </span>
-                <div>
-                  <p className="text-body font-semibold text-[var(--admin-text)]">{brandName}</p>
-                  <p className="text-meta text-[var(--admin-text-muted)]">{brandSubtitle}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => drawerRef.current?.close()}
-                aria-label={closeMenuLabel}
-                className="inline-flex min-h-control-lg min-w-control-lg cursor-pointer items-center justify-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] text-[var(--admin-text)]"
-              >
-                <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              <NavList
-                navAriaLabel={navAriaLabel}
-                navGroups={navGroups}
-                currentSection={currentSection}
-                collapsed={false}
-                isGroupCollapsed={isGroupCollapsed}
-                onToggleGroup={toggleGroup}
-                idPrefix="nav-group-mobile"
-                onNavigate={() => drawerRef.current?.close()}
-              />
-            </div>
-            <div className="mt-4 border-t border-[var(--admin-border)] pt-3">
-              <ReadingThemeControl
-                variant="studio"
-                label={themeLabels.label}
-                lightLabel={themeLabels.light}
-                sepiaLabel={themeLabels.sepia}
-                darkLabel={themeLabels.dark}
-                systemLabel={themeLabels.system}
-              />
-            </div>
-            <div className="mt-3">
-              <AdminProfileMenu
-                initials={actorInitials}
-                name={actorLabel}
-                email={actorEmail}
-                profile={actorProfile}
-                roleBadge={roleBadge}
-              />
-            </div>
-          </div>
-        </dialog>
       </AdminToastProvider>
     </div>
   );

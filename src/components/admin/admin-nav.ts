@@ -5,7 +5,9 @@ import type { UserRole } from "@/domain/identity/types";
 export interface AdminNavLabels {
   readonly headings: {
     readonly overview: string;
-    readonly teaching: string;
+    readonly teachingContent: string;
+    readonly teachingAssessments: string;
+    readonly teachingLive: string;
     readonly site: string;
     readonly commercial: string;
     readonly marketing: string;
@@ -67,16 +69,20 @@ const badgeOf = (count: number | undefined): number | undefined =>
   typeof count === "number" && count > 0 ? count : undefined;
 
 /**
- * Monta a árvore de navegação v3 do Estúdio (6 grupos para ADMIN: Visão geral, Ensino, Site,
- * Comercial, Marketing e Configurações; subconjunto para EDITOR) com rotas canônicas, sem
- * subitens em Aparência/Taxonomia, `assessments` unificando Quiz/Lista e badges de pendências
- * (Cursos) e de não lidas (Mensagens).
+ * Monta a árvore de navegação v3 do Estúdio (spec 0017 · FR-001/FR-002): 8 grupos ADMIN com
+ * 1–7 itens cada — Visão geral, Conteúdo, Avaliações, Ao Vivo, Site, Comercial, Marketing e
+ * Configurações — dividindo o antigo Ensino em três grupos temáticos, com os mesmos 34 itens e
+ * hrefs canônicos, sem subitens em Aparência/Taxonomia, `assessments` unificando Quiz/Lista e
+ * badges de pendências (Cursos) e de não lidas (Mensagens). EDITOR recebe o subconjunto
+ * Visão geral [overview] · Conteúdo [lessons] · Avaliações [comments, corrections] · Site.
+ * Nenhum grupo tem `items` vazio.
  *
  * @param input Papel do ator, rótulos i18n, pendências de Cursos e mensagens não lidas.
- * @returns Grupos de navegação na ordem Visão geral → Ensino → Site → Comercial → Marketing → Configurações.
+ * @returns Grupos de navegação (8 para ADMIN, 4 para EDITOR), todos com 1–7 itens.
  * @throws Nunca lança.
  * @example
- * buildAdminNavGroups({ role: "ADMIN", labels, pendingCoursesCount: 2 })[1]?.items[0]?.href; // => "/admin/ensino/formacoes"
+ * buildAdminNavGroups({ role: "ADMIN", labels, pendingCoursesCount: 2 })
+ *   .map((group) => group.id); // => ["overview","teachingContent","teachingAssessments","teachingLive","site","commercial","marketing","settings"]
  */
 export function buildAdminNavGroups({
   role,
@@ -112,8 +118,8 @@ export function buildAdminNavGroups({
     return [
       overview,
       {
-        id: "teaching",
-        heading: L.headings.teaching,
+        id: "teachingContent",
+        heading: L.headings.teachingContent,
         items: [
           item("formations", "/admin/ensino/formacoes", L.formations, "formations"),
           item("courses", "/admin/ensino/cursos", L.courses, "courses", {
@@ -122,12 +128,24 @@ export function buildAdminNavGroups({
           item("modules", "/admin/ensino/modulos", L.modules, "modules"),
           item("lessons", "/admin/ensino/aulas", L.lessons, "lessons"),
           item("materials", "/admin/ensino/materiais", L.materials, "materials"),
+        ],
+      },
+      {
+        id: "teachingAssessments",
+        heading: L.headings.teachingAssessments,
+        items: [
           item("assessments", "/admin/ensino/quizzes", L.assessments, "quiz"),
           item("questions", "/admin/ensino/perguntas", L.questions, "questions"),
-          item("live101", "/admin/ensino/aulas-101", L.live101, "day101"),
-          item("liveClasses", "/admin/ensino/aulas-ao-vivo", L.liveClasses, "liveClasses"),
           item("corrections", "/admin/ensino/correcoes", L.corrections, "corrections"),
           item("comments", "/admin/ensino/comentarios", L.comments, "comments"),
+        ],
+      },
+      {
+        id: "teachingLive",
+        heading: L.headings.teachingLive,
+        items: [
+          item("live101", "/admin/ensino/aulas-101", L.live101, "day101"),
+          item("liveClasses", "/admin/ensino/aulas-ao-vivo", L.liveClasses, "liveClasses"),
         ],
       },
       site,
@@ -173,10 +191,14 @@ export function buildAdminNavGroups({
       items: [item("overview", "/admin", L.dashboard, "overview")],
     },
     {
-      id: "teaching",
-      heading: L.headings.teaching,
+      id: "teachingContent",
+      heading: L.headings.teachingContent,
+      items: [item("lessons", "/admin/ensino/aulas", L.lessons, "lessons")],
+    },
+    {
+      id: "teachingAssessments",
+      heading: L.headings.teachingAssessments,
       items: [
-        item("lessons", "/admin/ensino/aulas", L.lessons, "lessons"),
         item("comments", "/admin/ensino/comentarios", L.comments, "comments"),
         item("corrections", "/admin/ensino/correcoes", L.corrections, "corrections"),
       ],

@@ -1517,7 +1517,9 @@
       "navDashboard": "Pannello del Giorno",
       "brandSubtitle": "Italiano e Portoghese",
       "groupOverview": "Panoramica",
-      "groupTeaching": "Didattica",
+      "groupContent": "Contenuti",
+      "groupAssessments": "Valutazioni",
+      "groupLive": "Dal Vivo",
       "groupCommercial": "Commerciale",
       "groupMarketing": "Marketing",
       "groupSettings": "Impostazioni",
@@ -1535,6 +1537,7 @@
       "draftNoticeTitle": "Bozze locali",
       "draftNoticeBody": "Le modifiche dell'editor vengono salvate in questo browser finché non pubblichi o annulli.",
       "groupSite": "Sito",
+      "navBadgeCount": "{count, plural, one {# pendenza} other {# pendenze}}",
       "logout": "Esci"
     },
     "profile": {

@@ -83,11 +83,12 @@ function getInitials(name?: string, fallback = "JP"): string {
 
 /**
  * Moldura servidora do Estúdio Administrativo (*Caderno Modular*):
- * monta a árvore de navegação v3 (Visão geral, Ensino, Site, Comercial, Marketing e Configurações)
- * com ícones seriais, badges de pendências/não lidas e metadados de sessão.
+ * monta a árvore de navegação v3 (Visão geral, Conteúdo, Avaliações, Ao Vivo, Site, Comercial,
+ * Marketing e Configurações) com ícones seriais, badges de pendências/não lidas e metadados
+ * de sessão.
  *
  * @param props Seção atual, ator da sessão, dados de título/subtítulo e conteúdo da página.
- * @returns Frame do Estúdio com sidebar hierárquica, breadcrumb e main.
+ * @returns Frame do Estúdio com sidebar hierárquica (8 grupos), breadcrumb e main.
  * @throws Nunca lança (propaga falhas de renderização dos children).
  * @example
  * <AdminStudioShell locale="pt" currentSection="articles" actorRole="ADMIN" title="Artigos">…</AdminStudioShell>
@@ -159,7 +160,9 @@ export async function AdminStudioShell({
   const navLabels: AdminNavLabels = {
     headings: {
       overview: tStudio("shell.groupOverview"),
-      teaching: tStudio("shell.groupTeaching"),
+      teachingContent: tStudio("shell.groupContent"),
+      teachingAssessments: tStudio("shell.groupAssessments"),
+      teachingLive: tStudio("shell.groupLive"),
       site: tStudio("shell.groupSite"),
       commercial: tStudio("shell.groupCommercial"),
       marketing: tStudio("shell.groupMarketing"),

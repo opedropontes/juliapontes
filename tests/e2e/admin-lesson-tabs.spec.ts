@@ -1,3 +1,6 @@
+// Spec: docs/specs/0015-ux-21-entity-detail-tabs-aria.md
+// FR-005 (UX-21): painel das abas de detalhe escopado por região nomeada (getByRole("region")),
+// zero role="tabpanel" em cena.
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { cleanupE2eTestUser } from "./db-cleanup";
@@ -124,7 +127,8 @@ test.describe("Aulas em abas (/admin/ensino/aulas)", () => {
 
       // 2. Edição: 5 abas habilitadas; sem dica de salvar; Dados ativa com o formulário atual.
       await lessonItem.getByRole("button", { name: "Editar aula" }).click();
-      const detailPanel = page.getByRole("tabpanel");
+      await expect(page.getByRole("tabpanel")).toHaveCount(0);
+      const dataPanel = page.getByRole("region", { name: "Dados", exact: true });
       for (const label of [
         "Dados",
         "Pré-requisitos",
@@ -135,29 +139,43 @@ test.describe("Aulas em abas (/admin/ensino/aulas)", () => {
         await expect(page.getByRole("radio", { name: label, exact: true })).toBeEnabled();
       }
       await expect(page.getByText("Salve o item para configurar…")).toHaveCount(0);
-      await expect(detailPanel.getByRole("heading", { name: "Editar aula da biblioteca" })).toBeVisible();
-      await expect(detailPanel.locator("#lesson-form-title-pt")).toHaveValue(lessonTitle);
+      await expect(dataPanel.getByRole("heading", { name: "Editar aula da biblioteca" })).toBeVisible();
+      await expect(dataPanel.locator("#lesson-form-title-pt")).toHaveValue(lessonTitle);
 
       // 3. Pré-requisitos: `PrerequisitesEditor entityType="LESSON"` monta o bloco.
       await page.getByRole("radio", { name: "Pré-requisitos", exact: true }).click();
-      await expect(detailPanel.getByText("Pré-requisitos configurados")).toBeVisible();
+      await expect(
+        page
+          .getByRole("region", { name: "Pré-requisitos", exact: true })
+          .getByText("Pré-requisitos configurados"),
+      ).toBeVisible();
       await expect(page.locator("#lesson-form-title-pt")).toHaveCount(0);
 
       // 4. Voltar para Dados preserva os campos preenchidos (estado local do formulário).
       await page.getByRole("radio", { name: "Dados", exact: true }).click();
-      await expect(detailPanel.locator("#lesson-form-title-pt")).toHaveValue(lessonTitle);
+      await expect(dataPanel.locator("#lesson-form-title-pt")).toHaveValue(lessonTitle);
 
       // 5. Materiais/Listas/Quizzes: `ContentLinksEditor parentType="LESSON"` com o kind da aba.
       await page.getByRole("radio", { name: "Materiais de Apoio", exact: true }).click();
-      await expect(detailPanel.getByText("Nenhum item vinculado.")).toBeVisible();
+      await expect(
+        page
+          .getByRole("region", { name: "Materiais de Apoio", exact: true })
+          .getByText("Nenhum item vinculado."),
+      ).toBeVisible();
       await page.getByRole("radio", { name: "Listas de Exercícios", exact: true }).click();
-      await expect(detailPanel.getByText("Nenhum item vinculado.")).toBeVisible();
+      await expect(
+        page
+          .getByRole("region", { name: "Listas de Exercícios", exact: true })
+          .getByText("Nenhum item vinculado."),
+      ).toBeVisible();
       await page.getByRole("radio", { name: "Quizzes", exact: true }).click();
-      await expect(detailPanel.getByText("Nenhum item vinculado.")).toBeVisible();
+      const quizzesPanel = page.getByRole("region", { name: "Quizzes", exact: true });
+      await expect(quizzesPanel.getByText("Nenhum item vinculado.")).toBeVisible();
       await expect(page.getByRole("radio", { name: "Quizzes", exact: true })).toBeChecked();
 
       // 6. Fecha pela barra superior da aba ativa (sem alterações pendentes em Dados).
       await page.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(quizzesPanel).toHaveCount(0);
       await expect(page.getByRole("tabpanel")).toHaveCount(0);
 
       expect(consoleErrors).toEqual([]);

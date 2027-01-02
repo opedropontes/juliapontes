@@ -28,7 +28,7 @@ export interface TaxonomyMultiPickerProps {
   readonly disabled?: boolean;
 }
 
-const CHECKBOX_CLASS = "h-4 w-4 shrink-0 accent-[var(--admin-accent)]";
+const CHECKBOX_CLASS = "h-6 w-6 shrink-0 accent-[var(--admin-accent)]";
 const LABEL_CLASS =
   "flex cursor-pointer items-center gap-2 rounded-control px-1.5 py-1 text-meta text-[var(--admin-text)] hover:bg-[var(--admin-surface-muted)]";
 

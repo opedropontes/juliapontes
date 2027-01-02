@@ -22,20 +22,22 @@ export interface EntityDetailTabsProps {
   readonly active: string;
   /** Chamado com o id da aba clicada/selecionada por teclado. */
   readonly onChange: (id: string) => void;
-  /** Conteúdo da aba ativa (renderizado dentro de `role="tabpanel"`). */
+  /** Conteúdo da aba ativa (renderizado dentro da região `<section aria-label>`). */
   readonly children?: ReactNode;
   /** Orientação exibida sob o controle (ex.: "Salve o item para configurar…"). */
   readonly hint?: string;
 }
 
 /**
- * Abas de detalhe dos formulários de Ensino (Estúdio IA v3, Fase E — `juliapontes#125`):
- * barra superior com `SegmentedControl` (radiogroup navegável por setas/Home/End, com opções
- * desabilitáveis), dica opcional e conteúdo da aba ativa em `role="tabpanel"` com `aria-label`
- * do rótulo da aba.
+ * Abas de detalhe dos formulários de Ensino (Estúdio IA v3, Fase E — `juliapontes#125`; padrão
+ * ARIA assumido em UX-21, issue #150): barra superior com `SegmentedControl`
+ * (`role="radiogroup"` nomeado, setas/Home/End e opções desabilitáveis com `tooltip`), dica
+ * opcional em `role="note"` e conteúdo da aba ativa em `<section aria-label={rótulo da aba
+ * ativa}>` (região nomeada) — nenhum painel `tabpanel`/`tab`/`tablist` aqui: o padrão APG
+ * completo fica no `MediaLibraryModal`.
  *
  * @param props Lista de abas, id ativo, callback de troca, dica e conteúdo da aba ativa.
- * @returns Bloco com a barra de abas e o painel da aba ativa.
+ * @returns Bloco com a barra de abas e a região da aba ativa.
  * @throws Nunca lança — componente controlado sem estado próprio.
  * @example
  * <EntityDetailTabs tabs={[{ id: "data", label: labelData }]} active={tab} onChange={setTab} hint={hint}>
@@ -72,9 +74,9 @@ export function EntityDetailTabs({
           </p>
         ) : null}
       </div>
-      <div role="tabpanel" aria-label={activeTab?.label} className="focus-visible:outline-none">
+      <section aria-label={activeTab?.label} className="focus-visible:outline-none">
         {children}
-      </div>
+      </section>
     </div>
   );
 }

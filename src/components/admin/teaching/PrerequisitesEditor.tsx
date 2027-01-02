@@ -285,7 +285,7 @@ export function PrerequisitesEditor({
                 checked={blocksAccess}
                 disabled={disabled}
                 onChange={(event) => setBlocksAccess(event.target.checked)}
-                className="h-4 w-4 accent-[var(--admin-accent)]"
+                className="h-6 w-6 accent-[var(--admin-accent)]"
               />
               <span>{t("blocksAccessLabel")}</span>
             </label>

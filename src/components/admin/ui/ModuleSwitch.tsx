@@ -40,8 +40,10 @@ export function ModuleSwitch({
         }`}
       >
         <span
-          className={`inline-block h-4 w-4 rounded-pill bg-white shadow-sm transition-transform ${
-            checked ? "translate-x-5" : "translate-x-1"
+          className={`inline-block h-4 w-4 rounded-pill shadow-sm transition-transform ${
+            checked
+              ? "translate-x-5 bg-[var(--admin-on-accent)]"
+              : "translate-x-1 bg-[var(--admin-text-muted)]"
           }`}
         />
       </span>

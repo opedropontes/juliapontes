@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gte, ilike, inArray, isNotNull, isNull, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, ilike, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import type {
   AdminAuditLogRecord,
   AdminAuditLogsQuery,
@@ -50,6 +50,8 @@ import {
   normalizeAdminPagination,
   normalizeSearchTerm,
 } from "@/domain/admin/pagination";
+import { buildDashboardMonthlyRevenue } from "@/domain/admin/dashboard-kpi";
+import { resolveReportPeriods } from "@/domain/admin/report-period";
 import type { CouponDiscountType, ProductSellableType } from "@/domain/catalog/types";
 import { GENERAL_SETTINGS_KEY, type GeneralSettings } from "@/domain/admin/general-settings";
 import { UI_THEME_SETTING_KEY } from "@/domain/content/theme";
@@ -247,8 +249,23 @@ export class PgAdminRepository implements AdminRepositoryPort {
     return getDb(this.databaseUrl).db;
   }
 
+  /**
+   * Snapshot do Painel do Dia. A receita do KPI "Resumo do Mês" (issue #150 · UX-19) soma pedidos
+   * `PAID` por `paid_at` nas janelas resolvidas do preset `current_month` dos Relatórios:
+   * `period` = [1º do mês corrente 00:00 UTC, `now`] e `comparison` = [1º do mês anterior 00:00
+   * UTC, mesmo dia/hora com clamp] — numa única consulta agregada com `FILTER` (sem N+1).
+   *
+   * @param now Instante de referência (relógio injetado; UTC).
+   * @param includeFinance `true` para ADMIN (receita, comparativo, Δ e auditoria); `false` devolve
+   *   zeros e `revenueMonthDeltaPct: null`, mantendo `period`/`comparison` resolvidos.
+   * @returns Snapshot congelado do dashboard (inclui o contrato `DashboardMonthlyRevenue`).
+   * @throws Propaga erro do PostgreSQL.
+   * @example
+   * const snapshot = await repo.getDashboardSnapshot(new Date("2026-12-15T12:00:00.000Z"), true);
+   * snapshot.period.from; // "2026-12-01T00:00:00.000Z"
+   */
   async getDashboardSnapshot(now: Date, includeFinance: boolean): Promise<AdminDashboardSnapshot> {
-    const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0));
+    const { current, comparison } = resolveReportPeriods({ preset: "current_month" }, now);
 
     const [
       paidOrdersRows,
@@ -266,12 +283,19 @@ export class PgAdminRepository implements AdminRepositoryPort {
       includeFinance
         ? this.db()
             .select({
-              revenue: sql<number>`COALESCE(SUM(${orders.totalCents}), 0)::int`,
-              count: sql<number>`COUNT(*)::int`,
+              revenue: sql<string>`COALESCE(SUM(${orders.totalCents}) FILTER (WHERE ${orders.paidAt} >= ${current.from} AND ${orders.paidAt} <= ${current.to}), 0)::bigint`,
+              previousRevenue: sql<string>`COALESCE(SUM(${orders.totalCents}) FILTER (WHERE ${orders.paidAt} >= ${comparison.from} AND ${orders.paidAt} <= ${comparison.to}), 0)::bigint`,
+              count: sql<number>`COUNT(*) FILTER (WHERE ${orders.paidAt} >= ${current.from} AND ${orders.paidAt} <= ${current.to})::int`,
             })
             .from(orders)
-            .where(and(eq(orders.status, "PAID"), gte(orders.paidAt, startOfMonth)))
-        : Promise.resolve([{ revenue: 0, count: 0 }]),
+            .where(
+              and(
+                eq(orders.status, "PAID"),
+                gte(orders.paidAt, comparison.from),
+                lte(orders.paidAt, current.to),
+              ),
+            )
+        : Promise.resolve([{ revenue: 0, previousRevenue: 0, count: 0 }]),
       this.db()
         .select({ count: sql<number>`COUNT(*)::int` })
         .from(users)
@@ -333,8 +357,11 @@ export class PgAdminRepository implements AdminRepositoryPort {
       includeFinance ? this.listAuditLogs({ pageSize: 12 }).then((pageResult) => pageResult.items) : Promise.resolve([]),
     ]);
 
+    const revenueMonthCents = Number(paidOrdersRows[0]?.revenue ?? 0);
+    const revenuePreviousMonthCents = Number(paidOrdersRows[0]?.previousRevenue ?? 0);
+
     return Object.freeze({
-      revenueMonthCents: Number(paidOrdersRows[0]?.revenue ?? 0),
+      ...buildDashboardMonthlyRevenue(revenueMonthCents, revenuePreviousMonthCents, now),
       paidOrdersMonthCount: Number(paidOrdersRows[0]?.count ?? 0),
       activeStudentsCount: Number(studentsRows[0]?.count ?? 0),
       pendingSubmissionsCount: Number(pendingSubsRows[0]?.count ?? 0),

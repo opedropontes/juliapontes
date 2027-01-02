@@ -140,6 +140,7 @@ export function LeadsBoard({
                       <input
                         type="checkbox"
                         checked={editWon}
+                        className="h-6 w-6"
                         onChange={(event) => {
                           setEditWon(event.target.checked);
                           if (event.target.checked) setEditLost(false);
@@ -151,6 +152,7 @@ export function LeadsBoard({
                       <input
                         type="checkbox"
                         checked={editLost}
+                        className="h-6 w-6"
                         onChange={(event) => {
                           setEditLost(event.target.checked);
                           if (event.target.checked) setEditWon(false);

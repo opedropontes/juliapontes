@@ -17,11 +17,11 @@ import {
   COOKIE_CONSENT_NAME,
   createConsentDecision,
   parseConsentCookie,
-  shouldShowConsentBanner,
   type CookieConsentDecision,
 } from "@/domain/content/consent";
 import type { SupportedLocale } from "@/domain/identity/types";
-import { Link } from "@/i18n/navigation";
+import { Link, usePathname } from "@/i18n/navigation";
+import { shouldRenderCookieBanner } from "@/components/privacy/cookie-banner-visibility";
 
 interface CookieConsentContextValue {
   readonly decision: CookieConsentDecision | null;
@@ -78,6 +78,9 @@ export interface CookieConsentProviderProps {
  */
 export function CookieConsentProvider({ locale, children }: CookieConsentProviderProps) {
   const t = useTranslations("cookiesBanner");
+  // Caminho sem prefixo de locale (`/pt/admin/...` → `/admin/...`) — o Estúdio (`/admin/**`) é
+  // ferramenta interna com apenas cookies essenciais (UX-13): o banner não é renderizado lá.
+  const pathname = usePathname();
   const rawSnapshot = useSyncExternalStore(
     subscribeConsent,
     getClientConsentRawSnapshot,
@@ -162,7 +165,7 @@ export function CookieConsentProvider({ locale, children }: CookieConsentProvide
     });
   }, [decision, persistChoice]);
 
-  const showBanner = hydrated && shouldShowConsentBanner(decision);
+  const showBanner = shouldRenderCookieBanner({ hydrated, decision, pathname });
   const hasExternalMediaConsent = Boolean(decision?.categories.externalMedia);
 
   // O banner é `position: fixed` no rodapé. Publicamos a altura real em

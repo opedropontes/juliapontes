@@ -224,7 +224,7 @@ export function ContentMediaPanel({ media, setMedia, openMediaPicker }: ContentM
                     }`}
                   >
                     <div className="space-y-3">
-                      <div className="aspect-[16/10] overflow-hidden rounded-sm border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
+                      <div className="aspect-[16/10] overflow-hidden rounded-card border border-[var(--color-hairline)] bg-[var(--color-subtle)]">
                         {asset.kind === "AUDIO_CLIP" ? (
                           <div className="flex h-full flex-col items-center justify-center gap-2 p-3">
                             <Headphones className="h-5 w-5 text-[var(--admin-accent)]" aria-hidden="true" />

@@ -374,7 +374,7 @@ export function ContentMaterialsPanel({
                       }`}
                     >
                       <div className="flex min-w-0 flex-1 items-start gap-3">
-                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-sm border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]">
+                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]">
                           {item.coverImagePath ? (
                             <Image
                               src={item.coverImagePath}
@@ -383,7 +383,7 @@ export function ContentMaterialsPanel({
                               height={40}
                               loading="lazy"
                               unoptimized
-                              className="h-10 w-10 rounded-sm object-cover"
+                              className="h-10 w-10 rounded-card object-cover"
                             />
                           ) : (
                             <span className="flex h-full w-full items-center justify-center text-[var(--admin-text-muted)]">
@@ -402,7 +402,7 @@ export function ContentMaterialsPanel({
                             <span className="tabular-nums">
                               {t("adminStudio.downloadsCount", { count: item.downloadCount })}
                             </span>
-                            <span className="rounded-sm border border-[var(--admin-border)] px-1.5 py-1 text-meta">
+                            <span className="rounded-pill border border-[var(--admin-border)] px-1.5 py-1 text-meta">
                               {item.hasPt ? "PT" : "—"} / {item.hasIt ? "IT" : "—"}
                             </span>
                             {item.isFreeArea ? (

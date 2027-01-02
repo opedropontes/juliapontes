@@ -242,7 +242,7 @@ export function CourseBuilderContextPanel({ model }: CourseBuilderContextPanelPr
                       type="checkbox"
                       checked={lessonFreePreview}
                       onChange={(e) => setLessonFreePreview(e.target.checked)}
-                      className="accent-[var(--admin-accent)]"
+                      className="h-6 w-6 accent-[var(--admin-accent)]"
                     />
                     <span>{t("freeAreaToggleLabel")}</span>
                   </label>
@@ -251,7 +251,7 @@ export function CourseBuilderContextPanel({ model }: CourseBuilderContextPanelPr
                       type="checkbox"
                       checked={lessonIndexTutor}
                       onChange={(e) => setLessonIndexTutor(e.target.checked)}
-                      className="accent-[var(--admin-accent)]"
+                      className="h-6 w-6 accent-[var(--admin-accent)]"
                     />
                     <span>{t("indexInTutorLabel")}</span>
                   </label>

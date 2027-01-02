@@ -328,7 +328,7 @@ export function CoursesLessonForm({
                   type="checkbox"
                   checked={isFreePreview}
                   onChange={(e) => setIsFreePreview(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--admin-accent)]"
+                  className="h-6 w-6 accent-[var(--admin-accent)]"
                 />
                 <span>{t("freePreviewLabel")}</span>
               </label>
@@ -338,7 +338,7 @@ export function CoursesLessonForm({
                   type="checkbox"
                   checked={indexInTutor}
                   onChange={(e) => setIndexInTutor(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--admin-accent)]"
+                  className="h-6 w-6 accent-[var(--admin-accent)]"
                 />
                 <span>{t("indexInTutorLabel")}</span>
               </label>

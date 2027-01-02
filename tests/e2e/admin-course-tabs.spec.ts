@@ -1,3 +1,6 @@
+// Spec: docs/specs/0015-ux-21-entity-detail-tabs-aria.md
+// FR-005 (UX-21): painel das abas de detalhe escopado por região nomeada (getByRole("region")),
+// zero role="tabpanel" em cena.
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
@@ -128,7 +131,8 @@ test.describe("Cursos em abas + CourseModulesEditor (/admin/ensino/cursos)", () 
 
       // 2. Edição: 6 abas habilitadas; sem dica de salvar.
       await card.getByRole("button", { name: "Editar", exact: true }).click();
-      const detailPanel = page.getByRole("tabpanel");
+      await expect(page.getByRole("tabpanel")).toHaveCount(0);
+      const dataPanel = page.getByRole("region", { name: "Dados", exact: true });
       for (const label of [
         "Dados",
         "Pré-requisitos",
@@ -140,18 +144,20 @@ test.describe("Cursos em abas + CourseModulesEditor (/admin/ensino/cursos)", () 
         await expect(page.getByRole("radio", { name: label, exact: true })).toBeEnabled();
       }
       await expect(page.getByText("Salve o item para configurar…")).toHaveCount(0);
-      await expect(detailPanel.getByRole("heading", { name: "Editar curso ou produto" })).toBeVisible();
+      await expect(dataPanel.getByRole("heading", { name: "Editar curso ou produto" })).toBeVisible();
 
       // 3. Pré-requisitos: `PrerequisitesEditor entityType="COURSE"` monta o bloco.
       await page.getByRole("radio", { name: "Pré-requisitos", exact: true }).click();
-      await expect(detailPanel.getByText("Pré-requisitos configurados")).toBeVisible();
+      const prerequisitesPanel = page.getByRole("region", { name: "Pré-requisitos", exact: true });
+      await expect(prerequisitesPanel.getByText("Pré-requisitos configurados")).toBeVisible();
       await expect(page.locator("#prod-title-input")).toHaveCount(0);
 
       // 4. Módulos: lista do GET /api/admin/modules + vínculo/desvínculo via PATCH [moduleId].
       await page.getByRole("radio", { name: "Módulos", exact: true }).click();
-      await expect(detailPanel.getByText("Módulos do curso", { exact: true })).toBeVisible();
-      await expect(detailPanel.getByText("Módulos vinculados: 0")).toBeVisible();
-      const addModuleSelect = detailPanel.getByLabel("Vincular módulo");
+      const modulesPanel = page.getByRole("region", { name: "Módulos", exact: true });
+      await expect(modulesPanel.getByText("Módulos do curso", { exact: true })).toBeVisible();
+      await expect(modulesPanel.getByText("Módulos vinculados: 0")).toBeVisible();
+      const addModuleSelect = modulesPanel.getByLabel("Vincular módulo");
       await expect(addModuleSelect).toBeVisible();
       await addModuleSelect.selectOption(moduleId);
 
@@ -161,11 +167,11 @@ test.describe("Cursos em abas + CourseModulesEditor (/admin/ensino/cursos)", () 
           res.request().method() === "PATCH" &&
           res.status() === 200,
       );
-      await detailPanel.getByRole("button", { name: "Vincular", exact: true }).click();
+      await modulesPanel.getByRole("button", { name: "Vincular", exact: true }).click();
       expect(await (await linkResponse).json()).toEqual({ ok: true });
 
-      await expect(detailPanel.getByText("Módulos vinculados: 1")).toBeVisible();
-      const linkedList = detailPanel.getByRole("list", { name: "Módulos vinculados" });
+      await expect(modulesPanel.getByText("Módulos vinculados: 1")).toBeVisible();
+      const linkedList = modulesPanel.getByRole("list", { name: "Módulos vinculados" });
       await expect(linkedList.locator("li", { hasText: moduleTitle })).toBeVisible();
       await expect(page.getByRole("radio", { name: "Módulos", exact: true })).toBeChecked();
 
@@ -181,13 +187,13 @@ test.describe("Cursos em abas + CourseModulesEditor (/admin/ensino/cursos)", () 
           res.request().method() === "PATCH" &&
           res.status() === 200,
       );
-      await detailPanel
+      await modulesPanel
         .getByRole("button", { name: "Desvincular", exact: true })
         .click();
       expect(await (await unlinkResponse).json()).toEqual({ ok: true });
 
-      await expect(detailPanel.getByText("Módulos vinculados: 0")).toBeVisible();
-      await expect(detailPanel.getByText("Nenhum módulo vinculado ainda.")).toBeVisible();
+      await expect(modulesPanel.getByText("Módulos vinculados: 0")).toBeVisible();
+      await expect(modulesPanel.getByText("Nenhum módulo vinculado ainda.")).toBeVisible();
       const unlinkedRows = await pool.query<{ count: number }>(
         "SELECT count(*)::int AS count FROM course_modules WHERE module_id = $1",
         [moduleId],
@@ -196,15 +202,25 @@ test.describe("Cursos em abas + CourseModulesEditor (/admin/ensino/cursos)", () 
 
       // 5. Materiais/Listas/Quizzes: `ContentLinksEditor parentType="COURSE"` com o kind da aba.
       await page.getByRole("radio", { name: "Materiais de Apoio", exact: true }).click();
-      await expect(detailPanel.getByText("Nenhum item vinculado.")).toBeVisible();
+      await expect(
+        page
+          .getByRole("region", { name: "Materiais de Apoio", exact: true })
+          .getByText("Nenhum item vinculado."),
+      ).toBeVisible();
       await page.getByRole("radio", { name: "Listas de Exercícios", exact: true }).click();
-      await expect(detailPanel.getByText("Nenhum item vinculado.")).toBeVisible();
+      await expect(
+        page
+          .getByRole("region", { name: "Listas de Exercícios", exact: true })
+          .getByText("Nenhum item vinculado."),
+      ).toBeVisible();
       await page.getByRole("radio", { name: "Quizzes", exact: true }).click();
-      await expect(detailPanel.getByText("Nenhum item vinculado.")).toBeVisible();
+      const quizzesPanel = page.getByRole("region", { name: "Quizzes", exact: true });
+      await expect(quizzesPanel.getByText("Nenhum item vinculado.")).toBeVisible();
       await expect(page.getByRole("radio", { name: "Quizzes", exact: true })).toBeChecked();
 
       // 6. Fecha pela barra superior da aba ativa (sem alterações pendentes em Dados).
       await page.getByRole("button", { name: "Fechar", exact: true }).click();
+      await expect(quizzesPanel).toHaveCount(0);
       await expect(page.getByRole("tabpanel")).toHaveCount(0);
 
       expect(consoleErrors).toEqual([]);

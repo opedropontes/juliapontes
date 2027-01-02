@@ -141,7 +141,7 @@ export function SegmentedControl<T extends string>({
               <span
                 className={`rounded-pill px-1.5 py-1 text-meta leading-none tabular-nums ${
                   selected
-                    ? "bg-white/20 text-current"
+                    ? "bg-[var(--admin-on-accent)]/20 text-current"
                     : "bg-[var(--admin-surface-muted)] text-[var(--admin-text-muted)]"
                 }`}
               >

@@ -7,7 +7,9 @@ import { describe, expect, it } from "vitest";
  * Guarda de acessibilidade residual (issue #52 — Squad Audit 26/12, ui-ux #8/#9/#10):
  * - `::placeholder` com `--color-secondary` (opacidade 1) e contraste AA nos 3 temas e no Estúdio;
  * - todo `<th>` com `scope="col"` e toda `<table>` com `<caption>` (visually-hidden);
- * - `role="tab"` com `aria-controls` + `role="tabpanel"` (controles de idioma usam `aria-pressed`);
+ * - `role="tab"` com `aria-controls` + `aria-selected` dentro de `tablist` e `role="tabpanel"`
+ *   controlado por `role="tab"` (UX-21: nenhum `tabpanel` órfão; controles de idioma usam
+ *   `aria-pressed`);
  * - nenhum `<h1>` dentro de `<dialog>` (títulos de diálogo são `<h2>`);
  * - alvos de toque ≥ 24px (header, footer, pills e botões de tema);
  * - Playwright com projeto mobile, scans axe nos 3 temas e falha também para `moderate`.
@@ -277,7 +279,7 @@ describe("A11y residual (issue #52)", () => {
   });
 
   describe("abas e controles de idioma", () => {
-    it("todo role=\"tab\" tem aria-controls apontando para um role=\"tabpanel\" com id", () => {
+    it("FR-002: todo role=\"tab\" tem aria-controls/aria-selected e todo tabpanel tem role=\"tab\" controlador em arquivo com tablist", () => {
       const tabs = parsedFiles.flatMap((file) =>
         file.elements
           .filter((el) => el.attrs.get("role") === "tab")
@@ -286,34 +288,49 @@ describe("A11y residual (issue #52)", () => {
       const panels = parsedFiles.flatMap((file) =>
         file.elements
           .filter((el) => el.attrs.get("role") === "tabpanel")
-          .map((el) => ({ file: file.relative, sf: file.sf, el })),
+          .map((el) => ({ file: file.relative, el })),
+      );
+      const tablists = parsedFiles.flatMap((file) =>
+        file.elements
+          .filter((el) => el.attrs.get("role") === "tablist")
+          .map((el) => ({ file: file.relative, el })),
       );
       expect(tabs.length).toBeGreaterThan(0);
+      expect(tablists.length).toBeGreaterThan(0);
       for (const { file, el } of tabs) {
         const controls = el.attrs.get("aria-controls");
         expect(controls, `${file}: role="tab" sem aria-controls`).toBeTruthy();
+        expect(el.attrs.has("aria-selected"), `${file}: role="tab" sem aria-selected`).toBe(true);
         const panel = panels.find(
           (candidate) => candidate.file === file && candidate.el.attrs.get("id") === controls,
         );
         expect(panel, `${file}: aria-controls="${controls}" sem role="tabpanel" correspondente`).toBeDefined();
+        expect(
+          tablists.some((list) => list.file === file),
+          `${file}: role="tab" fora de arquivo com role="tablist"`,
+        ).toBe(true);
       }
-      // Abas em `SegmentedControl` (radiogroup — `EntityDetailTabs`, Estúdio IA v3 #125) não são
-      // controladas por `role="tab"`: cada painel órfão precisa de nome acessível e de um
-      // `SegmentedControl` no mesmo arquivo (nenhum tabpanel fica sem controle correspondente).
-      for (const { file, sf, el } of panels) {
+      // `UX-21` (issue #150): nenhum `role="tabpanel"` fora do padrão `tablist`/`tab`/`tabpanel`.
+      // O `EntityDetailTabs` assume o radiogroup do `SegmentedControl` + `<section aria-label>`;
+      // painel sem `role="tab"` controlador (ou em arquivo sem `tablist`) reprova.
+      for (const { file, el } of panels) {
         const id = el.attrs.get("id");
+        expect(id, `${file}: role="tabpanel" sem id`).toBeTruthy();
         const controlledByTab = tabs.some(
           (tab) => tab.file === file && tab.el.attrs.get("aria-controls") === id,
         );
-        if (controlledByTab) continue;
+        expect(
+          controlledByTab,
+          `${file}: role="tabpanel" sem role="tab" controlador (padrão tablist/tab/tabpanel)`,
+        ).toBe(true);
         expect(
           el.attrs.get("aria-label") ?? el.attrs.get("aria-labelledby"),
-          `${file}: role="tabpanel" sem role="tab" controlador exige aria-label`,
+          `${file}: role="tabpanel" sem aria-label/aria-labelledby`,
         ).toBeTruthy();
         expect(
-          sf.getFullText(),
-          `${file}: role="tabpanel" sem role="tab" controlador exige SegmentedControl (radiogroup)`,
-        ).toContain("SegmentedControl");
+          tablists.some((list) => list.file === file),
+          `${file}: role="tabpanel" em arquivo sem role="tablist"`,
+        ).toBe(true);
       }
     });
 

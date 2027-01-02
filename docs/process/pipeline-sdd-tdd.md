@@ -1,6 +1,6 @@
 # Pipeline SDD + TDD — guia de trabalho para agentes
 
-> **Fonte única da regra:** repo `patterns` (privado; pasta local `C:\Users\pspon\Desktop\20-Areas\Dev\patterns`) —
+> **Fonte única da regra:** repo `patterns` (privado; pasta local `C:\Users\pspon\Desktop\20-Areas\Dev-Workspace\patterns`) —
 > `processo/SDD-TDD.md` (canônico) e `processo/templates/` (spec, constituição, guarda). Este arquivo é a cópia local
 > de referência para agentes que abrem este workspace; em conflito, vale o `patterns`.
 

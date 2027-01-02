@@ -17,10 +17,11 @@ export interface BulkCheckboxProps {
 
 /**
  * Checkbox de linha (ou "selecionar todos") com estado indeterminado acessível —
- * `indeterminate` é propriedade DOM, aplicada via ref no cliente.
+ * `indeterminate` é propriedade DOM, aplicada via ref no cliente. O alvo é de 24×24px
+ * (`h-6 w-6`, WCAG 2.2 SC 2.5.8 — UX-11).
  *
  * @param props - Estado, rótulo acessível e callback de mudança.
- * @returns `<input type="checkbox">` estilizado com o acento do Estúdio.
+ * @returns `<input type="checkbox">` de 24×24px estilizado com o acento do Estúdio.
  * @throws Nunca lança.
  * @example
  * <BulkCheckbox checked={sel.isSelected(row.id)} label={t("selectRow")} onChange={() => sel.toggle(row.id)} />;
@@ -44,7 +45,7 @@ export function BulkCheckbox({
       checked={checked}
       disabled={disabled}
       onChange={(e) => onChange(e.target.checked)}
-      className="h-4 w-4 cursor-pointer accent-[var(--admin-accent)]"
+      className="h-6 w-6 cursor-pointer accent-[var(--admin-accent)]"
     />
   );
 }

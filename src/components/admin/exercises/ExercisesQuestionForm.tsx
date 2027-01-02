@@ -350,7 +350,7 @@ export function ExercisesQuestionForm({
                           onChange={() => setQCorrect(opt.key)}
                           aria-label={`${opt.key}`}
                           title={`${tEx("markCorrectOptionTooltip")}: ${opt.key}`}
-                          className="h-4 w-4 accent-[var(--admin-positive)]"
+                          className="h-6 w-6 accent-[var(--admin-positive)]"
                         />
                         <span className="w-6 text-meta font-semibold">{opt.key}</span>
                         <input
@@ -377,7 +377,7 @@ export function ExercisesQuestionForm({
                             title={`${tEx("removeOptionCta")} ${opt.key}`}
                             aria-label={`${tEx("removeOptionCta")} ${opt.key}`}
                             onClick={() => handleRemoveOption(idx)}
-                            className="cursor-pointer rounded-sm p-1.5 text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
+                            className="cursor-pointer rounded-control p-1.5 text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
@@ -393,7 +393,7 @@ export function ExercisesQuestionForm({
                         name="q-tf"
                         checked={qCorrect === "TRUE"}
                         onChange={() => setQCorrect("TRUE")}
-                        className="accent-[var(--admin-accent)]"
+                        className="h-6 w-6 accent-[var(--admin-accent)]"
                       />
                       {tEx("trueLabel")}
                     </label>
@@ -403,7 +403,7 @@ export function ExercisesQuestionForm({
                         name="q-tf"
                         checked={qCorrect === "FALSE"}
                         onChange={() => setQCorrect("FALSE")}
-                        className="accent-[var(--admin-accent)]"
+                        className="h-6 w-6 accent-[var(--admin-accent)]"
                       />
                       {tEx("falseLabel")}
                     </label>
@@ -496,7 +496,7 @@ export function ExercisesQuestionForm({
                       {qMedia.map((m, idx) => (
                         <li
                           key={`${m.mediaAssetId ?? m.videoExternalId}-${idx}`}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 px-3 py-2 text-meta"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/60 px-3 py-2 text-meta"
                         >
                           <div className="min-w-0 flex-1">
                             <p className="font-medium">{m.mediaKind} · {m.label}</p>
@@ -507,7 +507,7 @@ export function ExercisesQuestionForm({
                           <button
                             type="button"
                             onClick={() => setQMedia((prev) => prev.filter((_, i) => i !== idx))}
-                            className="cursor-pointer rounded-sm p-1 text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
+                            className="cursor-pointer rounded-control p-1 text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
                             aria-label={t("deleteCta")}
                           >
                             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />

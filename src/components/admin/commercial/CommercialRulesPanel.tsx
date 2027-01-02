@@ -353,13 +353,13 @@ export function CommercialRulesPanel({ rules, setRules, locale }: CommercialRule
                     {ALL_PAYMENT_METHODS.map((method) => (
                       <label
                         key={method}
-                        className="flex cursor-pointer items-center gap-2 rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)]/50 px-3 py-2 text-meta font-medium text-[var(--admin-text)]"
+                        className="flex cursor-pointer items-center gap-2 rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface-muted)]/50 px-3 py-2 text-meta font-medium text-[var(--admin-text)]"
                       >
                         <input
                           type="checkbox"
                           checked={ruleMethods.includes(method)}
                           onChange={() => toggleRuleMethod(method)}
-                          className="h-4 w-4 accent-[var(--admin-accent)]"
+                          className="h-6 w-6 accent-[var(--admin-accent)]"
                         />
                         <span>{paymentMethodLabel(method)}</span>
                       </label>
@@ -482,7 +482,7 @@ export function CommercialRulesPanel({ rules, setRules, locale }: CommercialRule
                       disabled={editingRuleIsDefault}
                       aria-describedby={editingRuleIsDefault ? "rule-is-default-hint" : undefined}
                       onChange={(e) => setRuleIsDefault(e.target.checked)}
-                      className="h-4 w-4 accent-[var(--admin-accent)] disabled:cursor-not-allowed disabled:opacity-60"
+                      className="h-6 w-6 accent-[var(--admin-accent)] disabled:cursor-not-allowed disabled:opacity-60"
                     />
                     <span>{t("adminStudio.commercialRules.isDefaultLabel")}</span>
                   </label>

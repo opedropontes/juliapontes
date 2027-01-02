@@ -208,7 +208,7 @@ export function ClientDetailDrawer({
           <section aria-labelledby="client-detail-profile" className="space-y-3">
             <h3
               id="client-detail-profile"
-              className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-text-muted)]"
+              className="text-body font-semibold text-[var(--admin-text)]"
             >
               {t("detailProfileTitle")}
             </h3>
@@ -245,7 +245,7 @@ export function ClientDetailDrawer({
           <section aria-labelledby="client-detail-access" className="space-y-3">
             <h3
               id="client-detail-access"
-              className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-text-muted)]"
+              className="text-body font-semibold text-[var(--admin-text)]"
             >
               {t("entitlementsTitle")}
             </h3>
@@ -296,7 +296,7 @@ export function ClientDetailDrawer({
             className="space-y-3 rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/50 p-4"
           >
             <div className="space-y-1">
-              <h3 id="client-detail-grant" className="text-meta font-semibold text-[var(--admin-text)]">
+              <h3 id="client-detail-grant" className="text-body font-semibold text-[var(--admin-text)]">
                 {t("grantTitle")}
               </h3>
               <p className="text-meta text-[var(--admin-text-muted)]">{t("grantSubtitle")}</p>
@@ -380,7 +380,7 @@ export function ClientDetailDrawer({
           <section aria-labelledby="client-detail-orders" className="space-y-3">
             <h3
               id="client-detail-orders"
-              className="text-meta font-semibold uppercase tracking-[0.08em] text-[var(--admin-text-muted)]"
+              className="text-body font-semibold text-[var(--admin-text)]"
             >
               {t("ordersTitle")}
             </h3>

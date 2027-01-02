@@ -586,7 +586,7 @@ export function CommercialCampaignsPanel({
                             setCampScopeAll(true);
                             setCampErrors((p) => ({ ...p, products: undefined }));
                           }}
-                          className="h-4 w-4 accent-[var(--admin-accent)]"
+                          className="h-6 w-6 accent-[var(--admin-accent)]"
                         />
                         <span>{t("adminStudio.campaigns.scopeAll")}</span>
                       </label>
@@ -596,13 +596,13 @@ export function CommercialCampaignsPanel({
                           name="camp-scope"
                           checked={!campScopeAll}
                           onChange={() => setCampScopeAll(false)}
-                          className="h-4 w-4 accent-[var(--admin-accent)]"
+                          className="h-6 w-6 accent-[var(--admin-accent)]"
                         />
                         <span>{t("adminStudio.campaigns.scopeSelected")}</span>
                       </label>
                     </div>
                     {!campScopeAll ? (
-                      <div className="flex max-h-36 flex-col gap-2 overflow-y-auto rounded-md border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/40 p-2.5 text-meta">
+                      <div className="flex max-h-36 flex-col gap-2 overflow-y-auto rounded-card border border-[var(--admin-border)] bg-[var(--admin-surface-muted)]/40 p-2.5 text-meta">
                         {products.map((prod) => (
                           <label key={prod.id} className="flex cursor-pointer items-center gap-2">
                             <input
@@ -618,7 +618,7 @@ export function CommercialCampaignsPanel({
                                   setCampErrors((p) => ({ ...p, products: undefined }));
                                 }
                               }}
-                              className="h-3.5 w-3.5 accent-[var(--admin-accent)]"
+                              className="h-6 w-6 accent-[var(--admin-accent)]"
                             />
                             <span className="truncate">{prod.titlePt}</span>
                           </label>

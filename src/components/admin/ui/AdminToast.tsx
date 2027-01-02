@@ -10,8 +10,16 @@ import {
   useMemo,
   useRef,
   useState,
+  type FocusEvent as ReactFocusEvent,
   type ReactNode,
 } from "react";
+import {
+  ADMIN_TOAST_AUTO_DISMISS_MS,
+  REDUCED_MOTION_QUERY,
+  createPausableTimeout,
+  shouldAutoDismissToast,
+  type PausableTimeout,
+} from "./toast-timer";
 
 export type AdminToastTone = "success" | "error" | "info";
 
@@ -42,22 +50,65 @@ function supportsNativePopover(): boolean {
   );
 }
 
+/** Lê `prefers-reduced-motion: reduce` no cliente (no SSR não há `window` → `false`). */
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(REDUCED_MOTION_QUERY).matches
+  );
+}
+
 function AdminToastCard({
   toast,
   toneLabel,
   closeLabel,
+  autoDismiss,
   onDismiss,
 }: {
   readonly toast: AdminToastItem;
   readonly toneLabel: string;
   readonly closeLabel: string;
+  readonly autoDismiss: boolean;
   readonly onDismiss: (id: string, wasFocused: boolean) => void;
 }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const timerRef = useRef<PausableTimeout | null>(null);
+
+  useEffect(() => {
+    if (!autoDismiss) return;
+    const timer = createPausableTimeout(
+      () => onDismiss(toast.id, false),
+      ADMIN_TOAST_AUTO_DISMISS_MS,
+    );
+    timerRef.current = timer;
+    // Toast que nasce sob o ponteiro já começa pausado (mouseenter não dispara sem movimento).
+    if (cardRef.current?.matches(":hover")) timer.pause();
+    return () => {
+      timer.clear();
+      if (timerRef.current === timer) timerRef.current = null;
+    };
+  }, [autoDismiss, onDismiss, toast.id]);
 
   const handleClose = () => {
     const focusedInside = Boolean(cardRef.current?.contains(document.activeElement));
     onDismiss(toast.id, focusedInside);
+  };
+
+  const pauseTimer = () => {
+    timerRef.current?.pause();
+  };
+
+  const handleMouseLeave = () => {
+    if (cardRef.current?.contains(document.activeElement)) return;
+    timerRef.current?.resume();
+  };
+
+  const handleBlur = (event: ReactFocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) return;
+    if (cardRef.current?.matches(":hover")) return;
+    timerRef.current?.resume();
   };
 
   const ToneIcon =
@@ -79,6 +130,10 @@ function AdminToastCard({
       ref={cardRef}
       id={`jp-admin-toast-${toast.id}`}
       data-tone={toast.tone}
+      onMouseEnter={pauseTimer}
+      onMouseLeave={handleMouseLeave}
+      onFocus={pauseTimer}
+      onBlur={handleBlur}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
@@ -192,11 +247,6 @@ export function AdminToastProvider({ children }: { readonly children: ReactNode 
         ? `${toast.title}. ${toast.description}`
         : toast.title;
       announce(spoken, toast.tone === "error" ? "high" : "normal");
-      if (toast.tone !== "error") {
-        window.setTimeout(() => {
-          setToasts((prev) => prev.filter((item) => item.id !== id));
-        }, 5000);
-      }
       return id;
     },
     [announce],
@@ -238,6 +288,7 @@ export function AdminToastProvider({ children }: { readonly children: ReactNode 
     error: t("toastToneError"),
     info: t("toastToneInfo"),
   };
+  const reducedMotion = prefersReducedMotion();
 
   return (
     <AdminToastContext.Provider value={value}>
@@ -262,6 +313,7 @@ export function AdminToastProvider({ children }: { readonly children: ReactNode 
                 toast={toast}
                 toneLabel={toneLabels[toast.tone]}
                 closeLabel={t("toastCloseLabel")}
+                autoDismiss={shouldAutoDismissToast({ tone: toast.tone, reducedMotion })}
                 onDismiss={dismissToast}
               />
             ))

@@ -159,7 +159,7 @@ export function EditorialTiptapEditor({
   const isInTable = editor?.isActive("table") ?? false;
 
   const btnCls = (active: boolean) =>
-    `inline-flex h-8 min-w-[32px] cursor-pointer items-center justify-center gap-1 rounded-md border px-2 text-meta font-medium transition-colors ${
+    `inline-flex h-8 min-w-[32px] cursor-pointer items-center justify-center gap-1 rounded-control border px-2 text-meta font-medium transition-colors ${
       active
         ? "border-[var(--admin-accent)] bg-[var(--admin-accent)] text-[var(--admin-on-accent)]"
         : "border-transparent bg-transparent text-[var(--admin-text)] hover:border-[var(--admin-border-strong)] hover:bg-[var(--admin-surface)]"
@@ -454,7 +454,7 @@ export function EditorialTiptapEditor({
               type="button"
               title={t("editorDeleteTable")}
               onClick={() => editor?.chain().focus().deleteTable().run()}
-              className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md px-2 text-meta text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
+              className="inline-flex h-8 cursor-pointer items-center justify-center rounded-control px-2 text-meta text-[var(--admin-alert)] hover:bg-[var(--admin-alert-soft)]"
             >
               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
             </button>
@@ -465,7 +465,7 @@ export function EditorialTiptapEditor({
           <button
             type="button"
             onClick={() => onRequestMedia(insertMediaAsset)}
-            className="ms-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--admin-positive)]/35 bg-[var(--admin-positive-soft)] px-3 text-meta font-semibold text-[var(--admin-positive)] hover:opacity-90"
+            className="ms-1 inline-flex h-8 cursor-pointer items-center gap-1 rounded-control border border-[var(--admin-positive)]/35 bg-[var(--admin-positive-soft)] px-3 text-meta font-semibold text-[var(--admin-positive)] hover:opacity-90"
           >
             <ImagePlus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
             <span>{t("editorMedia")}</span>
@@ -517,7 +517,7 @@ export function EditorialTiptapEditor({
           <button
             type="button"
             onClick={applyLink}
-            className="inline-flex h-8 cursor-pointer items-center rounded-md bg-[var(--admin-accent)] px-3 text-meta font-medium text-[var(--admin-on-accent)]"
+            className="inline-flex h-8 cursor-pointer items-center rounded-control bg-[var(--admin-accent)] px-3 text-meta font-medium text-[var(--admin-on-accent)]"
           >
             {t("editorLinkApply")}
           </button>
@@ -527,7 +527,7 @@ export function EditorialTiptapEditor({
               setLinkOpen(false);
               setLinkError(null);
             }}
-            className="inline-flex h-8 cursor-pointer items-center rounded-md border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)]"
+            className="inline-flex h-8 cursor-pointer items-center rounded-control border border-[var(--admin-border-strong)] bg-[var(--admin-surface)] px-3 text-meta font-medium text-[var(--admin-text)]"
           >
             {t("cancelCta")}
           </button>
